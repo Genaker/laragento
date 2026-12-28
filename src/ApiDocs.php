@@ -112,13 +112,13 @@ class ApiDocs
         'DELETE customer/wishlist/{item}' => ['Customer', 'Removes a product', '', '', 'customer 204'],
     ];
 
-    /** @param string $server the address of the API: /api or https://shop.example.com/api */
-    public static function document(string $server): array
+    /** @param string $prefix what is before every address: /api */
+    public static function document(string $prefix = '/api'): array
     {
         $paths = [];
         foreach (self::ROUTES as $route => $about) {
             [$method, $path] = explode(' ', $route);
-            $paths["/{$path}"][strtolower($method)] = self::operation($method, $path, ...$about);
+            $paths["{$prefix}/{$path}"][strtolower($method)] = self::operation($method, $path, ...$about);
         }
         $schemas = array_map(self::schema(...), self::SCHEMAS);
         // the parts are there only when they were asked for
@@ -140,9 +140,9 @@ class ApiDocs
                     .'and the rest of a product is not even read from the database. The header `Store` chooses the store view. '
                     ."\n\nWith the header `Accept: ".JsonApi::TYPE.'` the same addresses answer in the standard [JSON:API](https://jsonapi.org), with its words: '
                     ."`fields[products]=name,price`, `page[number]=2`, `page[size]=24`. The type of a product is `product_type` there.\n\n"
-                    .'A customer is `Authorization: Bearer <token>`, with a token from `POST /customer/token` or from the REST of Magento; the prices are of the group of the customer.',
+                    .'A customer is `Authorization: Bearer <token>`, with a token from `POST '.$prefix.'/customer/token` or from the REST of Magento; the prices are of the group of the customer.',
             ],
-            'servers' => [['url' => $server]],
+            'servers' => [['url' => '/']],
             'tags' => array_map(fn ($name) => ['name' => $name], array_values(array_unique(array_column(self::ROUTES, 0)))),
             'paths' => $paths,
             'components' => ['schemas' => $schemas, 'securitySchemes' => ['customer' => ['type' => 'http', 'scheme' => 'bearer']]],

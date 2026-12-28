@@ -15,7 +15,7 @@ class ShortNamesTest extends TestCase
 {
     public function test_every_name_is_a_model(): void
     {
-        $names = array_diff(array_map(fn ($file) => basename($file, '.php'), glob(dirname(__DIR__, 2).'/src/*.php')), ['DB', 'Api']);
+        $names = array_diff(array_map(fn ($file) => basename($file, '.php'), glob(dirname(__DIR__, 2).'/src/*.php')), ['DB', 'Api', 'ApiDocs', 'Fields']);
         $this->assertGreaterThan(30, count($names));
         foreach ($names as $name) {
             $model = (new \ReflectionClass("Laragento\\{$name}"))->getName();

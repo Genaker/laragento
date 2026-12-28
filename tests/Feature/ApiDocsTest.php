@@ -29,7 +29,7 @@ class ApiDocsTest extends TestCase
                 continue;
             }
             foreach (array_diff($route->methods(), ['HEAD']) as $method) {
-                $real[] = $method.' '.str_replace($method === 'POST' ? '/{id?}' : '{id?}', $method === 'POST' ? '' : '{id}', substr($route->uri(), 3));
+                $real[] = $method.' '.str_replace($method === 'POST' ? '/{id?}' : '{id?}', $method === 'POST' ? '' : '{id}', "/{$route->uri()}");
             }
         }
         $described = [];
@@ -43,7 +43,7 @@ class ApiDocsTest extends TestCase
 
     public function test_it_is_a_right_document(): void
     {
-        $this->assertSame([['url' => '/api']], $this->docs['servers']);
+        $this->assertSame([['url' => '/']], $this->docs['servers']);
         preg_match_all('~"\\$ref":"#/components/schemas/(\w+)"~', json_encode($this->docs, JSON_UNESCAPED_SLASHES), $used);
         $this->assertSame([], array_diff($used[1], array_keys($this->docs['components']['schemas'])));
         $names = [];
@@ -112,7 +112,7 @@ class ApiDocsTest extends TestCase
 
     private function check(string $method, string $path, string $url, array $body = []): mixed
     {
-        $responses = $this->docs['paths'][$path][strtolower($method)]['responses'];
+        $responses = $this->docs['paths']["/api{$path}"][strtolower($method)]['responses'];
         $answer = $this->json($method, "/api{$url}", $body);
         $status = $answer->getStatusCode();
         $this->assertSame((string) array_key_first($responses), (string) $status, "{$method} {$url}: ".substr($answer->getContent(), 0, 300));
