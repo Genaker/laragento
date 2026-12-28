@@ -70,9 +70,13 @@ $ofMagento = function (Quote $cart, array $address, ?string $method, string $pay
     return $quote;
 };
 
+// Magento before 2.4.9 counts carts with price rules in another way, see the README, and Laragento counts as the newest one.
+// So the newest must agree about every cart. An older one must agree about the carts without rules; with rules the number is only shown.
+$isNewest = method_exists(Magento\OfflineShipping\Model\SalesRule\Calculator::class, 'applyFreeShippingRule');
+foreach ($isNewest ? [true] : [true, false] as $withRules) {
 $adapter->beginTransaction();
 try {
-    $makeRules();
+    $withRules ? $makeRules() : $adapter->update('salesrule', ['is_active' => 0]);
     mt_srand(5);
     $simple = $adapter->fetchCol("SELECT sku FROM catalog_product_entity e JOIN catalog_product_index_price p ON p.entity_id = e.entity_id
         WHERE e.type_id = 'simple' AND e.sku LIKE '24-%' AND p.customer_group_id = 0 AND e.required_options = 0 ORDER BY e.entity_id");
@@ -159,20 +163,19 @@ try {
         $seen['free'] += in_array(0.0, $methods, true) ? 1 : 0;
         $adapter->update('quote', ['is_active' => 0], ['entity_id = ?' => $cart->entity_id]);
     }
-    foreach (array_slice($different, 0, 30) as $line) {
+    $isShown = $isNewest || ! $withRules;
+    foreach (array_slice($different, 0, $isShown ? 30 : 0) as $line) {
         echo "      {$line}\n";
     }
-    // Magento before 2.4.9 counts several rules in one cart in another way, see the README. Laragento counts as the newest one:
-    // there every cart must be equal, before it at most one of five may differ, and the number is shown
-    $isNewest = method_exists(Magento\OfflineShipping\Model\SalesRule\Calculator::class, 'applyFreeShippingRule');
-    $differ = count($carts);
-    $check(
-        $isNewest ? "{$count} carts are counted as in Magento ".json_encode($seen)
-            : "carts in this older Magento: {$differ} of {$count} with several rules differ ".json_encode($seen),
-        $differ <= ($isNewest ? 0 : $count / 5) && min($seen) > 0
-    );
+    if ($isShown) {
+        $needed = $withRules ? $seen : array_diff_key($seen, ['discount' => 1, 'coupon' => 1, 'free' => 1]);
+        $check("{$count} carts ".($withRules ? '' : 'without price rules ').'are counted as in Magento '.json_encode($seen), ! $different && min($needed) > 0);
+    } else {
+        echo 'note  with eleven price rules this older Magento counts ', count($carts), " of {$count} carts in another way\n";
+    }
 } finally {
     $adapter->rollBack();
+}
 }
 
 // one cart, two orders: every row of both
@@ -182,12 +185,14 @@ try {
     $tables = ['sales_order' => 'entity_id', 'sales_order_item' => 'order_id', 'sales_order_address' => 'parent_id', 'sales_order_payment' => 'parent_id',
         'sales_order_grid' => 'entity_id', 'sales_order_tax' => 'order_id'];
     $adapter->isTableExists('sales_order_status_change_history') && $tables['sales_order_status_change_history'] = 'order_id';
-    $rowsOf = function (int $orderId) use ($adapter, $tables) {
+    $rowsOf = function (int $orderId) use ($adapter, $tables, $isNewest) {
         $rows = [];
         foreach ($tables as $table => $key) {
             foreach ($adapter->fetchAll($adapter->select()->from($table)->where("{$key} = ?", $orderId)->order(array_key_first($adapter->describeTable($table)))) as $number => $row) {
                 foreach ($row as $column => $value) {
                     $isOwn = preg_match('/(^|_)(entity|order|item|quote|tax|parent|address)_id$|_at$|increment_id|protect_code/', $column);
+                    // older versions do not write the country into the list of orders
+                    $value = $isNewest || ! in_array($column, ['billing_address', 'shipping_address'], true) ? $value : preg_replace('/,[A-Z]{2}$/', '', (string) $value);
                     $rows["{$table}.{$number}.{$column}"] = $isOwn || $value === '' ? null : (is_numeric($value) ? round((float) $value, 4) : $value);
                 }
             }

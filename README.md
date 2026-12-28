@@ -414,6 +414,29 @@ Search::using(fn (string $text, int $storeId) => $elastic->idsOf($text, $storeId
 products; coupons and their limits; taxes for prices without a tax inside; Flat Rate, Table Rates and Free Shipping; Check / Money
 order and Bank Transfer. When a shop uses something else, there is an exception and no order.
 
+**Cart price rules in Magento 2.4.6, 2.4.7 and 2.4.8 work in another way.** Magento changed the counting in 2.4.8 and again in 2.4.9, and
+Laragento counts as 2.4.9 and Mage-OS do. For example, a rule "20% off from $200" now looks at the sum after the discounts of
+the rules before it, and until 2.4.7 Table Rates counted products with free delivery twice. Carts without price rules are the same in all the
+versions. In our test, where eleven rules meet in one shop, 11 of 60 carts are different in 2.4.8 and 47 of 60 in 2.4.6 and 2.4.7.
+So if your shop has one of these versions and uses cart price rules, do not take orders with Laragento before you compare the totals.
+
+**Search.** `Search::products()` takes the products from one of three places, and the filters, prices and pages are the same:
+
+- the index of [Postgres Search](https://github.com/Genaker/postgento-search), when the shop uses this engine, as PostGento does. It is
+  found by itself. Laragento reads the index in the database, without Magento. GitHub checks that one word finds the same products
+  here and in Magento. For several words you get the products with all of them; Magento also adds the ones with any of them.
+  Typos and search by meaning work only in Magento;
+- your own engine: a function that returns the IDs, the best first;
+- otherwise a simple search that reads all the texts of the catalog, for shops with thousands of products.
+
+```php
+Search::using(fn (string $text, int $storeId) => $elastic->idsOf($text, $storeId));   // null: use the simple search
+```
+
+**What the checkout knows:** cart price rules with all four actions and with conditions about the cart, the address and the
+products; coupons and their limits; taxes for prices without a tax inside; Flat Rate, Table Rates and Free Shipping; Check / Money
+order and Bank Transfer. When a shop uses something else, there is an exception and no order.
+
 **Magento 2.4.6, 2.4.7 and 2.4.8 count several rules in one cart in another way.** Magento changed it in 2.4.9, and Laragento counts
 as 2.4.9 and Mage-OS do. For example, a rule "20% off from $200" now looks at the sum after the discounts of the rules before it, and older versions
 look at the sum without them. In our test, where eleven rules meet in one shop, about 10 of 60 carts get another discount or

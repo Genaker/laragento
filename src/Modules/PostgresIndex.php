@@ -38,7 +38,7 @@ class PostgresIndex extends Module
             // no index, or it is in a database of its own
             return null;
         }
-        $row = static::table('pgsearch_index')->where('alias', Settings::get('catalog/search/postgres_index_prefix')."_product_{$storeId}")
+        $row = static::table('pgsearch_index')->where('alias', Settings::get('catalog/search/postgres_index_prefix', 'magento2')."_product_{$storeId}")
             ->orderByDesc('created_at')->first(['name', 'meta']);
 
         return $row ? (object) ['table' => static::textTable($row->name), 'meta' => json_decode($row->meta, true)] : null;
