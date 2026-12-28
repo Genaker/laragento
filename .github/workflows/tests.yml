@@ -174,6 +174,20 @@ jobs:
           ];
           PHP
           php bin/magento module:enable --all
+          # The demo store was made by a newer Magento; an older one does not have all of its attribute classes
+          if [ "${{ matrix.magento }}" != PostGento ]; then
+            php -r '
+              require "app/bootstrap.php";
+              $db = new PDO("mysql:host=127.0.0.1;dbname=magento", "magento", "magento");
+              foreach (["attribute_model", "backend_model", "frontend_model", "source_model"] as $column) {
+                  foreach ($db->query("SELECT DISTINCT $column FROM eav_attribute WHERE $column > \"\"")->fetchAll(PDO::FETCH_COLUMN) as $class) {
+                      if (!class_exists($class)) {
+                          echo "$column $class is not in this version\n";
+                          $db->prepare("UPDATE eav_attribute SET $column = NULL WHERE $column = ?")->execute([$class]);
+                      }
+                  }
+              }'
+          fi
       - name: Magento and Laragento read the same products
         working-directory: shop
         run: php vendor/genaker/laragento/tests/magento.php
