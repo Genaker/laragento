@@ -29,12 +29,9 @@ class DesignChange extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'store_id' => 'int'
-	];
-
-	protected $dates = [
-		'date_from',
-		'date_to'
+		'store_id' => 'int',
+		'date_from' => 'datetime',
+		'date_to' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -46,6 +43,6 @@ class DesignChange extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

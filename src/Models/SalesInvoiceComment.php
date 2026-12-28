@@ -32,14 +32,18 @@ class SalesInvoiceComment extends Model
 	protected $casts = [
 		'parent_id' => 'int',
 		'is_customer_notified' => 'int',
-		'is_visible_on_front' => 'int'
+		'is_visible_on_front' => 'int',
+		'created_at' => 'datetime',
+		'updated_at' => 'datetime'
 	];
 
 	protected $fillable = [
 		'parent_id',
 		'is_customer_notified',
 		'is_visible_on_front',
-		'comment'
+		'comment',
+		'user_id',
+		'user_type'
 	];
 
 	public function sales_invoice()

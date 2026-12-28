@@ -29,9 +29,9 @@ class PaypalSettlementReport extends Model
 	protected $primaryKey = 'report_id';
 	public $timestamps = false;
 
-	protected $dates = [
-		'report_date',
-		'last_modified'
+	protected $casts = [
+		'report_date' => 'datetime',
+		'last_modified' => 'datetime'
 	];
 
 	protected $fillable = [

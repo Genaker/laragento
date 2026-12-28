@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CataloginventoryStockStatusTmp
@@ -21,7 +22,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CataloginventoryStockStatusTmp extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'cataloginventory_stock_status_tmp';
+	protected $compositeKey = ['product_id', 'website_id', 'stock_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -35,6 +39,9 @@ class CataloginventoryStockStatusTmp extends Model
 
 	protected $fillable = [
 		'qty',
-		'stock_status'
+		'stock_status',
+		'product_id',
+		'website_id',
+		'stock_id'
 	];
 }

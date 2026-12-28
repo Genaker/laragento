@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class MediaContentAsset
@@ -20,11 +21,21 @@ use Illuminate\Database\Eloquent\Model;
  */
 class MediaContentAsset extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'media_content_asset';
+	protected $compositeKey = ['entity_type', 'entity_id', 'field', 'asset_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'asset_id' => 'int'
+	];
+
+	protected $fillable = [
+		'asset_id',
+		'entity_type',
+		'entity_id',
+		'field'
 	];
 }

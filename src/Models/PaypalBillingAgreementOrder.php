@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class PaypalBillingAgreementOrder
@@ -21,13 +22,21 @@ use Illuminate\Database\Eloquent\Model;
  */
 class PaypalBillingAgreementOrder extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'paypal_billing_agreement_order';
+	protected $compositeKey = ['agreement_id', 'order_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'agreement_id' => 'int',
 		'order_id' => 'int'
+	];
+
+	protected $fillable = [
+		'agreement_id',
+		'order_id'
 	];
 
 	public function sales_order()

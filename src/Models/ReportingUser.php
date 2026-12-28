@@ -25,6 +25,10 @@ class ReportingUser extends Model
 	protected $primaryKey = 'entity_id';
 	public $timestamps = false;
 
+	protected $casts = [
+		'updated_at' => 'datetime'
+	];
+
 	protected $fillable = [
 		'type',
 		'action'

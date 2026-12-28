@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class SalesOrderStatusState
@@ -22,7 +23,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class SalesOrderStatusState extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'sales_order_status_state';
+	protected $compositeKey = ['status', 'state'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -33,7 +37,9 @@ class SalesOrderStatusState extends Model
 
 	protected $fillable = [
 		'is_default',
-		'visible_on_front'
+		'visible_on_front',
+		'status',
+		'state'
 	];
 
 	public function sales_order_status()

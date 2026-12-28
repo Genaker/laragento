@@ -33,13 +33,10 @@ class CatalogruleProductPriceReplica extends Model
 		'customer_group_id' => 'int',
 		'product_id' => 'int',
 		'rule_price' => 'float',
-		'website_id' => 'int'
-	];
-
-	protected $dates = [
-		'rule_date',
-		'latest_start_date',
-		'earliest_end_date'
+		'website_id' => 'int',
+		'rule_date' => 'datetime',
+		'latest_start_date' => 'datetime',
+		'earliest_end_date' => 'datetime'
 	];
 
 	protected $fillable = [

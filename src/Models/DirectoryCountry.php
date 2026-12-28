@@ -24,12 +24,14 @@ class DirectoryCountry extends Model
 {
 	protected $table = 'directory_country';
 	protected $primaryKey = 'country_id';
+	protected $keyType = 'string';
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $fillable = [
 		'iso2_code',
-		'iso3_code'
+		'iso3_code',
+		'country_id'
 	];
 
 	public function weee_taxes()

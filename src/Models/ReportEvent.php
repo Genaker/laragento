@@ -36,11 +36,8 @@ class ReportEvent extends Model
 		'object_id' => 'int',
 		'subject_id' => 'int',
 		'subtype' => 'int',
-		'store_id' => 'int'
-	];
-
-	protected $dates = [
-		'logged_at'
+		'store_id' => 'int',
+		'logged_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -59,6 +56,6 @@ class ReportEvent extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

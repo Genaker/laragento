@@ -54,11 +54,11 @@ class TaxCalculationRate extends Model
 
 	public function tax_calculations()
 	{
-		return $this->hasMany(TaxCalculation::class);
+		return $this->hasMany(TaxCalculation::class, 'tax_calculation_rate_id');
 	}
 
 	public function tax_calculation_rate_titles()
 	{
-		return $this->hasMany(TaxCalculationRateTitle::class);
+		return $this->hasMany(TaxCalculationRateTitle::class, 'tax_calculation_rate_id');
 	}
 }

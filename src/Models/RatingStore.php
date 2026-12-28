@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class RatingStore
@@ -21,7 +22,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class RatingStore extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'rating_store';
+	protected $compositeKey = ['rating_id', 'store_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -30,13 +34,18 @@ class RatingStore extends Model
 		'store_id' => 'int'
 	];
 
+	protected $fillable = [
+		'rating_id',
+		'store_id'
+	];
+
 	public function rating()
 	{
-		return $this->belongsTo(Rating::class);
+		return $this->belongsTo(Rating::class, 'rating_id');
 	}
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

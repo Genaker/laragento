@@ -52,21 +52,21 @@ class Rating extends Model
 
 	public function rating_options()
 	{
-		return $this->hasMany(RatingOption::class);
+		return $this->hasMany(RatingOption::class, 'rating_id');
 	}
 
 	public function rating_option_vote_aggregateds()
 	{
-		return $this->hasMany(RatingOptionVoteAggregated::class);
+		return $this->hasMany(RatingOptionVoteAggregated::class, 'rating_id');
 	}
 
 	public function stores()
 	{
-		return $this->belongsToMany(Store::class);
+		return $this->belongsToMany(Store::class, 'rating_title', 'rating_id', 'store_id');
 	}
 
 	public function rating_titles()
 	{
-		return $this->hasMany(RatingTitle::class);
+		return $this->hasMany(RatingTitle::class, 'rating_id');
 	}
 }

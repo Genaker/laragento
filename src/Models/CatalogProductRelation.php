@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogProductRelation
@@ -20,13 +21,21 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogProductRelation extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_product_relation';
+	protected $compositeKey = ['parent_id', 'child_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'parent_id' => 'int',
 		'child_id' => 'int'
+	];
+
+	protected $fillable = [
+		'parent_id',
+		'child_id'
 	];
 
 	public function catalog_product_entity()

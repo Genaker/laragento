@@ -85,17 +85,16 @@ class CustomerEntity extends Model
 		'default_billing' => 'int',
 		'default_shipping' => 'int',
 		'gender' => 'int',
-		'failures_num' => 'int'
-	];
-
-	protected $dates = [
-		'dob',
-		'rp_token_created_at',
-		'first_failure',
-		'lock_expires'
+		'failures_num' => 'int',
+		'dob' => 'datetime',
+		'rp_token_created_at' => 'datetime',
+		'first_failure' => 'datetime',
+		'lock_expires' => 'datetime',
+		'session_cutoff' => 'datetime'
 	];
 
 	protected $hidden = [
+		'password_hash',
 		'rp_token'
 	];
 
@@ -124,12 +123,13 @@ class CustomerEntity extends Model
 		'gender',
 		'failures_num',
 		'first_failure',
-		'lock_expires'
+		'lock_expires',
+		'session_cutoff'
 	];
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function store_website()

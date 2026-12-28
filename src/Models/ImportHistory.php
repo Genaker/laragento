@@ -29,11 +29,8 @@ class ImportHistory extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'user_id' => 'int'
-	];
-
-	protected $dates = [
-		'started_at'
+		'user_id' => 'int',
+		'started_at' => 'datetime'
 	];
 
 	protected $fillable = [

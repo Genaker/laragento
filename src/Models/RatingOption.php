@@ -44,7 +44,7 @@ class RatingOption extends Model
 
 	public function rating()
 	{
-		return $this->belongsTo(Rating::class);
+		return $this->belongsTo(Rating::class, 'rating_id');
 	}
 
 	public function rating_option_votes()

@@ -28,7 +28,8 @@ class CoreConfigDatum extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'scope_id' => 'int'
+		'scope_id' => 'int',
+		'updated_at' => 'datetime'
 	];
 
 	protected $fillable = [

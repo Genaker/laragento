@@ -55,7 +55,7 @@ class CatalogProductEntityMediaGalleryValue extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function catalog_product_entity_media_gallery()

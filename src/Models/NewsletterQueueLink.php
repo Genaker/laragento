@@ -30,11 +30,8 @@ class NewsletterQueueLink extends Model
 
 	protected $casts = [
 		'queue_id' => 'int',
-		'subscriber_id' => 'int'
-	];
-
-	protected $dates = [
-		'letter_sent_at'
+		'subscriber_id' => 'int',
+		'letter_sent_at' => 'datetime'
 	];
 
 	protected $fillable = [

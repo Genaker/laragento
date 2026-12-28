@@ -33,6 +33,10 @@ class AdminPassword extends Model
 		'last_updated' => 'int'
 	];
 
+	protected $hidden = [
+		'password_hash'
+	];
+
 	protected $fillable = [
 		'user_id',
 		'password_hash',

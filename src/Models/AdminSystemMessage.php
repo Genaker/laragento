@@ -22,14 +22,17 @@ class AdminSystemMessage extends Model
 {
 	protected $table = 'admin_system_messages';
 	protected $primaryKey = 'identity';
+	protected $keyType = 'string';
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
-		'severity' => 'int'
+		'severity' => 'int',
+		'created_at' => 'datetime'
 	];
 
 	protected $fillable = [
-		'severity'
+		'severity',
+		'identity'
 	];
 }

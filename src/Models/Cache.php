@@ -22,11 +22,11 @@ use Illuminate\Database\Eloquent\Model;
 class Cache extends Model
 {
 	protected $table = 'cache';
+	protected $keyType = 'string';
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
-		'data' => 'mediumblob',
 		'create_time' => 'int',
 		'update_time' => 'int',
 		'expire_time' => 'int'
@@ -36,6 +36,7 @@ class Cache extends Model
 		'data',
 		'create_time',
 		'update_time',
-		'expire_time'
+		'expire_time',
+		'id'
 	];
 }

@@ -53,12 +53,10 @@ class CustomerGridFlat extends Model
 		'group_id' => 'int',
 		'website_id' => 'int',
 		'gender' => 'int',
-		'billing_region_id' => 'int'
-	];
-
-	protected $dates = [
-		'dob',
-		'lock_expires'
+		'billing_region_id' => 'int',
+		'dob' => 'datetime',
+		'lock_expires' => 'datetime',
+		'created_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -85,6 +83,7 @@ class CustomerGridFlat extends Model
 		'billing_city',
 		'billing_fax',
 		'billing_vat_id',
-		'billing_company'
+		'billing_company',
+		'entity_id'
 	];
 }

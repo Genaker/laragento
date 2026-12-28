@@ -28,11 +28,8 @@ class OauthTokenRequestLog extends Model
 
 	protected $casts = [
 		'user_type' => 'int',
-		'failures_count' => 'int'
-	];
-
-	protected $dates = [
-		'lock_expires_at'
+		'failures_count' => 'int',
+		'lock_expires_at' => 'datetime'
 	];
 
 	protected $fillable = [

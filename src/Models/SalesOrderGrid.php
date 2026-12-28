@@ -83,6 +83,7 @@ class SalesOrderGrid extends Model
 		'shipping_and_handling',
 		'customer_name',
 		'payment_method',
-		'total_refunded'
+		'total_refunded',
+		'entity_id'
 	];
 }

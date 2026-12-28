@@ -53,11 +53,11 @@ class ReviewDetail extends Model
 
 	public function review()
 	{
-		return $this->belongsTo(Review::class);
+		return $this->belongsTo(Review::class, 'review_id');
 	}
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

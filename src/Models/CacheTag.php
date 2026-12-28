@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CacheTag
@@ -18,7 +19,15 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CacheTag extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'cache_tag';
+	protected $compositeKey = ['tag', 'cache_id'];
 	public $incrementing = false;
 	public $timestamps = false;
+
+	protected $fillable = [
+		'tag',
+		'cache_id'
+	];
 }

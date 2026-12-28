@@ -30,6 +30,6 @@ class Queue extends Model
 
 	public function queue_message_statuses()
 	{
-		return $this->hasMany(QueueMessageStatus::class);
+		return $this->hasMany(QueueMessageStatus::class, 'queue_id');
 	}
 }

@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class EavFormTypeEntity
@@ -21,13 +22,21 @@ use Illuminate\Database\Eloquent\Model;
  */
 class EavFormTypeEntity extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'eav_form_type_entity';
+	protected $compositeKey = ['type_id', 'entity_type_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'type_id' => 'int',
 		'entity_type_id' => 'int'
+	];
+
+	protected $fillable = [
+		'type_id',
+		'entity_type_id'
 	];
 
 	public function eav_form_type()

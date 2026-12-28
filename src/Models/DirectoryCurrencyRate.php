@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class DirectoryCurrencyRate
@@ -19,7 +20,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class DirectoryCurrencyRate extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'directory_currency_rate';
+	protected $compositeKey = ['currency_from', 'currency_to'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -28,6 +32,8 @@ class DirectoryCurrencyRate extends Model
 	];
 
 	protected $fillable = [
-		'rate'
+		'rate',
+		'currency_from',
+		'currency_to'
 	];
 }

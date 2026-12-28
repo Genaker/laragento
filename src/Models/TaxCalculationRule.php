@@ -43,6 +43,6 @@ class TaxCalculationRule extends Model
 
 	public function tax_calculations()
 	{
-		return $this->hasMany(TaxCalculation::class);
+		return $this->hasMany(TaxCalculation::class, 'tax_calculation_rule_id');
 	}
 }

@@ -186,17 +186,17 @@ class QuoteItem extends Model
 
 	public function quote()
 	{
-		return $this->belongsTo(Quote::class);
+		return $this->belongsTo(Quote::class, 'quote_id');
 	}
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function quote_address_items()
 	{
-		return $this->hasMany(QuoteAddressItem::class);
+		return $this->hasMany(QuoteAddressItem::class, 'quote_item_id');
 	}
 
 	public function quote_items()

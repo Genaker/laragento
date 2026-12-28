@@ -28,11 +28,8 @@ class MviewState extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'version_id' => 'int'
-	];
-
-	protected $dates = [
-		'updated'
+		'version_id' => 'int',
+		'updated' => 'datetime'
 	];
 
 	protected $fillable = [

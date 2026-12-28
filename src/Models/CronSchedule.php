@@ -29,10 +29,11 @@ class CronSchedule extends Model
 	protected $primaryKey = 'schedule_id';
 	public $timestamps = false;
 
-	protected $dates = [
-		'scheduled_at',
-		'executed_at',
-		'finished_at'
+	protected $casts = [
+		'scheduled_at' => 'datetime',
+		'executed_at' => 'datetime',
+		'finished_at' => 'datetime',
+		'created_at' => 'datetime'
 	];
 
 	protected $fillable = [

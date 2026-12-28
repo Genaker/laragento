@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CustomerFormAttribute
@@ -20,12 +21,20 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CustomerFormAttribute extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'customer_form_attribute';
+	protected $compositeKey = ['form_code', 'attribute_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'attribute_id' => 'int'
+	];
+
+	protected $fillable = [
+		'form_code',
+		'attribute_id'
 	];
 
 	public function eav_attribute()

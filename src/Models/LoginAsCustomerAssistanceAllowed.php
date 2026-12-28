@@ -28,6 +28,10 @@ class LoginAsCustomerAssistanceAllowed extends Model
 		'customer_id' => 'int'
 	];
 
+	protected $fillable = [
+		'customer_id'
+	];
+
 	public function customer_entity()
 	{
 		return $this->belongsTo(CustomerEntity::class, 'customer_id');

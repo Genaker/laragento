@@ -178,7 +178,7 @@ class SalesCreditmemo extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function sales_creditmemo_comments()

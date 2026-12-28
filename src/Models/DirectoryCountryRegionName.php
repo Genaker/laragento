@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class DirectoryCountryRegionName
@@ -21,7 +22,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class DirectoryCountryRegionName extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'directory_country_region_name';
+	protected $compositeKey = ['locale', 'region_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -30,7 +34,9 @@ class DirectoryCountryRegionName extends Model
 	];
 
 	protected $fillable = [
-		'name'
+		'name',
+		'locale',
+		'region_id'
 	];
 
 	public function directory_country_region()

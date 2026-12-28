@@ -56,11 +56,8 @@ class SalesInvoiceGrid extends Model
 		'subtotal' => 'float',
 		'shipping_and_handling' => 'float',
 		'grand_total' => 'float',
-		'base_grand_total' => 'float'
-	];
-
-	protected $dates = [
-		'order_created_at'
+		'base_grand_total' => 'float',
+		'order_created_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -86,6 +83,7 @@ class SalesInvoiceGrid extends Model
 		'subtotal',
 		'shipping_and_handling',
 		'grand_total',
-		'base_grand_total'
+		'base_grand_total',
+		'entity_id'
 	];
 }

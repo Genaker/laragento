@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogCategoryProductIndexReplica
@@ -22,7 +23,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogCategoryProductIndexReplica extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_category_product_index_replica';
+	protected $compositeKey = ['category_id', 'product_id', 'store_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -38,6 +42,9 @@ class CatalogCategoryProductIndexReplica extends Model
 	protected $fillable = [
 		'position',
 		'is_parent',
-		'visibility'
+		'visibility',
+		'category_id',
+		'product_id',
+		'store_id'
 	];
 }

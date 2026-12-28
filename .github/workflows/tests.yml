@@ -1,0 +1,74 @@
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+env:
+  # a Magento 2 database with sample products, for both database servers
+  STORE: https://github.com/Genaker/postgento/releases/download/demo-store
+jobs:
+  tests:
+    name: ${{ matrix.database }}, Laravel ${{ matrix.laravel }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { database: mysql, laravel: 13, php: "8.4" }
+          - { database: pgsql, laravel: 13, php: "8.4" }
+          - { database: mysql, laravel: 12, php: "8.3" }
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: magento, POSTGRES_PASSWORD: magento, POSTGRES_DB: magento }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U magento" --health-interval 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: magento, MYSQL_DATABASE: magento, MYSQL_USER: magento, MYSQL_PASSWORD: magento }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -pmagento" --health-interval 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_pgsql, pdo_mysql, intl
+          tools: composer:v2
+          coverage: none
+      - name: Install
+        run: |
+          if [ "${{ matrix.laravel }}" = 13 ]; then
+            composer install --no-interaction --no-progress
+          else
+            composer update --no-interaction --no-progress -W --with "laravel/framework:^${{ matrix.laravel }}"
+          fi
+          cp .env.example .env
+          php artisan key:generate
+          php artisan --version
+      - name: Load the demo store
+        run: |
+          if [ "${{ matrix.database }}" = pgsql ]; then
+            curl -fsSL --retry 3 "$STORE/postgres.dump" -o /tmp/postgres.dump
+            docker exec -i "${{ job.services.postgres.id }}" pg_restore -U magento --no-owner -d magento < /tmp/postgres.dump
+          else
+            curl -fsSL --retry 3 "$STORE/mysql.sql.gz" -o /tmp/mysql.sql.gz
+            mysql="docker exec -i ${{ job.services.mysql.id }} mysql -uroot -pmagento"
+            $mysql -e "SET GLOBAL log_bin_trust_function_creators = 1"
+            gunzip -c /tmp/mysql.sql.gz | $mysql magento
+          fi
+      - name: Tests
+        env:
+          DB_CONNECTION: ${{ matrix.database }}
+          DB_PORT: ${{ matrix.database == 'pgsql' && '5432' || '3306' }}
+        run: vendor/bin/phpunit --fail-on-skipped

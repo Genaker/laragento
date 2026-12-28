@@ -24,11 +24,11 @@
         </div>
 
         @if ($shortDescription)
-            <p class="text-gray-700 mb-4">{{ $shortDescription }}</p>
+            <div class="text-gray-700 mb-4">{!! $shortDescription !!}</div>
         @endif
 
         @if ($description)
-            <div class="prose max-w-none text-gray-700">{!! nl2br(e($description)) !!}</div>
+            <div class="prose max-w-none text-gray-700">{!! $description !!}</div>
         @endif
 
         @if ($weight !== null)

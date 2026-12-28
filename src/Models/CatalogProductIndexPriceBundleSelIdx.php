@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogProductIndexPriceBundleSelIdx
@@ -25,7 +26,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogProductIndexPriceBundleSelIdx extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_product_index_price_bundle_sel_idx';
+	protected $compositeKey = ['entity_id', 'customer_group_id', 'website_id', 'option_id', 'selection_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -45,6 +49,11 @@ class CatalogProductIndexPriceBundleSelIdx extends Model
 		'group_type',
 		'is_required',
 		'price',
-		'tier_price'
+		'tier_price',
+		'entity_id',
+		'customer_group_id',
+		'website_id',
+		'option_id',
+		'selection_id'
 	];
 }

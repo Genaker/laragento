@@ -94,7 +94,8 @@ class CatalogEavAttribute extends Model
 		'is_visible_in_grid',
 		'is_filterable_in_grid',
 		'search_weight',
-		'additional_data'
+		'additional_data',
+		'attribute_id'
 	];
 
 	public function eav_attribute()

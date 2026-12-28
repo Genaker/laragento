@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogProductIndexTierPrice
@@ -24,7 +25,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogProductIndexTierPrice extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_product_index_tier_price';
+	protected $compositeKey = ['entity_id', 'customer_group_id', 'website_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -36,12 +40,15 @@ class CatalogProductIndexTierPrice extends Model
 	];
 
 	protected $fillable = [
-		'min_price'
+		'min_price',
+		'entity_id',
+		'customer_group_id',
+		'website_id'
 	];
 
 	public function customer_group()
 	{
-		return $this->belongsTo(CustomerGroup::class);
+		return $this->belongsTo(CustomerGroup::class, 'customer_group_id');
 	}
 
 	public function catalog_product_entity()

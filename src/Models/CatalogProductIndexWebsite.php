@@ -31,17 +31,15 @@ class CatalogProductIndexWebsite extends Model
 	protected $casts = [
 		'website_id' => 'int',
 		'default_store_id' => 'int',
-		'rate' => 'float'
-	];
-
-	protected $dates = [
-		'website_date'
+		'rate' => 'float',
+		'website_date' => 'datetime'
 	];
 
 	protected $fillable = [
 		'default_store_id',
 		'website_date',
-		'rate'
+		'rate',
+		'website_id'
 	];
 
 	public function store_website()

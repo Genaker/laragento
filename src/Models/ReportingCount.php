@@ -26,7 +26,8 @@ class ReportingCount extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'count' => 'int'
+		'count' => 'int',
+		'updated_at' => 'datetime'
 	];
 
 	protected $fillable = [

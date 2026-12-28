@@ -24,11 +24,13 @@ class SalesOrderStatus extends Model
 {
 	protected $table = 'sales_order_status';
 	protected $primaryKey = 'status';
+	protected $keyType = 'string';
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $fillable = [
-		'label'
+		'label',
+		'status'
 	];
 
 	public function sales_order_status_labels()

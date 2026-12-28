@@ -42,7 +42,8 @@ class SalesPaymentTransaction extends Model
 		'order_id' => 'int',
 		'payment_id' => 'int',
 		'is_closed' => 'int',
-		'additional_information' => 'boolean'
+		'additional_information' => 'boolean',
+		'created_at' => 'datetime'
 	];
 
 	protected $fillable = [

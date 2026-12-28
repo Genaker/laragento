@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogProductBundleSelectionPrice
@@ -24,7 +25,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogProductBundleSelectionPrice extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_product_bundle_selection_price';
+	protected $compositeKey = ['selection_id', 'parent_product_id', 'website_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -38,7 +42,10 @@ class CatalogProductBundleSelectionPrice extends Model
 
 	protected $fillable = [
 		'selection_price_type',
-		'selection_price_value'
+		'selection_price_value',
+		'selection_id',
+		'website_id',
+		'parent_product_id'
 	];
 
 	public function store_website()

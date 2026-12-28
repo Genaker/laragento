@@ -42,17 +42,17 @@ class CustomerGroup extends Model
 
 	public function catalog_product_bundle_price_indices()
 	{
-		return $this->hasMany(CatalogProductBundlePriceIndex::class);
+		return $this->hasMany(CatalogProductBundlePriceIndex::class, 'customer_group_id');
 	}
 
 	public function catalog_product_entity_tier_prices()
 	{
-		return $this->hasMany(CatalogProductEntityTierPrice::class);
+		return $this->hasMany(CatalogProductEntityTierPrice::class, 'customer_group_id');
 	}
 
 	public function catalog_product_index_tier_prices()
 	{
-		return $this->hasMany(CatalogProductIndexTierPrice::class);
+		return $this->hasMany(CatalogProductIndexTierPrice::class, 'customer_group_id');
 	}
 
 	public function catalogrules()
@@ -67,6 +67,6 @@ class CustomerGroup extends Model
 
 	public function salesrule_product_attributes()
 	{
-		return $this->hasMany(SalesruleProductAttribute::class);
+		return $this->hasMany(SalesruleProductAttribute::class, 'customer_group_id');
 	}
 }

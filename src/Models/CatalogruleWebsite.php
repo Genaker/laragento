@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogruleWebsite
@@ -21,13 +22,21 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogruleWebsite extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalogrule_website';
+	protected $compositeKey = ['rule_id', 'website_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'rule_id' => 'int',
 		'website_id' => 'int'
+	];
+
+	protected $fillable = [
+		'rule_id',
+		'website_id'
 	];
 
 	public function catalogrule()

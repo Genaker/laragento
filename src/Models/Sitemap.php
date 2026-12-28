@@ -30,11 +30,8 @@ class Sitemap extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'store_id' => 'int'
-	];
-
-	protected $dates = [
-		'sitemap_time'
+		'store_id' => 'int',
+		'sitemap_time' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -47,6 +44,6 @@ class Sitemap extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

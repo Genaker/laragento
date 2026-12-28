@@ -36,11 +36,8 @@ class ReportViewedProductAggregatedDaily extends Model
 		'product_id' => 'int',
 		'product_price' => 'float',
 		'views_num' => 'int',
-		'rating_pos' => 'int'
-	];
-
-	protected $dates = [
-		'period'
+		'rating_pos' => 'int',
+		'period' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -60,6 +57,6 @@ class ReportViewedProductAggregatedDaily extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

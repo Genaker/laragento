@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogProductWebsite
@@ -21,13 +22,21 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogProductWebsite extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_product_website';
+	protected $compositeKey = ['product_id', 'website_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'product_id' => 'int',
 		'website_id' => 'int'
+	];
+
+	protected $fillable = [
+		'product_id',
+		'website_id'
 	];
 
 	public function store_website()

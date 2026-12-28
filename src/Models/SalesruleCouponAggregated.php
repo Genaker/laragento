@@ -43,11 +43,8 @@ class SalesruleCouponAggregated extends Model
 		'total_amount' => 'float',
 		'subtotal_amount_actual' => 'float',
 		'discount_amount_actual' => 'float',
-		'total_amount_actual' => 'float'
-	];
-
-	protected $dates = [
-		'period'
+		'total_amount_actual' => 'float',
+		'period' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -67,6 +64,6 @@ class SalesruleCouponAggregated extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

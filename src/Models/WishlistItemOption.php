@@ -41,6 +41,6 @@ class WishlistItemOption extends Model
 
 	public function wishlist_item()
 	{
-		return $this->belongsTo(WishlistItem::class);
+		return $this->belongsTo(WishlistItem::class, 'wishlist_item_id');
 	}
 }

@@ -35,11 +35,8 @@ class EavEntityDatetime extends Model
 		'entity_type_id' => 'int',
 		'attribute_id' => 'int',
 		'store_id' => 'int',
-		'entity_id' => 'int'
-	];
-
-	protected $dates = [
-		'value'
+		'entity_id' => 'int',
+		'value' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -57,7 +54,7 @@ class EavEntityDatetime extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function eav_entity_type()

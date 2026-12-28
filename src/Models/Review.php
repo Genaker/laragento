@@ -36,7 +36,8 @@ class Review extends Model
 	protected $casts = [
 		'entity_id' => 'int',
 		'entity_pk_value' => 'int',
-		'status_id' => 'int'
+		'status_id' => 'int',
+		'created_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -57,16 +58,16 @@ class Review extends Model
 
 	public function rating_option_votes()
 	{
-		return $this->hasMany(RatingOptionVote::class);
+		return $this->hasMany(RatingOptionVote::class, 'review_id');
 	}
 
 	public function review_details()
 	{
-		return $this->hasMany(ReviewDetail::class);
+		return $this->hasMany(ReviewDetail::class, 'review_id');
 	}
 
 	public function stores()
 	{
-		return $this->belongsToMany(Store::class);
+		return $this->belongsToMany(Store::class, 'review_store', 'review_id', 'store_id');
 	}
 }

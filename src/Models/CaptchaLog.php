@@ -8,6 +8,7 @@ namespace Laragento\Models;
 
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CaptchaLog
@@ -21,15 +22,21 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CaptchaLog extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'captcha_log';
+	protected $compositeKey = ['type', 'value'];
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
-		'count' => 'int'
+		'count' => 'int',
+		'updated_at' => 'datetime'
 	];
 
 	protected $fillable = [
-		'count'
+		'count',
+		'type',
+		'value'
 	];
 }

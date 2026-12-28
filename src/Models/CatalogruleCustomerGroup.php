@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogruleCustomerGroup
@@ -21,13 +22,21 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogruleCustomerGroup extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalogrule_customer_group';
+	protected $compositeKey = ['rule_id', 'customer_group_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'rule_id' => 'int',
 		'customer_group_id' => 'int'
+	];
+
+	protected $fillable = [
+		'rule_id',
+		'customer_group_id'
 	];
 
 	public function catalogrule()
@@ -37,6 +46,6 @@ class CatalogruleCustomerGroup extends Model
 
 	public function customer_group()
 	{
-		return $this->belongsTo(CustomerGroup::class);
+		return $this->belongsTo(CustomerGroup::class, 'customer_group_id');
 	}
 }

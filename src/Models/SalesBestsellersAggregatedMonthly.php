@@ -35,11 +35,8 @@ class SalesBestsellersAggregatedMonthly extends Model
 		'product_id' => 'int',
 		'product_price' => 'float',
 		'qty_ordered' => 'float',
-		'rating_pos' => 'int'
-	];
-
-	protected $dates = [
-		'period'
+		'rating_pos' => 'int',
+		'period' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -54,6 +51,6 @@ class SalesBestsellersAggregatedMonthly extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

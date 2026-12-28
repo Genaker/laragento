@@ -104,12 +104,13 @@ class Quote extends Model
 		'is_changed' => 'int',
 		'trigger_recollect' => 'int',
 		'gift_message_id' => 'int',
-		'is_persistent' => 'int'
+		'is_persistent' => 'int',
+		'converted_at' => 'datetime',
+		'customer_dob' => 'datetime'
 	];
 
-	protected $dates = [
-		'converted_at',
-		'customer_dob'
+	protected $hidden = [
+		'password_hash'
 	];
 
 	protected $fillable = [
@@ -165,26 +166,26 @@ class Quote extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function quote_addresses()
 	{
-		return $this->hasMany(QuoteAddress::class);
+		return $this->hasMany(QuoteAddress::class, 'quote_id');
 	}
 
 	public function quote_id_masks()
 	{
-		return $this->hasMany(QuoteIdMask::class);
+		return $this->hasMany(QuoteIdMask::class, 'quote_id');
 	}
 
 	public function quote_items()
 	{
-		return $this->hasMany(QuoteItem::class);
+		return $this->hasMany(QuoteItem::class, 'quote_id');
 	}
 
 	public function quote_payments()
 	{
-		return $this->hasMany(QuotePayment::class);
+		return $this->hasMany(QuotePayment::class, 'quote_id');
 	}
 }

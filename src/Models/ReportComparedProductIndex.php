@@ -35,11 +35,8 @@ class ReportComparedProductIndex extends Model
 		'visitor_id' => 'int',
 		'customer_id' => 'int',
 		'product_id' => 'int',
-		'store_id' => 'int'
-	];
-
-	protected $dates = [
-		'added_at'
+		'store_id' => 'int',
+		'added_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -62,6 +59,6 @@ class ReportComparedProductIndex extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

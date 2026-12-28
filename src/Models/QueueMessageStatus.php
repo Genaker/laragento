@@ -33,7 +33,8 @@ class QueueMessageStatus extends Model
 		'queue_id' => 'int',
 		'message_id' => 'int',
 		'status' => 'int',
-		'number_of_trials' => 'int'
+		'number_of_trials' => 'int',
+		'updated_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -50,6 +51,6 @@ class QueueMessageStatus extends Model
 
 	public function queue()
 	{
-		return $this->belongsTo(Queue::class);
+		return $this->belongsTo(Queue::class, 'queue_id');
 	}
 }

@@ -39,27 +39,23 @@ class EavFlattener
         'datetime' => 'catalog_category_entity_datetime',
     ];
 
-    /** @return array<string,int> attribute_code -> attribute_id, cached per process */
-    private static function attributeIds(int $entityTypeId, array $codes): array
+    /** @return array<string,array{id:int,type:string}> attribute_code -> its ID and backend_type */
+    private static function attributes(int $entityTypeId, array $codes): array
     {
-        static $cache = [];
-        $key = $entityTypeId.':'.implode(',', $codes);
-        if (isset($cache[$key])) {
-            return $cache[$key];
-        }
+        sort($codes);
 
-        $rows = Cache::remember(
-            "eav_attribute_ids:{$key}",
+        return Cache::remember(
+            "eav_attributes:{$entityTypeId}:".implode(',', $codes),
             now()->addMinutes(30),
             fn () => DB::table('eav_attribute')
                 ->where('entity_type_id', $entityTypeId)
                 ->whereIn('attribute_code', $codes)
-                ->pluck('attribute_id', 'attribute_code')
-                ->map(fn ($id) => (int) $id)
+                ->get(['attribute_code', 'attribute_id', 'backend_type'])
+                ->mapWithKeys(fn ($row) => [
+                    $row->attribute_code => ['id' => (int) $row->attribute_id, 'type' => $row->backend_type],
+                ])
                 ->all()
         );
-
-        return $cache[$key] = $rows;
     }
 
     /**
@@ -74,7 +70,17 @@ class EavFlattener
     /** @param string[] $codes */
     public static function flattenCategory(int $entityId, array $codes, int $storeId = 0): array
     {
-        return self::flatten(self::CATEGORY_ENTITY_TYPE_ID, self::CATEGORY_VALUE_TABLES, [$entityId], $codes, $storeId)[$entityId] ?? [];
+        return self::flattenCategories([$entityId], $codes, $storeId)[$entityId] ?? [];
+    }
+
+    /**
+     * @param  int[]  $entityIds
+     * @param  string[]  $codes
+     * @return array<int,array<string,mixed>> entity_id -> (attribute_code -> value)
+     */
+    public static function flattenCategories(array $entityIds, array $codes, int $storeId = 0): array
+    {
+        return self::flatten(self::CATEGORY_ENTITY_TYPE_ID, self::CATEGORY_VALUE_TABLES, $entityIds, $codes, $storeId);
     }
 
     /**
@@ -107,17 +113,19 @@ class EavFlattener
             return $result;
         }
 
-        $attributeIds = self::attributeIds($entityTypeId, $codes);
-        if (empty($attributeIds)) {
-            return $result;
+        // only the tables that have one of these attributes: ['name', 'price'] is two queries, not five
+        $byTable = [];
+        foreach (self::attributes($entityTypeId, $codes) as $code => $attribute) {
+            if (isset($tables[$attribute['type']])) {
+                $byTable[$tables[$attribute['type']]][$attribute['id']] = $code;
+            }
         }
-        $idToCode = array_flip($attributeIds);
 
-        foreach ($tables as $table) {
+        foreach ($byTable as $table => $idToCode) {
             $rows = DB::table($table)
                 ->whereIn('entity_id', $entityIds)
-                ->whereIn('attribute_id', array_values($attributeIds))
-                ->whereIn('store_id', [0, $storeId])
+                ->whereIn('attribute_id', array_keys($idToCode))
+                ->whereIn('store_id', array_unique([0, $storeId]))
                 ->orderBy('store_id')
                 ->get(['entity_id', 'attribute_id', 'store_id', 'value']);
 

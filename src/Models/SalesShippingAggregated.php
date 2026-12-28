@@ -34,11 +34,8 @@ class SalesShippingAggregated extends Model
 		'store_id' => 'int',
 		'orders_count' => 'int',
 		'total_shipping' => 'float',
-		'total_shipping_actual' => 'float'
-	];
-
-	protected $dates = [
-		'period'
+		'total_shipping_actual' => 'float',
+		'period' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -53,6 +50,6 @@ class SalesShippingAggregated extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

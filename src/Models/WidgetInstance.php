@@ -47,7 +47,7 @@ class WidgetInstance extends Model
 
 	public function theme()
 	{
-		return $this->belongsTo(Theme::class);
+		return $this->belongsTo(Theme::class, 'theme_id');
 	}
 
 	public function widget_instance_pages()

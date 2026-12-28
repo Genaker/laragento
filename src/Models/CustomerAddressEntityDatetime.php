@@ -30,11 +30,8 @@ class CustomerAddressEntityDatetime extends Model
 
 	protected $casts = [
 		'attribute_id' => 'int',
-		'entity_id' => 'int'
-	];
-
-	protected $dates = [
-		'value'
+		'entity_id' => 'int',
+		'value' => 'datetime'
 	];
 
 	protected $fillable = [

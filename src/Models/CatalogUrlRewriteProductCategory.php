@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 class CatalogUrlRewriteProductCategory extends Model
 {
 	protected $table = 'catalog_url_rewrite_product_category';
+	protected $primaryKey = 'url_rewrite_id';
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -51,6 +52,6 @@ class CatalogUrlRewriteProductCategory extends Model
 
 	public function url_rewrite()
 	{
-		return $this->belongsTo(UrlRewrite::class);
+		return $this->belongsTo(UrlRewrite::class, 'url_rewrite_id');
 	}
 }

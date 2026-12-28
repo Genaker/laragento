@@ -26,7 +26,8 @@ class PasswordResetRequestEvent extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'request_type' => 'int'
+		'request_type' => 'int',
+		'created_at' => 'datetime'
 	];
 
 	protected $fillable = [

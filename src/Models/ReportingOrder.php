@@ -31,7 +31,8 @@ class ReportingOrder extends Model
 		'customer_id' => 'int',
 		'total' => 'float',
 		'total_base' => 'float',
-		'item_count' => 'int'
+		'item_count' => 'int',
+		'updated_at' => 'datetime'
 	];
 
 	protected $fillable = [

@@ -34,7 +34,8 @@ class SalesOrderStatusHistory extends Model
 	protected $casts = [
 		'parent_id' => 'int',
 		'is_customer_notified' => 'int',
-		'is_visible_on_front' => 'int'
+		'is_visible_on_front' => 'int',
+		'created_at' => 'datetime'
 	];
 
 	protected $fillable = [

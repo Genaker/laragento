@@ -55,7 +55,7 @@ class PaypalBillingAgreement extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function paypal_billing_agreement_orders()

@@ -53,16 +53,16 @@ class Theme extends Model
 
 	public function layout_links()
 	{
-		return $this->hasMany(LayoutLink::class);
+		return $this->hasMany(LayoutLink::class, 'theme_id');
 	}
 
 	public function theme_files()
 	{
-		return $this->hasMany(ThemeFile::class);
+		return $this->hasMany(ThemeFile::class, 'theme_id');
 	}
 
 	public function widget_instances()
 	{
-		return $this->hasMany(WidgetInstance::class);
+		return $this->hasMany(WidgetInstance::class, 'theme_id');
 	}
 }

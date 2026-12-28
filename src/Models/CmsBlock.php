@@ -32,12 +32,9 @@ class CmsBlock extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'is_active' => 'int'
-	];
-
-	protected $dates = [
-		'creation_time',
-		'update_time'
+		'is_active' => 'int',
+		'creation_time' => 'datetime',
+		'update_time' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -51,6 +48,6 @@ class CmsBlock extends Model
 
 	public function stores()
 	{
-		return $this->belongsToMany(Store::class, 'cms_block_store', 'block_id');
+		return $this->belongsToMany(Store::class, 'cms_block_store', 'block_id', 'store_id');
 	}
 }

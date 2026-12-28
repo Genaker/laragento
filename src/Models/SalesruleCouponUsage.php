@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class SalesruleCouponUsage
@@ -22,7 +23,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class SalesruleCouponUsage extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'salesrule_coupon_usage';
+	protected $compositeKey = ['coupon_id', 'customer_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -33,7 +37,9 @@ class SalesruleCouponUsage extends Model
 	];
 
 	protected $fillable = [
-		'times_used'
+		'times_used',
+		'coupon_id',
+		'customer_id'
 	];
 
 	public function salesrule_coupon()

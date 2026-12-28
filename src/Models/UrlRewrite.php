@@ -53,6 +53,6 @@ class UrlRewrite extends Model
 
 	public function catalog_url_rewrite_product_category()
 	{
-		return $this->hasOne(CatalogUrlRewriteProductCategory::class);
+		return $this->hasOne(CatalogUrlRewriteProductCategory::class, 'url_rewrite_id');
 	}
 }

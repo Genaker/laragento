@@ -56,11 +56,8 @@ class SalesCreditmemoGrid extends Model
 		'shipping_and_handling' => 'float',
 		'adjustment_positive' => 'float',
 		'adjustment_negative' => 'float',
-		'order_base_grand_total' => 'float'
-	];
-
-	protected $dates = [
-		'order_created_at'
+		'order_base_grand_total' => 'float',
+		'order_created_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -84,6 +81,7 @@ class SalesCreditmemoGrid extends Model
 		'shipping_and_handling',
 		'adjustment_positive',
 		'adjustment_negative',
-		'order_base_grand_total'
+		'order_base_grand_total',
+		'entity_id'
 	];
 }

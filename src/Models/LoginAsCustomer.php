@@ -23,12 +23,14 @@ class LoginAsCustomer extends Model
 {
 	protected $table = 'login_as_customer';
 	protected $primaryKey = 'secret';
+	protected $keyType = 'string';
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'customer_id' => 'int',
-		'admin_id' => 'int'
+		'admin_id' => 'int',
+		'created_at' => 'datetime'
 	];
 
 	protected $hidden = [
@@ -37,6 +39,7 @@ class LoginAsCustomer extends Model
 
 	protected $fillable = [
 		'customer_id',
-		'admin_id'
+		'admin_id',
+		'secret'
 	];
 }

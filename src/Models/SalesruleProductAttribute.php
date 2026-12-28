@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class SalesruleProductAttribute
@@ -25,7 +26,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class SalesruleProductAttribute extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'salesrule_product_attribute';
+	protected $compositeKey = ['rule_id', 'website_id', 'customer_group_id', 'attribute_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -36,6 +40,13 @@ class SalesruleProductAttribute extends Model
 		'attribute_id' => 'int'
 	];
 
+	protected $fillable = [
+		'rule_id',
+		'website_id',
+		'customer_group_id',
+		'attribute_id'
+	];
+
 	public function eav_attribute()
 	{
 		return $this->belongsTo(EavAttribute::class, 'attribute_id');
@@ -43,7 +54,7 @@ class SalesruleProductAttribute extends Model
 
 	public function customer_group()
 	{
-		return $this->belongsTo(CustomerGroup::class);
+		return $this->belongsTo(CustomerGroup::class, 'customer_group_id');
 	}
 
 	public function salesrule()

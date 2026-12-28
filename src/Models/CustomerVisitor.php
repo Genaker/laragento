@@ -26,11 +26,9 @@ class CustomerVisitor extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'customer_id' => 'int'
-	];
-
-	protected $dates = [
-		'last_visit_at'
+		'customer_id' => 'int',
+		'last_visit_at' => 'datetime',
+		'created_at' => 'datetime'
 	];
 
 	protected $fillable = [

@@ -34,11 +34,8 @@ class TaxOrderAggregatedUpdated extends Model
 		'store_id' => 'int',
 		'percent' => 'float',
 		'orders_count' => 'int',
-		'tax_base_amount_sum' => 'float'
-	];
-
-	protected $dates = [
-		'period'
+		'tax_base_amount_sum' => 'float',
+		'period' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -53,6 +50,6 @@ class TaxOrderAggregatedUpdated extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

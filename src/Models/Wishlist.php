@@ -32,7 +32,8 @@ class Wishlist extends Model
 
 	protected $casts = [
 		'customer_id' => 'int',
-		'shared' => 'int'
+		'shared' => 'int',
+		'updated_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -48,6 +49,6 @@ class Wishlist extends Model
 
 	public function wishlist_items()
 	{
-		return $this->hasMany(WishlistItem::class);
+		return $this->hasMany(WishlistItem::class, 'wishlist_id');
 	}
 }

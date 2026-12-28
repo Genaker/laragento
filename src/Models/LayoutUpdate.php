@@ -31,7 +31,8 @@ class LayoutUpdate extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'sort_order' => 'int'
+		'sort_order' => 'int',
+		'updated_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -42,11 +43,11 @@ class LayoutUpdate extends Model
 
 	public function layout_links()
 	{
-		return $this->hasMany(LayoutLink::class);
+		return $this->hasMany(LayoutLink::class, 'layout_update_id');
 	}
 
 	public function widget_instance_page_layouts()
 	{
-		return $this->hasMany(WidgetInstancePageLayout::class);
+		return $this->hasMany(WidgetInstancePageLayout::class, 'layout_update_id');
 	}
 }

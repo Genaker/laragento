@@ -43,12 +43,9 @@ class ProductAlertPrice extends Model
 		'website_id' => 'int',
 		'store_id' => 'int',
 		'send_count' => 'int',
-		'status' => 'int'
-	];
-
-	protected $dates = [
-		'add_date',
-		'last_send_date'
+		'status' => 'int',
+		'add_date' => 'datetime',
+		'last_send_date' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -75,7 +72,7 @@ class ProductAlertPrice extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function store_website()

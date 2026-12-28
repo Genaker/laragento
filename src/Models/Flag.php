@@ -27,11 +27,8 @@ class Flag extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'state' => 'int'
-	];
-
-	protected $dates = [
-		'last_update'
+		'state' => 'int',
+		'last_update' => 'datetime'
 	];
 
 	protected $fillable = [

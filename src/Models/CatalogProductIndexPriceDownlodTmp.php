@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogProductIndexPriceDownlodTmp
@@ -21,7 +22,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogProductIndexPriceDownlodTmp extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_product_index_price_downlod_tmp';
+	protected $compositeKey = ['entity_id', 'customer_group_id', 'website_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -35,6 +39,9 @@ class CatalogProductIndexPriceDownlodTmp extends Model
 
 	protected $fillable = [
 		'min_price',
-		'max_price'
+		'max_price',
+		'entity_id',
+		'customer_group_id',
+		'website_id'
 	];
 }

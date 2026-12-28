@@ -32,14 +32,10 @@ class MagentoBulk extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'uuid' => 'varbinary',
 		'user_id' => 'int',
 		'user_type' => 'int',
-		'operation_count' => 'int'
-	];
-
-	protected $dates = [
-		'start_time'
+		'operation_count' => 'int',
+		'start_time' => 'datetime'
 	];
 
 	protected $fillable = [

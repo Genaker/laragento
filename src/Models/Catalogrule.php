@@ -41,12 +41,9 @@ class Catalogrule extends Model
 		'is_active' => 'int',
 		'stop_rules_processing' => 'int',
 		'sort_order' => 'int',
-		'discount_amount' => 'float'
-	];
-
-	protected $dates = [
-		'from_date',
-		'to_date'
+		'discount_amount' => 'float',
+		'from_date' => 'datetime',
+		'to_date' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -65,7 +62,7 @@ class Catalogrule extends Model
 
 	public function customer_groups()
 	{
-		return $this->belongsToMany(CustomerGroup::class, 'catalogrule_customer_group', 'rule_id');
+		return $this->belongsToMany(CustomerGroup::class, 'catalogrule_customer_group', 'rule_id', 'customer_group_id');
 	}
 
 	public function catalogrule_websites()

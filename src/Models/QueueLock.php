@@ -23,6 +23,10 @@ class QueueLock extends Model
 	protected $table = 'queue_lock';
 	public $timestamps = false;
 
+	protected $casts = [
+		'created_at' => 'datetime'
+	];
+
 	protected $fillable = [
 		'message_code'
 	];

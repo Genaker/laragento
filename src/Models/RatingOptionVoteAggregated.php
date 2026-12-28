@@ -53,11 +53,11 @@ class RatingOptionVoteAggregated extends Model
 
 	public function rating()
 	{
-		return $this->belongsTo(Rating::class);
+		return $this->belongsTo(Rating::class, 'rating_id');
 	}
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

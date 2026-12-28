@@ -37,11 +37,8 @@ class SalesInvoicedAggregated extends Model
 		'orders_invoiced' => 'float',
 		'invoiced' => 'float',
 		'invoiced_captured' => 'float',
-		'invoiced_not_captured' => 'float'
-	];
-
-	protected $dates = [
-		'period'
+		'invoiced_not_captured' => 'float',
+		'period' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -57,6 +54,6 @@ class SalesInvoicedAggregated extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

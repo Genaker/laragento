@@ -46,14 +46,11 @@ class CmsPage extends Model
 
 	protected $casts = [
 		'is_active' => 'int',
-		'sort_order' => 'int'
-	];
-
-	protected $dates = [
-		'creation_time',
-		'update_time',
-		'custom_theme_from',
-		'custom_theme_to'
+		'sort_order' => 'int',
+		'creation_time' => 'datetime',
+		'update_time' => 'datetime',
+		'custom_theme_from' => 'datetime',
+		'custom_theme_to' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -80,6 +77,6 @@ class CmsPage extends Model
 
 	public function stores()
 	{
-		return $this->belongsToMany(Store::class, 'cms_page_store', 'page_id');
+		return $this->belongsToMany(Store::class, 'cms_page_store', 'page_id', 'store_id');
 	}
 }

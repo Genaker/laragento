@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class OauthNonce
@@ -21,7 +22,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class OauthNonce extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'oauth_nonce';
+	protected $compositeKey = ['nonce', 'consumer_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -31,7 +35,9 @@ class OauthNonce extends Model
 	];
 
 	protected $fillable = [
-		'timestamp'
+		'timestamp',
+		'nonce',
+		'consumer_id'
 	];
 
 	public function oauth_consumer()

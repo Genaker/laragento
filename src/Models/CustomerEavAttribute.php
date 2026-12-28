@@ -58,7 +58,9 @@ class CustomerEavAttribute extends Model
 		'is_used_in_grid',
 		'is_visible_in_grid',
 		'is_filterable_in_grid',
-		'is_searchable_in_grid'
+		'is_searchable_in_grid',
+		'attribute_id',
+		'grid_filter_condition_type'
 	];
 
 	public function eav_attribute()

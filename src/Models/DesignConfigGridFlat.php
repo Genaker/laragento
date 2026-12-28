@@ -37,6 +37,7 @@ class DesignConfigGridFlat extends Model
 		'store_website_id',
 		'store_group_id',
 		'store_id',
-		'theme_theme_id'
+		'theme_theme_id',
+		'entity_id'
 	];
 }

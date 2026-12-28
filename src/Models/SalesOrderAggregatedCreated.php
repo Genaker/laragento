@@ -59,11 +59,8 @@ class SalesOrderAggregatedCreated extends Model
 		'total_shipping_amount' => 'float',
 		'total_shipping_amount_actual' => 'float',
 		'total_discount_amount' => 'float',
-		'total_discount_amount_actual' => 'float'
-	];
-
-	protected $dates = [
-		'period'
+		'total_discount_amount_actual' => 'float',
+		'period' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -90,6 +87,6 @@ class SalesOrderAggregatedCreated extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

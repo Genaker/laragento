@@ -26,12 +26,9 @@ class CustomerLog extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'customer_id' => 'int'
-	];
-
-	protected $dates = [
-		'last_login_at',
-		'last_logout_at'
+		'customer_id' => 'int',
+		'last_login_at' => 'datetime',
+		'last_logout_at' => 'datetime'
 	];
 
 	protected $fillable = [

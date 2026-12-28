@@ -56,7 +56,6 @@ class SalesShipment extends Model
 		'shipping_address_id' => 'int',
 		'billing_address_id' => 'int',
 		'shipment_status' => 'int',
-		'shipping_label' => 'mediumblob',
 		'customer_note_notify' => 'int'
 	];
 
@@ -85,7 +84,7 @@ class SalesShipment extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function sales_shipment_comments()

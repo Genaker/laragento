@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class MediaGalleryAssetKeyword
@@ -21,13 +22,21 @@ use Illuminate\Database\Eloquent\Model;
  */
 class MediaGalleryAssetKeyword extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'media_gallery_asset_keyword';
+	protected $compositeKey = ['keyword_id', 'asset_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'keyword_id' => 'int',
 		'asset_id' => 'int'
+	];
+
+	protected $fillable = [
+		'keyword_id',
+		'asset_id'
 	];
 
 	public function media_gallery_asset()

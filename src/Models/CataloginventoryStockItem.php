@@ -74,11 +74,8 @@ class CataloginventoryStockItem extends Model
 		'use_config_enable_qty_inc' => 'int',
 		'enable_qty_increments' => 'int',
 		'is_decimal_divided' => 'int',
-		'website_id' => 'int'
-	];
-
-	protected $dates = [
-		'low_stock_date'
+		'website_id' => 'int',
+		'low_stock_date' => 'datetime'
 	];
 
 	protected $fillable = [

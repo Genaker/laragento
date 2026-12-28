@@ -29,11 +29,8 @@ class MagentoLoginAsCustomerLog extends Model
 
 	protected $casts = [
 		'user_id' => 'int',
-		'customer_id' => 'int'
-	];
-
-	protected $dates = [
-		'time'
+		'customer_id' => 'int',
+		'time' => 'datetime'
 	];
 
 	protected $fillable = [

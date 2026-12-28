@@ -32,11 +32,11 @@ class MagentoOperation extends Model
 
 	protected $casts = [
 		'operation_key' => 'int',
-		'bulk_uuid' => 'varbinary',
 		'serialized_data' => 'boolean',
 		'result_serialized_data' => 'boolean',
 		'status' => 'int',
-		'error_code' => 'int'
+		'error_code' => 'int',
+		'started_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -47,7 +47,8 @@ class MagentoOperation extends Model
 		'result_serialized_data',
 		'status',
 		'error_code',
-		'result_message'
+		'result_message',
+		'started_at'
 	];
 
 	public function magento_bulk()

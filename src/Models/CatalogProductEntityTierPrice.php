@@ -54,7 +54,7 @@ class CatalogProductEntityTierPrice extends Model
 
 	public function customer_group()
 	{
-		return $this->belongsTo(CustomerGroup::class);
+		return $this->belongsTo(CustomerGroup::class, 'customer_group_id');
 	}
 
 	public function catalog_product_entity()

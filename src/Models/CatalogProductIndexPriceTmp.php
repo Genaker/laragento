@@ -47,6 +47,9 @@ class CatalogProductIndexPriceTmp extends Model
 		'final_price',
 		'min_price',
 		'max_price',
-		'tier_price'
+		'tier_price',
+		'entity_id',
+		'customer_group_id',
+		'website_id'
 	];
 }

@@ -21,16 +21,17 @@ class Session extends Model
 {
 	protected $table = 'session';
 	protected $primaryKey = 'session_id';
+	protected $keyType = 'string';
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'session_expires' => 'int',
-		'session_data' => 'mediumblob'
 	];
 
 	protected $fillable = [
 		'session_expires',
-		'session_data'
+		'session_data',
+		'session_id'
 	];
 }

@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogProductIndexEavReplica
@@ -21,7 +22,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogProductIndexEavReplica extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_product_index_eav_replica';
+	protected $compositeKey = ['entity_id', 'attribute_id', 'store_id', 'value', 'source_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -31,5 +35,13 @@ class CatalogProductIndexEavReplica extends Model
 		'store_id' => 'int',
 		'value' => 'int',
 		'source_id' => 'int'
+	];
+
+	protected $fillable = [
+		'entity_id',
+		'attribute_id',
+		'store_id',
+		'value',
+		'source_id'
 	];
 }

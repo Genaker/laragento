@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogProductIndexPriceOptAgrTmp
@@ -23,7 +24,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogProductIndexPriceOptAgrTmp extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_product_index_price_opt_agr_tmp';
+	protected $compositeKey = ['entity_id', 'customer_group_id', 'website_id', 'option_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -40,6 +44,10 @@ class CatalogProductIndexPriceOptAgrTmp extends Model
 	protected $fillable = [
 		'min_price',
 		'max_price',
-		'tier_price'
+		'tier_price',
+		'entity_id',
+		'customer_group_id',
+		'website_id',
+		'option_id'
 	];
 }

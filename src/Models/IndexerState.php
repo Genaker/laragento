@@ -26,8 +26,8 @@ class IndexerState extends Model
 	protected $primaryKey = 'state_id';
 	public $timestamps = false;
 
-	protected $dates = [
-		'updated'
+	protected $casts = [
+		'updated' => 'datetime'
 	];
 
 	protected $fillable = [

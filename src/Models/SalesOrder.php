@@ -272,11 +272,8 @@ class SalesOrder extends Model
 		'shipping_incl_tax' => 'float',
 		'base_shipping_incl_tax' => 'float',
 		'gift_message_id' => 'int',
-		'paypal_ipn_customer_notified' => 'int'
-	];
-
-	protected $dates = [
-		'customer_dob'
+		'paypal_ipn_customer_notified' => 'int',
+		'customer_dob' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -424,7 +421,7 @@ class SalesOrder extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function downloadable_link_purchaseds()

@@ -52,16 +52,13 @@ class AdminUser extends Model
 		'lognum' => 'int',
 		'reload_acl_flag' => 'int',
 		'is_active' => 'int',
-		'failures_num' => 'int'
-	];
-
-	protected $dates = [
-		'created',
-		'modified',
-		'logdate',
-		'rp_token_created_at',
-		'first_failure',
-		'lock_expires'
+		'failures_num' => 'int',
+		'created' => 'datetime',
+		'modified' => 'datetime',
+		'logdate' => 'datetime',
+		'rp_token_created_at' => 'datetime',
+		'first_failure' => 'datetime',
+		'lock_expires' => 'datetime'
 	];
 
 	protected $hidden = [

@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class EavFormFieldsetLabel
@@ -22,7 +23,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class EavFormFieldsetLabel extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'eav_form_fieldset_label';
+	protected $compositeKey = ['fieldset_id', 'store_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -32,12 +36,14 @@ class EavFormFieldsetLabel extends Model
 	];
 
 	protected $fillable = [
-		'label'
+		'label',
+		'fieldset_id',
+		'store_id'
 	];
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function eav_form_fieldset()

@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CustomerEavAttributeWebsite
@@ -25,7 +26,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CustomerEavAttributeWebsite extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'customer_eav_attribute_website';
+	protected $compositeKey = ['attribute_id', 'website_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -41,7 +45,9 @@ class CustomerEavAttributeWebsite extends Model
 		'is_visible',
 		'is_required',
 		'default_value',
-		'multiline_count'
+		'multiline_count',
+		'attribute_id',
+		'website_id'
 	];
 
 	public function eav_attribute()

@@ -49,6 +49,6 @@ class CheckoutAgreement extends Model
 
 	public function stores()
 	{
-		return $this->belongsToMany(Store::class, 'checkout_agreement_store', 'agreement_id');
+		return $this->belongsToMany(Store::class, 'checkout_agreement_store', 'agreement_id', 'store_id');
 	}
 }

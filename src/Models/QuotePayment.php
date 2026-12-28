@@ -75,6 +75,6 @@ class QuotePayment extends Model
 
 	public function quote()
 	{
-		return $this->belongsTo(Quote::class);
+		return $this->belongsTo(Quote::class, 'quote_id');
 	}
 }

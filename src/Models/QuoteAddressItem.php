@@ -145,12 +145,12 @@ class QuoteAddressItem extends Model
 
 	public function quote_address()
 	{
-		return $this->belongsTo(QuoteAddress::class);
+		return $this->belongsTo(QuoteAddress::class, 'quote_address_id');
 	}
 
 	public function quote_item()
 	{
-		return $this->belongsTo(QuoteItem::class);
+		return $this->belongsTo(QuoteItem::class, 'quote_item_id');
 	}
 
 	public function quote_address_item()

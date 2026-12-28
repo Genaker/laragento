@@ -27,15 +27,13 @@ class AdminUserExpiration extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'user_id' => 'int'
-	];
-
-	protected $dates = [
-		'expires_at'
+		'user_id' => 'int',
+		'expires_at' => 'datetime'
 	];
 
 	protected $fillable = [
-		'expires_at'
+		'expires_at',
+		'user_id'
 	];
 
 	public function admin_user()

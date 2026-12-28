@@ -148,97 +148,97 @@ class Store extends Model
 
 	public function catalog_category_entity_datetimes()
 	{
-		return $this->hasMany(CatalogCategoryEntityDatetime::class);
+		return $this->hasMany(CatalogCategoryEntityDatetime::class, 'store_id');
 	}
 
 	public function catalog_category_entity_decimals()
 	{
-		return $this->hasMany(CatalogCategoryEntityDecimal::class);
+		return $this->hasMany(CatalogCategoryEntityDecimal::class, 'store_id');
 	}
 
 	public function catalog_category_entity_ints()
 	{
-		return $this->hasMany(CatalogCategoryEntityInt::class);
+		return $this->hasMany(CatalogCategoryEntityInt::class, 'store_id');
 	}
 
 	public function catalog_category_entity_texts()
 	{
-		return $this->hasMany(CatalogCategoryEntityText::class);
+		return $this->hasMany(CatalogCategoryEntityText::class, 'store_id');
 	}
 
 	public function catalog_category_entity_varchars()
 	{
-		return $this->hasMany(CatalogCategoryEntityVarchar::class);
+		return $this->hasMany(CatalogCategoryEntityVarchar::class, 'store_id');
 	}
 
 	public function catalog_compare_items()
 	{
-		return $this->hasMany(CatalogCompareItem::class);
+		return $this->hasMany(CatalogCompareItem::class, 'store_id');
 	}
 
 	public function catalog_product_entity_datetimes()
 	{
-		return $this->hasMany(CatalogProductEntityDatetime::class);
+		return $this->hasMany(CatalogProductEntityDatetime::class, 'store_id');
 	}
 
 	public function catalog_product_entity_decimals()
 	{
-		return $this->hasMany(CatalogProductEntityDecimal::class);
+		return $this->hasMany(CatalogProductEntityDecimal::class, 'store_id');
 	}
 
 	public function catalog_product_entity_galleries()
 	{
-		return $this->hasMany(CatalogProductEntityGallery::class);
+		return $this->hasMany(CatalogProductEntityGallery::class, 'store_id');
 	}
 
 	public function catalog_product_entity_ints()
 	{
-		return $this->hasMany(CatalogProductEntityInt::class);
+		return $this->hasMany(CatalogProductEntityInt::class, 'store_id');
 	}
 
 	public function catalog_product_entity_media_gallery_values()
 	{
-		return $this->hasMany(CatalogProductEntityMediaGalleryValue::class);
+		return $this->hasMany(CatalogProductEntityMediaGalleryValue::class, 'store_id');
 	}
 
 	public function catalog_product_entity_media_gallery_value_videos()
 	{
-		return $this->hasMany(CatalogProductEntityMediaGalleryValueVideo::class);
+		return $this->hasMany(CatalogProductEntityMediaGalleryValueVideo::class, 'store_id');
 	}
 
 	public function catalog_product_entity_texts()
 	{
-		return $this->hasMany(CatalogProductEntityText::class);
+		return $this->hasMany(CatalogProductEntityText::class, 'store_id');
 	}
 
 	public function catalog_product_entity_varchars()
 	{
-		return $this->hasMany(CatalogProductEntityVarchar::class);
+		return $this->hasMany(CatalogProductEntityVarchar::class, 'store_id');
 	}
 
 	public function catalog_product_option_prices()
 	{
-		return $this->hasMany(CatalogProductOptionPrice::class);
+		return $this->hasMany(CatalogProductOptionPrice::class, 'store_id');
 	}
 
 	public function catalog_product_option_titles()
 	{
-		return $this->hasMany(CatalogProductOptionTitle::class);
+		return $this->hasMany(CatalogProductOptionTitle::class, 'store_id');
 	}
 
 	public function catalog_product_option_type_prices()
 	{
-		return $this->hasMany(CatalogProductOptionTypePrice::class);
+		return $this->hasMany(CatalogProductOptionTypePrice::class, 'store_id');
 	}
 
 	public function catalog_product_option_type_titles()
 	{
-		return $this->hasMany(CatalogProductOptionTypeTitle::class);
+		return $this->hasMany(CatalogProductOptionTypeTitle::class, 'store_id');
 	}
 
 	public function catalog_product_super_attribute_labels()
 	{
-		return $this->hasMany(CatalogProductSuperAttributeLabel::class);
+		return $this->hasMany(CatalogProductSuperAttributeLabel::class, 'store_id');
 	}
 
 	public function checkout_agreements()
@@ -258,92 +258,92 @@ class Store extends Model
 
 	public function customer_entities()
 	{
-		return $this->hasMany(CustomerEntity::class);
+		return $this->hasMany(CustomerEntity::class, 'store_id');
 	}
 
 	public function design_changes()
 	{
-		return $this->hasMany(DesignChange::class);
+		return $this->hasMany(DesignChange::class, 'store_id');
 	}
 
 	public function downloadable_link_titles()
 	{
-		return $this->hasMany(DownloadableLinkTitle::class);
+		return $this->hasMany(DownloadableLinkTitle::class, 'store_id');
 	}
 
 	public function downloadable_sample_titles()
 	{
-		return $this->hasMany(DownloadableSampleTitle::class);
+		return $this->hasMany(DownloadableSampleTitle::class, 'store_id');
 	}
 
 	public function eav_attribute_labels()
 	{
-		return $this->hasMany(EavAttributeLabel::class);
+		return $this->hasMany(EavAttributeLabel::class, 'store_id');
 	}
 
 	public function eav_attribute_option_swatches()
 	{
-		return $this->hasMany(EavAttributeOptionSwatch::class);
+		return $this->hasMany(EavAttributeOptionSwatch::class, 'store_id');
 	}
 
 	public function eav_attribute_option_values()
 	{
-		return $this->hasMany(EavAttributeOptionValue::class);
+		return $this->hasMany(EavAttributeOptionValue::class, 'store_id');
 	}
 
 	public function eav_entities()
 	{
-		return $this->hasMany(EavEntity::class);
+		return $this->hasMany(EavEntity::class, 'store_id');
 	}
 
 	public function eav_entity_datetimes()
 	{
-		return $this->hasMany(EavEntityDatetime::class);
+		return $this->hasMany(EavEntityDatetime::class, 'store_id');
 	}
 
 	public function eav_entity_decimals()
 	{
-		return $this->hasMany(EavEntityDecimal::class);
+		return $this->hasMany(EavEntityDecimal::class, 'store_id');
 	}
 
 	public function eav_entity_ints()
 	{
-		return $this->hasMany(EavEntityInt::class);
+		return $this->hasMany(EavEntityInt::class, 'store_id');
 	}
 
 	public function eav_entity_stores()
 	{
-		return $this->hasMany(EavEntityStore::class);
+		return $this->hasMany(EavEntityStore::class, 'store_id');
 	}
 
 	public function eav_entity_texts()
 	{
-		return $this->hasMany(EavEntityText::class);
+		return $this->hasMany(EavEntityText::class, 'store_id');
 	}
 
 	public function eav_entity_varchars()
 	{
-		return $this->hasMany(EavEntityVarchar::class);
+		return $this->hasMany(EavEntityVarchar::class, 'store_id');
 	}
 
 	public function eav_form_fieldset_labels()
 	{
-		return $this->hasMany(EavFormFieldsetLabel::class);
+		return $this->hasMany(EavFormFieldsetLabel::class, 'store_id');
 	}
 
 	public function eav_form_types()
 	{
-		return $this->hasMany(EavFormType::class);
+		return $this->hasMany(EavFormType::class, 'store_id');
 	}
 
 	public function googleoptimizer_codes()
 	{
-		return $this->hasMany(GoogleoptimizerCode::class);
+		return $this->hasMany(GoogleoptimizerCode::class, 'store_id');
 	}
 
 	public function layout_links()
 	{
-		return $this->hasMany(LayoutLink::class);
+		return $this->hasMany(LayoutLink::class, 'store_id');
 	}
 
 	public function newsletter_queues()
@@ -353,241 +353,241 @@ class Store extends Model
 
 	public function newsletter_subscribers()
 	{
-		return $this->hasMany(NewsletterSubscriber::class);
+		return $this->hasMany(NewsletterSubscriber::class, 'store_id');
 	}
 
 	public function paypal_billing_agreements()
 	{
-		return $this->hasMany(PaypalBillingAgreement::class);
+		return $this->hasMany(PaypalBillingAgreement::class, 'store_id');
 	}
 
 	public function product_alert_prices()
 	{
-		return $this->hasMany(ProductAlertPrice::class);
+		return $this->hasMany(ProductAlertPrice::class, 'store_id');
 	}
 
 	public function product_alert_stocks()
 	{
-		return $this->hasMany(ProductAlertStock::class);
+		return $this->hasMany(ProductAlertStock::class, 'store_id');
 	}
 
 	public function quotes()
 	{
-		return $this->hasMany(Quote::class);
+		return $this->hasMany(Quote::class, 'store_id');
 	}
 
 	public function quote_items()
 	{
-		return $this->hasMany(QuoteItem::class);
+		return $this->hasMany(QuoteItem::class, 'store_id');
 	}
 
 	public function rating_option_vote_aggregateds()
 	{
-		return $this->hasMany(RatingOptionVoteAggregated::class);
+		return $this->hasMany(RatingOptionVoteAggregated::class, 'store_id');
 	}
 
 	public function ratings()
 	{
-		return $this->belongsToMany(Rating::class);
+		return $this->belongsToMany(Rating::class, 'rating_title', 'store_id', 'rating_id');
 	}
 
 	public function rating_titles()
 	{
-		return $this->hasMany(RatingTitle::class);
+		return $this->hasMany(RatingTitle::class, 'store_id');
 	}
 
 	public function report_compared_product_indices()
 	{
-		return $this->hasMany(ReportComparedProductIndex::class);
+		return $this->hasMany(ReportComparedProductIndex::class, 'store_id');
 	}
 
 	public function report_events()
 	{
-		return $this->hasMany(ReportEvent::class);
+		return $this->hasMany(ReportEvent::class, 'store_id');
 	}
 
 	public function report_viewed_product_aggregated_dailies()
 	{
-		return $this->hasMany(ReportViewedProductAggregatedDaily::class);
+		return $this->hasMany(ReportViewedProductAggregatedDaily::class, 'store_id');
 	}
 
 	public function report_viewed_product_aggregated_monthlies()
 	{
-		return $this->hasMany(ReportViewedProductAggregatedMonthly::class);
+		return $this->hasMany(ReportViewedProductAggregatedMonthly::class, 'store_id');
 	}
 
 	public function report_viewed_product_aggregated_yearlies()
 	{
-		return $this->hasMany(ReportViewedProductAggregatedYearly::class);
+		return $this->hasMany(ReportViewedProductAggregatedYearly::class, 'store_id');
 	}
 
 	public function report_viewed_product_indices()
 	{
-		return $this->hasMany(ReportViewedProductIndex::class);
+		return $this->hasMany(ReportViewedProductIndex::class, 'store_id');
 	}
 
 	public function review_details()
 	{
-		return $this->hasMany(ReviewDetail::class);
+		return $this->hasMany(ReviewDetail::class, 'store_id');
 	}
 
 	public function review_entity_summaries()
 	{
-		return $this->hasMany(ReviewEntitySummary::class);
+		return $this->hasMany(ReviewEntitySummary::class, 'store_id');
 	}
 
 	public function reviews()
 	{
-		return $this->belongsToMany(Review::class);
+		return $this->belongsToMany(Review::class, 'review_store', 'store_id', 'review_id');
 	}
 
 	public function sales_bestsellers_aggregated_dailies()
 	{
-		return $this->hasMany(SalesBestsellersAggregatedDaily::class);
+		return $this->hasMany(SalesBestsellersAggregatedDaily::class, 'store_id');
 	}
 
 	public function sales_bestsellers_aggregated_monthlies()
 	{
-		return $this->hasMany(SalesBestsellersAggregatedMonthly::class);
+		return $this->hasMany(SalesBestsellersAggregatedMonthly::class, 'store_id');
 	}
 
 	public function sales_bestsellers_aggregated_yearlies()
 	{
-		return $this->hasMany(SalesBestsellersAggregatedYearly::class);
+		return $this->hasMany(SalesBestsellersAggregatedYearly::class, 'store_id');
 	}
 
 	public function sales_creditmemos()
 	{
-		return $this->hasMany(SalesCreditmemo::class);
+		return $this->hasMany(SalesCreditmemo::class, 'store_id');
 	}
 
 	public function sales_invoices()
 	{
-		return $this->hasMany(SalesInvoice::class);
+		return $this->hasMany(SalesInvoice::class, 'store_id');
 	}
 
 	public function sales_invoiced_aggregateds()
 	{
-		return $this->hasMany(SalesInvoicedAggregated::class);
+		return $this->hasMany(SalesInvoicedAggregated::class, 'store_id');
 	}
 
 	public function sales_invoiced_aggregated_orders()
 	{
-		return $this->hasMany(SalesInvoicedAggregatedOrder::class);
+		return $this->hasMany(SalesInvoicedAggregatedOrder::class, 'store_id');
 	}
 
 	public function sales_orders()
 	{
-		return $this->hasMany(SalesOrder::class);
+		return $this->hasMany(SalesOrder::class, 'store_id');
 	}
 
 	public function sales_order_aggregated_createds()
 	{
-		return $this->hasMany(SalesOrderAggregatedCreated::class);
+		return $this->hasMany(SalesOrderAggregatedCreated::class, 'store_id');
 	}
 
 	public function sales_order_aggregated_updateds()
 	{
-		return $this->hasMany(SalesOrderAggregatedUpdated::class);
+		return $this->hasMany(SalesOrderAggregatedUpdated::class, 'store_id');
 	}
 
 	public function sales_order_items()
 	{
-		return $this->hasMany(SalesOrderItem::class);
+		return $this->hasMany(SalesOrderItem::class, 'store_id');
 	}
 
 	public function sales_order_status_labels()
 	{
-		return $this->hasMany(SalesOrderStatusLabel::class);
+		return $this->hasMany(SalesOrderStatusLabel::class, 'store_id');
 	}
 
 	public function sales_refunded_aggregateds()
 	{
-		return $this->hasMany(SalesRefundedAggregated::class);
+		return $this->hasMany(SalesRefundedAggregated::class, 'store_id');
 	}
 
 	public function sales_refunded_aggregated_orders()
 	{
-		return $this->hasMany(SalesRefundedAggregatedOrder::class);
+		return $this->hasMany(SalesRefundedAggregatedOrder::class, 'store_id');
 	}
 
 	public function sales_shipments()
 	{
-		return $this->hasMany(SalesShipment::class);
+		return $this->hasMany(SalesShipment::class, 'store_id');
 	}
 
 	public function sales_shipping_aggregateds()
 	{
-		return $this->hasMany(SalesShippingAggregated::class);
+		return $this->hasMany(SalesShippingAggregated::class, 'store_id');
 	}
 
 	public function sales_shipping_aggregated_orders()
 	{
-		return $this->hasMany(SalesShippingAggregatedOrder::class);
+		return $this->hasMany(SalesShippingAggregatedOrder::class, 'store_id');
 	}
 
 	public function salesrule_coupon_aggregateds()
 	{
-		return $this->hasMany(SalesruleCouponAggregated::class);
+		return $this->hasMany(SalesruleCouponAggregated::class, 'store_id');
 	}
 
 	public function salesrule_coupon_aggregated_orders()
 	{
-		return $this->hasMany(SalesruleCouponAggregatedOrder::class);
+		return $this->hasMany(SalesruleCouponAggregatedOrder::class, 'store_id');
 	}
 
 	public function salesrule_coupon_aggregated_updateds()
 	{
-		return $this->hasMany(SalesruleCouponAggregatedUpdated::class);
+		return $this->hasMany(SalesruleCouponAggregatedUpdated::class, 'store_id');
 	}
 
 	public function salesrule_labels()
 	{
-		return $this->hasMany(SalesruleLabel::class);
+		return $this->hasMany(SalesruleLabel::class, 'store_id');
 	}
 
 	public function search_queries()
 	{
-		return $this->hasMany(SearchQuery::class);
+		return $this->hasMany(SearchQuery::class, 'store_id');
 	}
 
 	public function search_synonyms()
 	{
-		return $this->hasMany(SearchSynonym::class);
+		return $this->hasMany(SearchSynonym::class, 'store_id');
 	}
 
 	public function sitemaps()
 	{
-		return $this->hasMany(Sitemap::class);
+		return $this->hasMany(Sitemap::class, 'store_id');
 	}
 
 	public function tax_calculation_rate_titles()
 	{
-		return $this->hasMany(TaxCalculationRateTitle::class);
+		return $this->hasMany(TaxCalculationRateTitle::class, 'store_id');
 	}
 
 	public function tax_order_aggregated_createds()
 	{
-		return $this->hasMany(TaxOrderAggregatedCreated::class);
+		return $this->hasMany(TaxOrderAggregatedCreated::class, 'store_id');
 	}
 
 	public function tax_order_aggregated_updateds()
 	{
-		return $this->hasMany(TaxOrderAggregatedUpdated::class);
+		return $this->hasMany(TaxOrderAggregatedUpdated::class, 'store_id');
 	}
 
 	public function translations()
 	{
-		return $this->hasMany(Translation::class);
+		return $this->hasMany(Translation::class, 'store_id');
 	}
 
 	public function variable_values()
 	{
-		return $this->hasMany(VariableValue::class);
+		return $this->hasMany(VariableValue::class, 'store_id');
 	}
 
 	public function wishlist_items()
 	{
-		return $this->hasMany(WishlistItem::class);
+		return $this->hasMany(WishlistItem::class, 'store_id');
 	}
 }

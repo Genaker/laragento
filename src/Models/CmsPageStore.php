@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CmsPageStore
@@ -21,13 +22,21 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CmsPageStore extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'cms_page_store';
+	protected $compositeKey = ['page_id', 'store_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'page_id' => 'int',
 		'store_id' => 'int'
+	];
+
+	protected $fillable = [
+		'page_id',
+		'store_id'
 	];
 
 	public function cms_page()
@@ -37,6 +46,6 @@ class CmsPageStore extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

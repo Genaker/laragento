@@ -26,7 +26,8 @@ class PaypalPaymentTransaction extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'additional_information' => 'boolean'
+		'additional_information' => 'boolean',
+		'created_at' => 'datetime'
 	];
 
 	protected $fillable = [

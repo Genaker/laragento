@@ -33,6 +33,6 @@ class Variable extends Model
 
 	public function variable_values()
 	{
-		return $this->hasMany(VariableValue::class);
+		return $this->hasMany(VariableValue::class, 'variable_id');
 	}
 }

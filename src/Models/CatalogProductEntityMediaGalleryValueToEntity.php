@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogProductEntityMediaGalleryValueToEntity
@@ -21,13 +22,21 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogProductEntityMediaGalleryValueToEntity extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_product_entity_media_gallery_value_to_entity';
+	protected $compositeKey = ['value_id', 'entity_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $casts = [
 		'value_id' => 'int',
 		'entity_id' => 'int'
+	];
+
+	protected $fillable = [
+		'value_id',
+		'entity_id'
 	];
 
 	public function catalog_product_entity()

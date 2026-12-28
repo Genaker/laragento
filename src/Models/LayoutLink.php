@@ -45,16 +45,16 @@ class LayoutLink extends Model
 
 	public function layout_update()
 	{
-		return $this->belongsTo(LayoutUpdate::class);
+		return $this->belongsTo(LayoutUpdate::class, 'layout_update_id');
 	}
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function theme()
 	{
-		return $this->belongsTo(Theme::class);
+		return $this->belongsTo(Theme::class, 'theme_id');
 	}
 }

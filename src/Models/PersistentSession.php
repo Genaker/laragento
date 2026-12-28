@@ -32,7 +32,8 @@ class PersistentSession extends Model
 
 	protected $casts = [
 		'customer_id' => 'int',
-		'website_id' => 'int'
+		'website_id' => 'int',
+		'updated_at' => 'datetime'
 	];
 
 	protected $fillable = [

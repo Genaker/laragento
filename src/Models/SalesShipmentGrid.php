@@ -47,11 +47,8 @@ class SalesShipmentGrid extends Model
 		'order_id' => 'int',
 		'total_qty' => 'float',
 		'shipment_status' => 'int',
-		'customer_group_id' => 'int'
-	];
-
-	protected $dates = [
-		'order_created_at'
+		'customer_group_id' => 'int',
+		'order_created_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -71,6 +68,7 @@ class SalesShipmentGrid extends Model
 		'customer_email',
 		'customer_group_id',
 		'payment_method',
-		'shipping_information'
+		'shipping_information',
+		'entity_id'
 	];
 }

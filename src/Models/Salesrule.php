@@ -68,12 +68,9 @@ class Salesrule extends Model
 		'coupon_type' => 'int',
 		'use_auto_generation' => 'int',
 		'uses_per_coupon' => 'int',
-		'simple_free_shipping' => 'int'
-	];
-
-	protected $dates = [
-		'from_date',
-		'to_date'
+		'simple_free_shipping' => 'int',
+		'from_date' => 'datetime',
+		'to_date' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -114,7 +111,7 @@ class Salesrule extends Model
 
 	public function customer_groups()
 	{
-		return $this->belongsToMany(CustomerGroup::class, 'salesrule_customer_group', 'rule_id');
+		return $this->belongsToMany(CustomerGroup::class, 'salesrule_customer_group', 'rule_id', 'customer_group_id');
 	}
 
 	public function salesrule_labels()

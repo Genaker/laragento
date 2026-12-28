@@ -1,5 +1,9 @@
 # Laragento Laravel Magento Microservices
 
+[![Tests](https://github.com/Genaker/laragento/actions/workflows/tests.yml/badge.svg)](https://github.com/Genaker/laragento/actions/workflows/tests.yml)
+
+**Laravel 12 and 13, PHP 8.3 and newer, Magento 2 on MySQL or PostgreSQL.**
+
 Magento 2 has legacy code based on abandoned **Zend Framework 1** with really ugly ORM on top of outdated **Zend_DB**. Zend_DB is not even in the latest version. 
 
 This repo is a collection of Model classes that allows you to get data directly from a Magento 2 database using modern **ORM**.
@@ -12,7 +16,7 @@ You can use legacy Magento 2 as the backend (administration panel), and any othe
 
 # A Full Laravel App on Top of the Model Library
 
-This repo is now also a runnable Laravel 11 application built on the model
+This repo is now also a runnable Laravel 13 application built on the model
 library above -- the same benchmark family as
 [GoGento](https://github.com/Genaker/GoGento) and
 [gogento-rust](https://github.com/Genaker/RustGento), this time in Laravel:
@@ -37,6 +41,8 @@ DB_USERNAME=magento
 DB_PASSWORD=magento
 ```
 
+For a shop on PostgreSQL use `DB_CONNECTION=pgsql` and `DB_PORT=5432`.
+
 `SESSION_DRIVER`, `CACHE_STORE`, and `QUEUE_CONNECTION` default to
 `file`/`file`/`sync` rather than Laravel's usual `database` -- this app
 never runs `php artisan migrate` against the Magento database (there are
@@ -54,15 +60,22 @@ php artisan magmi:import path/to/products.csv --batch-size=500
 `app/Console/Commands/ImportProducts.php`: parses a CSV (the same
 `sku,name,meta_title,url_key,description,short_description,color,size,status,price,weight,special_price,special_from_date,special_to_date`
 shape the GoGento/gogento-rust benchmark uses), resolves SKUs against
-`catalog_product_entity`, bulk-inserts new entities (relying on MySQL's
-consecutive-auto-increment-lock guarantee for a multi-row insert, same
-trick every other importer in this benchmark family uses), buckets
+`catalog_product_entity`, bulk-inserts new entities, buckets
 attribute values by EAV `backend_type`, and batch-upserts each of the 5
 `catalog_product_entity_*` value tables via `DB::table(...)->upsert(...)`
 -- the query builder's own `INSERT ... ON DUPLICATE KEY UPDATE`, not a
 hand-written SQL string. Never a per-row `Model::save()`; see this
 project's own `bench/php_magento_model_import_bench.php` (in the
 gogento-rust repo) for what that costs by comparison.
+
+- SKUs are compared without regard to letter case, as in Magento: `abc-1`
+  updates the product `ABC-1`.
+- A product that is in the file twice is created once; the last value wins.
+- An empty cell leaves the value as it is.
+- The whole file is one transaction: a wrong value, such as a price that is
+  not a number, stops the import and nothing is changed.
+- It writes the product and its attributes only, no stock, websites,
+  categories or images. Run `bin/magento indexer:reindex` in Magento after it.
 
 **Benchmark** (median of 3 runs, `/usr/bin/time -l`, same 1000-row/
 13-attribute CSV gogento-rust's own Go-vs-Rust benchmark uses, same real
@@ -95,6 +108,11 @@ GoGento's and gogento-rust's repository layers are built around):
 | `/category/{id}` | `CategoryController` -- paginated product grid |
 | `/product/{id}` | `ProductController` -- detail page with category breadcrumbs |
 
+The rules are Magento's (`app/Support/Catalog.php`): products and categories
+that are switched off are not shown, the sizes and colors of a configurable
+product have no page of their own, and prices come from Magento's price index,
+so special prices and price rules are included.
+
 ```bash
 php artisan serve
 ```
@@ -105,21 +123,19 @@ php artisan serve
 php artisan test
 ```
 
-Every test that touches the database calls
-`$this->skipUnlessDatabaseReachable()` first (defined in
-`tests/TestCase.php`) and skips rather than fails if it isn't reachable --
-the same convention GoGento's and gogento-rust's own DB-touching tests
-use, since there's no disposable schema here to spin up in CI. Coverage:
-the three storefront routes (known-good and 404 paths), the import command
-(fresh create, re-import upserts in place rather than duplicating, a
-missing file fails cleanly), and `CoreModelsTest`, which locks in that the
-pre-existing model library's table/primary-key/cast mappings still match a
-real Magento schema -- including a loop that asserts every one of the
-300+ classes in `src/Models/` actually loads.
+The tests need a real Magento 2 database with products, on MySQL or
+PostgreSQL. They work inside transactions, so nothing is left in it, but do
+not use the database of a live shop. Without a database they are skipped.
+
+They compare all 346 models with the database (every table, column, primary
+key, date and 745 relations), create, change and delete rows, import files
+and open the pages of the storefront.
+[GitHub](https://github.com/Genaker/laragento/actions) runs them on every
+change with MySQL 8.4 and PostgreSQL 18.
 
 # History 
 
-After the releases of the VueStorefron and Hyva Theme (A brand-new frontend for Magento 2 without reusing Magento UI and using Laravel ecosystem as a base Alpine.JS / Tailwind CSS) everybody understands that the only way to build a good eCommerce Website is not to use M2 broken legacy frontend/backend functionality. I have been using this library for the last 3 years and see only benefits. Even if you need reimplement functionality from scratch it is much faster than reusing Adobe Commerce broken core framework bloatware.
+After the releases of the VueStorefront and Hyva Theme (A brand-new frontend for Magento 2 without reusing Magento UI and using Laravel ecosystem as a base Alpine.JS / Tailwind CSS) everybody understands that the only way to build a good eCommerce Website is not to use M2 broken legacy frontend/backend functionality. I have been using this library for the last 3 years and see only benefits. Even if you need reimplement functionality from scratch it is much faster than reusing Adobe Commerce broken core framework bloatware.
 
 **Why Laravel and Eloquent?**
 
@@ -127,15 +143,15 @@ Laravel is the most popular PHP framework. I have used different ORMs and Eloque
 
 # Magento ORM Concept
 
-Data is the essence of any web application. Models are the essence of the ORM. A model is an abstraction that represents a magento table in the database. In Larafento, it is a class that extends base Eloquent/Model.
+Data is the essence of any web application. Models are the essence of the ORM. A model is an abstraction that represents a magento table in the database. In Laragento, it is a class that extends base Eloquent/Model.
 
 The model tells Eloquent several things about the entity it represents, such as the name of the table in the database and optionally which columns it has (and their data types).
 
 A model has a name. This name does not have to be the same name of the Magento table it represents in the database. catalog_product_entity -> CatalogProductEntity. 
 
-# Extand Base Magento Model
+# Extend Base Magento Model
 
-Customizations involve creating new Eloquent models that extend Magento base models. By extending a model, you inherit the full functionality of the parent model, while retaining the ability to add customization, scopes, event listeners, etc. Also, a Repository pattern can be used but it is another story. A base model represents a Datase table operation only.  
+Customizations involve creating new Eloquent models that extend Magento base models. By extending a model, you inherit the full functionality of the parent model, while retaining the ability to add customization, scopes, event listeners, etc. Also, a Repository pattern can be used but it is another story. A base model represents a database table operation only.  
 
 ```
 class ProductSimple extends CatalogProductEntity
@@ -149,8 +165,8 @@ class ProductSimple extends CatalogProductEntity
         });
     }
     
-   public function getBySku(string $sku) {
-        $this->where('sku', $sku);
+   public static function getBySku(string $sku) {
+        return static::where('sku', $sku)->first();
    }
 }
 ```
@@ -158,7 +174,7 @@ class ProductSimple extends CatalogProductEntity
 # Documentation 
 This solution doesn't require documentation because it reuses a widely used software development tool vs Magento 2 in-house built framework. 
 
-**Official Eloquent Documentation:** https://laravel.com/docs/8.x/eloquent 
+**Official Eloquent Documentation:** https://laravel.com/docs/eloquent 
 
 If you have any issues and Enterprise (Adobe Commerce) Version support create a ticket or drop me an email at: yegorshytikov@gmail.com
 
@@ -167,12 +183,11 @@ If you have any issues and Enterprise (Adobe Commerce) Version support create a 
 You need to use Composer to install Laragento into your project:
 
 ```
-composer config repositories.foo '{"type": "vcs", "url": "https://github.com/Genaker/laragento", "trunk-path": "master"}'
-composer require Genaker/laragento
+composer require genaker/laragento:dev-main
 ```
 The installation via Composer is not recommended. Please use the Other PHP Framework installation by adding an additional autoload file instead of the Composer version. We are not able to provide compatibility to all Magento versions anymore. Also, Magento uses outdated packages and Eloquent replaces those dependencies with new ones and that produces the issues. But, you can try, there is a way to fix. Read -> **Integration with Magento 2 / 1 Framework**
 
-#Install without Eloquent. Minimal 
+# Install without Eloquent. Minimal 
 ```
 composer require illuminate/database
 ```
@@ -197,41 +212,31 @@ You can specify all Eloquent params, but some are default (but you can override 
 ```
 'driver'    => 'mysql',
 'host'      => 'localhost',
-'charset'   => 'utf8',
-'collation' => 'utf8_unicode_ci',
+'charset'   => 'utf8mb4',
+'collation' => 'utf8mb4_unicode_ci',
 'prefix'    => '', 
 ```
-Magento automated DB connection script:
+With the settings of a Magento shop from its `app/etc/env.php`, the table
+prefix and PostgreSQL included:
 ```
-	$conf = include(BP . "/app/etc/env.php");
-	$db = $conf["db"]["connection"]["default"]; 
-	$host = $db["host"];
-	$user = $db["username"];
-	$password = $db["password"];
-	$dbname = $db["dbname"];
+Laragento\DB::connectMagento('/var/www/magento');
 
-	$params = array(
-		'host' => $db["host"],
-		'database' => $dbname,
-		'username' => $user,
-		'password' => $password,
-		'prefix' => '' 
-	);
-   
-   Laragento\DB::connect($params);
+echo Laragento\Models\CatalogProductEntity::count();
 ```
 
-However it will be better to use it as a separate Magento-les microservice entry point in the separate directory together with Laravel or Lumen.
+It is better to use it as a separate entry point in its own directory, together with Laravel.
 
-To make it simple, we configuration to json and use it and read config.json from the original config
-
-```
-php -r '$x = include("app/etc/env.php"); echo json_encode($x);' > config.json
-```
-
-# LAravel Magento with Tinker (REPL)
+# Laravel Magento with Tinker (REPL)
 
 Laravel Tinker is a powerful REPL for the Laravel framework, powered by the PsySH package.
+
+# Tables with a primary key of several columns
+
+`save()` and `delete()` work for them too, but `find()` does not, because it takes one value. Use `where()`:
+```
+$link = Laragento\Models\CatalogProductWebsite::where('product_id', 1)->where('website_id', 1)->first();
+$link->delete();
+```
 
 # Tinker Installation
 
@@ -241,8 +246,7 @@ All Laravel applications include Tinker by default. However, you may install Tin
 composer create-project laravel/laravel laragento 
 cd laragento
 composer require laravel/tinker
-composer config repositories.foo '{"type": "vcs", "url": "https://github.com/Genaker/laragento", "trunk-path": "master"}'
-composer require Genaker/laragento:dev-main
+composer require genaker/laragento:dev-main
 ```
 
 Set proper DB to connect in the **.env**  file:
@@ -262,9 +266,9 @@ Tinker allows you to interact with your entire Laravel application on the comman
 ```
 php artisan tinker
 
-$products = Laragento\Models\CatalogProductEntity::first();
+$product = Laragento\Models\CatalogProductEntity::first();
 
-$products = Laragento\Models\CatalogProductEntity::where('sku', '21157');
+$products = Laragento\Models\CatalogProductEntity::where('sku', '21157')->first();
 
 $products = Laragento\Models\CatalogProductEntity::where('sku', '21157')->with('catalog_product_entity_varchars')->get();
 
@@ -283,7 +287,7 @@ require __DIR__ . '/vendor/autoload.php';
 
 $orders = Laragento\Models\SalesOrder::whereNull('sync_status')->with('sales_order_items', 'sales_invoices', 'sales_order_payments', 'sales_creditmemos', 'sales_order_addresses', 'sales_shipments', 'customer_entity', 'sales_payment_transactions')->get();
  
-foreach ($oreders as $order) {
+foreach ($orders as $order) {
     $response = $erp->orderAPI($order->toJson());
     if ($response->responseCode === 200) {
         $order->sync_status = 'sent_to_erp';
@@ -350,7 +354,7 @@ require_once __DIR__ . '/autoload.php';
 require_once __DIR__ . '/../orm/vendor/autoload.php';
 
 ```
-Overhead of loading LAravel with 100 product in magento is : 0.0051751136779785 seconds 
+Overhead of loading Laravel with 100 product in magento is : 0.0051751136779785 seconds 
 10 products: 0.0026481151580811 seconds.
 Just autoload:  0.00015616416931152 seconds.
 So, there is no overhead of adding this life hack to Magento. Magento 2 framework is an instinct dinosaur. 
@@ -428,9 +432,3 @@ class AppServiceProvider extends ServiceProvider
 ## Seed Magento table data
 
 Using Laragento together with https://github.com/orangehill/iseed we can generate a new seed file based on data from the existing Magento database table.
-
-
-
-
-
-

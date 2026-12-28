@@ -36,11 +36,8 @@ class NewsletterSubscriber extends Model
 	protected $casts = [
 		'store_id' => 'int',
 		'customer_id' => 'int',
-		'subscriber_status' => 'int'
-	];
-
-	protected $dates = [
-		'change_status_at'
+		'subscriber_status' => 'int',
+		'change_status_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -54,7 +51,7 @@ class NewsletterSubscriber extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function newsletter_problems()

@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogProductBundleStockIndex
@@ -21,7 +22,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogProductBundleStockIndex extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_product_bundle_stock_index';
+	protected $compositeKey = ['entity_id', 'website_id', 'stock_id', 'option_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -34,6 +38,10 @@ class CatalogProductBundleStockIndex extends Model
 	];
 
 	protected $fillable = [
-		'stock_status'
+		'stock_status',
+		'entity_id',
+		'website_id',
+		'stock_id',
+		'option_id'
 	];
 }

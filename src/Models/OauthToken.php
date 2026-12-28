@@ -44,7 +44,8 @@ class OauthToken extends Model
 		'customer_id' => 'int',
 		'revoked' => 'int',
 		'authorized' => 'int',
-		'user_type' => 'int'
+		'user_type' => 'int',
+		'created_at' => 'datetime'
 	];
 
 	protected $hidden = [

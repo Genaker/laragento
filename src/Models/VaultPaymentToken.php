@@ -39,11 +39,9 @@ class VaultPaymentToken extends Model
 	protected $casts = [
 		'customer_id' => 'int',
 		'is_active' => 'bool',
-		'is_visible' => 'bool'
-	];
-
-	protected $dates = [
-		'expires_at'
+		'is_visible' => 'bool',
+		'expires_at' => 'datetime',
+		'created_at' => 'datetime'
 	];
 
 	protected $hidden = [
@@ -59,7 +57,8 @@ class VaultPaymentToken extends Model
 		'gateway_token',
 		'details',
 		'is_active',
-		'is_visible'
+		'is_visible',
+		'website_id'
 	];
 
 	public function customer_entity()

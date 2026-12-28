@@ -41,7 +41,8 @@ class SearchQuery extends Model
 		'store_id' => 'int',
 		'display_in_terms' => 'int',
 		'is_active' => 'int',
-		'is_processed' => 'int'
+		'is_processed' => 'int',
+		'updated_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -57,7 +58,7 @@ class SearchQuery extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function catalogsearch_recommendations()

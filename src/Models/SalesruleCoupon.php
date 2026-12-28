@@ -41,11 +41,9 @@ class SalesruleCoupon extends Model
 		'usage_per_customer' => 'int',
 		'times_used' => 'int',
 		'is_primary' => 'int',
-		'type' => 'int'
-	];
-
-	protected $dates = [
-		'expiration_date'
+		'type' => 'int',
+		'expiration_date' => 'datetime',
+		'created_at' => 'datetime'
 	];
 
 	protected $fillable = [

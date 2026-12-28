@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogProductEntityMediaGalleryValueVideo
@@ -26,7 +27,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogProductEntityMediaGalleryValueVideo extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_product_entity_media_gallery_value_video';
+	protected $compositeKey = ['value_id', 'store_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -40,12 +44,14 @@ class CatalogProductEntityMediaGalleryValueVideo extends Model
 		'url',
 		'title',
 		'description',
-		'metadata'
+		'metadata',
+		'value_id',
+		'store_id'
 	];
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function catalog_product_entity_media_gallery()

@@ -41,12 +41,9 @@ class NewsletterQueue extends Model
 	protected $casts = [
 		'template_id' => 'int',
 		'newsletter_type' => 'int',
-		'queue_status' => 'int'
-	];
-
-	protected $dates = [
-		'queue_start_at',
-		'queue_finish_at'
+		'queue_status' => 'int',
+		'queue_start_at' => 'datetime',
+		'queue_finish_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -79,6 +76,6 @@ class NewsletterQueue extends Model
 
 	public function stores()
 	{
-		return $this->belongsToMany(Store::class, 'newsletter_queue_store_link', 'queue_id');
+		return $this->belongsToMany(Store::class, 'newsletter_queue_store_link', 'queue_id', 'store_id');
 	}
 }

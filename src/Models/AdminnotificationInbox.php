@@ -32,11 +32,8 @@ class AdminnotificationInbox extends Model
 	protected $casts = [
 		'severity' => 'int',
 		'is_read' => 'int',
-		'is_remove' => 'int'
-	];
-
-	protected $dates = [
-		'date_added'
+		'is_remove' => 'int',
+		'date_added' => 'datetime'
 	];
 
 	protected $fillable = [

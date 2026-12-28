@@ -24,7 +24,6 @@ class MagentoAcknowledgedBulk extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'bulk_uuid' => 'varbinary'
 	];
 
 	protected $fillable = [

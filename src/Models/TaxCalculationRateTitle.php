@@ -40,11 +40,11 @@ class TaxCalculationRateTitle extends Model
 
 	public function tax_calculation_rate()
 	{
-		return $this->belongsTo(TaxCalculationRate::class);
+		return $this->belongsTo(TaxCalculationRate::class, 'tax_calculation_rate_id');
 	}
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

@@ -23,9 +23,14 @@ class ImportexportImportdatum extends Model
 	protected $table = 'importexport_importdata';
 	public $timestamps = false;
 
+	protected $casts = [
+		'updated_at' => 'datetime'
+	];
+
 	protected $fillable = [
 		'entity',
 		'behavior',
-		'data'
+		'data',
+		'is_processed'
 	];
 }

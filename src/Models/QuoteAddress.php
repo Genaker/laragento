@@ -194,12 +194,12 @@ class QuoteAddress extends Model
 
 	public function quote()
 	{
-		return $this->belongsTo(Quote::class);
+		return $this->belongsTo(Quote::class, 'quote_id');
 	}
 
 	public function quote_address_items()
 	{
-		return $this->hasMany(QuoteAddressItem::class);
+		return $this->hasMany(QuoteAddressItem::class, 'quote_address_id');
 	}
 
 	public function quote_shipping_rates()

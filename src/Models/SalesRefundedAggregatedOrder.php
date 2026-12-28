@@ -35,11 +35,8 @@ class SalesRefundedAggregatedOrder extends Model
 		'orders_count' => 'int',
 		'refunded' => 'float',
 		'online_refunded' => 'float',
-		'offline_refunded' => 'float'
-	];
-
-	protected $dates = [
-		'period'
+		'offline_refunded' => 'float',
+		'period' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -54,6 +51,6 @@ class SalesRefundedAggregatedOrder extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 }

@@ -21,11 +21,13 @@ class SetupModule extends Model
 {
 	protected $table = 'setup_module';
 	protected $primaryKey = 'module';
+	protected $keyType = 'string';
 	public $incrementing = false;
 	public $timestamps = false;
 
 	protected $fillable = [
 		'schema_version',
-		'data_version'
+		'data_version',
+		'module'
 	];
 }

@@ -28,7 +28,8 @@ class PaypalCert extends Model
 	public $timestamps = false;
 
 	protected $casts = [
-		'website_id' => 'int'
+		'website_id' => 'int',
+		'updated_at' => 'datetime'
 	];
 
 	protected $fillable = [

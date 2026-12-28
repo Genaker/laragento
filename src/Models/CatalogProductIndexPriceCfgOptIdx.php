@@ -7,6 +7,7 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Concerns\HasCompositeKey;
 
 /**
  * Class CatalogProductIndexPriceCfgOptIdx
@@ -22,7 +23,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogProductIndexPriceCfgOptIdx extends Model
 {
+	use HasCompositeKey;
+
 	protected $table = 'catalog_product_index_price_cfg_opt_idx';
+	protected $compositeKey = ['entity_id', 'customer_group_id', 'website_id'];
 	public $incrementing = false;
 	public $timestamps = false;
 
@@ -38,6 +42,9 @@ class CatalogProductIndexPriceCfgOptIdx extends Model
 	protected $fillable = [
 		'min_price',
 		'max_price',
-		'tier_price'
+		'tier_price',
+		'entity_id',
+		'customer_group_id',
+		'website_id'
 	];
 }

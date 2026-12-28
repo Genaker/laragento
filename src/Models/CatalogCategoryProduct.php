@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 class CatalogCategoryProduct extends Model
 {
 	protected $table = 'catalog_category_product';
+	protected $primaryKey = 'entity_id';
 	public $timestamps = false;
 
 	protected $casts = [
@@ -33,7 +34,9 @@ class CatalogCategoryProduct extends Model
 	];
 
 	protected $fillable = [
-		'position'
+		'position',
+		'category_id',
+		'product_id'
 	];
 
 	public function catalog_category_entity()

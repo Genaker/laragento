@@ -42,11 +42,11 @@ class VariableValue extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function variable()
 	{
-		return $this->belongsTo(Variable::class);
+		return $this->belongsTo(Variable::class, 'variable_id');
 	}
 }

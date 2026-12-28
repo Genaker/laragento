@@ -50,11 +50,11 @@ class TaxCalculation extends Model
 
 	public function tax_calculation_rate()
 	{
-		return $this->belongsTo(TaxCalculationRate::class);
+		return $this->belongsTo(TaxCalculationRate::class, 'tax_calculation_rate_id');
 	}
 
 	public function tax_calculation_rule()
 	{
-		return $this->belongsTo(TaxCalculationRule::class);
+		return $this->belongsTo(TaxCalculationRule::class, 'tax_calculation_rule_id');
 	}
 }

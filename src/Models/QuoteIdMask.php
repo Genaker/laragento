@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 class QuoteIdMask extends Model
 {
 	protected $table = 'quote_id_mask';
+	protected $primaryKey = 'entity_id';
 	public $timestamps = false;
 
 	protected $casts = [
@@ -29,11 +30,12 @@ class QuoteIdMask extends Model
 	];
 
 	protected $fillable = [
-		'masked_id'
+		'masked_id',
+		'quote_id'
 	];
 
 	public function quote()
 	{
-		return $this->belongsTo(Quote::class);
+		return $this->belongsTo(Quote::class, 'quote_id');
 	}
 }

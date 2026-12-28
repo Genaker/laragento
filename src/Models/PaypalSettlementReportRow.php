@@ -45,12 +45,9 @@ class PaypalSettlementReportRow extends Model
 	protected $casts = [
 		'report_id' => 'int',
 		'gross_transaction_amount' => 'float',
-		'fee_amount' => 'float'
-	];
-
-	protected $dates = [
-		'transaction_initiation_date',
-		'transaction_completion_date'
+		'fee_amount' => 'float',
+		'transaction_initiation_date' => 'datetime',
+		'transaction_completion_date' => 'datetime'
 	];
 
 	protected $fillable = [

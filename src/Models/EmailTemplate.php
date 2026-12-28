@@ -36,12 +36,9 @@ class EmailTemplate extends Model
 
 	protected $casts = [
 		'template_type' => 'int',
-		'is_legacy' => 'bool'
-	];
-
-	protected $dates = [
-		'added_at',
-		'modified_at'
+		'is_legacy' => 'bool',
+		'added_at' => 'datetime',
+		'modified_at' => 'datetime'
 	];
 
 	protected $fillable = [

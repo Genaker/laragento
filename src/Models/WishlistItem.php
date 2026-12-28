@@ -38,11 +38,8 @@ class WishlistItem extends Model
 		'wishlist_id' => 'int',
 		'product_id' => 'int',
 		'store_id' => 'int',
-		'qty' => 'float'
-	];
-
-	protected $dates = [
-		'added_at'
+		'qty' => 'float',
+		'added_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -61,16 +58,16 @@ class WishlistItem extends Model
 
 	public function store()
 	{
-		return $this->belongsTo(Store::class);
+		return $this->belongsTo(Store::class, 'store_id');
 	}
 
 	public function wishlist()
 	{
-		return $this->belongsTo(Wishlist::class);
+		return $this->belongsTo(Wishlist::class, 'wishlist_id');
 	}
 
 	public function wishlist_item_options()
 	{
-		return $this->hasMany(WishlistItemOption::class);
+		return $this->hasMany(WishlistItemOption::class, 'wishlist_item_id');
 	}
 }
