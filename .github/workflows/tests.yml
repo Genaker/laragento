@@ -127,7 +127,7 @@ jobs:
           }
           JSON
           fi
-          composer install --no-interaction --no-progress --no-audit
+          composer install --no-interaction --no-progress
           # like everybody does it: no -W, so nothing of Magento may change
           cp composer.lock /tmp/before.lock
           composer config repositories.laragento '{"type": "path", "url": "../laragento", "options": {"symlink": false}}'
@@ -199,4 +199,9 @@ jobs:
         working-directory: project
         run: |
           php artisan about --only=environment
-          php artisan tinker --execute 'exit(class_exists(App\Models\User::class) && !class_exists(App\Support\EavFlattener::class) && (new Laragento\Models\SalesOrder)->getTable() === "sales_order" ? 0 : 1);'
+          php -r '
+            require "vendor/autoload.php";
+            $isRight = class_exists(App\Models\User::class) && !class_exists(App\Support\EavFlattener::class)
+                && (new Laragento\Models\SalesOrder)->getTable() === "sales_order";
+            echo $isRight ? "ok" : "WRONG", "\n";
+            exit($isRight ? 0 : 1);'
