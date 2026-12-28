@@ -12,6 +12,7 @@
         <env name="STORE_PAYMENTS" value="checkmo,banktransfer"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="CACHE_STORE" value="array"/>
+        <env name="STORE_CACHE" value="config,data,FPC"/>
         <env name="SESSION_DRIVER" value="array"/>
     </php>
 </phpunit>

@@ -21,6 +21,7 @@ class Categories extends Module
     public static function get(int $id, int|string|null $store = null): ?array
     {
         $storeId = static::storeId($store);
+        Cache::tag("cat_c_{$id}");
         $category = CatalogCategoryEntity::forStore($storeId)->select(['entity_id', 'path'])
             ->selectAttributes(['name', 'is_active', 'description', 'image', 'meta_title', 'meta_description', 'display_mode', 'landing_page'])->find($id);
         $root = static::root($storeId);
@@ -56,7 +57,12 @@ class Categories extends Module
     public static function tree(int|string|null $store = null, ?int $from = null): array
     {
         $storeId = static::storeId($store);
-        $root = $from ?? static::root($storeId);
+
+        return Cache::remember(Cache::DATA, "menu.{$storeId}.{$from}", fn () => static::branch($from ?? static::root($storeId), $storeId), ['menu']);
+    }
+
+    private static function branch(int $root, int $storeId): array
+    {
         $rows = CatalogCategoryEntity::forStore($storeId)->select(['entity_id', 'parent_id', 'position'])
             ->selectAttributes(['name'])
             ->where('path', 'like', static::table('catalog_category_entity')->where('entity_id', $root)->value('path').'/%')
@@ -118,7 +124,9 @@ class Categories extends Module
     ): array {
         $storeId = static::storeId($store);
         $index = "catalog_category_product_index_store{$storeId}";
-        $index = static::db()->getSchemaBuilder()->hasTable($index) ? $index : 'catalog_category_product_index';
+        $hasOwn = Cache::remember(Cache::CONFIG, "table.{$index}", fn () => static::db()->getSchemaBuilder()->hasTable($index), ['stores']);
+        $index = $hasOwn ? $index : 'catalog_category_product_index';
+        Cache::tag("cat_c_p_{$categoryId}");
         $query = static::table("{$index} as c")->join('catalog_product_entity as e', 'e.entity_id', '=', 'c.product_id')
             ->where('c.category_id', $categoryId)->where('c.store_id', $storeId)
             ->whereIn('c.visibility', self::VISIBLE_IN_CATALOG);
@@ -210,10 +218,11 @@ class Categories extends Module
     /** @return array code => ID, attributes with "Use in Layered Navigation" */
     private static function filterable(): array
     {
-        return static::table('catalog_eav_attribute as c')->join('eav_attribute as a', 'a.attribute_id', '=', 'c.attribute_id')
+        return Cache::remember(Cache::DATA, 'filterable', fn () => static::table('catalog_eav_attribute as c')
+            ->join('eav_attribute as a', 'a.attribute_id', '=', 'c.attribute_id')
             ->where('c.is_filterable', '>', 0)->whereIn('a.frontend_input', ['select', 'multiselect', 'boolean'])
             ->whereIn('a.backend_type', ['int', 'varchar', 'text'])
-            ->orderBy('c.position')->orderBy('a.attribute_id')->pluck('a.attribute_id', 'a.attribute_code')->all();
+            ->orderBy('c.position')->orderBy('a.attribute_id')->pluck('a.attribute_id', 'a.attribute_code')->all(), ['eav']);
     }
 
     /** @return array<int, float> ID => price, in the order of the rows */

@@ -96,21 +96,44 @@ class Settings extends Module
             // the more exact scope comes later and wins
             $scopes += ['websites' => static::websiteId($storeId), 'stores' => $storeId];
         }
-        $rows = static::table('core_config_data')->whereIn('path', $paths)
-            ->where(function ($query) use ($scopes) {
-                foreach ($scopes as $scope => $id) {
-                    $query->orWhere(fn ($one) => $one->where('scope', $scope)->where('scope_id', $id));
-                }
-            })
-            ->get(['path', 'scope', 'value'])->groupBy('scope');
         $values = array_intersect_key(self::DEFAULTS, array_flip($paths));
-        foreach (array_keys($scopes) as $scope) {
-            foreach ($rows[$scope] ?? [] as $row) {
-                $values[$row->path] = $row->value;
-            }
+        $rows = Cache::isOn(Cache::CONFIG) ? static::all() : static::rows($paths);
+        foreach ($scopes as $scope => $id) {
+            $values = array_intersect_key($rows["{$scope} {$id}"] ?? [], array_flip($paths)) + $values;
         }
 
         return $values + array_fill_keys($paths, null);
+    }
+
+    /** Everything that is set in the shop; one short query tells if something has changed since the last time */
+    private static function all(): array
+    {
+        return Cache::remember(Cache::CONFIG, 'settings', fn () => static::rows(), ['config'], fn () => static::version());
+    }
+
+    /** It is another one after every change of the settings */
+    public static function version(): string
+    {
+        return Cache::once('settings.version', function () {
+            $last = static::table('core_config_data')
+                ->selectRaw('count(*) as number, max(config_id) as id, max(updated_at) as changed, localtimestamp as now')->first();
+            // the time has only seconds: during a change and just after it nothing that is kept can be trusted
+            $isNew = $last->changed !== null && strtotime($last->now) - strtotime($last->changed) < 3;
+
+            return "{$last->number} {$last->id} {$last->changed}".($isNew ? ' '.microtime(true) : '');
+        });
+    }
+
+    /** @return array<string, array<string, ?string>> "stores 1" => [path => value] */
+    private static function rows(?array $paths = null): array
+    {
+        $rows = [];
+        foreach (static::table('core_config_data')->when($paths !== null, fn ($some) => $some->whereIn('path', $paths))
+            ->get(['path', 'scope', 'scope_id', 'value']) as $row) {
+            $rows["{$row->scope} {$row->scope_id}"][$row->path] = $row->value;
+        }
+
+        return $rows;
     }
 
     /** For yes/no settings */

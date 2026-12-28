@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Laragento\DB;
+use Laragento\Modules\Cache;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Tokens;
 
@@ -36,7 +37,11 @@ class StoreProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $types = config('store.cache');
+        Cache::using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);
         View::composer('layout', fn ($view) => $view->with(['shop' => $shop = $this->app->make(Shop::class), 'menu' => Categories::tree($shop->store())]));
+        // a part of the page that is different for every visitor, see App\Http\Middleware\PageCache
+        Blade::directive('live', fn ($name) => "<?php echo App\Http\Middleware\PageCache::live({$name}); ?>");
         Blade::directive('money', fn ($price) => "<?php echo e(app(App\Shop::class)->money({$price})); ?>");
     }
 }

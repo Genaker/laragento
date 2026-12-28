@@ -26,9 +26,7 @@
         </nav>
         <div class="ml-auto flex items-center">
             <button class="icon-button" x-on:click="isSearch = !isSearch; isSearch && $nextTick(() => document.getElementById('search').focus())" x-bind:aria-expanded="isSearch" aria-label="{{ __('Search') }}"><x-icon name="search" /></button>
-            <a href="{{ route($shop->customer() ? 'account' : 'login') }}" class="icon-button" aria-label="{{ $shop->customer() ? __('My Account') : __('Sign In') }}" title="{{ $shop->customer() ? "{$shop->customer()->firstname} {$shop->customer()->lastname}" : __('Sign In') }}"><x-icon name="user" /></a>
-            <a href="{{ route('cart') }}" class="icon-button -mr-3" x-data x-on:click.prevent="$dispatch('open-cart')" aria-label="{{ __('My Cart') }}"><x-icon name="bag" />
-                <span class="badge absolute right-0 top-0.5" x-show="$store.cart.count > 0" x-text="$store.cart.count" @if (! $shop->cart()?->items_qty) style="display:none" @endif id="cart-count">{{ (float) $shop->cart()?->items_qty }}</span></a>
+            @live('account')
         </div>
     </div>
     <div class="absolute inset-x-0 top-full border-b border-line bg-white shadow-xl shadow-black/5" x-show="isSearch" x-transition.opacity style="display:none" x-on:click.outside="isSearch = false" x-data="search">
@@ -51,8 +49,7 @@
             <form method="post" action="{{ route('newsletter') }}" class="mt-6 flex max-w-sm gap-2">@csrf<input class="field bg-white" type="email" name="email" placeholder="{{ __('Enter your email address') }}" aria-label="{{ __('Sign Up for Our Newsletter:') }}" autocomplete="email" required><button class="button-2 shrink-0">{{ __('Subscribe') }}</button></form></div>
         <ul class="space-y-2"><li><a href="/about-us">{{ __('About us') }}</a></li><li><a href="/customer-service">{{ __('Customer Service') }}</a></li><li><a href="/privacy-policy-cookie-restriction-mode">{{ __('Privacy and Cookie Policy') }}</a></li></ul>
         <ul class="space-y-2">
-            @if ($shop->customer())<li><a href="{{ route('account') }}">{{ __('My Account') }}</a></li><li><a href="{{ route('orders') }}">{{ __('My Orders') }}</a></li><li><form method="post" action="{{ route('logout') }}">@csrf<button class="hover:underline">{{ __('Sign Out') }}</button></form></li>
-            @else<li><a href="{{ route('login') }}">{{ __('Sign In') }}</a></li><li><a href="{{ route('create') }}">{{ __('Create an Account') }}</a></li>@endif</ul>
+            @live('links')</ul>
     </div>
 </footer>
 {{-- messages of what was done without a new page --}}
@@ -61,7 +58,7 @@
     <div class="fixed inset-0 z-40 bg-ink/40" x-show="isOpen" x-transition.opacity style="display:none" x-on:click="isOpen = false"></div>
     <section class="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col bg-white shadow-2xl transition duration-300" x-bind:class="isOpen ? '' : 'invisible translate-x-full'" style="visibility:hidden" x-bind:style="{ visibility: null }" role="dialog" aria-modal="true" aria-label="{{ __('Shopping Cart') }}">
         <div class="flex items-center justify-between border-b border-line px-6 py-4"><h2 class="text-xl font-bold">{{ __('Shopping Cart') }}</h2><button class="icon-button -mr-3" x-on:click="isOpen = false" x-ref="close" aria-label="{{ __('Close') }}"><x-icon name="close" /></button></div>
-        <div class="flex min-h-0 grow flex-col" x-ref="body"><x-minicart :shop="$shop" /></div>
+        <div class="flex min-h-0 grow flex-col" x-ref="body">@live('minicart')</div>
     </section>
 </div>
 </body>

@@ -19,6 +19,9 @@ class Checkout extends Module
 {
     private const PAYMENTS = ['checkmo', 'banktransfer'];
 
+    /** @var string[] tags of the products that this order has sold out */
+    private static array $soldOut = [];
+
     /**
      * @param string[] $also ways to pay that you allow although they are off in the admin panel
      * @return array code => ['code', 'title', 'text']
@@ -93,7 +96,8 @@ class Checkout extends Module
         $address = Addresses::check($address);
         $billing = $billing === null ? $address : Addresses::check($billing);
 
-        return static::db()->transaction(function () use ($cart, $email, $address, $billing, $method, $payment, $expected, $storeId) {
+        self::$soldOut = [];
+        $order = static::db()->transaction(function () use ($cart, $email, $address, $billing, $method, $payment, $expected, $storeId) {
             // two clicks on the button make one order
             $row = static::table('quote')->where('entity_id', $cart->entity_id)->lockForUpdate()->first(['is_active']);
             if (! $row?->is_active) {
@@ -121,6 +125,10 @@ class Checkout extends Module
 
             return static::save($cart, $email, $address, $billing, $payment, $count, $sold);
         });
+        // the pages with the last one of something are old, and only now, when others see the order too
+        Cache::clearTags(self::$soldOut);
+
+        return $order;
     }
 
     // the numbers
@@ -465,7 +473,9 @@ $none = ['tax' => 0, 'percent' => 0, 'before' => 0];
         }
         foreach ($sold as $line) {
             // null is a product that nobody counts
-            Stock::subtract($line['product'], $line['qty']);
+            if (Stock::subtract($line['product'], $line['qty'])) {
+                self::$soldOut[] = "cat_p_{$line['product']}";
+            }
         }
     }
 

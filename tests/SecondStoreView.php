@@ -3,6 +3,7 @@
 namespace Tests;
 
 use Illuminate\Support\Facades\DB;
+use Laragento\Modules\Cache;
 
 /** The demo store has one store view. This makes a Ukrainian one with prices in EUR, inside the transaction of the test. */
 trait SecondStoreView
@@ -36,6 +37,7 @@ trait SecondStoreView
         unset($meta['meta_id'], $profile['profile_id']);
         $profile['meta_id'] = DB::table('sales_sequence_meta')->insertGetId(['store_id' => $id] + $meta, 'meta_id');
         DB::table('sales_sequence_profile')->insert($profile);
+        Cache::clear();
 
         return $id;
     }
@@ -44,5 +46,6 @@ trait SecondStoreView
     {
         DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => 'currency/options/allow'], ['value' => 'USD,EUR']);
         DB::table('directory_currency_rate')->updateOrInsert(['currency_from' => 'USD', 'currency_to' => 'EUR'], ['rate' => $rate]);
+        Cache::clear();
     }
 }

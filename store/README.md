@@ -57,6 +57,40 @@ After a change of the classes in the templates:
 npx tailwindcss@3 -i resources/css/store.css -o public/css/store.css --minify
 ```
 
+## Cache
+
+`STORE_CACHE` in `.env` lists the types that are on. They are kept where Laravel keeps its cache, in files at first; for several servers take Redis.
+
+| Type | What is in it |
+|---|---|
+| `config` | Settings, languages, currencies. A change of a setting is seen at once |
+| `data` | The menu and the attributes for the filters |
+| `FPC` | Ready pages: home, products, categories, texts. Every customer group, language and currency has its own |
+
+`STORE_CACHE=config,data` is without ready pages, an empty value is without everything. The name of the customer, the cart and the token of
+the forms are never kept. Search, filters, the cart and the checkout are counted each time. The header `X-Laragento-Cache` says `HIT`, `MISS` or `SKIP`.
+
+Pages have the tags of Magento, so Magento can clear exactly what was changed in its admin panel. It does so when it thinks that
+the store is its Varnish:
+
+```
+bin/magento setup:config:set --http-cache-hosts=shop.example.com:80
+# and Stores > Configuration > Advanced > System > Full Page Cache > Caching Application: Varnish Cache
+```
+
+Write the address of the server of Magento to `STORE_PURGE_FROM`. This needs nginx or Apache: `php artisan serve` does not know the method
+`PURGE`. If Magento has a real Varnish too, list both hosts, separated by a comma. By hand:
+
+```
+php artisan laragento:cache:clean                        # everything
+php artisan laragento:cache:clean FPC                    # all pages
+php artisan laragento:cache:clean FPC --tag=cat_p_12     # the pages with this product; cat_c_4 is a category, cms_p_2 a page
+php artisan laragento:cache:clean --tag=cat_p_12         # this product in all types
+php artisan laragento:cache:status
+```
+
+What nobody has cleared is counted again after an hour, `STORE_CACHE_SECONDS`.
+
 ## Tests
 
 ```

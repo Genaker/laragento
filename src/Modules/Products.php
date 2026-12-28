@@ -331,6 +331,7 @@ class Products extends Module
         if (! $ids) {
             return [];
         }
+        Cache::tag(...array_map(fn ($id) => "cat_p_{$id}", $ids));
         $prices = Prices::many($ids, $group, 1, $storeId);
         $regular = Prices::regular($ids, $storeId);
         $sellable = array_flip(Stock::sellable($ids));

@@ -16,6 +16,15 @@ class Catalog extends Module
     public static function children(array $ids, string $type = 'configurable', int|string|null $store = null): array
     {
         $storeId = static::storeId($store);
+        $children = Cache::once("children.{$type}.{$storeId}.".implode(',', $ids), fn () => static::enabled($ids, $type, $storeId));
+        // a change of a color or a size changes the page of the main product
+        Cache::tag(...array_map(fn ($id) => "cat_p_{$id}", array_merge([], ...array_values($children))));
+
+        return $children;
+    }
+
+    private static function enabled(array $ids, string $type, int $storeId): array
+    {
         $rows = $type === 'configurable'
             ? static::table('catalog_product_super_link')->whereIntegerInRaw('parent_id', $ids)
                 ->get(['parent_id', 'product_id as child_id'])

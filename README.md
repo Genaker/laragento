@@ -438,6 +438,27 @@ default stock is read, with its reservations). Gift cards are a part of Adobe Co
 `row_id`, the modules are not tested. Settings from `app/etc/env.php` and `config.php` are not seen. The e-mail about an order is sent
 by Magento when "Asynchronous sending" is on, otherwise by your application.
 
+## Cache
+
+The settings, store views, currencies and the menu are asked many times for one page. Give the modules a cache, and a product page
+of the demo store makes about 100 queries instead of 490:
+
+```php
+use Laragento\Modules\Cache;
+
+Cache::using(cache()->store('file'));                               // any PSR-16 cache; without this line nothing is kept
+Cache::using(cache()->store('redis'), 3600, ['config', 'data']);    // only some types, for one hour
+
+Cache::clearTags(['cat_p_12', 'cat_c_4']);    // the tags of Magento: a product and a category
+Cache::clearType('FPC');                      // all pages; the types are config, data and FPC
+Cache::clearType('FPC', ['cat_p_12']);        // only the pages with this product
+Cache::clear();                               // everything
+```
+
+`FPC` is for ready pages, which your application makes: `Cache::get('FPC', $key)`, `Cache::put('FPC', $key, $html, Cache::tags(), $started)`,
+where `Cache::tags()` are the products, categories and texts that were shown. The [example store](store/README.md#cache) does this, and
+Magento clears its pages as it does with Varnish. In Octane or a queue worker call `Cache::newRequest()` before each request or job.
+
 ## JSON API
 
 One line in `routes/api.php` of a Laravel project gives all of this to a browser or a mobile application:

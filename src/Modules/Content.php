@@ -203,9 +203,13 @@ class Content extends Module
     /** A page or a block of this store view, or the one of all store views */
     private static function row(string $type, int|string $id, int $storeId): ?object
     {
-        return static::table("cms_{$type} as c")->join("cms_{$type}_store as s", "s.{$type}_id", '=', "c.{$type}_id")
+        $row = static::table("cms_{$type} as c")->join("cms_{$type}_store as s", "s.{$type}_id", '=', "c.{$type}_id")
             ->whereIn('s.store_id', [0, $storeId])->where('c.is_active', 1)
             ->where(is_int($id) ? "c.{$type}_id" : 'c.identifier', $id)
             ->orderByDesc('s.store_id')->first(['c.*']);
+        // a block that is off now can be switched on later
+        Cache::tag(($type === 'page' ? 'cms_p_' : 'cms_b_').($row->{"{$type}_id"} ?? $id));
+
+        return $row;
     }
 }

@@ -6,4 +6,9 @@ return [
     'media' => env('MAGENTO_MEDIA_URL'),
     'website' => env('MAGENTO_WEBSITE'),
     'payments' => array_values(array_filter(explode(',', (string) env('STORE_PAYMENTS', '')))),
+    // types of the cache that are on, see Laragento\Modules\Cache
+    'cache' => array_values(array_filter(array_map('trim', explode(',', (string) env('STORE_CACHE', 'config,data,FPC'))))),
+    'cache_seconds' => (int) env('STORE_CACHE_SECONDS', 3600),
+    // computers that may clear it, as Magento does for Varnish
+    'purge_from' => array_filter(array_map('trim', explode(',', (string) env('STORE_PURGE_FROM', '127.0.0.1,::1')))),
 ];

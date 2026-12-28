@@ -15,7 +15,7 @@ use Laragento\Modules\Urls;
 
 class PageController
 {
-    private const SORTS = ['position' => 'Position', 'new' => 'New', 'price' => 'Price: from low to high', '-price' => 'Price: from high to low', 'name' => 'Name: A to Z'];
+    public const SORTS = ['position' => 'Position', 'new' => 'New', 'price' => 'Price: from low to high', '-price' => 'Price: from high to low', 'name' => 'Name: A to Z'];
 
     public function __construct(private Shop $shop) {}
 

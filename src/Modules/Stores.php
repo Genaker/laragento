@@ -14,10 +14,17 @@ class Stores extends Module
      */
     public static function views(int|string|null $like = null): array
     {
+        $websiteId = $like === null ? null : static::websiteId(static::storeId($like));
+
+        return Cache::remember(Cache::CONFIG, "views.{$websiteId}", fn () => static::list($websiteId), ['stores'], fn () => Settings::version());
+    }
+
+    private static function list(?int $websiteId): array
+    {
         $rows = static::table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
             ->join('store_website as w', 'w.website_id', '=', 's.website_id')
             ->where('s.store_id', '>', 0)->where('s.is_active', 1)
-            ->when($like !== null, fn ($one) => $one->where('s.website_id', static::websiteId(static::storeId($like))))
+            ->when($websiteId !== null, fn ($one) => $one->where('s.website_id', $websiteId))
             ->orderBy('w.sort_order')->orderBy('s.group_id')->orderBy('s.sort_order')->orderBy('s.store_id')
             ->get(['s.store_id', 's.code', 's.name', 's.group_id', 'g.name as store', 'g.default_store_id', 'w.code as website']);
         $views = [];
@@ -36,8 +43,10 @@ class Stores extends Module
     /** The view that a visitor sees first, of a website by its code or of the main one. @return array as in views() */
     public static function first(?string $website = null): array
     {
-        $id = static::table('store_website as w')->join('store_group as g', 'g.group_id', '=', 'w.default_group_id')
-            ->when($website, fn ($one) => $one->where('w.code', $website), fn ($main) => $main->where('w.is_default', 1))->value('g.default_store_id');
+        $id = Cache::remember(Cache::CONFIG, 'first.'.$website, fn () => static::table('store_website as w')
+            ->join('store_group as g', 'g.group_id', '=', 'w.default_group_id')
+            ->when($website, fn ($one) => $one->where('w.code', $website), fn ($main) => $main->where('w.is_default', 1))
+            ->value('g.default_store_id'), ['stores']);
         foreach (static::views() as $view) {
             if ($view['id'] === (int) $id) {
                 return $view;

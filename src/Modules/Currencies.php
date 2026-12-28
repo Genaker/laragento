@@ -21,7 +21,8 @@ class Currencies extends Module
         $storeId = static::storeId($store);
         $base = static::base($storeId);
         $codes = explode(',', (string) Settings::get('currency/options/allow', $base, $storeId));
-        $rates = static::table('directory_currency_rate')->where('currency_from', $base)->pluck('rate', 'currency_to')->all();
+        $rates = Cache::remember(Cache::CONFIG, "rates.{$base}", fn () => static::table('directory_currency_rate')->where('currency_from', $base)
+            ->pluck('rate', 'currency_to')->all(), ['currencies']);
         $rates[$base] = 1;
         $allowed = [];
         foreach ($codes as $code) {

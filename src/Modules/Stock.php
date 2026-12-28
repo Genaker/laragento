@@ -103,12 +103,16 @@ class Stock extends Module
         return $result;
     }
 
-    /** After an order, in a shop without Multi-Source Inventory; a product that nobody counts does not change */
-    public static function subtract(int $product, float $qty): void
+    /**
+     * After an order, in a shop without Multi-Source Inventory; a product that nobody counts does not change
+     *
+     * @return bool was it the last one
+     */
+    public static function subtract(int $product, float $qty): bool
     {
         $item = static::items([$product])[$product] ?? null;
         if (! $item?->manage_stock) {
-            return;
+            return false;
         }
         $left = $item->qty - $qty;
         $isOver = $left <= $item->min_qty && ! $item->backorders;
@@ -117,6 +121,8 @@ class Stock extends Module
         // the index: other products are counted by the cron of Magento
         static::table('cataloginventory_stock_status')->where('product_id', $product)
             ->update(['qty' => $left] + ($isOver ? ['stock_status' => 0] : []));
+
+        return $isOver;
     }
 
     /** Products whose stock is not more than this. @return array SKU => quantity, the smallest first */

@@ -26,18 +26,32 @@ abstract class Module
         if (is_int($store)) {
             return $store;
         }
-        $id = $store === null
-            ? static::table('store_website as w')
-                ->join('store_group as g', 'g.group_id', '=', 'w.default_group_id')
-                ->where('w.is_default', 1)->value('g.default_store_id')
-            : static::table('store')->where('code', $store)->value('store_id');
+        $stores = static::stores();
+        $id = $store === null ? $stores['default'] : $stores['codes'][$store] ?? null;
 
-        return $id === null ? throw new ModuleException("There is no store \"{$store}\"") : (int) $id;
+        return $id ?? throw new ModuleException("There is no store \"{$store}\"");
     }
 
     protected static function websiteId(int $storeId): int
     {
-        return (int) static::table('store')->where('store_id', $storeId)->value('website_id');
+        return static::stores()['websites'][$storeId] ?? 0;
+    }
+
+    /** @return array{default: ?int, codes: array<string, int>, websites: array<int, int>} */
+    private static function stores(): array
+    {
+        return Cache::remember(Cache::CONFIG, 'stores', function () {
+            $rows = static::table('store as s')->join('store_website as w', 'w.website_id', '=', 's.website_id')
+                ->leftJoin('store_group as g', 'g.group_id', '=', 'w.default_group_id')
+                ->get(['s.store_id', 's.code', 's.website_id', 'w.is_default', 'g.default_store_id']);
+            $default = $rows->firstWhere('is_default', 1)?->default_store_id;
+
+            return [
+                'default' => $default === null ? null : (int) $default,
+                'codes' => $rows->pluck('store_id', 'code')->map(fn ($id) => (int) $id)->all(),
+                'websites' => $rows->pluck('website_id', 'store_id')->map(fn ($id) => (int) $id)->all(),
+            ];
+        }, ['stores']);
     }
 
     /** ID of a product: a text is its SKU, a number is its ID */
@@ -46,8 +60,9 @@ abstract class Module
         if ($product instanceof CatalogProductEntity) {
             return (int) $product->entity_id;
         }
-        $id = static::table('catalog_product_entity')
-            ->where(is_int($product) ? 'entity_id' : 'sku', $product)->value('entity_id');
+        $field = is_int($product) ? 'entity_id' : 'sku';
+        $id = Cache::once("product.{$field}.{$product}", fn () => static::table('catalog_product_entity')
+            ->where($field, $product)->value('entity_id'));
 
         return $id === null ? throw new ModuleException("There is no product {$product}") : (int) $id;
     }
