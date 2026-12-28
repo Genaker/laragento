@@ -17,7 +17,7 @@ class Categories extends Module
     private const VISIBLE_IN_CATALOG = [2, 4];
     private const VISIBLE_IN_SEARCH = [3, 4];
 
-    /** @return array{id: int, name: string, url: ?string, description: ?string, image: ?string, parents: array}|null */
+    /** @return array{id: int, name: string, url: ?string, description: ?string, image: ?string, parents: array, children: array}|null */
     public static function get(int $id, int|string|null $store = null): ?array
     {
         $storeId = static::storeId($store);
@@ -28,7 +28,6 @@ class Categories extends Module
         if (! $category || ! $category->is_active || $id === $root || ! in_array($root, $path, true)) {
             return null;
         }
-        $above = array_slice($path, array_search($root, $path, true) + 1, -1);
         $image = $category->image;
 
         return [
@@ -40,19 +39,20 @@ class Categories extends Module
             'image' => $image ? Urls::media(preg_replace('~^/?(media/)?~', '', str_contains($image, '/') ? $image : "catalog/category/{$image}"), $storeId) : null,
             'meta_title' => $category->meta_title ?: $category->name,
             'meta_description' => $category->meta_description,
-            'parents' => static::names($above, $storeId),
+            'parents' => static::parents($id, $storeId),
+            'children' => static::children($id, $storeId),
         ];
     }
 
     /**
-     * The menu
+     * The menu, or with $from only the branch under this category
      *
      * @return array of ['id', 'name', 'url', 'children' => the same]
      */
-    public static function tree(int|string|null $store = null): array
+    public static function tree(int|string|null $store = null, ?int $from = null): array
     {
         $storeId = static::storeId($store);
-        $root = static::root($storeId);
+        $root = $from ?? static::root($storeId);
         $rows = CatalogCategoryEntity::forStore($storeId)->select(['entity_id', 'parent_id', 'position'])
             ->selectAttributes(['name'])
             ->where('path', 'like', static::table('catalog_category_entity')->where('entity_id', $root)->value('path').'/%')
@@ -67,6 +67,37 @@ class Categories extends Module
         };
 
         return $branch($root);
+    }
+
+    /** The categories above, from the top one: the breadcrumbs. For the nearest one: Categories::parent($id) */
+    public static function parents(int $id, int|string|null $store = null): array
+    {
+        $storeId = static::storeId($store);
+        $path = array_map('intval', explode('/', (string) static::table('catalog_category_entity')->where('entity_id', $id)->value('path')));
+        $place = array_search(static::root($storeId), $path, true);
+
+        return $place === false ? [] : static::names(array_slice($path, $place + 1, -1), $storeId);
+    }
+
+    /** @return array{id: int, name: string, url: ?string}|null null for a category of the first level */
+    public static function parent(int $id, int|string|null $store = null): ?array
+    {
+        $parents = static::parents($id, $store);
+
+        return $parents ? end($parents) : null;
+    }
+
+    /**
+     * The categories right under this one, also those that are not in the menu. The whole branch is in tree().
+     *
+     * @return array of ['id', 'name', 'url']
+     */
+    public static function children(int $id, int|string|null $store = null): array
+    {
+        $ids = static::table('catalog_category_entity')->where('parent_id', $id)->orderBy('position')->orderBy('entity_id')
+            ->pluck('entity_id')->map(fn ($child) => (int) $child)->all();
+
+        return static::names($ids, static::storeId($store));
     }
 
     /**

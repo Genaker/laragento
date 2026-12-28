@@ -311,7 +311,7 @@ Models read the tables. The modules in `Laragento\Modules` know the rules of Mag
 quantity be bought, who may log in. They need only the database, so they work in Laravel, in any PHP script and inside Magento.
 
 ```
-use Laragento\Modules\{Carts, Catalog, Customers, Prices, Reports, Settings, Stock, Urls};
+use Laragento\Modules\{Addresses, Carts, Catalog, Categories, Checkout, Customers, Orders, Prices, Products, Reports, Reviews, Search, Settings, Stock, Urls};
 
 // Prices: special price, prices for quantities and groups, catalog price rules
 Prices::final('24-MB01');                          // 34.0
@@ -327,7 +327,21 @@ Stock::available('24-MB01');                       // 100.0
 Catalog::options('MH01');                          // ['size' => ['XS', 'S', ...], 'color' => ['Black', ...]]
 Catalog::variant('MH01', ['size' => 'M', 'color' => 'Black']);   // ID of the simple product
 
-// Addresses, with redirects
+// Everything for the page of a product, part by part
+Products::get('MH01');                             // name, texts, price, stock, rating
+Products::gallery('MH01');                         // pictures and videos
+Products::configurations('MH01');                  // attributes, and the price, stock and picture of every variant
+Products::swatches('MH01');                        // colors of the squares
+Products::related('MH01');                         // also upsell, crosssell, grouped, attributes
+Reviews::list('MH01');
+Reviews::add('MH01', 'Great', 'Very warm', 'Anna', ['Rating' => 5]);   // waits for an approval, as always
+
+// And of a category. The filters (layered navigation) with their numbers come from the tables, no search engine is needed
+Categories::tree();                                // the menu; also get, parent, parents, children
+Categories::products(14, ['color' => [49, 50], 'price' => [20, 50]], sort: '-price', page: 2);
+Search::products('black hoodie');                  // a simple search in names and SKUs, with the same filters
+
+// Addresses of pages, with redirects
 Urls::find('joust-duffle-bag.html');               // ['type' => 'product', 'id' => 1, 'redirect' => null, ...]
 Urls::product('24-MB01');                          // joust-duffle-bag.html
 
@@ -335,12 +349,19 @@ Urls::product('24-MB01');                          // joust-duffle-bag.html
 Customers::register('anna@example.com', 'Strong-pass-1', 'Anna', 'Bond');
 $customer = Customers::login('anna@example.com', 'Strong-pass-1');   // null if it is wrong
 
-// A cart that becomes an order in Magento
+// A cart and an order, which Magento sees as its own
 $cart = Carts::create($customer);                  // or Carts::create() for a guest
 Carts::add($cart, '24-MB01', 2);
 Carts::add($cart, 'MH01', 1, ['size' => 'M', 'color' => 'Black']);
 $cart->subtotal;
-Carts::maskedId($cart);                            // continue with the REST or GraphQL of Magento
+Carts::maskedId($cart);                            // for a cookie, or to continue with the REST or GraphQL of Magento
+Checkout::coupon($cart, 'H20');
+$address = ['firstname' => 'Anna', 'lastname' => 'Bond', 'street' => '1 Main St', 'city' => 'Calder', 'region' => 'MI',
+    'postcode' => '49628', 'country_id' => 'US', 'telephone' => '555-1234'];
+Checkout::totals($cart, $address);                 // discounts, delivery methods with prices, taxes, total
+Checkout::place($cart, 'anna@example.com', $address, 'flatrate_flatrate', 'checkmo');   // 000000042
+Orders::ofCustomer($customer);
+Addresses::save($customer, $address);
 
 // Settings: of the store, then of the website, then of the shop
 Settings::get('general/locale/timezone', store: 'default');
@@ -356,13 +377,43 @@ Stock::low(5);
 When something is not possible, they throw `Laragento\Modules\ModuleException` and its message says why.
 
 **They give the same as Magento.** On every change GitHub installs real shops and compares: the prices of all products for
-three customer groups, 200 answers about the stock, addresses, passwords in both directions, and a cart from here is ordered
-in Magento.
+three customer groups, 200 answers about the stock, addresses, passwords and tokens in both directions, and the totals of 60
+random carts with eleven cart price rules, coupons, taxes and delivery. Then one cart is ordered twice, here and in Magento, and
+all 500 values of both orders must be the same. Magento makes an invoice for the order from here.
 
-**What stays in Magento:** taxes, delivery, coupons, payment and the order itself. Fill the cart here, then give its masked ID
-to the REST or GraphQL of Magento. Also there: bundle, grouped and downloadable products in a cart, custom options and several
-stocks (MSI has its own tables; here only the default stock is read, with its reservations). Settings from `app/etc/env.php`
-and `config.php` are not seen. For Adobe Commerce, where products have `row_id`, the modules are not tested.
+**What the checkout knows:** cart price rules with all four actions and with conditions about the cart, the address and the
+products; coupons and their limits; taxes for prices without a tax inside; Flat Rate, Table Rates and Free Shipping; Check / Money
+order and Bank Transfer. When a shop uses something else, there is an exception and no order: never a price that Magento would not give.
+
+**What stays in Magento:** payments with cards, other delivery services, prices with a tax inside, orders in a second currency,
+bundle, grouped and downloadable products in a cart, custom options and several stocks (MSI has its own tables; here only the
+default stock is read, with its reservations). Gift cards are a part of Adobe Commerce, and for it, where products have
+`row_id`, the modules are not tested. Settings from `app/etc/env.php` and `config.php` are not seen. The e-mail about an order is sent
+by Magento when "Asynchronous sending" is on, otherwise by your application.
+
+## JSON API
+
+One line in `routes/api.php` of a Laravel project gives all of this to a browser or a mobile application:
+
+```
+Laragento\Api::routes();
+```
+
+| Address | What it does |
+| --- | --- |
+| `GET page/{path}` | what is at this address: a product or a category with its content, or a redirect |
+| `GET categories`, `categories/{id}`, `categories/{id}/products?color=49,50&price=20-50&sort=-price&page=2` | the menu, a category, its products with filters |
+| `GET search?q=black hoodie` | the same for a search |
+| `GET products/{id}`, and after it `/configurations`, `/swatches`, `/gallery`, `/attributes`, `/related`, `/upsell`, `/crosssell`, `/grouped`, `/reviews` | a product, part by part |
+| `POST products/{id}/reviews` | a new review |
+| `POST carts`, `GET carts/{cart}`, `POST carts/{cart}/items`, `PUT` and `DELETE carts/{cart}/items/{sku}` | a cart |
+| `PUT carts/{cart}/coupon`, `GET carts/{cart}/totals`, `GET payments`, `GET countries`, `POST carts/{cart}/order` | the checkout |
+| `POST customer/token`, `DELETE customer/token`, `POST customer`, `GET customer` | login, logout, registration |
+| `customer/addresses`, `customer/orders`, `customer/orders/{number}` | the account |
+
+A customer is the header `Authorization: Bearer <token>`. The tokens are the ones of Magento: a token from its REST is good here
+and one from here is good there. For that give the key of `app/etc/env.php` to `Laragento\Modules\Tokens::useKey()`. With a token
+`carts/mine` is the cart of the customer.
 
 # A model for another table
 

@@ -16,8 +16,10 @@ use Laragento\Modules\Passwords;
 use Laragento\Modules\Prices;
 use Laragento\Modules\Products;
 use Laragento\Modules\Reports;
+use Laragento\Modules\Reviews;
 use Laragento\Modules\Settings;
 use Laragento\Modules\Stock;
+use Laragento\Modules\Tokens;
 use Laragento\Modules\Urls;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
@@ -166,6 +168,34 @@ try {
     $customer = Customers::register('laragento-module@example.com', 'Strong-pass-1', 'Anna', 'Bond');
     $accounts = $magento->get(Magento\Customer\Api\AccountManagementInterface::class);
     $check('a customer from here logs in to Magento', (int) $accounts->authenticate('laragento-module@example.com', 'Strong-pass-1')->getId() === $customer->entity_id);
+
+    // tokens in both directions
+    $reader = $magento->get(Magento\Integration\Api\UserTokenReaderInterface::class);
+    $token = $reader->read(Tokens::issue($customer));
+    $magento->get(Magento\Integration\Api\UserTokenValidatorInterface::class)->validate($token);
+    $check('Magento reads a token from here', $token->getUserContext()->getUserId() === (int) $customer->entity_id
+        && $token->getUserContext()->getUserType() === 3);
+    $theirs = $magento->get(Magento\Integration\Api\CustomerTokenServiceInterface::class);
+    $token = $theirs->createCustomerAccessToken('laragento-module@example.com', 'Strong-pass-1');
+    $check('a token of Magento is good here', Tokens::customer($token)?->entity_id === $customer->entity_id);
+    $theirs->revokeCustomerAccessToken($customer->entity_id);
+    $check('until Magento revokes it', Tokens::customer($token) === null);
+
+    // reviews
+    $sold = (int) $repository->get('24-MB01')->getId();
+    $collection = fn () => $magento->create(Magento\Review\Model\ResourceModel\Review\Collection::class)->addStoreFilter(1)
+        ->addStatusFilter(1)->addEntityFilter('product', $sold)->setDateOrder();
+    $sorted = fn (array $ids) => collect($ids)->map(fn ($id) => (int) $id)->sort()->values()->all();
+    $check('the same reviews', $sorted($collection()->getColumnValues('review_id')) === $sorted(array_column(Reviews::list($sold, 1, 100)['items'], 'id')));
+    $id = Reviews::add($sold, 'Great bag', 'It is light', 'Anna', ['Rating' => 1], $customer);
+    $before = Reviews::summary($sold);
+    $review = $magento->create(Magento\Review\Model\Review::class)->load($id);
+    $check('Magento opens a review from here', $review->getTitle() === 'Great bag' && (int) $review->getStatusId() === 2);
+    $review->setStatusId(1)->save();
+    $review->aggregate();
+    $after = Reviews::summary($sold);
+    $check('and counts its stars when it is approved '.json_encode([$before, $after]), $after['count'] === $before['count'] + 1
+        && $after['percent'] < $before['percent']);
 
     // a cart from here becomes an order in Magento
     $cart = Carts::create($customer);

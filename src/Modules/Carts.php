@@ -6,14 +6,14 @@ use Laragento\Models\CustomerEntity;
 use Laragento\Models\Quote;
 
 /**
- * A cart that is filled here and ordered in Magento:
+ * A cart that is filled here and ordered with Checkout or in Magento:
  *
  * $cart = Carts::create();
  * Carts::add($cart, '24-MB01', 2);
  * Carts::add($cart, 'MH01', 1, ['color' => 'Black', 'size' => 'M']);
  * Carts::maskedId($cart); // for the REST and GraphQL of Magento: addresses, delivery, payment and the order
  *
- * The subtotal is counted here. Taxes, delivery and coupons are counted by Magento when it opens the cart.
+ * The subtotal is counted here. Taxes, delivery and coupons are counted by Checkout, or by Magento when it opens the cart.
  * For simple, virtual and configurable products without custom options.
  */
 class Carts extends Module
@@ -89,6 +89,31 @@ class Carts extends Module
         return $mask;
     }
 
+    /**
+     * After a login: the products of the visitor go to the cart of the customer, with what was there before.
+     * What cannot be bought any more is left out.
+     */
+    public static function giveTo(Quote $cart, CustomerEntity $customer): Quote
+    {
+        $own = static::create($customer, (int) $cart->store_id);
+        if ($cart->customer_id || $cart->entity_id === $own->entity_id) {
+            return $own;
+        }
+        $choices = static::table('quote_item_option as o')->join('quote_item as i', 'i.item_id', '=', 'o.item_id')
+            ->where('i.quote_id', $cart->entity_id)->where('o.code', 'attributes')->pluck('o.value', 'o.item_id');
+        foreach (static::table('quote_item')->where('quote_id', $cart->entity_id)->whereNull('parent_item_id')->orderBy('item_id')->get() as $item) {
+            $choice = json_decode((string) ($choices[$item->item_id] ?? '[]'), true);
+            $codes = static::table('eav_attribute')->whereIntegerInRaw('attribute_id', array_keys($choice))->pluck('attribute_code', 'attribute_id');
+            try {
+                static::add($own, (int) $item->product_id, (float) $item->qty, collect($choice)->mapWithKeys(fn ($value, $id) => [$codes[$id] => $value])->all());
+            } catch (ModuleException) {
+            }
+        }
+        static::table('quote')->where('entity_id', $cart->entity_id)->update(['is_active' => 0]);
+
+        return $own->refresh();
+    }
+
     /** @param array $choice for a configurable product, ['color' => 'Black', 'size' => 'M'] */
     public static function add(Quote $cart, int|string $product, float $qty = 1, array $choice = []): Quote
     {
@@ -117,6 +142,8 @@ class Carts extends Module
 
                 return;
             }
+            // it weighs as much as the chosen one
+            $main->weight = $sold->weight;
             $itemId = static::insertItem($cart, $main, $sold->sku, $qty, $request);
             if ($variant) {
                 $childId = static::insertItem($cart, $sold, $sold->sku, 1, $request, $itemId);
@@ -155,16 +182,31 @@ class Carts extends Module
     }
 
     /**
-     * @return array of ['sku', 'name', 'qty', 'price', 'total'], what the visitor sees
+     * What the visitor sees
+     *
+     * @return array of ['sku', 'name', 'qty', 'price', 'total', 'product' => ID, 'url', 'image', 'choice' => ['Color' => 'Black']]
      */
     public static function items(Quote $cart): array
     {
-        return static::table('quote_item')->where('quote_id', $cart->entity_id)->whereNull('parent_item_id')
-            ->orderBy('item_id')->get()
-            ->map(fn ($item) => [
-                'sku' => $item->sku, 'name' => $item->name, 'qty' => (float) $item->qty,
-                'price' => (float) $item->base_price, 'total' => (float) $item->base_row_total,
-            ])->all();
+        $storeId = (int) $cart->store_id;
+        $rows = static::table('quote_item')->where('quote_id', $cart->entity_id)->orderBy('item_id')->get();
+        $inside = $rows->whereNotNull('parent_item_id')->pluck('product_id', 'parent_item_id');
+        $urls = Urls::many('product', $rows->pluck('product_id')->all(), $storeId);
+        $images = Products::images($rows->pluck('product_id')->all(), $storeId);
+        $choices = static::table('quote_item_option')->whereIntegerInRaw('item_id', $rows->pluck('item_id')->all())->where('code', 'attributes')
+            ->pluck('value', 'item_id')->map(fn ($json) => json_decode($json, true) ?: []);
+        $attributes = Products::attributeLabels($choices->flatMap(fn ($choice) => array_keys($choice))->unique()->values()->all(), $storeId);
+        $options = Products::optionLabels($choices->flatMap(fn ($choice) => array_values($choice))->unique()->values()->all(), $storeId);
+
+        return $rows->whereNull('parent_item_id')->values()->map(fn ($item) => [
+            'sku' => $item->sku, 'name' => $item->name, 'qty' => (float) $item->qty,
+            'price' => (float) $item->base_price, 'total' => (float) $item->base_row_total,
+            'product' => (int) $item->product_id, 'url' => $urls[$item->product_id] ?? null,
+            // the black one has a black picture
+            'image' => $images[$inside[$item->item_id] ?? 0] ?? $images[$item->product_id] ?? null,
+            'choice' => collect($choices[$item->item_id] ?? [])
+                ->mapWithKeys(fn ($option, $attribute) => [$attributes[$attribute] ?? $attribute => $options[$option] ?? $option])->all(),
+        ])->all();
     }
 
     // inside

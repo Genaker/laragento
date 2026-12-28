@@ -192,7 +192,14 @@ jobs:
           fi
       - name: Prices of today, the demo store has its price rules counted for an older day
         working-directory: shop
-        run: php bin/magento indexer:reindex catalogrule_rule catalog_product_price
+        # not indexer:reindex: that one also wants a search engine and tables of the changes, which the demo store does not have
+        run: |
+          php -r '
+            require "app/bootstrap.php";
+            $magento = Magento\Framework\App\Bootstrap::create(BP, $_SERVER)->getObjectManager();
+            $magento->get(Magento\Framework\App\State::class)->setAreaCode("crontab");
+            $magento->get(Magento\CatalogRule\Model\Indexer\IndexBuilder::class)->reindexFull();
+            $magento->get(Magento\Catalog\Model\Indexer\Product\Price\Action\Full::class)->execute();'
       - name: Magento and Laragento read the same products
         working-directory: shop
         run: php vendor/genaker/laragento/tests/magento.php

@@ -302,6 +302,17 @@ class Products extends Module
             ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->pluck('value', 'option_id')->all();
     }
 
+    /** @return array ID => address of the main image, also for products that are not in the catalog alone; without one there is no key */
+    public static function images(array $ids, int|string|null $store = null): array
+    {
+        $storeId = static::storeId($store);
+
+        return CatalogProductEntity::forStore($storeId)->select(['entity_id'])->selectAttributes(['image', 'small_image'])
+            ->whereIntegerInRaw('entity_id', $ids)->get()
+            ->mapWithKeys(fn ($row) => [(int) $row->entity_id => static::image($row->small_image, $storeId) ?? static::image($row->image, $storeId)])
+            ->filter()->all();
+    }
+
     // inside
 
     private static function visible(array $ids, array $visibility, int $storeId)

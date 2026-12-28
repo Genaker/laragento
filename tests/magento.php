@@ -82,6 +82,7 @@ $check('attributes of '.count($found)." products as in Magento, {$time} ms", cou
 $adapter->rollBack();
 
 require __DIR__.'/modules-in-magento.php';
+require __DIR__.'/checkout-in-magento.php';
 
 $count = fn ($connection) => $connection->table('catalog_product_entity')->where('sku', 'laragento-magento')->count();
 $adapter->beginTransaction();
