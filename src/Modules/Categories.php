@@ -163,16 +163,37 @@ class Categories extends Module
         int $categoryId, array $filters = [], string $sort = 'position', int $page = 1, int $perPage = 12,
         int $group = 0, int|string|null $store = null
     ): array {
+        static::checkSize($perPage);
         $storeId = static::storeId($store);
+
+        return Cache::batch(fn () => static::page(static::inCategory($categoryId, $storeId), $filters, $sort, $page, $perPage, $group, $storeId, 'c.position'));
+    }
+
+    private static function inCategory(int $categoryId, int $storeId): Builder
+    {
         $index = "catalog_category_product_index_store{$storeId}";
         $hasOwn = Cache::remember(Cache::CONFIG, "table.{$index}", fn () => static::db()->getSchemaBuilder()->hasTable($index), ['stores']);
         $index = $hasOwn ? $index : 'catalog_category_product_index';
         Cache::tag("cat_c_p_{$categoryId}");
-        $query = static::table("{$index} as c")->join('catalog_product_entity as e', 'e.entity_id', '=', 'c.product_id')
+
+        return static::table("{$index} as c")->join('catalog_product_entity as e', 'e.entity_id', '=', 'c.product_id')
             ->where('c.category_id', $categoryId)->where('c.store_id', $storeId)
             ->whereIn('c.visibility', self::VISIBLE_IN_CATALOG);
+    }
 
-        return Cache::batch(fn () => static::page($query, $filters, $sort, $page, $perPage, $group, $storeId, 'c.position'));
+    /**
+     * Only the filters: products() without the cards, for a page that shows them apart
+     *
+     * @param array $filters what is chosen already, as in products()
+     * @return array{total: int, filters: array, price: array}
+     */
+    public static function filters(int $categoryId, array $filters = [], int $group = 0, int|string|null $store = null): array
+    {
+        $storeId = static::storeId($store);
+        // a page of no products
+        $found = Cache::batch(fn () => static::page(static::inCategory($categoryId, $storeId), $filters, 'position', 1, 0, $group, $storeId, 'c.position'));
+
+        return ['total' => $found['total'], 'filters' => $found['filters'], 'price' => $found['price']];
     }
 
     /**
@@ -184,6 +205,7 @@ class Categories extends Module
         array $ids, array $filters = [], string $sort = 'position', int $page = 1, int $perPage = 12,
         int $group = 0, int|string|null $store = null
     ): array {
+        static::checkSize($perPage);
         $storeId = static::storeId($store);
         $ids = array_values(array_unique(array_map('intval', $ids)));
         $visible = \Laragento\Models\CatalogProductEntity::forStore($storeId)->select('entity_id')
@@ -201,12 +223,16 @@ class Categories extends Module
 
     // inside
 
-    private static function page(
-        Builder $query, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, string $position
-    ): array {
+    private static function checkSize(int $perPage): void
+    {
         if ($perPage < 1 || $perPage > 200) {
             throw new ModuleException('A page has from 1 to 200 products');
         }
+    }
+
+    private static function page(
+        Builder $query, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, string $position
+    ): array {
         $attributes = static::filterable();
         if ($unknown = array_diff_key($filters, $attributes, ['price' => 1])) {
             throw new ModuleException('There is no filter "'.array_key_first($unknown).'"');
@@ -243,7 +269,7 @@ class Categories extends Module
         // all filters but one: the chosen options of an attribute do not hide its other options
         $without = fn (?string $except) => array_intersect_key($prices, ...array_values(array_diff_key($passed, [$except => 1])));
         $found = $without(null);
-        $pages = max(1, (int) ceil(count($found) / $perPage));
+        $pages = max(1, (int) ceil(count($found) / max(1, $perPage)));
         $page = max(1, min($page, $pages));
         $range = $without('price');
 

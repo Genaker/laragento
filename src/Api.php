@@ -36,17 +36,25 @@ class Api
     /** @param string[] $payments ways to pay that are allowed although they are off in the admin panel, see Checkout::payments() */
     public static function routes(array $payments = []): void
     {
-        Route::get('page/{path}', fn (Request $request, string $path) => self::json(self::page($path, self::group($request), self::store($request))))
+        // with ?with=all the product has all of its parts and the category its products: the whole page with one request
+        Route::get('page/{path}', fn (Request $request, string $path) => self::json(self::page($request, $path)))
             ->where('path', '.*');
         // store views with their languages and currencies, and the rates of the currencies
         Route::get('stores', fn () => self::json(array_values(Stores::views())));
         Route::get('currencies', fn (Request $request) => self::json(Currencies::allowed(self::store($request))));
         Route::get('categories', fn (Request $request) => self::json(Categories::tree(self::store($request))));
-        Route::get('categories/{id}', fn (Request $request, int $id) => self::json(Categories::get($id, self::store($request))))->whereNumber('id');
+        // ?with=products adds "products", with the same filters as categories/{id}/products
+        Route::get('categories/{id}', fn (Request $request, int $id) => self::json(self::category($request, $id)))->whereNumber('id');
         // ?color=49,50&price=20-50&sort=-price&page=2&per_page=24
         Route::get('categories/{id}/products', fn (Request $request, int $id) => self::json(
-            Categories::get($id) ? self::safely(fn () => Categories::products($id, ...self::listing($request))) : null
+            Categories::get($id, self::store($request)) ? self::safely(fn () => Categories::products($id, ...self::listing($request))) : null
         ))->whereNumber('id');
+        // the filters without the products; ?color=49 is what the visitor has chosen already
+        Route::get('categories/{id}/filters', function (Request $request, int $id) {
+            ['filters' => $filters, 'group' => $group, 'store' => $store] = self::listing($request);
+
+            return self::json(Categories::get($id, $store) ? self::safely(fn () => Categories::filters($id, $filters, $group, $store)) : null);
+        })->whereNumber('id');
         // the same with ?q=black jacket
         Route::get('search', fn (Request $request) => self::json(
             self::safely(fn () => Search::products(self::text($request, 'q'), ...self::listing($request)))
@@ -60,10 +68,8 @@ class Api
     private static function products(): void
     {
         // ?with=gallery,related or ?with=all adds other parts
-        Route::get('products/{id}', fn (Request $request, int $id) => self::json(self::safely(fn () => Products::get(
-            $id, self::group($request), self::store($request),
-            ($with = self::text($request, 'with')) === 'all' ? Products::PARTS : array_values(array_unique(array_filter(array_map('trim', explode(',', $with)))))
-        ))))->whereNumber('id');
+        Route::get('products/{id}', fn (Request $request, int $id) => self::json(self::product($request, $id)))->whereNumber('id');
+        Route::get('products/sku/{sku}', fn (Request $request, string $sku) => self::json(self::product($request, $sku)))->where('sku', '.+');
         foreach (['configurations', 'related', 'upsell', 'crosssell', 'grouped'] as $part) {
             Route::get("products/{id}/{$part}", fn (Request $request, int $id) => self::json(
                 Products::get($id) ? Products::$part($id, self::group($request), self::store($request)) : null
@@ -220,25 +226,53 @@ class Api
     }
 
     /** What is at the address, with its content: one request for the first view of a page */
-    private static function page(string $path, int $group, ?int $store): ?array
+    private static function page(Request $request, string $path): ?array
     {
-        $found = Urls::find($path, $store);
+        $found = Urls::find($path, self::store($request));
         if ($found === null || $found['redirect'] !== null) {
             return $found;
         }
         $content = match ($found['type']) {
-            'product' => Products::get($found['id'], $group, $store),
-            'category' => Categories::get($found['id'], $store),
+            'product' => self::product($request, $found['id']),
+            'category' => self::category($request, $found['id']),
             default => [],
         };
 
         return $content === null ? null : $found + ['content' => $content];
     }
 
+    private static function product(Request $request, int|string $product): ?array
+    {
+        $with = self::with($request);
+
+        return self::safely(fn () => Products::get(
+            $product, self::group($request), self::store($request), $with === ['all'] ? Products::PARTS : $with
+        ));
+    }
+
+    private static function category(Request $request, int $id): ?array
+    {
+        $category = Categories::get($id, self::store($request));
+        $with = self::with($request);
+        if ($unknown = array_diff($with, ['all', 'products'])) {
+            return self::safely(fn () => throw new ModuleException('A category has no part "'.reset($unknown).'"'));
+        }
+
+        return $category && $with
+            ? $category + ['products' => self::safely(fn () => Categories::products($id, ...self::listing($request)))]
+            : $category;
+    }
+
+    /** @return string[] ?with=gallery,related */
+    private static function with(Request $request): array
+    {
+        return array_values(array_unique(array_filter(array_map('trim', explode(',', self::text($request, 'with'))))));
+    }
+
     private static function listing(Request $request): array
     {
         $filters = [];
-        foreach ($request->except(['q', 'sort', 'page', 'per_page']) as $code => $value) {
+        foreach ($request->except(['q', 'sort', 'page', 'per_page', 'with']) as $code => $value) {
             $filters[$code] = is_array($value) ? $value : explode($code === 'price' ? '-' : ',', (string) $value);
         }
 

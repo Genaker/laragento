@@ -511,7 +511,7 @@ Cache::clear();                               // everything
 ```
 
 `FPC` is for ready pages, which your application makes: `Cache::get('FPC', $key)`, `Cache::put('FPC', $key, $html, Cache::tags(), $started)`,
-where `Cache::tags()` are the products, categories and texts that were shown. The [example store](store/README.md#cache) does this, and
+where `Cache::tags()` are the products, categories and texts that were shown. The [Laravel Storefront](storefront/README.md#cache) does this, and
 Magento clears its pages as it does with Varnish. In Octane or a queue worker call `Cache::newRequest()` before each request or job.
 
 ### Loading together
@@ -545,11 +545,12 @@ Laragento\Api::routes();
 
 | Address | What it does |
 | --- | --- |
-| `GET page/{path}` | what is at this address: a product or a category with its content, or a redirect |
+| `GET page/{path}` | what is at this address: a product or a category with its content, or a redirect. With `?with=all` it is the whole page with one request |
 | `GET stores`, `GET currencies` | languages and currencies |
-| `GET categories`, `categories/{id}`, `categories/{id}/products?color=49,50&price=20-50&sort=-price&page=2` | the menu, a category, its products with filters |
+| `GET categories`, `categories/{id}`, `categories/{id}/products?color=49,50&price=20-50&sort=-price&page=2` | the menu, a category, its products with filters. `categories/{id}?with=products` is both together |
+| `GET categories/{id}/filters?color=49` | only the filters, with the number of products for each option |
 | `GET search?q=black hoodie` | the same for a search |
-| `GET products/{id}`, `?with=gallery,related` or `?with=all` adds parts to it, and after it `/configurations`, `/swatches`, `/gallery`, `/attributes`, `/related`, `/upsell`, `/crosssell`, `/grouped`, `/reviews` | a product, part by part |
+| `GET products/{id}` or `products/sku/{sku}`, `?with=gallery,related` or `?with=all` adds parts to it, and after it `/configurations`, `/swatches`, `/gallery`, `/attributes`, `/related`, `/upsell`, `/crosssell`, `/grouped`, `/reviews` | a product, part by part |
 | `POST products/{id}/reviews` | a new review |
 | `POST carts`, `GET carts/{cart}`, `POST carts/{cart}/items`, `PUT` and `DELETE carts/{cart}/items/{sku}` | a cart |
 | `PUT carts/{cart}/store` with `store` and `currency` | the cart in another language or currency |
@@ -564,13 +565,13 @@ and one from here is good there. For that give the key of `app/etc/env.php` to `
 
 The header `Store: de` chooses the store view, as in the API of Magento.
 
-# An example: a whole store
+# Laravel Storefront: a whole store
 
-The folder [store](store) has an online store on Laravel with all of this: categories, filters, swatches, cart, checkout on one page,
+The folder [storefront](storefront) has an online store on Laravel with all of this: categories, filters, swatches, cart, checkout on one page,
 accounts, languages and currencies. It runs by itself, only the database of Magento is needed:
 
 ```
-cd store && composer install && php artisan serve
+cd storefront && composer install && php artisan serve
 ```
 
 # A model for another table

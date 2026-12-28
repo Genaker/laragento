@@ -72,9 +72,9 @@ jobs:
           DB_CONNECTION: ${{ matrix.database }}
           DB_PORT: ${{ matrix.database == 'pgsql' && '5432' || '3306' }}
         run: vendor/bin/phpunit --fail-on-skipped
-      - name: Tests of the example store
+      - name: Tests of the storefront
         if: matrix.laravel == 13
-        working-directory: store
+        working-directory: storefront
         env:
           DB_CONNECTION: ${{ matrix.database }}
           DB_HOST: 127.0.0.1

@@ -3,6 +3,8 @@
 return [
     'root' => env('MAGENTO_ROOT'),
     'key' => env('MAGENTO_KEY'),
+    // an open connection for the next request; null is the best for the database, see StoreProvider
+    'persistent' => env('DB_PERSISTENT'),
     'media' => env('MAGENTO_MEDIA_URL'),
     'website' => env('MAGENTO_WEBSITE'),
     'payments' => array_values(array_filter(explode(',', (string) env('STORE_PAYMENTS', '')))),

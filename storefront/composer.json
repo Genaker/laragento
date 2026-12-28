@@ -1,7 +1,7 @@
 {
-    "name": "genaker/laragento-store",
+    "name": "genaker/laragento-storefront",
     "type": "project",
-    "description": "A small store on Laravel that sells the products of a Magento shop. It shows what Laragento can do.",
+    "description": "Laravel Storefront: an online store and a JSON API on Laravel for the products of a Magento shop",
     "license": "MIT",
     "require": {
         "php": "^8.3",

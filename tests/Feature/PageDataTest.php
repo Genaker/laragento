@@ -190,6 +190,40 @@ class PageDataTest extends TestCase
         $this->getJson('/api/products/'.$this->id('MH01-M-Black').'/gallery')->assertNotFound();
     }
 
+    public function test_api_gives_a_whole_page_with_one_request(): void
+    {
+        $id = $this->id('MH01');
+        $whole = $this->getJson("/api/products/{$id}?with=all")->assertOk()->json();
+        $this->assertSame(array_keys(Products::full('MH01')), array_keys($whole));
+        $this->assertSame($whole, $this->getJson('/api/products/sku/MH01?with=all')->json());
+        $this->assertSame($whole, $this->getJson('/api/page/chaz-kangeroo-hoodie.html?with=all')->json('content'));
+        $this->getJson('/api/products/sku/nothing')->assertNotFound();
+        $this->getJson('/api/products/sku/MH01-M-Black')->assertNotFound();
+        $this->getJson('/api/products/sku/MH01?with=nothing')->assertStatus(422);
+
+        $chosen = 'color=49&price=40-60&sort=-price&per_page=2';
+        $products = $this->getJson("/api/categories/14/products?{$chosen}")->assertJsonCount(2, 'items')->json();
+        $category = $this->getJson('/api/categories/14')->assertJsonMissingPath('products')->json();
+        $this->assertSame($category + ['products' => $products], $this->getJson("/api/categories/14?with=products&{$chosen}")->assertOk()->json());
+        $this->assertSame($category + ['products' => $products], $this->getJson("/api/page/men/tops-men/jackets-men.html?with=products&{$chosen}")->json('content'));
+        $this->getJson('/api/categories/14?with=gallery')->assertStatus(422);
+    }
+
+    public function test_api_gives_the_filters_alone(): void
+    {
+        foreach (['', 'color=49&price=40-60'] as $chosen) {
+            $all = $this->getJson("/api/categories/14/products?{$chosen}")->json();
+            $this->assertGreaterThan(0, $all['total']);
+            $this->assertSame(
+                ['total' => $all['total'], 'filters' => $all['filters'], 'price' => $all['price']],
+                $this->getJson("/api/categories/14/filters?{$chosen}")->assertOk()->json()
+            );
+        }
+        $this->getJson('/api/categories/14/filters?nothing=1')->assertStatus(422);
+        $this->getJson('/api/categories/999999/filters')->assertNotFound();
+        $this->getJson('/api/categories/14/products?per_page=0')->assertStatus(422);
+    }
+
     public function test_api_of_a_cart(): void
     {
         $id = $this->postJson('/api/carts')->assertCreated()->json('id');

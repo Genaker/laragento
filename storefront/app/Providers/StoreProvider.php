@@ -10,6 +10,7 @@ use Laragento\DB;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Tokens;
+use PDO;
 
 class StoreProvider extends ServiceProvider
 {
@@ -29,10 +30,23 @@ class StoreProvider extends ServiceProvider
                 config(['database.connections.magento.charset' => 'utf8']);
             }
         }
+        $connection = 'database.connections.'.config('database.default');
+        if (self::isPersistent((string) config("{$connection}.driver"), config('store.persistent'))) {
+            config(["{$connection}.options" => [PDO::ATTR_PERSISTENT => true] + (config("{$connection}.options") ?? [])]);
+        }
         $key = config('store.key') ?: ($root ? (DB::getMageConfig("{$root}/app/etc/env.php")['crypt']['key'] ?? null) : null);
         if ($key) {
             Tokens::useKey($key);
         }
+    }
+
+    /**
+     * PostgreSQL starts a process for every new connection, so there it is kept for the next request. In MySQL a new one costs almost nothing.
+     * PHP itself takes back a transaction that a broken request has left open.
+     */
+    public static function isPersistent(string $driver, mixed $wanted): bool
+    {
+        return $wanted === null || $wanted === '' ? $driver === 'pgsql' : filter_var($wanted, FILTER_VALIDATE_BOOL);
     }
 
     public function boot(): void

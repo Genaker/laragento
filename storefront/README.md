@@ -1,10 +1,10 @@
-# A store on Laravel and Laragento
+# Laravel Storefront
 
 A small online store that sells the products of your Magento 2 shop. It is a separate Laravel application: Magento does not have to
 run, only its database is used. The products, prices, customers, carts and orders are the ones of Magento, and an order from here is
 in its admin panel at once.
 
-It is an example of what [Laragento](../README.md) can do. Take it as a start for your own storefront.
+It has ready pages and a JSON API for a frontend of your own. It is built on [Laragento](../README.md): take it as a start for your shop.
 
 ## Start
 
@@ -12,7 +12,7 @@ PHP 8.3 or newer with `intl`, and a Magento 2.4 with the database on MySQL, Mari
 
 ```
 git clone https://github.com/Genaker/laragento
-cd laragento/store
+cd laragento/storefront
 composer install
 # write the folder of your Magento to MAGENTO_ROOT in .env
 php artisan serve
@@ -70,6 +70,33 @@ What Content > Widgets puts on a page is shown in the places `content.top`, `con
 ```blade
 <x-place name="my.place">this is shown when nothing is there</x-place>
 ```
+
+## API for a headless frontend
+
+Everything is also JSON at `/api`, and a page of any website may ask for it. A product, a category or its filters are one request each:
+
+```
+curl 'http://localhost:8000/api/products/sku/MH01?with=all'                     # the product, photos, sizes and colors, related products
+curl 'http://localhost:8000/api/categories/14?with=products&color=49&page=2'    # the category, its products and filters
+curl 'http://localhost:8000/api/categories/14/filters?color=49'                 # only the filters
+curl 'http://localhost:8000/api/page/men/tops-men/jackets-men.html?with=all'    # what is at this address of the shop
+```
+
+The cart, the checkout, the login and the account are there too, see [all addresses](../README.md#json-api). To allow only your own
+website, run `php artisan config:publish cors` and write it to `allowed_origins`.
+
+## Connection to the database
+
+`DB_PERSISTENT` in `.env` keeps the connection open for the next request.
+
+| Value | What it does |
+|---|---|
+| empty | on for PostgreSQL, off for MySQL |
+| `true`, `false` | on or off for any database |
+
+PostgreSQL starts a process for every new connection, MySQL does not, so only PostgreSQL gains from it. Every PHP process keeps one
+connection: `max_connections` of the database must be larger than `pm.max_children` of PHP-FPM on all servers together. When there are more
+of them, set `DB_PERSISTENT=false` and put PgBouncer in front of the database. A transaction that a broken request has left open is taken back by PHP.
 
 ## Cache
 
