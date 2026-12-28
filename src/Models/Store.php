@@ -111,6 +111,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property Collection|Translation[] $translations
  * @property Collection|VariableValue[] $variable_values
  * @property Collection|WishlistItem[] $wishlist_items
+ * @property Collection|RatingStore[] $rating_stores
  *
  * @package Laragento\Models
  */
@@ -589,5 +590,10 @@ class Store extends Model
 	public function wishlist_items()
 	{
 		return $this->hasMany(WishlistItem::class, 'store_id');
+	}
+
+	public function rating_stores()
+	{
+		return $this->hasMany(RatingStore::class, 'store_id');
 	}
 }

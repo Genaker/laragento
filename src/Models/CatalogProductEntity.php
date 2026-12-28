@@ -44,7 +44,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property Collection|CatalogProductSuperAttribute[] $catalog_product_super_attributes
  * @property Collection|CatalogProductSuperLink[] $catalog_product_super_links
  * @property Collection|CatalogProductWebsite[] $catalog_product_websites
- * @property CatalogUrlRewriteProductCategory $catalog_url_rewrite_product_category
+ * @property Collection|CatalogUrlRewriteProductCategory[] $catalog_url_rewrite_product_category
  * @property Collection|CataloginventoryStockItem[] $cataloginventory_stock_items
  * @property Collection|DownloadableLink[] $downloadable_links
  * @property Collection|DownloadableSample[] $downloadable_samples
@@ -58,6 +58,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property Collection|WeeeTax[] $weee_taxes
  * @property Collection|WishlistItem[] $wishlist_items
  * @property Collection|UrlRewrite[] $url_rewrites
+ * @property Collection|CatalogProductLink[] $product_links
+ * @property Collection|CatalogProductRelation[] $parent_relations
+ * @property Collection|CatalogProductSuperLink[] $configurable_links
  *
  * @package Laragento\Models
  */
@@ -152,7 +155,8 @@ class CatalogProductEntity extends Model
 	
 	public function url_rewrites()
 	{
-		return $this->hasMany(UrlRewrite::class, strtolower('Entity_iD'));
+		// categories and pages have the same IDs in this table
+		return $this->hasMany(UrlRewrite::class, 'entity_id')->where('entity_type', 'product');
 	}
 
 	public function catalog_product_frontend_actions()
@@ -197,7 +201,7 @@ class CatalogProductEntity extends Model
 
 	public function catalog_url_rewrite_product_category()
 	{
-		return $this->hasOne(CatalogUrlRewriteProductCategory::class, 'product_id');
+		return $this->hasMany(CatalogUrlRewriteProductCategory::class, 'product_id');
 	}
 
 	public function cataloginventory_stock_items()
@@ -258,5 +262,20 @@ class CatalogProductEntity extends Model
 	public function wishlist_items()
 	{
 		return $this->hasMany(WishlistItem::class, 'product_id');
+	}
+
+	public function product_links()
+	{
+		return $this->hasMany(CatalogProductLink::class, 'product_id');
+	}
+
+	public function parent_relations()
+	{
+		return $this->hasMany(CatalogProductRelation::class, 'child_id');
+	}
+
+	public function configurable_links()
+	{
+		return $this->hasMany(CatalogProductSuperLink::class, 'parent_id');
 	}
 }

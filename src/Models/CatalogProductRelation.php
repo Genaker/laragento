@@ -16,6 +16,7 @@ use Laragento\Concerns\HasCompositeKey;
  * @property int $child_id
  * 
  * @property CatalogProductEntity $catalog_product_entity
+ * @property CatalogProductEntity|null $child
  *
  * @package Laragento\Models
  */
@@ -41,5 +42,10 @@ class CatalogProductRelation extends Model
 	public function catalog_product_entity()
 	{
 		return $this->belongsTo(CatalogProductEntity::class, 'parent_id');
+	}
+
+	public function child()
+	{
+		return $this->belongsTo(CatalogProductEntity::class, 'child_id');
 	}
 }

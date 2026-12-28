@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property TaxClass $tax_class
  * @property TaxCalculationRate $tax_calculation_rate
  * @property TaxCalculationRule $tax_calculation_rule
+ * @property TaxClass|null $customer_tax_class
  *
  * @package Laragento\Models
  */
@@ -56,5 +57,10 @@ class TaxCalculation extends Model
 	public function tax_calculation_rule()
 	{
 		return $this->belongsTo(TaxCalculationRule::class, 'tax_calculation_rule_id');
+	}
+
+	public function customer_tax_class()
+	{
+		return $this->belongsTo(TaxClass::class, 'customer_tax_class_id');
 	}
 }

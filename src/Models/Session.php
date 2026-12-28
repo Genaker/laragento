@@ -7,13 +7,14 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Casts\Blob;
 
 /**
  * Class Session
  * 
  * @property string $session_id
  * @property int $session_expires
- * @property mediumblob $session_data
+ * @property string|null $session_data
  *
  * @package Laragento\Models
  */
@@ -27,6 +28,7 @@ class Session extends Model
 
 	protected $casts = [
 		'session_expires' => 'int',
+		'session_data' => Blob::class
 	];
 
 	protected $fillable = [

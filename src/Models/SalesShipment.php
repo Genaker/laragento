@@ -9,6 +9,7 @@ namespace Laragento\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Casts\Blob;
 
 /**
  * Class SalesShipment
@@ -28,7 +29,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property string|null $packages
- * @property mediumblob|null $shipping_label
+ * @property string|null $shipping_label
  * @property string|null $customer_note
  * @property int|null $customer_note_notify
  * 
@@ -56,7 +57,8 @@ class SalesShipment extends Model
 		'shipping_address_id' => 'int',
 		'billing_address_id' => 'int',
 		'shipment_status' => 'int',
-		'customer_note_notify' => 'int'
+		'customer_note_notify' => 'int',
+		'shipping_label' => Blob::class
 	];
 
 	protected $fillable = [

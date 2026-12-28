@@ -7,16 +7,17 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Casts\Blob;
 
 /**
  * Class MagentoOperation
  * 
  * @property int $id
  * @property int|null $operation_key
- * @property varbinary|null $bulk_uuid
+ * @property string|null $bulk_uuid
  * @property string|null $topic_name
- * @property boolean|null $serialized_data
- * @property boolean|null $result_serialized_data
+ * @property string|null $serialized_data
+ * @property string|null $result_serialized_data
  * @property int|null $status
  * @property int|null $error_code
  * @property string|null $result_message
@@ -32,11 +33,12 @@ class MagentoOperation extends Model
 
 	protected $casts = [
 		'operation_key' => 'int',
-		'serialized_data' => 'boolean',
-		'result_serialized_data' => 'boolean',
 		'status' => 'int',
 		'error_code' => 'int',
-		'started_at' => 'datetime'
+		'started_at' => 'datetime',
+		'bulk_uuid' => Blob::class,
+		'serialized_data' => Blob::class,
+		'result_serialized_data' => Blob::class
 	];
 
 	protected $fillable = [

@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property Collection|RatingOptionVoteAggregated[] $rating_option_vote_aggregateds
  * @property Collection|Store[] $stores
  * @property Collection|RatingTitle[] $rating_titles
+ * @property Collection|RatingStore[] $rating_stores
  *
  * @package Laragento\Models
  */
@@ -68,5 +69,10 @@ class Rating extends Model
 	public function rating_titles()
 	{
 		return $this->hasMany(RatingTitle::class, 'rating_id');
+	}
+
+	public function rating_stores()
+	{
+		return $this->hasMany(RatingStore::class, 'rating_id');
 	}
 }

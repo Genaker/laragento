@@ -7,12 +7,13 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Casts\Blob;
 
 /**
  * Class MagentoAcknowledgedBulk
  * 
  * @property int $id
- * @property varbinary|null $bulk_uuid
+ * @property string|null $bulk_uuid
  * 
  * @property MagentoBulk|null $magento_bulk
  *
@@ -24,6 +25,7 @@ class MagentoAcknowledgedBulk extends Model
 	public $timestamps = false;
 
 	protected $casts = [
+		'bulk_uuid' => Blob::class
 	];
 
 	protected $fillable = [

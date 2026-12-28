@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $class_type
  * 
  * @property Collection|TaxCalculation[] $tax_calculations
+ * @property Collection|TaxCalculation[] $customer_tax_calculations
  *
  * @package Laragento\Models
  */
@@ -34,5 +35,10 @@ class TaxClass extends Model
 	public function tax_calculations()
 	{
 		return $this->hasMany(TaxCalculation::class, 'product_tax_class_id');
+	}
+
+	public function customer_tax_calculations()
+	{
+		return $this->hasMany(TaxCalculation::class, 'customer_tax_class_id');
 	}
 }

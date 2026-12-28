@@ -29,7 +29,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property Collection|CatalogCategoryEntityText[] $catalog_category_entity_texts
  * @property Collection|CatalogCategoryEntityVarchar[] $catalog_category_entity_varchars
  * @property Collection|CatalogCategoryProduct[] $catalog_category_products
- * @property CatalogUrlRewriteProductCategory $catalog_url_rewrite_product_category
+ * @property Collection|CatalogUrlRewriteProductCategory[] $catalog_url_rewrite_product_category
  *
  * @package Laragento\Models
  */
@@ -87,6 +87,6 @@ class CatalogCategoryEntity extends Model
 
 	public function catalog_url_rewrite_product_category()
 	{
-		return $this->hasOne(CatalogUrlRewriteProductCategory::class, 'category_id');
+		return $this->hasMany(CatalogUrlRewriteProductCategory::class, 'category_id');
 	}
 }

@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $parent_id
  * 
  * @property CatalogProductEntity $catalog_product_entity
+ * @property CatalogProductEntity|null $parent
  *
  * @package Laragento\Models
  */
@@ -38,5 +39,10 @@ class CatalogProductSuperLink extends Model
 	public function catalog_product_entity()
 	{
 		return $this->belongsTo(CatalogProductEntity::class, 'product_id');
+	}
+
+	public function parent()
+	{
+		return $this->belongsTo(CatalogProductEntity::class, 'parent_id');
 	}
 }

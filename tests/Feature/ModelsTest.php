@@ -10,7 +10,10 @@ use Laragento\Models\CatalogProductWebsite;
 use Laragento\Models\CustomerEntity;
 use Laragento\Models\DirectoryCountry;
 use Laragento\Models\EavAttribute;
+use Laragento\Models\SalesOrder;
 use Laragento\Models\SalesOrderStatus;
+use Laragento\Models\SalesPaymentTransaction;
+use Laragento\Models\UrlRewrite;
 use Tests\TestCase;
 
 /** What people do with the models: read, connect, create, change and delete */
@@ -82,5 +85,35 @@ class ModelsTest extends TestCase
 
         $this->assertArrayHasKey('email', $customer->toArray());
         $this->assertStringNotContainsString('secret', $customer->toJson());
+    }
+
+    public function test_addresses_of_a_product_are_not_those_of_a_category_with_the_same_id(): void
+    {
+        $this->skipUnlessDatabaseReachable();
+        $other = UrlRewrite::where('entity_type', 'category')
+            ->whereIn('entity_id', CatalogProductEntity::select('entity_id'))->first();
+        $this->assertNotNull($other);
+
+        $rewrites = CatalogProductEntity::with('url_rewrites')->find($other->entity_id)->url_rewrites;
+
+        $this->assertSame([], $rewrites->where('entity_type', '!=', 'product')->all());
+    }
+
+    public function test_binary_column_gives_back_what_was_written(): void
+    {
+        $this->skipUnlessDatabaseReachable();
+        $order = SalesOrder::firstOrFail();
+        $data = '{"a":"\\u00e9 \\\\ \\"x\\""}'."\0\xff\\x41";
+        $row = SalesPaymentTransaction::create([
+            'order_id' => $order->entity_id, 'txn_id' => 'laragento', 'txn_type' => 'capture', 'additional_information' => $data,
+            'payment_id' => $order->sales_order_payments()->value('entity_id'),
+        ]);
+        $this->assertSame($data, $row->additional_information);
+
+        $row = SalesPaymentTransaction::find($row->transaction_id);
+        $this->assertSame([$data, $data], [$row->additional_information, $row->additional_information]);
+        $this->assertFalse($row->isDirty());
+        $row->update(['additional_information' => null]);
+        $this->assertNull($row->fresh()->additional_information);
     }
 }

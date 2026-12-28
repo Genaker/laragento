@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $relation_id
  * 
  * @property SearchQuery $search_query
+ * @property SearchQuery|null $searched_query
  *
  * @package Laragento\Models
  */
@@ -37,5 +38,10 @@ class CatalogsearchRecommendation extends Model
 	public function search_query()
 	{
 		return $this->belongsTo(SearchQuery::class, 'relation_id');
+	}
+
+	public function searched_query()
+	{
+		return $this->belongsTo(SearchQuery::class, 'query_id');
 	}
 }

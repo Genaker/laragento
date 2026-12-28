@@ -176,8 +176,9 @@ The tests need a real Magento 2 database with products, on MySQL or
 PostgreSQL. They work inside transactions, so nothing is left in it, but do
 not use the database of a live shop. Without a database they are skipped.
 
-They compare all 346 models with the database (every table, column, primary
-key, date and 745 relations), create, change and delete rows, import files
+They compare all 350 models with the database: every table, column, type and
+primary key. All 765 relations run, and each must follow a foreign key of the
+database (three have none in Magento), so it cannot lead to rows of something else. They also create, change and delete rows, import files
 and open the pages of the storefront.
 [GitHub](https://github.com/Genaker/laragento/actions) runs them on every
 change with MySQL 8.4 and PostgreSQL 18.
@@ -219,6 +220,18 @@ class ProductSimple extends CatalogProductEntity
    }
 }
 ```
+
+# A model for another table
+
+For a table of Adobe Commerce (Enterprise), of another module or of your own, write a model in your project. There is a
+skill for AI assistants, [laragento-model](.claude/skills/laragento-model/SKILL.md): it reads the table, writes the class with
+its relations and checks it. For Claude Code, copy it to your project and ask, for example, "make a model for magento_giftcardaccount":
+
+```
+mkdir -p .claude/skills && cp -R vendor/genaker/laragento/.claude/skills/laragento-model .claude/skills/
+```
+
+It is also a short guide for people.
 
 # Documentation 
 This solution doesn't require documentation because it reuses a widely used software development tool vs Magento 2 in-house built framework. 

@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property Collection|CatalogProductLinkAttributeDecimal[] $catalog_product_link_attribute_decimals
  * @property Collection|CatalogProductLinkAttributeInt[] $catalog_product_link_attribute_ints
  * @property Collection|CatalogProductLinkAttributeVarchar[] $catalog_product_link_attribute_varchars
+ * @property CatalogProductEntity|null $product
  *
  * @package Laragento\Models
  */
@@ -66,5 +67,10 @@ class CatalogProductLink extends Model
 	public function catalog_product_link_attribute_varchars()
 	{
 		return $this->hasMany(CatalogProductLinkAttributeVarchar::class, 'link_id');
+	}
+
+	public function product()
+	{
+		return $this->belongsTo(CatalogProductEntity::class, 'product_id');
 	}
 }

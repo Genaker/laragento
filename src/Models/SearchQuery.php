@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Model;
  * 
  * @property Store $store
  * @property Collection|CatalogsearchRecommendation[] $catalogsearch_recommendations
+ * @property Collection|CatalogsearchRecommendation[] $recommendations
  *
  * @package Laragento\Models
  */
@@ -64,5 +65,10 @@ class SearchQuery extends Model
 	public function catalogsearch_recommendations()
 	{
 		return $this->hasMany(CatalogsearchRecommendation::class, 'relation_id');
+	}
+
+	public function recommendations()
+	{
+		return $this->hasMany(CatalogsearchRecommendation::class, 'query_id');
 	}
 }

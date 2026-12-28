@@ -164,6 +164,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property Collection|SalesOrderStatusHistory[] $sales_order_status_histories
  * @property Collection|SalesPaymentTransaction[] $sales_payment_transactions
  * @property Collection|SalesShipment[] $sales_shipments
+ * @property SalesOrderConfirmCancel|null $sales_order_confirm_cancel
+ * @property Collection|SalesOrderStatusChangeHistory[] $sales_order_status_change_histories
  *
  * @package Laragento\Models
  */
@@ -472,5 +474,15 @@ class SalesOrder extends Model
 	public function sales_shipments()
 	{
 		return $this->hasMany(SalesShipment::class, 'order_id');
+	}
+
+	public function sales_order_confirm_cancel()
+	{
+		return $this->hasOne(SalesOrderConfirmCancel::class, 'order_id');
+	}
+
+	public function sales_order_status_change_histories()
+	{
+		return $this->hasMany(SalesOrderStatusChangeHistory::class, 'order_id');
 	}
 }

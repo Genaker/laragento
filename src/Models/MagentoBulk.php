@@ -9,12 +9,13 @@ namespace Laragento\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Casts\Blob;
 
 /**
  * Class MagentoBulk
  * 
  * @property int $id
- * @property varbinary|null $uuid
+ * @property string|null $uuid
  * @property int|null $user_id
  * @property int|null $user_type
  * @property string|null $description
@@ -35,7 +36,8 @@ class MagentoBulk extends Model
 		'user_id' => 'int',
 		'user_type' => 'int',
 		'operation_count' => 'int',
-		'start_time' => 'datetime'
+		'start_time' => 'datetime',
+		'uuid' => Blob::class
 	];
 
 	protected $fillable = [

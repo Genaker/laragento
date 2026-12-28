@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
  * 
  * @property SalesOrderItem|null $sales_order_item
  * @property SalesOrderTax $sales_order_tax
+ * @property SalesOrderItem|null $associated_item
  *
  * @package Laragento\Models
  */
@@ -64,5 +65,10 @@ class SalesOrderTaxItem extends Model
 	public function sales_order_tax()
 	{
 		return $this->belongsTo(SalesOrderTax::class, 'tax_id');
+	}
+
+	public function associated_item()
+	{
+		return $this->belongsTo(SalesOrderItem::class, 'associated_item_id');
 	}
 }

@@ -9,6 +9,7 @@ namespace Laragento\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Casts\Blob;
 
 /**
  * Class SalesPaymentTransaction
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $parent_txn_id
  * @property string|null $txn_type
  * @property int $is_closed
- * @property boolean|null $additional_information
+ * @property string|null $additional_information
  * @property Carbon $created_at
  * 
  * @property SalesPaymentTransaction|null $sales_payment_transaction
@@ -42,8 +43,8 @@ class SalesPaymentTransaction extends Model
 		'order_id' => 'int',
 		'payment_id' => 'int',
 		'is_closed' => 'int',
-		'additional_information' => 'boolean',
-		'created_at' => 'datetime'
+		'created_at' => 'datetime',
+		'additional_information' => Blob::class
 	];
 
 	protected $fillable = [

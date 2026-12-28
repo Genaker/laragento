@@ -98,6 +98,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property Store|null $store
  * @property Collection|DownloadableLinkPurchasedItem[] $downloadable_link_purchased_items
  * @property Collection|SalesOrderTaxItem[] $sales_order_tax_items
+ * @property Collection|SalesOrderTaxItem[] $associated_tax_items
  *
  * @package Laragento\Models
  */
@@ -275,5 +276,10 @@ class SalesOrderItem extends Model
 	public function sales_order_tax_items()
 	{
 		return $this->hasMany(SalesOrderTaxItem::class, 'item_id');
+	}
+
+	public function associated_tax_items()
+	{
+		return $this->hasMany(SalesOrderTaxItem::class, 'associated_item_id');
 	}
 }

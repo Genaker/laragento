@@ -7,12 +7,13 @@
 namespace Laragento\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Casts\Blob;
 
 /**
  * Class Cache
  * 
  * @property string $id
- * @property mediumblob|null $data
+ * @property string|null $data
  * @property int|null $create_time
  * @property int|null $update_time
  * @property int|null $expire_time
@@ -29,7 +30,8 @@ class Cache extends Model
 	protected $casts = [
 		'create_time' => 'int',
 		'update_time' => 'int',
-		'expire_time' => 'int'
+		'expire_time' => 'int',
+		'data' => Blob::class
 	];
 
 	protected $fillable = [
