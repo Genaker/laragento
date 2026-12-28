@@ -85,6 +85,9 @@ curl 'http://localhost:8000/api/page/men/tops-men/jackets-men.html?with=all'    
 The cart, the checkout, the login and the account are there too, see [all addresses](../README.md#json-api). To allow only your own
 website, run `php artisan config:publish cors` and write it to `allowed_origins`.
 
+One address may send 300 requests in a minute. A frontend with a server of its own, as Next.js or Nuxt, asks for all visitors from one
+address: give it more with `STORE_API_LIMIT`, `0` is without a limit.
+
 ## Connection to the database
 
 `DB_PERSISTENT` in `.env` keeps the connection open for the next request.

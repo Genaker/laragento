@@ -8,6 +8,8 @@ return [
     'media' => env('MAGENTO_MEDIA_URL'),
     'website' => env('MAGENTO_WEBSITE'),
     'payments' => array_values(array_filter(explode(',', (string) env('STORE_PAYMENTS', '')))),
+    // requests to the API in a minute from one address, 0 is without a limit
+    'api_limit' => (int) env('STORE_API_LIMIT', 300),
     // types of the cache that are on, see Laragento\Modules\Cache
     'cache' => array_values(array_filter(array_map('trim', explode(',', (string) env('STORE_CACHE', 'config,data,FPC'))))),
     'cache_seconds' => (int) env('STORE_CACHE_SECONDS', 3600),

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /** The API for a frontend that is made apart, for example with React or Vue */
@@ -24,5 +25,17 @@ class HeadlessTest extends TestCase
         $cart = $this->postJson('/api/carts')->assertCreated()->json('id');
         $this->postJson("/api/carts/{$cart}/items", ['sku' => 'MH01', 'qty' => 1, 'options' => ['size' => 'M', 'color' => 'Black']])->assertOk();
         $this->getJson("/api/carts/{$cart}")->assertOk()->assertJsonPath('qty', 1)->assertJsonPath('items.0.sku', 'MH01-M-Black');
+    }
+
+    public function test_the_limit_of_requests_is_a_setting()
+    {
+        $limit = function (int $limit): array {
+            config(['store.api_limit' => $limit]);
+            Route::prefix("limit-{$limit}")->group(base_path('routes/api.php'));
+
+            return collect(Route::getRoutes())->first(fn ($route) => $route->uri() === "limit-{$limit}/currencies")->gatherMiddleware();
+        };
+        $this->assertSame(['throttle:5,1'], $limit(5));
+        $this->assertSame([], $limit(0));
     }
 }
