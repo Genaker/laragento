@@ -9,6 +9,7 @@ namespace Laragento\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Eav\HasEavAttributes;
 
 /**
  * Class SalesCreditmemo
@@ -74,6 +75,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class SalesCreditmemo extends Model
 {
+	use HasEavAttributes;
+
+	protected $eavEntityType = 'creditmemo';
 	protected $table = 'sales_creditmemo';
 	protected $primaryKey = 'entity_id';
 

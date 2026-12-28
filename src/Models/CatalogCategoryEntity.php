@@ -9,6 +9,7 @@ namespace Laragento\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Eav\HasEavAttributes;
 
 /**
  * Class CatalogCategoryEntity
@@ -35,6 +36,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogCategoryEntity extends Model
 {
+	use HasEavAttributes;
+
+	protected $eavEntityType = 'catalog_category';
 	protected $table = 'catalog_category_entity';
 	protected $primaryKey = 'entity_id';
 

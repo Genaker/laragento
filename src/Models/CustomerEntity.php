@@ -9,6 +9,7 @@ namespace Laragento\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Eav\HasEavAttributes;
 
 /**
  * Class CustomerEntity
@@ -73,6 +74,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CustomerEntity extends Model
 {
+	use HasEavAttributes;
+
+	protected $eavEntityType = 'customer';
 	protected $table = 'customer_entity';
 	protected $primaryKey = 'entity_id';
 

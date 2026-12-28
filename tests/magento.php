@@ -53,6 +53,32 @@ ksort($names);
 ksort($expected);
 $check('the same products from Laragento', $names === $expected);
 
+// every product, with the values of a store and the texts of the options
+$adapter->beginTransaction();
+$some = CatalogProductEntity::whereAttribute('color', '>', 0)->firstOrFail();
+$adapter->insertOnDuplicate('catalog_product_entity_varchar', [
+    'attribute_id' => $nameId, 'store_id' => 1, 'entity_id' => $some->entity_id, 'value' => 'Name of the store',
+], ['value']);
+$collection = $magento->get(CollectionFactory::class)->create()->setStoreId(1)->addAttributeToSelect(['name', 'price', 'color', 'status']);
+$expected = [];
+foreach ($collection as $product) {
+    $expected[$product->getId()] = [
+        $product->getSku(), $product->getName(), $product->getData('price') === null ? null : (float) $product->getData('price'),
+        (int) $product->getStatus(), $product->getColor() ? (string) $product->getAttributeText('color') : null,
+    ];
+}
+$start = microtime(true);
+$found = CatalogProductEntity::forStore(1)->selectAttributes(['name', 'price', 'status'])->selectLabels(['color'])->get()
+    ->mapWithKeys(fn ($product) => [
+        $product->entity_id => [$product->sku, $product->name, $product->price, $product->status, $product->color_label],
+    ])->all();
+$time = round((microtime(true) - $start) * 1000);
+ksort($expected);
+ksort($found);
+$check('attributes of '.count($found)." products as in Magento, {$time} ms", count($found) > 100 && $found === $expected
+    && $found[$some->entity_id][1] === 'Name of the store');
+$adapter->rollBack();
+
 $count = fn ($connection) => $connection->table('catalog_product_entity')->where('sku', 'laragento-magento')->count();
 $adapter->beginTransaction();
 $product = CatalogProductEntity::create(['sku' => 'laragento-magento', 'type_id' => 'simple', 'attribute_set_id' => 4]);

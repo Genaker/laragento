@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Laragento\Casts\Blob;
+use Laragento\Eav\HasEavAttributes;
 
 /**
  * Class SalesShipment
@@ -43,6 +44,9 @@ use Laragento\Casts\Blob;
  */
 class SalesShipment extends Model
 {
+	use HasEavAttributes;
+
+	protected $eavEntityType = 'shipment';
 	protected $table = 'sales_shipment';
 	protected $primaryKey = 'entity_id';
 

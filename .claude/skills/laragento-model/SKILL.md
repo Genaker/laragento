@@ -99,6 +99,7 @@ the columns `row_id`, `created_in` and `updated_in`, then
 - `row_id` is the primary key of one version, `entity_id` is the product and is repeated;
 - the values (`catalog_product_entity_varchar` and others) are connected by `row_id`, not by `entity_id`. The models of
   Laragento are for Open Source, so extend them and write these relations again with `'row_id', 'row_id'`;
+- for `selectAttributes()` and `whereAttribute()` add `protected $eavLinkColumn = 'row_id';` to your model;
 - a query without a condition gives all the versions. For the one of today:
   `->where('created_in', '<=', $now)->where('updated_in', '>', $now)` with `$now = time()`.
 

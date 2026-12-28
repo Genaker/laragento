@@ -9,6 +9,7 @@ namespace Laragento\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Eav\HasEavAttributes;
 
 /**
  * Class SalesOrder
@@ -171,6 +172,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class SalesOrder extends Model
 {
+	use HasEavAttributes;
+
+	protected $eavEntityType = 'order';
 	protected $table = 'sales_order';
 	protected $primaryKey = 'entity_id';
 

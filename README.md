@@ -25,7 +25,7 @@ $orders = Laragento\Models\SalesOrder::with('sales_order_items')->where('status'
 ```
 
 Contents: [What is new in version 2](#what-is-new-in-version-2) · [MySQL and PostgreSQL](#mysql-and-postgresql) ·
-[Install](#install-laragento) · [Versions and conflicts](#versions-and-conflicts-in-composer) ·
+[Install](#install-laragento) · [Attributes](#attributes-by-their-codes) · [Versions and conflicts](#versions-and-conflicts-in-composer) ·
 [Inside Magento](#integration-with-magento-2-framework) · [Laravel application](#a-full-laravel-app-on-top-of-the-model-library)
 
 # What is new in version 2
@@ -220,6 +220,48 @@ class ProductSimple extends CatalogProductEntity
    }
 }
 ```
+
+# Attributes by their codes
+
+The name and the price of a product are not in `catalog_product_entity`, Magento keeps them in other tables. You do not need
+to know in which:
+
+```
+use Laragento\Models\CatalogProductEntity;
+
+$products = CatalogProductEntity::forStore(1)
+    ->selectAttributes(['name', 'price', 'color'])
+    ->selectLabels(['color'])
+    ->whereAttribute('status', 1)
+    ->whereAttribute('price', '>', 50)
+    ->orderByAttribute('price')
+    ->get();
+
+$products[0]->name;         // Joust Duffle Bag
+$products[0]->price;        // 59.0
+$products[0]->color;        // 49, the ID of the option
+$products[0]->color_label;  // Black
+```
+
+| | |
+|---|---|
+| `forStore(1)`, `forStore('default')` | The store, by ID or code. Its value is used when there is one, otherwise the value for all stores, as in Magento. Write it first |
+| `selectAttributes([...])` | Adds the values to the models |
+| `selectLabels([...])` | Adds the text of the chosen option as `color_label`. For attributes with one option from a list |
+| `whereAttribute()`, `orWhereAttribute()`, `whereAttributeIn()` | Conditions, as `where()` and `whereIn()` |
+| `orderByAttribute()` | Order |
+
+It works for products, categories, customers and their addresses, with the attributes that you or your modules added too. Orders,
+invoices, shipments and credit memos have all their attributes in one table, and the same methods work there:
+
+```
+CustomerEntity::selectAttributes(['email', 'my_attribute'])->whereAttribute('my_attribute', 'VIP')->get();
+
+SalesOrder::select('entity_id')->selectAttributes(['increment_id', 'grand_total'])->whereAttribute('status', 'pending')->get();
+```
+
+The values are for reading: `save()` writes only the columns of the table. The price is the attribute, without price rules; the
+final prices are in `CatalogProductIndexPrice`.
 
 # A model for another table
 
