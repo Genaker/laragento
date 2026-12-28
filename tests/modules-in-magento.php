@@ -1,0 +1,169 @@
+<?php
+
+/**
+ * The logic of Laragento\Modules gives the same as Magento itself. Included by magento.php, in the folder of a shop.
+ *
+ * @var Closure $check
+ * @var Magento\Framework\ObjectManagerInterface $magento
+ */
+
+use Laragento\Models\CustomerEntity;
+use Laragento\Modules\Carts;
+use Laragento\Modules\Catalog;
+use Laragento\Modules\Customers;
+use Laragento\Modules\Passwords;
+use Laragento\Modules\Prices;
+use Laragento\Modules\Reports;
+use Laragento\Modules\Settings;
+use Laragento\Modules\Stock;
+use Laragento\Modules\Urls;
+use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
+use Magento\Framework\App\ResourceConnection;
+
+$adapter = $magento->get(ResourceConnection::class)->getConnection();
+$select = fn (string $table, array $columns = ['*']) => $adapter->select()
+    ->from($magento->get(ResourceConnection::class)->getTableName($table), $columns);
+$repository = $magento->get(ProductRepositoryInterface::class);
+$adapter->beginTransaction();
+try {
+    // settings
+    $config = $magento->get(Magento\Framework\App\Config\ScopeConfigInterface::class);
+    $paths = array_keys((new ReflectionClass(Settings::class))->getConstant('DEFAULTS'));
+    $different = array_filter($paths, fn ($path) => (string) Settings::get($path, null, 1)
+        !== (string) $config->getValue($path, 'store', 1));
+    $check('settings: '.count($paths).' values as in Magento '.implode(', ', $different), $different === []);
+
+    // prices of all products for every group, against the index of Magento
+    $differences = [];
+    $count = 0;
+    $types = $adapter->fetchPairs($select('catalog_product_entity', ['entity_id', 'type_id']));
+    foreach ([0, 1, 2] as $group) {
+        $rows = $adapter->fetchAll($select('catalog_product_index_price')->where('customer_group_id = ?', $group)->where('website_id = ?', 1));
+        $prices = Prices::many(array_column($rows, 'entity_id'), $group);
+        foreach ($rows as $row) {
+            $type = $types[$row['entity_id']];
+            // in the index a catalog price rule is taken off a configurable product twice, so its page is compared below
+            if ($type === 'configurable') {
+                continue;
+            }
+            $count++;
+            $theirs = (float) $row[in_array($type, ['grouped', 'bundle'], true) ? 'min_price' : 'final_price'];
+            $ours = $prices[$row['entity_id']] ?? null;
+            if ($ours === null || abs($ours - $theirs) > 0.005) {
+                $differences[] = "{$row['entity_id']}/{$group}: {$ours} and {$theirs}";
+            }
+        }
+    }
+    $check("prices: {$count} as in the index of Magento ".implode(', ', array_slice($differences, 0, 5)), $count > 1000 && ! $differences);
+    $configurable = $magento->create(CollectionFactory::class)->create()->addAttributeToSelect('*')
+        ->addFieldToFilter('type_id', 'configurable')->addAttributeToFilter('status', 1)->setStoreId(1);
+    $prices = Prices::many($configurable->getAllIds());
+    $differences = [];
+    foreach ($configurable as $item) {
+        $theirs = (float) $item->getPriceInfo()->getPrice('final_price')->getValue();
+        abs(($prices[$item->getId()] ?? 0) - $theirs) > 0.005 && $differences[] = "{$item->getSku()}: {$prices[$item->getId()]} and {$theirs}";
+    }
+    $check('prices: '.count($configurable).' configurable products as on their pages '.implode(', ', array_slice($differences, 0, 5)),
+        count($configurable) > 100 && ! $differences);
+
+    // special and tier prices, that the demo store does not have
+    $product = $repository->get('24-MB04', true, 0, true);
+    $product->setSpecialPrice(20)->setSpecialFromDate('2020-01-01')->setSpecialToDate(Settings::now()->format('Y-m-d'));
+    $product->setTierPrice([
+        ['website_id' => 0, 'cust_group' => 32000, 'price_qty' => 5, 'price' => 15],
+        ['website_id' => 0, 'cust_group' => 2, 'price_qty' => 10, 'price' => 14],
+        ['website_id' => 0, 'cust_group' => 32000, 'price_qty' => 20, 'price' => null, 'percentage_value' => 70],
+    ]);
+    $repository->save($product);
+    foreach ([[0, 1], [0, 5], [0, 10], [2, 5], [2, 10], [2, 25]] as [$group, $qty]) {
+        $of = $magento->create(ProductRepositoryInterface::class)->get('24-MB04', false, 1, true);
+        $theirs = (float) $of->setCustomerGroupId($group)->getFinalPrice($qty);
+        $ours = Prices::final('24-MB04', $group, $qty);
+        $check("price of {$qty} for the group {$group}: {$ours} and {$theirs}", abs($ours - $theirs) < 0.005);
+    }
+    $check('the list of prices for quantities', array_keys(Prices::tiers('24-MB04', 2)) === [5, 10, 20]);
+
+    // stock
+    $state = $magento->get(Magento\CatalogInventory\Model\StockStateProvider::class);
+    $registry = $magento->get(Magento\CatalogInventory\Api\StockRegistryInterface::class);
+    $ids = $adapter->fetchCol($select('catalog_product_entity', ['entity_id'])->where('type_id = ?', 'simple')->order('entity_id')->limit(40));
+    $rows = $magento->get(ResourceConnection::class)->getTableName('cataloginventory_stock_item');
+    foreach ([
+        ['qty' => 0, 'is_in_stock' => 0], ['qty' => 3], ['qty' => 0, 'backorders' => 1, 'use_config_backorders' => 0],
+        ['min_sale_qty' => 2, 'use_config_min_sale_qty' => 0], ['max_sale_qty' => 4, 'use_config_max_sale_qty' => 0],
+        ['qty_increments' => 5, 'use_config_qty_increments' => 0, 'enable_qty_increments' => 1, 'use_config_enable_qty_inc' => 0],
+        ['manage_stock' => 0, 'use_config_manage_stock' => 0, 'is_in_stock' => 0], ['qty' => 5, 'min_qty' => 3, 'use_config_min_qty' => 0],
+        ['is_qty_decimal' => 1],
+    ] as $number => $values) {
+        $adapter->update($rows, $values, ['product_id = ?' => $ids[$number]]);
+    }
+    $magento->get(Magento\CatalogInventory\Model\StockRegistryStorage::class)->clean();
+    $different = [];
+    foreach ($ids as $id) {
+        foreach ([1, 2.5, 3, 5, 20000] as $qty) {
+            $answer = $state->checkQuoteItemQty($registry->getStockItem($id), $qty, $qty);
+            $theirs = $answer->getHasError() ? $answer->getErrorCode() : null;
+            $ours = Stock::check((int) $id, $qty);
+            $ours === $theirs || $different[] = "{$id} x {$qty}: {$ours} and {$theirs}";
+        }
+    }
+    $check('stock: 200 answers as in Magento '.implode(', ', array_slice($different, 0, 5)), ! $different);
+
+    // addresses
+    $finder = $magento->get(Magento\UrlRewrite\Model\UrlFinderInterface::class);
+    $rewrites = $adapter->fetchAll($select('url_rewrite')->where('store_id = ?', 1)->where('redirect_type = ?', 0)->order('url_rewrite_id')->limit(300));
+    $wrong = array_filter($rewrites, function ($row) {
+        $found = Urls::find('/'.$row['request_path'].'?a=1', 1);
+
+        return ! $found || [$found['type'], $found['id'], $found['redirect']] !== [$row['entity_type'], (int) $row['entity_id'], null];
+    });
+    $check('addresses: '.count($rewrites).' are found', $rewrites && ! $wrong);
+    $url = $repository->get('24-MB01', false, 1, true)->getProductUrl();
+    $check('address of a product', str_ends_with($url, '/'.Urls::product('24-MB01', 1)));
+
+    // customers
+    $encryptor = $magento->get(Magento\Framework\Encryption\EncryptorInterface::class);
+    $check('Magento accepts a password from here', $encryptor->validateHash('Strong-pass-1', Passwords::hash('Strong-pass-1')));
+    foreach ([0, 1, 2, 3] as $version) {
+        $hash = $encryptor->getHash('Strong-pass-1', true, $version);
+        $check("a password of the version {$version}", Passwords::check('Strong-pass-1', $hash) && ! Passwords::check('Strong-pass-2', $hash));
+    }
+    $customer = Customers::register('laragento-module@example.com', 'Strong-pass-1', 'Anna', 'Bond');
+    $accounts = $magento->get(Magento\Customer\Api\AccountManagementInterface::class);
+    $check('a customer from here logs in to Magento', (int) $accounts->authenticate('laragento-module@example.com', 'Strong-pass-1')->getId() === $customer->entity_id);
+
+    // a cart from here becomes an order in Magento
+    $cart = Carts::create($customer);
+    Carts::add($cart, '24-WG085', 2);
+    $choice = array_map(fn ($values) => $values[0], Catalog::options('MH01'));
+    Carts::add($cart, 'MH01', 1, $choice);
+    $check('two products in the cart', $cart->items_count === 2 && $cart->items_qty === 3.0);
+    $quoteId = $magento->get(Magento\Quote\Model\MaskedQuoteIdToQuoteIdInterface::class)->execute(Carts::maskedId($cart));
+    $quote = $magento->get(Magento\Quote\Api\CartRepositoryInterface::class)->getActive($quoteId);
+    $theirs = array_map(fn ($item) => [$item->getSku(), (float) $item->getQty(), (float) $item->getPrice()], array_values($quote->getAllVisibleItems()));
+    $ours = array_map(fn ($item) => [$item['sku'], $item['qty'], $item['price']], Carts::items($cart));
+    $check('Magento sees the same cart '.json_encode([$ours, $theirs, $quote->getSubtotal(), $cart->subtotal, $quote->getItemsQty()]), $ours === $theirs
+        && abs((float) $quote->getSubtotal() - $cart->subtotal) < 0.005);
+    $address = [
+        'firstname' => 'Anna', 'lastname' => 'Bond', 'street' => '1 Main street', 'city' => 'Austin', 'region_id' => 57,
+        'region' => 'Texas', 'postcode' => '78701', 'country_id' => 'US', 'telephone' => '5125550100',
+    ];
+    $quote->getBillingAddress()->addData($address);
+    $quote->getShippingAddress()->addData($address)->setCollectShippingRates(true)->collectShippingRates()
+        ->setShippingMethod('flatrate_flatrate');
+    $quote->getPayment()->importData(['method' => 'checkmo']);
+    $quote->collectTotals()->save();
+    $order = $magento->get(Magento\Quote\Model\QuoteManagement::class)->submit($quote);
+    $check('and makes an order of it', $order && (float) $order->getSubtotal() === $cart->subtotal && count($order->getAllVisibleItems()) === 2
+        && (int) $order->getCustomerId() === $customer->entity_id);
+
+    // reports
+    $today = Reports::sales()->last();
+    $check('the order is in the report of today', $today['period'] === Settings::now()->format('Y-m-d') && $today['total'] >= (float) $order->getBaseGrandTotal());
+} finally {
+    while ($adapter->getTransactionLevel() > 0) {
+        $adapter->rollBack();
+    }
+}
+$check('nothing is left in the shop', CustomerEntity::where('email', 'laragento-module@example.com')->doesntExist());

@@ -305,6 +305,65 @@ SalesOrder::select('entity_id')->selectAttributes(['increment_id', 'grand_total'
 The values are for reading: `save()` writes only the columns of the table. The price is the attribute, without price rules; the
 final prices are in `CatalogProductIndexPrice`.
 
+# Logic of Magento without Magento
+
+Models read the tables. The modules in `Laragento\Modules` know the rules of Magento: which price is valid now, can this
+quantity be bought, who may log in. They need only the database, so they work in Laravel, in any PHP script and inside Magento.
+
+```
+use Laragento\Modules\{Carts, Catalog, Customers, Prices, Reports, Settings, Stock, Urls};
+
+// Prices: special price, prices for quantities and groups, catalog price rules
+Prices::final('24-MB01');                          // 34.0
+Prices::final('24-MB01', group: 2, qty: 10);       // for wholesale, 10 pieces
+Prices::many([1, 2, 3], group: 0);                 // [1 => 34.0, ...], a page of a category with a few queries
+Prices::tiers('24-MB01');                          // ['5' => 30.0, '10' => 27.0]
+
+// Stock
+Stock::check('24-MB01', 3);                        // null if it can be bought, otherwise 'out_stock', 'qty_available'...
+Stock::available('24-MB01');                       // 100.0
+
+// Configurable products
+Catalog::options('MH01');                          // ['size' => ['XS', 'S', ...], 'color' => ['Black', ...]]
+Catalog::variant('MH01', ['size' => 'M', 'color' => 'Black']);   // ID of the simple product
+
+// Addresses, with redirects
+Urls::find('joust-duffle-bag.html');               // ['type' => 'product', 'id' => 1, 'redirect' => null, ...]
+Urls::product('24-MB01');                          // joust-duffle-bag.html
+
+// Accounts: the same passwords and the same blocking after mistakes as in Magento
+Customers::register('anna@example.com', 'Strong-pass-1', 'Anna', 'Bond');
+$customer = Customers::login('anna@example.com', 'Strong-pass-1');   // null if it is wrong
+
+// A cart that becomes an order in Magento
+$cart = Carts::create($customer);                  // or Carts::create() for a guest
+Carts::add($cart, '24-MB01', 2);
+Carts::add($cart, 'MH01', 1, ['size' => 'M', 'color' => 'Black']);
+$cart->subtotal;
+Carts::maskedId($cart);                            // continue with the REST or GraphQL of Magento
+
+// Settings: of the store, then of the website, then of the shop
+Settings::get('general/locale/timezone', store: 'default');
+
+// Reports from the orders themselves, in the time zone of the shop
+Reports::sales('2026-12-01', '2026-12-31');        // by: 'month', 'year'
+Reports::bestsellers(limit: 20);
+Reports::customers();
+Reports::abandonedCarts(hours: 24);
+Stock::low(5);
+```
+
+When something is not possible, they throw `Laragento\Modules\ModuleException` and its message says why.
+
+**They give the same as Magento.** On every change GitHub installs real shops and compares: the prices of all products for
+three customer groups, 200 answers about the stock, addresses, passwords in both directions, and a cart from here is ordered
+in Magento.
+
+**What stays in Magento:** taxes, delivery, coupons, payment and the order itself. Fill the cart here, then give its masked ID
+to the REST or GraphQL of Magento. Also there: bundle, grouped and downloadable products in a cart, custom options and several
+stocks (MSI has its own tables; here only the default stock is read, with its reservations). Settings from `app/etc/env.php`
+and `config.php` are not seen. For Adobe Commerce, where products have `row_id`, the modules are not tested.
+
 # A model for another table
 
 For a table of Adobe Commerce (Enterprise), of another module or of your own, write a model in your project. There is a

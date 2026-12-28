@@ -13,6 +13,8 @@ use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory;
 use Magento\Framework\App\Bootstrap;
 
 error_reporting(E_ALL);
+// Magento sets cookies when a customer logs in, so nothing may be sent before the end
+ob_start();
 require getcwd().'/app/bootstrap.php';
 
 $check = function (string $what, bool $isRight): void {
@@ -78,6 +80,8 @@ ksort($found);
 $check('attributes of '.count($found)." products as in Magento, {$time} ms", count($found) > 100 && $found === $expected
     && $found[$some->entity_id][1] === 'Name of the store');
 $adapter->rollBack();
+
+require __DIR__.'/modules-in-magento.php';
 
 $count = fn ($connection) => $connection->table('catalog_product_entity')->where('sku', 'laragento-magento')->count();
 $adapter->beginTransaction();

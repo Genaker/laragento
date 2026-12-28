@@ -1,0 +1,157 @@
+<?php
+
+namespace Laragento\Modules;
+
+use Carbon\CarbonImmutable;
+use Laragento\Models\CustomerEntity;
+
+/**
+ * Registration and login with the accounts of Magento, in both directions: a customer who registers here can log in there
+ */
+class Customers extends Module
+{
+    public static function find(string $email, int|string|null $store = null): ?CustomerEntity
+    {
+        $query = CustomerEntity::where('email', $email);
+        if (static::isPerWebsite()) {
+            $query->where('website_id', static::websiteId(static::storeId($store)));
+        }
+
+        return $query->first();
+    }
+
+    /**
+     * The customer if the password is right, otherwise null: the same answer for a wrong password, an unknown e-mail,
+     * a blocked account and an e-mail that is not confirmed. After several mistakes the account is blocked for some time.
+     */
+    public static function login(string $email, string $password, int|string|null $store = null): ?CustomerEntity
+    {
+        $customer = static::find($email, $store);
+        if (! $customer || ! $customer->is_active || static::isLocked($customer)) {
+            return null;
+        }
+        if (! Passwords::check($password, $customer->password_hash)) {
+            static::countMistake($customer);
+
+            return null;
+        }
+        if ($customer->confirmation && Settings::isOn('customer/create_account/confirm', $customer->store_id)) {
+            return null;
+        }
+        if ($customer->failures_num || $customer->lock_expires) {
+            static::save($customer, ['failures_num' => 0, 'first_failure' => null, 'lock_expires' => null]);
+        }
+
+        return $customer;
+    }
+
+    public static function isLocked(CustomerEntity $customer): bool
+    {
+        $until = $customer->getRawOriginal('lock_expires');
+
+        return $until !== null && CarbonImmutable::parse($until, 'UTC')->isFuture();
+    }
+
+    /**
+     * Customers::register('anna@example.com', 'Strong-pass-1', 'Anna', 'Bond')
+     *
+     * The list of customers in the admin panel shows the new one after the index "Customer Grid". Magento sends no e-mail.
+     */
+    public static function register(
+        string $email,
+        string $password,
+        string $firstName,
+        string $lastName,
+        int|string|null $store = null
+    ): CustomerEntity {
+        $storeId = static::storeId($store);
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new ModuleException('The e-mail is wrong');
+        }
+        if (trim($firstName) === '' || trim($lastName) === '') {
+            throw new ModuleException('A customer needs a first name and a last name');
+        }
+        static::checkStrength($password, $email);
+        if (static::find($email, $storeId)) {
+            throw new ModuleException('There is an account with this e-mail already');
+        }
+        $id = static::table('customer_entity')->insertGetId([
+            'website_id' => static::websiteId($storeId),
+            'store_id' => $storeId,
+            'group_id' => (int) Settings::get('customer/create_account/default_group', 1, $storeId),
+            'email' => $email,
+            'firstname' => $firstName,
+            'lastname' => $lastName,
+            'password_hash' => Passwords::hash($password),
+            'rp_token' => null,
+            'is_active' => 1,
+            'disable_auto_group_change' => 0,
+            'created_in' => static::table('store')->where('store_id', $storeId)->value('name'),
+            'created_at' => gmdate('Y-m-d H:i:s'),
+            'updated_at' => gmdate('Y-m-d H:i:s'),
+        ], 'entity_id');
+
+        return CustomerEntity::findOrFail($id);
+    }
+
+    public static function setPassword(CustomerEntity $customer, string $password): void
+    {
+        static::checkStrength($password, $customer->email);
+        static::save($customer, [
+            'password_hash' => Passwords::hash($password), 'rp_token' => null, 'rp_token_created_at' => null,
+            'failures_num' => 0, 'first_failure' => null, 'lock_expires' => null,
+        ]);
+    }
+
+    /** The rules of the shop: the length and how many kinds of characters */
+    private static function checkStrength(string $password, string $email): void
+    {
+        $length = (int) Settings::get('customer/password/minimum_password_length');
+        $kinds = (int) Settings::get('customer/password/required_character_classes_number');
+        $has = preg_match('/[0-9]+/', $password) + preg_match('/[A-Z]+/', $password) + preg_match('/[a-z]+/', $password)
+            + preg_match('/[^a-zA-Z0-9]+/', $password);
+        if (mb_strlen($password) < $length || trim($password) !== $password) {
+            throw new ModuleException("The password needs {$length} characters or more, without spaces at the ends");
+        }
+        if ($has < $kinds) {
+            throw new ModuleException("The password needs {$kinds} kinds of: small letters, capital letters, digits, other characters");
+        }
+        if (strcasecmp($password, $email) === 0) {
+            throw new ModuleException('The password cannot be the e-mail');
+        }
+    }
+
+    private static function countMistake(CustomerEntity $customer): void
+    {
+        $limit = (int) Settings::get('customer/password/lockout_failures');
+        $minutes = (int) Settings::get('customer/password/lockout_threshold');
+        if (! $limit || ! $minutes) {
+            return;
+        }
+        // the row is locked, so mistakes made at the same time are all counted
+        static::db()->transaction(function () use ($customer, $limit, $minutes) {
+            $row = static::table('customer_entity')->where('entity_id', $customer->entity_id)->lockForUpdate()
+                ->first(['failures_num', 'first_failure', 'lock_expires']);
+            $mistakes = (int) $row->failures_num + 1;
+            $changes = ['failures_num' => $mistakes];
+            if ($mistakes === 1 || ! $row->first_failure || $row->lock_expires !== null) {
+                // the time of the last block is over, the count starts again
+                $changes = ['failures_num' => 1, 'first_failure' => gmdate('Y-m-d H:i:s'), 'lock_expires' => null];
+            } elseif ($mistakes >= $limit) {
+                $changes['lock_expires'] = gmdate('Y-m-d H:i:s', time() + $minutes * 60);
+            }
+            static::save($customer, $changes);
+        });
+    }
+
+    private static function save(CustomerEntity $customer, array $changes): void
+    {
+        static::table('customer_entity')->where('entity_id', $customer->entity_id)->update($changes);
+        $customer->refresh();
+    }
+
+    private static function isPerWebsite(): bool
+    {
+        return Settings::isOn('customer/account_share/scope');
+    }
+}
