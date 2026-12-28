@@ -399,7 +399,13 @@ twice, here and in Magento, once in USD and once in EUR, and all 500 values of b
 
 **What the checkout knows:** cart price rules with all four actions and with conditions about the cart, the address and the
 products; coupons and their limits; taxes for prices without a tax inside; Flat Rate, Table Rates and Free Shipping; Check / Money
-order and Bank Transfer. When a shop uses something else, there is an exception and no order: never a price that Magento would not give.
+order and Bank Transfer. When a shop uses something else, there is an exception and no order.
+
+**Magento 2.4.6, 2.4.7 and 2.4.8 count several rules in one cart in another way.** Magento changed it in 2.4.9, and Laragento counts
+as 2.4.9 and Mage-OS do. For example, a rule "20% off from $200" now looks at the sum after the discounts of the rules before it, and older versions
+look at the sum without them. In our test, where eleven rules meet in one shop, about 10 of 60 carts get another discount or
+delivery price than in these versions. If your shop has an older Magento and several rules can work in one cart, compare
+the totals before you take orders with Laragento.
 
 **What stays in Magento:** payments with cards, other delivery services, prices with a tax inside,
 bundle, grouped and downloadable products in a cart, custom options and several stocks (MSI has its own tables; here only the
