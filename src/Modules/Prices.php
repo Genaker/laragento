@@ -37,11 +37,14 @@ class Prices extends Module
      */
     public static function many(array $ids, int $group = 0, float|array $qty = 1, int|string|null $store = null): array
     {
-        $storeId = static::storeId($store);
+        return Cache::batch(fn () => static::count($ids, $group, $qty, static::storeId($store)));
+    }
+
+    private static function count(array $ids, int $group, float|array $qty, int $storeId): array
+    {
         $prices = [];
         foreach (array_chunk(array_values(array_unique($ids)), 1000) as $part) {
-            $types = static::table('catalog_product_entity')->whereIntegerInRaw('entity_id', $part)
-                ->pluck('type_id', 'entity_id');
+            $types = new Collection(static::types($part));
             $prices += static::alone(static::ofTypes($types, self::ALONE), $group, $qty, $storeId);
             foreach (['configurable', 'grouped'] as $type) {
                 $prices += static::cheapest(static::ofTypes($types, [$type]), $type, $group, $storeId);
@@ -66,11 +69,13 @@ class Prices extends Module
      */
     public static function regular(array $ids, int|string|null $store = null): array
     {
-        $storeId = static::storeId($store);
+        return Cache::batch(fn () => static::usual($ids, static::storeId($store)));
+    }
+
+    private static function usual(array $ids, int $storeId): array
+    {
         $children = Catalog::children($ids, 'configurable', $storeId) + Catalog::children($ids, 'grouped', $storeId);
-        $all = array_unique(array_merge($ids, ...array_values($children)));
-        $own = CatalogProductEntity::forStore($storeId)->select('entity_id')->selectAttributes(['price'])
-            ->whereIntegerInRaw('entity_id', $all)->pluck('price', 'entity_id');
+        $own = (new Collection(static::values(array_merge($ids, ...array_values($children)), $storeId)))->map(fn ($row) => $row->price);
         $prices = [];
         foreach ($ids as $id) {
             $price = isset($children[$id]) ? $own->only($children[$id])->whereNotNull()->min() : $own[$id] ?? null;
@@ -91,17 +96,21 @@ class Prices extends Module
     {
         $id = static::productId($product);
         $storeId = static::storeId($store);
-        $one = static::many([$id], $group, 1, $storeId)[$id] ?? null;
-        $tiers = [];
-        foreach (static::tierRows([$id], $group, static::websiteId($storeId))[$id] ?? [] as $row) {
-            $price = static::many([$id], $group, (float) $row->qty, $storeId)[$id];
-            if ($row->qty > 1 && $price < $one) {
-                $tiers[(string) (float) $row->qty] = $price;
-            }
-        }
-        ksort($tiers, SORT_NUMERIC);
 
-        return $tiers;
+        // the data is loaded once and then counted for every quantity
+        return Cache::batch(function () use ($id, $group, $storeId) {
+            $one = static::many([$id], $group, 1, $storeId)[$id] ?? null;
+            $tiers = [];
+            foreach (static::tierRows([$id], $group, static::websiteId($storeId))[$id] ?? [] as $row) {
+                $price = static::many([$id], $group, (float) $row->qty, $storeId)[$id] ?? null;
+                if ($row->qty > 1 && $price !== null && $price < $one) {
+                    $tiers[(string) (float) $row->qty] = $price;
+                }
+            }
+            ksort($tiers, SORT_NUMERIC);
+
+            return $tiers;
+        });
     }
 
     // inside
@@ -119,15 +128,12 @@ class Prices extends Module
         $websiteId = static::websiteId($storeId);
         $today = Settings::now($storeId)->format('Y-m-d');
         $tiers = static::tierRows($ids, $group, $websiteId);
-        $rules = static::table('catalogrule_product_price')->whereIntegerInRaw('product_id', $ids)
+        $rules = Cache::each("rules.{$today}.{$websiteId}.{$group}", $ids, fn ($missing) => static::table('catalogrule_product_price')
+            ->whereIntegerInRaw('product_id', $missing)
             ->where('rule_date', $today)->where('website_id', $websiteId)->where('customer_group_id', $group)
-            ->pluck('rule_price', 'product_id');
-        $products = CatalogProductEntity::forStore($storeId)
-            ->select('entity_id')
-            ->selectAttributes(['price', 'special_price', 'special_from_date', 'special_to_date'])
-            ->whereIntegerInRaw('entity_id', $ids)->get();
+            ->pluck('rule_price', 'product_id')->all(), isLive: true);
         $prices = [];
-        foreach ($products as $product) {
+        foreach (static::values($ids, $storeId) as $product) {
             if ($product->price === null) {
                 continue;
             }
@@ -148,6 +154,15 @@ class Prices extends Module
         }
 
         return $prices;
+    }
+
+    /** @return array<int, CatalogProductEntity> ID => the product with its price, special price and the dates of it */
+    private static function values(array $ids, int $storeId): array
+    {
+        return Cache::each("prices.{$storeId}", $ids, fn ($missing) => CatalogProductEntity::forStore($storeId)
+            ->select('entity_id')
+            ->selectAttributes(['price', 'special_price', 'special_from_date', 'special_to_date'])
+            ->whereIntegerInRaw('entity_id', $missing)->get()->keyBy('entity_id')->all(), isLive: true);
     }
 
     private static function cheapest(array $ids, string $type, int $group, int $storeId): array
@@ -174,6 +189,11 @@ class Prices extends Module
 
     /** Rows for this group and for all groups; a price of the website replaces the same one of all websites */
     private static function tierRows(array $ids, int $group, int $websiteId): array
+    {
+        return Cache::each("tiers.{$websiteId}.{$group}", $ids, fn ($missing) => static::readTiers($missing, $group, $websiteId), isLive: true);
+    }
+
+    private static function readTiers(array $ids, int $group, int $websiteId): array
     {
         $rows = static::table('catalog_product_entity_tier_price')->whereIntegerInRaw('entity_id', $ids)
             ->whereIn('website_id', [0, $websiteId])

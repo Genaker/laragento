@@ -16,7 +16,8 @@ class ClearCache
     {
         Cache::newRequest();
         if ($request->getMethod() !== 'PURGE') {
-            return $next($request);
+            // to show a page everything is read once; to change something it is read again each time
+            return $request->isMethodSafe() ? Cache::batch(fn () => $next($request)) : $next($request);
         }
         // behind a proxy everybody would have its address
         if (! in_array($request->server('REMOTE_ADDR'), config('store.purge_from'), true) || $request->headers->has('X-Forwarded-For')) {

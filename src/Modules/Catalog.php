@@ -16,7 +16,7 @@ class Catalog extends Module
     public static function children(array $ids, string $type = 'configurable', int|string|null $store = null): array
     {
         $storeId = static::storeId($store);
-        $children = Cache::once("children.{$type}.{$storeId}.".implode(',', $ids), fn () => static::enabled($ids, $type, $storeId));
+        $children = Cache::each("children.{$type}.{$storeId}", $ids, fn ($missing) => static::enabled($missing, $type, $storeId));
         // a change of a color or a size changes the page of the main product
         Cache::tag(...array_map(fn ($id) => "cat_p_{$id}", array_merge([], ...array_values($children))));
 
@@ -99,6 +99,12 @@ class Catalog extends Module
     {
         $productId = static::productId($product);
         $storeId = static::storeId($store);
+
+        return Cache::once("variants.{$productId}.{$storeId}", fn () => static::variantsOf($productId, $storeId));
+    }
+
+    private static function variantsOf(int $productId, int $storeId): array
+    {
         $attributes = static::table('catalog_product_super_attribute as s')
             ->join('eav_attribute as a', 'a.attribute_id', '=', 's.attribute_id')
             ->where('s.product_id', $productId)->orderBy('s.position')->orderBy('s.product_super_attribute_id')

@@ -131,7 +131,7 @@ class Categories extends Module
             ->where('c.category_id', $categoryId)->where('c.store_id', $storeId)
             ->whereIn('c.visibility', self::VISIBLE_IN_CATALOG);
 
-        return static::page($query, $filters, $sort, $page, $perPage, $group, $storeId, 'c.position');
+        return Cache::batch(fn () => static::page($query, $filters, $sort, $page, $perPage, $group, $storeId, 'c.position'));
     }
 
     /**
@@ -155,7 +155,7 @@ class Categories extends Module
         }
         $query = static::table('catalog_product_entity as e')->whereIntegerInRaw('e.entity_id', $visible);
 
-        return static::page($query, $filters, $sort, $page, $perPage, $group, $storeId, $visible ? $order.' END' : '1');
+        return Cache::batch(fn () => static::page($query, $filters, $sort, $page, $perPage, $group, $storeId, $visible ? $order.' END' : '1'));
     }
 
     // inside
@@ -360,8 +360,8 @@ class Categories extends Module
 
     private static function root(int $storeId): int
     {
-        return (int) static::table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
-            ->where('s.store_id', $storeId)->value('g.root_category_id');
+        return (int) Cache::once("root.{$storeId}", fn () => static::table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
+            ->where('s.store_id', $storeId)->value('g.root_category_id'));
     }
 
     private static function names(array $ids, int $storeId): array

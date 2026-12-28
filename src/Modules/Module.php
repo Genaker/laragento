@@ -54,6 +54,13 @@ abstract class Module
         }, ['stores']);
     }
 
+    /** @param int[] $ids @return array<int, string> ID => simple, configurable... */
+    protected static function types(array $ids): array
+    {
+        return Cache::each('types', $ids, fn ($missing) => static::table('catalog_product_entity')
+            ->whereIntegerInRaw('entity_id', $missing)->pluck('type_id', 'entity_id')->all());
+    }
+
     /** ID of a product: a text is its SKU, a number is its ID */
     protected static function productId(int|string|CatalogProductEntity $product): int
     {

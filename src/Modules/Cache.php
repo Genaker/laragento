@@ -54,6 +54,12 @@ final class Cache
 
     private static array $once = [];
 
+    /** @var array<string, mixed> what this batch has read already */
+    private static array $batch = [];
+
+    /** How many batches are open, one inside another */
+    private static int $depth = 0;
+
     /** @var array{all: float, types: array<string, float>, tags: array<string, float>}|null when something was cleared */
     private static ?array $cleared = null;
 
@@ -82,7 +88,7 @@ final class Cache
     /** For applications that serve many requests in one process, such as Octane, and for tests */
     public static function newRequest(): void
     {
-        self::$memory = self::$once = self::$tags = [];
+        self::$memory = self::$once = self::$batch = self::$tags = [];
         self::$cleared = null;
     }
 
@@ -115,6 +121,60 @@ final class Cache
         self::change(fn (array $cleared, float $now) => ['all' => $now] + self::NOTHING);
     }
 
+    // loading together
+
+    /**
+     * Whatever is read inside is read once, also when the cache is off: Cache::batch(fn () => ...)
+     *
+     * It is for reading only, such as one page: a product that is needed in ten places is loaded with one query, and all of
+     * them see the same stock and price. Everything is forgotten at the end.
+     */
+    public static function batch(\Closure $read): mixed
+    {
+        self::$depth++;
+        try {
+            return $read();
+        } finally {
+            if (--self::$depth === 0) {
+                self::$batch = [];
+            }
+        }
+    }
+
+    public static function inBatch(): bool
+    {
+        return self::$depth > 0;
+    }
+
+    /**
+     * Loads data of many things with one query, and only of those that are not loaded yet
+     *
+     * @param  int[]  $ids
+     * @param  \Closure  $load  gets the IDs that are missing and returns ID => data
+     * @param  bool  $isLive  stock and prices: only for the batch, never for the whole request
+     * @return array ID => data, without those that $load has not found
+     */
+    public static function each(string $name, array $ids, \Closure $load, bool $isLive = false): array
+    {
+        $ids = array_values(array_unique($ids));
+        if ($isLive || ! self::$types) {
+            if (! self::$depth) {
+                return $ids ? $load($ids) : [];
+            }
+            $memory = &self::$batch;
+        } else {
+            $memory = &self::$once;
+        }
+        $loaded = $memory["each.{$name}"] ?? [];
+        if ($missing = array_values(array_filter($ids, fn ($id) => ! array_key_exists($id, $loaded)))) {
+            // what does not exist is remembered too
+            $loaded = $load($missing) + $loaded + array_fill_keys($missing, null);
+            $memory["each.{$name}"] = $loaded;
+        }
+
+        return array_filter(array_intersect_key($loaded, array_flip($ids)), fn ($one) => $one !== null);
+    }
+
     // keeping
 
     /**
@@ -126,9 +186,15 @@ final class Cache
     {
         $type = self::type($type);
         if (! self::isOn($type)) {
-            self::tag(...$tags);
+            if (! self::$depth) {
+                self::tag(...$tags);
 
-            return $make();
+                return $make();
+            }
+            [$value, $found] = self::$batch["{$type}.{$key}"] ??= self::made($make, $tags);
+            self::tag(...$found);
+
+            return $value;
         }
         $name = "{$type}.{$key}";
         if (! array_key_exists($name, self::$memory)) {
@@ -136,17 +202,9 @@ final class Cache
             $entry = self::get($type, $key);
             if (! $entry || $entry['value'][0] !== $now) {
                 $started = microtime(true);
-                // the tags of what is inside belong to this answer too
-                [$before, self::$tags] = [self::$tags, []];
-                self::tag(...$tags);
-                try {
-                    $value = [$now, $make()];
-                } finally {
-                    $found = self::tags();
-                    self::$tags = $before;
-                }
-                $entry = ['value' => $value, 'tags' => $found];
-                self::put($type, $key, $value, $found, $started);
+                [$value, $found] = self::made($make, $tags);
+                $entry = ['value' => [$now, $value], 'tags' => $found];
+                self::put($type, $key, $entry['value'], $found, $started);
             }
             self::$memory[$name] = $entry;
         }
@@ -155,17 +213,37 @@ final class Cache
         return self::$memory[$name]['value'][1];
     }
 
-    /** Only for this request, for what the parts of one page ask again and again */
+    /** @return array{mixed, string[]} the answer and its tags: those of what is inside belong to it too */
+    private static function made(\Closure $make, array $tags): array
+    {
+        [$before, self::$tags] = [self::$tags, []];
+        self::tag(...$tags);
+        try {
+            $value = $make();
+
+            return [$value, self::tags()];
+        } finally {
+            self::$tags = $before;
+        }
+    }
+
+    /** Only for this request or batch, for what the parts of one page ask again and again */
     public static function once(string $key, \Closure $make): mixed
     {
-        if (! self::$types) {
+        if (! self::$types && ! self::$depth) {
             return $make();
         }
-        if (! array_key_exists($key, self::$once)) {
-            self::$once[$key] = $make();
+        if (self::$types) {
+            $memory = &self::$once;
+        } else {
+            $memory = &self::$batch;
+        }
+        if (! array_key_exists("once.{$key}", $memory)) {
+            $value = $make();
+            $memory["once.{$key}"] = $value;
         }
 
-        return self::$once[$key];
+        return $memory["once.{$key}"];
     }
 
     /** @return array{value: mixed, tags: string[]}|null null when it is not there or something in it has changed */
@@ -230,6 +308,7 @@ final class Cache
 
     private static function change(\Closure $change): void
     {
+        self::$batch = [];
         if (! self::$types) {
             return;
         }

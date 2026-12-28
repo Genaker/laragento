@@ -459,6 +459,20 @@ Cache::clear();                               // everything
 where `Cache::tags()` are the products, categories and texts that were shown. The [example store](store/README.md#cache) does this, and
 Magento clears its pages as it does with Varnish. In Octane or a queue worker call `Cache::newRequest()` before each request or job.
 
+### Loading together
+
+A list needs the same number of queries for 2 products and for 200: names, prices, stock, pictures and addresses are loaded for all of them at once. If you call several methods for one page, put them in a batch, and what they have in common is loaded once. It works without a cache too:
+
+```php
+$page = Cache::batch(fn () => [
+    'product' => Products::get('MH01'),
+    'choices' => Products::configurations('MH01'),
+    'related' => Products::related('MH01'),
+]);
+```
+
+Everything is forgotten at the end of the batch, so prices and stock are never old. Use it only for reading: a change made inside is not seen until the end.
+
 ## JSON API
 
 One line in `routes/api.php` of a Laravel project gives all of this to a browser or a mobile application:

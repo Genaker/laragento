@@ -97,7 +97,7 @@ class Settings extends Module
             $scopes += ['websites' => static::websiteId($storeId), 'stores' => $storeId];
         }
         $values = array_intersect_key(self::DEFAULTS, array_flip($paths));
-        $rows = Cache::isOn(Cache::CONFIG) ? static::all() : static::rows($paths);
+        $rows = Cache::isOn(Cache::CONFIG) || Cache::inBatch() ? static::all() : static::rows($paths);
         foreach ($scopes as $scope => $id) {
             $values = array_intersect_key($rows["{$scope} {$id}"] ?? [], array_flip($paths)) + $values;
         }

@@ -100,10 +100,12 @@ class Carts extends Module
             return $own;
         }
         $choices = static::table('quote_item_option as o')->join('quote_item as i', 'i.item_id', '=', 'o.item_id')
-            ->where('i.quote_id', $cart->entity_id)->where('o.code', 'attributes')->pluck('o.value', 'o.item_id');
+            ->where('i.quote_id', $cart->entity_id)->where('o.code', 'attributes')->pluck('o.value', 'o.item_id')
+            ->map(fn ($json) => json_decode((string) $json, true) ?: []);
+        $codes = static::table('eav_attribute')->whereIntegerInRaw('attribute_id', $choices->flatMap(fn ($choice) => array_keys($choice))->unique()->all())
+            ->pluck('attribute_code', 'attribute_id');
         foreach (static::table('quote_item')->where('quote_id', $cart->entity_id)->whereNull('parent_item_id')->orderBy('item_id')->get() as $item) {
-            $choice = json_decode((string) ($choices[$item->item_id] ?? '[]'), true);
-            $codes = static::table('eav_attribute')->whereIntegerInRaw('attribute_id', array_keys($choice))->pluck('attribute_code', 'attribute_id');
+            $choice = $choices[$item->item_id] ?? [];
             try {
                 static::add($own, (int) $item->product_id, (float) $item->qty, collect($choice)->mapWithKeys(fn ($value, $id) => [$codes[$id] => $value])->all());
             } catch (ModuleException) {

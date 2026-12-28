@@ -1,0 +1,73 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Support\Facades\DB;
+use Laragento\Models\CustomerEntity;
+use Laragento\Modules\Cache;
+use Laragento\Modules\Customers;
+use Laragento\Modules\Wishlists;
+use Tests\TestCase;
+
+/** A page with more products must not send more queries. The cache is off, it would hide them. */
+class EagerLoadingTest extends TestCase
+{
+    private const SKUS = ['24-MB01', '24-MB04', '24-MB03', '24-MB05', '24-MB06'];
+
+    private int $queries = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Cache::using(null);
+        DB::table('cataloginventory_stock_item')->whereIn('product_id', array_map($this->id(...), self::SKUS))->update(['qty' => 10, 'is_in_stock' => 1]);
+        DB::listen(function () {
+            $this->queries++;
+        });
+    }
+
+    public function test_the_cart_and_the_checkout(): void
+    {
+        $pages = ['/checkout/cart', '/checkout', '/'];
+        // these two have different tax classes, and there is one query for each class
+        $this->add(self::SKUS[0])->assertOk();
+        $this->add(self::SKUS[1])->assertOk();
+        $two = array_map($this->queriesOf(...), $pages);
+        foreach (array_slice(self::SKUS, 2) as $sku) {
+            $this->add($sku)->assertOk();
+        }
+        $this->assertSame(array_combine($pages, $two), array_combine($pages, array_map($this->queriesOf(...), $pages)));
+        $this->assertLessThan(120, max($two));
+    }
+
+    public function test_the_wish_list(): void
+    {
+        Customers::register('eager@example.com', 'Secret-123', 'Anna', 'Bond');
+        $this->post('/customer/login', ['email' => 'eager@example.com', 'password' => 'Secret-123']);
+        $customer = CustomerEntity::where('email', 'eager@example.com')->firstOrFail();
+        Wishlists::add($customer, self::SKUS[0]);
+        $one = $this->queriesOf('/wishlist');
+        foreach (array_slice(self::SKUS, 1) as $sku) {
+            Wishlists::add($customer, $sku);
+        }
+        $this->assertSame($one, $this->queriesOf('/wishlist'));
+        $this->get('/wishlist')->assertSee('Strive Shoulder Pack');
+    }
+
+    public function test_a_product_and_a_category(): void
+    {
+        $this->assertLessThan(100, $this->queriesOf('/chaz-kangeroo-hoodie.html'));
+        $this->assertLessThan(70, $this->queriesOf('/men/tops-men.html'));
+        $this->assertLessThan(60, $this->queriesOf('/'));
+    }
+
+    private function queriesOf(string $page): int
+    {
+        // the attributes are remembered by the connection, so the first visit is only a warm-up
+        $this->get($page)->assertOk();
+        $this->queries = 0;
+        $this->get($page);
+
+        return $this->queries;
+    }
+}

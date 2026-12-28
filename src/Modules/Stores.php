@@ -16,7 +16,7 @@ class Stores extends Module
     {
         $websiteId = $like === null ? null : static::websiteId(static::storeId($like));
 
-        return Cache::remember(Cache::CONFIG, "views.{$websiteId}", fn () => static::list($websiteId), ['stores'], fn () => Settings::version());
+        return Cache::remember(Cache::CONFIG, "views.{$websiteId}", fn () => Cache::batch(fn () => static::list($websiteId)), ['stores'], fn () => Settings::version());
     }
 
     private static function list(?int $websiteId): array

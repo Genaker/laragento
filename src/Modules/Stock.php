@@ -78,9 +78,14 @@ class Stock extends Module
      */
     public static function sellable(array $ids): array
     {
+        return Cache::batch(fn () => static::inStock($ids));
+    }
+
+    private static function inStock(array $ids): array
+    {
         $result = [];
         foreach (array_chunk($ids, 1000) as $part) {
-            $types = static::table('catalog_product_entity')->whereIntegerInRaw('entity_id', $part)->pluck('type_id', 'entity_id');
+            $types = static::types($part);
             $parents = ['configurable' => [], 'grouped' => []];
             foreach (static::items($part) as $id => $item) {
                 $isAlone = in_array($types[$id] ?? '', ['simple', 'virtual', 'downloadable'], true);
@@ -91,7 +96,7 @@ class Stock extends Module
             }
             foreach (array_filter($parents) as $type => $list) {
                 $children = Catalog::children($list, $type);
-                $sellable = array_flip(static::sellable(array_values(array_unique(array_merge([], ...array_values($children))))));
+                $sellable = array_flip(static::inStock(array_values(array_unique(array_merge([], ...array_values($children))))));
                 foreach ($children as $id => $inside) {
                     if (array_intersect_key(array_flip($inside), $sellable)) {
                         $result[] = $id;
@@ -146,6 +151,11 @@ class Stock extends Module
 
     /** The rows of the stock with the settings of the shop in place of "Use Config Settings" */
     private static function items(array $ids, int $group = 0): array
+    {
+        return Cache::each("stock.{$group}", $ids, fn ($missing) => static::readItems($missing, $group), isLive: true);
+    }
+
+    private static function readItems(array $ids, int $group): array
     {
         $paths = array_map(fn ($field) => "cataloginventory/item_options/{$field}", array_keys(self::FIELDS));
         $settings = Settings::many($paths);

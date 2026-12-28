@@ -71,7 +71,11 @@ class Products extends Module
      */
     public static function configurations(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): array
     {
-        $storeId = static::storeId($store);
+        return Cache::batch(fn () => static::choices($product, $group, static::storeId($store)));
+    }
+
+    private static function choices(int|string|CatalogProductEntity $product, int $group, int $storeId): array
+    {
         $variants = Catalog::variants($product, $storeId);
         $ids = array_column($variants, 'id');
         if (! $ids) {
@@ -145,6 +149,12 @@ class Products extends Module
     public static function swatchesOf(array $optionIds, int|string|null $store = null): array
     {
         $storeId = static::storeId($store);
+        // the addresses of the pictures need the settings
+        return Cache::batch(fn () => static::readSwatches($optionIds, $storeId));
+    }
+
+    private static function readSwatches(array $optionIds, int $storeId): array
+    {
         $rows = static::table('eav_attribute_option_swatch')->whereIntegerInRaw('option_id', $optionIds)
             ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->orderBy('option_id')->get();
         $result = [];
@@ -170,8 +180,11 @@ class Products extends Module
      */
     public static function gallery(int|string|CatalogProductEntity $product, int|string|null $store = null): array
     {
-        $id = static::productId($product);
-        $storeId = static::storeId($store);
+        return Cache::batch(fn () => static::pictures(static::productId($product), static::storeId($store)));
+    }
+
+    private static function pictures(int $id, int $storeId): array
+    {
         $values = static::table('catalog_product_entity_media_gallery_value')->where('entity_id', $id)
             ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->get()->groupBy('value_id');
         $videos = static::table('catalog_product_entity_media_gallery_value_video')->whereIntegerInRaw('value_id', $values->keys())
@@ -305,8 +318,11 @@ class Products extends Module
     /** @return array ID => address of the main image, also for products that are not in the catalog alone; without one there is no key */
     public static function images(array $ids, int|string|null $store = null): array
     {
-        $storeId = static::storeId($store);
+        return Cache::batch(fn () => static::mainImages($ids, static::storeId($store)));
+    }
 
+    private static function mainImages(array $ids, int $storeId): array
+    {
         return CatalogProductEntity::forStore($storeId)->select(['entity_id'])->selectAttributes(['image', 'small_image'])
             ->whereIntegerInRaw('entity_id', $ids)->get()
             ->mapWithKeys(fn ($row) => [(int) $row->entity_id => static::image($row->small_image, $storeId) ?? static::image($row->image, $storeId)])
@@ -326,6 +342,11 @@ class Products extends Module
     }
 
     private static function toCards(Collection $rows, int $group, int $storeId): array
+    {
+        return Cache::batch(fn () => static::withDetails($rows, $group, $storeId));
+    }
+
+    private static function withDetails(Collection $rows, int $group, int $storeId): array
     {
         $ids = $rows->pluck('entity_id')->all();
         if (! $ids) {
