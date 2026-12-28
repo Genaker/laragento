@@ -39,6 +39,10 @@ use Laragento\Eav\HasEavAttributes;
  * @property Collection|SalesShipmentComment[] $sales_shipment_comments
  * @property Collection|SalesShipmentItem[] $sales_shipment_items
  * @property Collection|SalesShipmentTrack[] $sales_shipment_tracks
+ * @property SalesOrder $order
+ * @property Collection|SalesShipmentItem[] $items
+ * @property Collection|SalesShipmentTrack[] $tracks
+ * @property Collection|SalesShipmentComment[] $comments
  *
  * @package Laragento\Models
  */
@@ -106,5 +110,29 @@ class SalesShipment extends Model
 	public function sales_shipment_tracks()
 	{
 		return $this->hasMany(SalesShipmentTrack::class, 'parent_id');
+	}
+
+	/** Short name of sales_order */
+	public function order()
+	{
+		return $this->belongsTo(SalesOrder::class, 'order_id');
+	}
+
+	/** Short name of sales_shipment_items */
+	public function items()
+	{
+		return $this->hasMany(SalesShipmentItem::class, 'parent_id');
+	}
+
+	/** Short name of sales_shipment_tracks */
+	public function tracks()
+	{
+		return $this->hasMany(SalesShipmentTrack::class, 'parent_id');
+	}
+
+	/** Short name of sales_shipment_comments */
+	public function comments()
+	{
+		return $this->hasMany(SalesShipmentComment::class, 'parent_id');
 	}
 }

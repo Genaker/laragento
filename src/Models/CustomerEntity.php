@@ -69,6 +69,9 @@ use Laragento\Eav\HasEavAttributes;
  * @property Collection|SalesruleCustomer[] $salesrule_customers
  * @property Collection|VaultPaymentToken[] $vault_payment_tokens
  * @property Wishlist $wishlist
+ * @property StoreWebsite|null $website
+ * @property Collection|CustomerAddressEntity[] $addresses
+ * @property Collection|SalesOrder[] $orders
  *
  * @package Laragento\Models
  */
@@ -259,5 +262,23 @@ class CustomerEntity extends Model
 	public function wishlist()
 	{
 		return $this->hasOne(Wishlist::class, 'customer_id');
+	}
+
+	/** Short name of store_website */
+	public function website()
+	{
+		return $this->belongsTo(StoreWebsite::class, 'website_id');
+	}
+
+	/** Short name of customer_address_entities */
+	public function addresses()
+	{
+		return $this->hasMany(CustomerAddressEntity::class, 'parent_id');
+	}
+
+	/** Short name of sales_orders */
+	public function orders()
+	{
+		return $this->hasMany(SalesOrder::class, 'customer_id');
 	}
 }

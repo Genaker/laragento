@@ -25,7 +25,7 @@ $orders = Laragento\Models\SalesOrder::with('sales_order_items')->where('status'
 ```
 
 Contents: [What is new in version 2](#what-is-new-in-version-2) · [MySQL and PostgreSQL](#mysql-and-postgresql) ·
-[Install](#install-laragento) · [Attributes](#attributes-by-their-codes) · [Versions and conflicts](#versions-and-conflicts-in-composer) ·
+[Install](#install-laragento) · [Short names](#short-names) · [Attributes](#attributes-by-their-codes) · [Versions and conflicts](#versions-and-conflicts-in-composer) ·
 [Inside Magento](#integration-with-magento-2-framework) · [Laravel application](#a-full-laravel-app-on-top-of-the-model-library)
 
 # What is new in version 2
@@ -177,7 +177,7 @@ PostgreSQL. They work inside transactions, so nothing is left in it, but do
 not use the database of a live shop. Without a database they are skipped.
 
 They compare all 350 models with the database: every table, column, type and
-primary key. All 765 relations run, and each must follow a foreign key of the
+primary key. All 798 relations run, and each must follow a foreign key of the
 database (three have none in Magento), so it cannot lead to rows of something else. They also create, change and delete rows, import files
 and open the pages of the storefront.
 [GitHub](https://github.com/Genaker/laragento/actions) runs them on every
@@ -219,6 +219,48 @@ class ProductSimple extends CatalogProductEntity
         return static::where('sku', $sku)->first();
    }
 }
+```
+
+# Short names
+
+The models are named after the tables of Magento, and some names are long. The most used ones have a short name too:
+
+```
+use Laragento\Product;
+use Laragento\Order;
+
+Product::whereAttribute('price', '>', 50)->get();      // the same class as Laragento\Models\CatalogProductEntity
+Order::with('items', 'addresses')->latest()->first();   // Laragento\Models\SalesOrder
+```
+
+| | |
+|---|---|
+| Catalog | `Product` (CatalogProductEntity), `Category`, `CategoryProduct`, `ProductWebsite`, `ProductPrice`, `StockItem`, `Attribute`, `AttributeSet`, `AttributeOption`, `UrlRewrite`, `Review` |
+| Customers | `Customer`, `CustomerAddress`, `CustomerGroup`, `Subscriber`, `Wishlist` |
+| Orders | `Order`, `OrderItem`, `OrderAddress`, `OrderPayment`, `OrderStatusHistory`, `PaymentTransaction`, `Invoice`, `InvoiceItem`, `Shipment`, `ShipmentItem`, `ShipmentTrack`, `Creditmemo`, `CreditmemoItem` |
+| Cart and prices | `Cart` (Quote), `CartItem`, `CartRule` (Salesrule), `PriceRule` (Catalogrule), `Coupon` |
+| Shop | `Store`, `Website`, `Config` (CoreConfigDatum), `Page`, `Block` |
+
+It is another name of the same class, so relations and `instanceof` work with both.
+
+The relations are shorter too, `$order->items` is `$order->sales_order_items`:
+
+| | |
+|---|---|
+| Product | `categories`, `websites`, `stock_items`, `options`, `tier_prices` |
+| Category | `products` |
+| Customer | `website`, `addresses`, `orders` |
+| CustomerAddress | `customer` |
+| Cart | `items`, `addresses`, `payments` |
+| Order | `customer`, `items`, `addresses`, `payments`, `invoices`, `shipments`, `creditmemos`, `history`, `transactions` |
+| OrderItem | `order` |
+| Invoice | `order`, `items`, `comments` |
+| Shipment | `order`, `items`, `tracks`, `comments` |
+| Creditmemo | `order`, `items`, `comments` |
+
+```
+Category::find(12)->products()->selectAttributes(['name', 'price'])->get();
+Customer::with('orders.items')->firstWhere('email', 'anna@example.com');
 ```
 
 # Attributes by their codes

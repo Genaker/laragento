@@ -62,6 +62,11 @@ use Laragento\Eav\HasEavAttributes;
  * @property Collection|CatalogProductLink[] $product_links
  * @property Collection|CatalogProductRelation[] $parent_relations
  * @property Collection|CatalogProductSuperLink[] $configurable_links
+ * @property Collection|CatalogProductWebsite[] $websites
+ * @property Collection|CataloginventoryStockItem[] $stock_items
+ * @property Collection|CatalogProductOption[] $options
+ * @property Collection|CatalogProductEntityTierPrice[] $tier_prices
+ * @property Collection|CatalogCategoryEntity[] $categories
  *
  * @package Laragento\Models
  */
@@ -281,5 +286,34 @@ class CatalogProductEntity extends Model
 	public function configurable_links()
 	{
 		return $this->hasMany(CatalogProductSuperLink::class, 'parent_id');
+	}
+
+	/** Short name of catalog_product_websites */
+	public function websites()
+	{
+		return $this->hasMany(CatalogProductWebsite::class, 'product_id');
+	}
+
+	/** Short name of cataloginventory_stock_items */
+	public function stock_items()
+	{
+		return $this->hasMany(CataloginventoryStockItem::class, 'product_id');
+	}
+
+	/** Short name of catalog_product_options */
+	public function options()
+	{
+		return $this->hasMany(CatalogProductOption::class, 'product_id');
+	}
+
+	/** Short name of catalog_product_entity_tier_prices */
+	public function tier_prices()
+	{
+		return $this->hasMany(CatalogProductEntityTierPrice::class, 'entity_id');
+	}
+
+	public function categories()
+	{
+		return $this->belongsToMany(CatalogCategoryEntity::class, 'catalog_category_product', 'product_id', 'category_id')->withPivot('position');
 	}
 }

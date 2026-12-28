@@ -70,6 +70,9 @@ use Laragento\Eav\HasEavAttributes;
  * @property Store|null $store
  * @property Collection|SalesCreditmemoComment[] $sales_creditmemo_comments
  * @property Collection|SalesCreditmemoItem[] $sales_creditmemo_items
+ * @property SalesOrder $order
+ * @property Collection|SalesCreditmemoItem[] $items
+ * @property Collection|SalesCreditmemoComment[] $comments
  *
  * @package Laragento\Models
  */
@@ -193,5 +196,23 @@ class SalesCreditmemo extends Model
 	public function sales_creditmemo_items()
 	{
 		return $this->hasMany(SalesCreditmemoItem::class, 'parent_id');
+	}
+
+	/** Short name of sales_order */
+	public function order()
+	{
+		return $this->belongsTo(SalesOrder::class, 'order_id');
+	}
+
+	/** Short name of sales_creditmemo_items */
+	public function items()
+	{
+		return $this->hasMany(SalesCreditmemoItem::class, 'parent_id');
+	}
+
+	/** Short name of sales_creditmemo_comments */
+	public function comments()
+	{
+		return $this->hasMany(SalesCreditmemoComment::class, 'parent_id');
 	}
 }

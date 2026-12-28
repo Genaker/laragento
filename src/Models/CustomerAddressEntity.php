@@ -46,6 +46,7 @@ use Laragento\Eav\HasEavAttributes;
  * @property Collection|CustomerAddressEntityInt[] $customer_address_entity_ints
  * @property Collection|CustomerAddressEntityText[] $customer_address_entity_texts
  * @property Collection|CustomerAddressEntityVarchar[] $customer_address_entity_varchars
+ * @property CustomerEntity|null $customer
  *
  * @package Laragento\Models
  */
@@ -118,5 +119,11 @@ class CustomerAddressEntity extends Model
 	public function customer_address_entity_varchars()
 	{
 		return $this->hasMany(CustomerAddressEntityVarchar::class, 'entity_id');
+	}
+
+	/** Short name of customer_entity */
+	public function customer()
+	{
+		return $this->belongsTo(CustomerEntity::class, 'parent_id');
 	}
 }

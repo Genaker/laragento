@@ -31,6 +31,7 @@ use Laragento\Eav\HasEavAttributes;
  * @property Collection|CatalogCategoryEntityVarchar[] $catalog_category_entity_varchars
  * @property Collection|CatalogCategoryProduct[] $catalog_category_products
  * @property Collection|CatalogUrlRewriteProductCategory[] $catalog_url_rewrite_product_category
+ * @property Collection|CatalogProductEntity[] $products
  *
  * @package Laragento\Models
  */
@@ -92,5 +93,10 @@ class CatalogCategoryEntity extends Model
 	public function catalog_url_rewrite_product_category()
 	{
 		return $this->hasMany(CatalogUrlRewriteProductCategory::class, 'category_id');
+	}
+
+	public function products()
+	{
+		return $this->belongsToMany(CatalogProductEntity::class, 'catalog_category_product', 'category_id', 'product_id')->withPivot('position');
 	}
 }

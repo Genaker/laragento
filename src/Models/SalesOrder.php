@@ -167,6 +167,15 @@ use Laragento\Eav\HasEavAttributes;
  * @property Collection|SalesShipment[] $sales_shipments
  * @property SalesOrderConfirmCancel|null $sales_order_confirm_cancel
  * @property Collection|SalesOrderStatusChangeHistory[] $sales_order_status_change_histories
+ * @property CustomerEntity|null $customer
+ * @property Collection|SalesOrderItem[] $items
+ * @property Collection|SalesOrderAddress[] $addresses
+ * @property Collection|SalesOrderPayment[] $payments
+ * @property Collection|SalesInvoice[] $invoices
+ * @property Collection|SalesShipment[] $shipments
+ * @property Collection|SalesCreditmemo[] $creditmemos
+ * @property Collection|SalesOrderStatusHistory[] $history
+ * @property Collection|SalesPaymentTransaction[] $transactions
  *
  * @package Laragento\Models
  */
@@ -488,5 +497,59 @@ class SalesOrder extends Model
 	public function sales_order_status_change_histories()
 	{
 		return $this->hasMany(SalesOrderStatusChangeHistory::class, 'order_id');
+	}
+
+	/** Short name of customer_entity */
+	public function customer()
+	{
+		return $this->belongsTo(CustomerEntity::class, 'customer_id');
+	}
+
+	/** Short name of sales_order_items */
+	public function items()
+	{
+		return $this->hasMany(SalesOrderItem::class, 'order_id');
+	}
+
+	/** Short name of sales_order_addresses */
+	public function addresses()
+	{
+		return $this->hasMany(SalesOrderAddress::class, 'parent_id');
+	}
+
+	/** Short name of sales_order_payments */
+	public function payments()
+	{
+		return $this->hasMany(SalesOrderPayment::class, 'parent_id');
+	}
+
+	/** Short name of sales_invoices */
+	public function invoices()
+	{
+		return $this->hasMany(SalesInvoice::class, 'order_id');
+	}
+
+	/** Short name of sales_shipments */
+	public function shipments()
+	{
+		return $this->hasMany(SalesShipment::class, 'order_id');
+	}
+
+	/** Short name of sales_creditmemos */
+	public function creditmemos()
+	{
+		return $this->hasMany(SalesCreditmemo::class, 'order_id');
+	}
+
+	/** Short name of sales_order_status_histories */
+	public function history()
+	{
+		return $this->hasMany(SalesOrderStatusHistory::class, 'parent_id');
+	}
+
+	/** Short name of sales_payment_transactions */
+	public function transactions()
+	{
+		return $this->hasMany(SalesPaymentTransaction::class, 'order_id');
 	}
 }

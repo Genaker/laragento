@@ -70,6 +70,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property Collection|QuoteIdMask[] $quote_id_masks
  * @property Collection|QuoteItem[] $quote_items
  * @property Collection|QuotePayment[] $quote_payments
+ * @property Collection|QuoteItem[] $items
+ * @property Collection|QuoteAddress[] $addresses
+ * @property Collection|QuotePayment[] $payments
  *
  * @package Laragento\Models
  */
@@ -185,6 +188,24 @@ class Quote extends Model
 	}
 
 	public function quote_payments()
+	{
+		return $this->hasMany(QuotePayment::class, 'quote_id');
+	}
+
+	/** Short name of quote_items */
+	public function items()
+	{
+		return $this->hasMany(QuoteItem::class, 'quote_id');
+	}
+
+	/** Short name of quote_addresses */
+	public function addresses()
+	{
+		return $this->hasMany(QuoteAddress::class, 'quote_id');
+	}
+
+	/** Short name of quote_payments */
+	public function payments()
 	{
 		return $this->hasMany(QuotePayment::class, 'quote_id');
 	}

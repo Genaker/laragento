@@ -179,6 +179,19 @@ class ModelsMatchTheDatabaseTest extends TestCase
         $this->assertSame([], $wrong);
     }
 
+    public function test_no_relation_is_hidden_by_a_column_with_the_same_name(): void
+    {
+        $wrong = [];
+        foreach ($this->relations() as $name => $relation) {
+            $table = $relation->getParent()->getTable();
+            if (isset($this->columns[$table][substr($name, strpos($name, ':') + 2)])) {
+                $wrong[] = $name;
+            }
+        }
+
+        $this->assertSame([], $wrong);
+    }
+
     /** A relation with a wrong column still gives rows, but of something else. Foreign keys tell which column is right. */
     public function test_relations_are_the_foreign_keys_of_the_database(): void
     {

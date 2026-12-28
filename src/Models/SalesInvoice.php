@@ -66,6 +66,9 @@ use Laragento\Eav\HasEavAttributes;
  * @property Store|null $store
  * @property Collection|SalesInvoiceComment[] $sales_invoice_comments
  * @property Collection|SalesInvoiceItem[] $sales_invoice_items
+ * @property SalesOrder $order
+ * @property Collection|SalesInvoiceItem[] $items
+ * @property Collection|SalesInvoiceComment[] $comments
  *
  * @package Laragento\Models
  */
@@ -181,5 +184,23 @@ class SalesInvoice extends Model
 	public function sales_invoice_items()
 	{
 		return $this->hasMany(SalesInvoiceItem::class, 'parent_id');
+	}
+
+	/** Short name of sales_order */
+	public function order()
+	{
+		return $this->belongsTo(SalesOrder::class, 'order_id');
+	}
+
+	/** Short name of sales_invoice_items */
+	public function items()
+	{
+		return $this->hasMany(SalesInvoiceItem::class, 'parent_id');
+	}
+
+	/** Short name of sales_invoice_comments */
+	public function comments()
+	{
+		return $this->hasMany(SalesInvoiceComment::class, 'parent_id');
 	}
 }
