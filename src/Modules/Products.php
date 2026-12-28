@@ -64,6 +64,27 @@ class Products extends Module
     }
 
     /**
+     * For the page of a product: the prices, stock, pictures, addresses and ratings of it and of its related products are
+     * read together, and then get(), gallery(), related(), upsell() and crosssell() have them. Only inside of Cache::batch().
+     */
+    public static function prepare(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): void
+    {
+        if (! Cache::inBatch()) {
+            return;
+        }
+        $storeId = static::storeId($store);
+        $id = static::productId($product);
+        $ids = array_values(array_unique([$id, ...array_merge([], ...array_values(static::linkedIds($id)))]));
+        Prices::many($ids, $group, 1, $storeId);
+        Prices::regular($ids, $storeId);
+        Stock::sellable($ids);
+        static::different($ids, $group, $storeId);
+        static::media($ids, $storeId);
+        Urls::many('product', $ids, $storeId);
+        Reviews::rows($ids, $storeId);
+    }
+
+    /**
      * Adds more to the products of a list, for all of them together, as load() of Eloquent does:
      *
      * Products::load(Categories::products(12)['items'], ['gallery', 'configurations', 'swatches'])
@@ -245,49 +266,21 @@ class Products extends Module
     {
         $storeId = static::storeId($store);
 
-        return Cache::batch(fn () => Cache::each("gallery.{$storeId}", $ids, fn ($missing) => static::readGalleries($missing, $storeId)));
-    }
+        return Cache::batch(function () use ($ids, $storeId) {
+            $main = static::mainFiles($ids, $storeId);
 
-    private static function readGalleries(array $ids, int $storeId): array
-    {
-        $values = static::table('catalog_product_entity_media_gallery_value_to_entity as e')
-            ->join('catalog_product_entity_media_gallery as g', 'g.value_id', '=', 'e.value_id')
-            ->leftJoin('catalog_product_entity_media_gallery_value as v', fn ($join) => $join->on('v.value_id', '=', 'g.value_id')
-                ->on('v.entity_id', '=', 'e.entity_id')->whereIntegerInRaw('v.store_id', [0, $storeId]))
-            ->whereIntegerInRaw('e.entity_id', $ids)->where('g.disabled', 0)->orderBy('v.store_id')
-            ->get(['e.entity_id', 'g.value_id', 'g.value', 'g.media_type', 'v.label', 'v.position', 'v.disabled']);
-        $videoIds = $values->where('media_type', '!=', 'image')->pluck('value_id')->unique()->values();
-        $videos = $videoIds->isNotEmpty() ? static::table('catalog_product_entity_media_gallery_value_video')
-            ->whereIntegerInRaw('value_id', $videoIds)
-            ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->pluck('url', 'value_id') : [];
-        $main = CatalogProductEntity::forStore($storeId)->select(['entity_id'])->selectAttributes(['image'])
-            ->whereIntegerInRaw('entity_id', $ids)->pluck('image', 'entity_id');
-
-        return $values->groupBy('entity_id')
-            ->map(fn ($rows, $id) => static::pictures($rows->groupBy('value_id'), $main[$id] ?? null, $videos, $storeId))->all();
-    }
-
-    private static function pictures(Collection $values, ?string $main, iterable $videos, int $storeId): array
-    {
-        $pictures = [];
-        foreach ($values as $settings) {
-            $row = $settings[0];
-            // the row of the store wins, but an empty field is taken from the row of all stores
-            $field = fn (string $name) => $settings->pluck($name)->whereNotNull()->last();
-            if ($field('disabled')) {
-                continue;
+            $galleries = [];
+            foreach (static::media($ids, $storeId) as $id => $pictures) {
+                $galleries[$id] = array_map(fn ($one) => [
+                    'image' => static::image($one['file'], $storeId),
+                    'label' => $one['label'],
+                    'is_main' => $one['file'] === ($main[$id] ?? null),
+                    'video' => $one['video'],
+                ], $pictures);
             }
-            $pictures[] = [
-                'image' => static::image($row->value, $storeId),
-                'label' => $field('label'),
-                'is_main' => $row->value === $main,
-                'video' => $videos[$row->value_id] ?? null,
-                'order' => [(int) $field('position'), (int) $row->value_id],
-            ];
-        }
-        usort($pictures, fn ($a, $b) => $a['order'] <=> $b['order']);
 
-        return array_map(fn ($picture) => array_diff_key($picture, ['order' => 0]), $pictures);
+            return $galleries;
+        });
     }
 
     /** "Related Products", see cards() for the fields */
@@ -421,6 +414,54 @@ class Products extends Module
 
     // inside
 
+    /**
+     * The pictures and videos of the products: a card takes the second photo from here, and gallery() takes everything,
+     * so they are read once
+     *
+     * @return array ID => list of ['file', 'label', 'video'] in their order, without the hidden ones
+     */
+    private static function media(array $ids, int $storeId): array
+    {
+        return Cache::each("media.{$storeId}", $ids, fn ($missing) => static::readMedia($missing, $storeId));
+    }
+
+    private static function readMedia(array $ids, int $storeId): array
+    {
+        $values = static::table('catalog_product_entity_media_gallery_value_to_entity as e')
+            ->join('catalog_product_entity_media_gallery as g', 'g.value_id', '=', 'e.value_id')
+            ->leftJoin('catalog_product_entity_media_gallery_value as v', fn ($join) => $join->on('v.value_id', '=', 'g.value_id')
+                ->on('v.entity_id', '=', 'e.entity_id')->whereIntegerInRaw('v.store_id', [0, $storeId]))
+            ->whereIntegerInRaw('e.entity_id', $ids)->where('g.disabled', 0)->orderBy('v.store_id')
+            ->get(['e.entity_id', 'g.value_id', 'g.value', 'g.media_type', 'v.label', 'v.position', 'v.disabled']);
+        $videoIds = $values->where('media_type', '!=', 'image')->pluck('value_id')->unique()->values();
+        $videos = $videoIds->isNotEmpty() ? static::table('catalog_product_entity_media_gallery_value_video')
+            ->whereIntegerInRaw('value_id', $videoIds)
+            ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->pluck('url', 'value_id') : [];
+        $media = $order = [];
+        foreach ($values->groupBy(['entity_id', 'value_id']) as $id => $pictures) {
+            $media[$id] = [];
+            foreach ($pictures as $valueId => $rows) {
+                // the row of the store wins, but an empty field is taken from the row of all stores
+                $field = fn (string $name) => $rows->pluck($name)->whereNotNull()->last();
+                if (! $field('disabled')) {
+                    $order[$valueId] = [(int) $field('position'), $valueId];
+                    $media[$id][$valueId] = ['file' => $rows[0]->value, 'label' => $field('label'), 'video' => $videos[$valueId] ?? null];
+                }
+            }
+            uksort($media[$id], fn ($a, $b) => $order[$a] <=> $order[$b]);
+            $media[$id] = array_values($media[$id]);
+        }
+
+        return $media;
+    }
+
+    /** @return array ID => the file of the main photo */
+    private static function mainFiles(array $ids, int $storeId): array
+    {
+        return Cache::each("main_file.{$storeId}", $ids, fn ($missing) => CatalogProductEntity::forStore($storeId)
+            ->select(['entity_id'])->selectAttributes(['image'])->whereIntegerInRaw('entity_id', $missing)->pluck('image', 'entity_id')->all());
+    }
+
     private static function visible(array $ids, array $visibility, int $storeId)
     {
         return CatalogProductEntity::forStore($storeId)
@@ -447,13 +488,12 @@ class Products extends Module
         $prices = Prices::many($ids, $group, 1, $storeId);
         $regular = Prices::regular($ids, $storeId);
         $sellable = array_flip(Stock::sellable($ids));
-        $different = static::table('catalog_product_index_price')->whereIntegerInRaw('entity_id', $ids)->where('customer_group_id', $group)
-            ->where('website_id', static::websiteId($storeId))->whereColumn('max_price', '>', 'min_price')->pluck('entity_id', 'entity_id')->all();
-        $second = static::table('catalog_product_entity_media_gallery as g')
-            ->join('catalog_product_entity_media_gallery_value as v', 'v.value_id', '=', 'g.value_id')
-            ->whereIntegerInRaw('v.entity_id', $ids)->where('v.store_id', 0)->where('v.disabled', 0)->where('g.disabled', 0)->where('g.media_type', 'image')
-            ->orderByDesc('v.position')->orderByDesc('g.value_id')->get(['v.entity_id', 'g.value'])
-            ->whereNotIn('value', $rows->flatMap(fn ($row) => [$row->small_image, $row->image])->filter())->pluck('value', 'entity_id')->all();
+        $different = static::different($ids, $group, $storeId);
+        Cache::know("main_file.{$storeId}", $rows->pluck('image', 'entity_id')->all());
+        $media = static::media($ids, $storeId);
+        // the first photo that is not on the card already
+        $second = fn ($row) => array_values(array_filter(array_column(array_filter($media[$row->entity_id] ?? [], fn ($one) => $one['video'] === null), 'file'),
+            fn ($file) => ! in_array($file, [$row->small_image, $row->image], true)))[0] ?? null;
         $urls = Urls::many('product', $ids, $storeId);
         $ratings = Reviews::rows($ids, $storeId);
 
@@ -465,7 +505,7 @@ class Products extends Module
             'url' => $urls[$row->entity_id] ?? null,
             'image' => static::image($row->small_image, $storeId) ?? static::image($row->image, $storeId),
             // another photo, for example to show it under the mouse
-            'second_image' => static::image($second[$row->entity_id] ?? null, $storeId),
+            'second_image' => static::image($second($row), $storeId),
             'price' => $prices[$row->entity_id] ?? null,
             // do the variants of the product have different prices? Then the price is "from"
             'is_from' => isset($different[$row->entity_id]),
@@ -480,15 +520,29 @@ class Products extends Module
     private static function linked(int|string|CatalogProductEntity $product, string $type, int $group, int|string|null $store): array
     {
         $storeId = static::storeId($store);
-        $id = static::productId($product);
-        // the three lists are read together
-        $ids = Cache::each("links.{$id}", array_values(self::LINKS), fn ($types) => static::links($id, $types)
-            ->get(['l.link_type_id', 'l.linked_product_id'])->groupBy('link_type_id')
-            ->map(fn ($rows) => $rows->pluck('linked_product_id')->all())->all())[self::LINKS[$type]] ?? [];
+        $ids = static::linkedIds(static::productId($product))[self::LINKS[$type]] ?? [];
         $cards = static::cards($ids, $group, $storeId);
 
         return Settings::isOn('cataloginventory/options/show_out_of_stock', $storeId)
             ? $cards : array_values(array_filter($cards, fn ($card) => $card['in_stock']));
+    }
+
+    /** @return array type of the link => IDs; the three lists are read together */
+    private static function linkedIds(int $id): array
+    {
+        return Cache::each("links.{$id}", array_values(self::LINKS), fn ($types) => static::links($id, $types)
+            ->get(['l.link_type_id', 'l.linked_product_id'])->groupBy('link_type_id')
+            ->map(fn ($rows) => $rows->pluck('linked_product_id')->map(fn ($linked) => (int) $linked)->all())->all());
+    }
+
+    /** Products whose variants have different prices */
+    private static function different(array $ids, int $group, int $storeId): array
+    {
+        $websiteId = static::websiteId($storeId);
+
+        return Cache::each("different.{$websiteId}.{$group}", $ids, fn ($missing) => static::table('catalog_product_index_price')
+            ->whereIntegerInRaw('entity_id', $missing)->where('customer_group_id', $group)
+            ->where('website_id', $websiteId)->whereColumn('max_price', '>', 'min_price')->pluck('entity_id', 'entity_id')->all(), isLive: true);
     }
 
     private static function links(int $id, array $types)

@@ -350,6 +350,9 @@ Urls::product('24-MB01');                          // joust-duffle-bag.html
 Content::home();
 Content::page('about-us');
 Content::block('footer_links');
+Content::html('{{block id="footer_links"}}');     // as HTML, also {{widget}}, {{config}}, {{customVar}}, {{media}} and {{store}}
+Content::places(['default', 'cms_index_index']);   // what Content > Widgets puts on a page: ['content.top' => [...]]
+Content::notFound();                               // the page for wrong addresses
 
 // Languages are store views, and every module takes one: Products::get('MH01', store: 'de')
 Stores::views();                                   // for a switcher: ['de' => ['name' => 'Deutsch', 'locale' => 'de_DE', 'currency' => 'EUR', ...], ...]
@@ -461,7 +464,7 @@ Magento clears its pages as it does with Varnish. In Octane or a queue worker ca
 
 ### Loading together
 
-A list needs the same number of queries for 2 products and for 200: names, prices, stock, pictures and addresses are loaded for all of them at once. If you call several methods for one page, put them in a batch, and what they have in common is loaded once. It works without a cache too:
+A list needs the same number of queries for 2 products and for 200: names, prices, stock, pictures and addresses are loaded for all of them at once. If you call several methods for one page, put them in a batch, and what they have in common is loaded once. It works without a cache too. `Products::prepare('MH01')` at the beginning of a batch reads the product and all its related products together.
 
 ```php
 $page = Cache::batch(fn () => [

@@ -22,13 +22,19 @@ class PageController
     public function home()
     {
         $page = Content::home($this->shop->store(), $this->shop->group()) ?? abort(404);
+        // it is in the page already
+        $this->shop->place('content');
 
         return view('home', ['page' => $page]);
     }
 
     public function show(Request $request, string $path)
     {
-        $found = Urls::find($path, $this->shop->store()) ?? abort(404);
+        $found = Urls::find($path, $this->shop->store());
+        if ($found === null) {
+            // as in Magento, a page can be opened by its URL key without a row in url_rewrite
+            return $this->page(trim($path, '/'));
+        }
         if ($found['redirect'] !== null) {
             return redirect($found['redirect'], $found['code']);
         }
@@ -110,7 +116,9 @@ class PageController
     private function product(int $id, ?int $category)
     {
         [$group, $store] = [$this->shop->group(), $this->shop->store()];
+        Products::prepare($id, $group, $store);
         $product = Products::get($id, $group, $store) ?? abort(404);
+        $this->shop->on('catalog_product_view', "catalog_product_view_type_{$product['type']}", "catalog_product_view_id_{$id}");
 
         return view('product', [
             'product' => $product,
@@ -150,9 +158,9 @@ class PageController
         [$group, $store] = [$this->shop->group(), $this->shop->store()];
         $category = Categories::get($id, $store) ?? abort(404);
         // what the admin panel puts on this page: the block of the category and the widgets
-        $places = Content::places(['default', 'catalog_category_view', "catalog_category_view_id_{$id}"], $store, $group);
-        $top = [...$places['content.top'] ?? [], ...($category['block'] && $category['mode'] !== 'PRODUCTS' ? Content::block($category['block'], $store, $group) ?? [] : [])];
-        $side = $places['sidebar.main'] ?? [];
+        $this->shop->on('catalog_category_view', "catalog_category_view_id_{$id}");
+        $top = [...$this->shop->place('content.top'), ...($category['block'] && $category['mode'] !== 'PRODUCTS' ? Content::block($category['block'], $store, $group) ?? [] : [])];
+        $side = $this->shop->place('sidebar.main');
         if ($category['mode'] === 'PAGE') {
             return view('landing', ['category' => $category, 'top' => $top, 'side' => $side]);
         }
@@ -192,8 +200,11 @@ class PageController
         return ['found' => $found, 'filters' => $filters, 'sort' => $sort, 'sorts' => self::SORTS, 'rate' => $this->shop->rate()];
     }
 
-    private function page(int $id)
+    private function page(int|string $id)
     {
-        return view('page', ['page' => Content::page($id, $this->shop->store(), $this->shop->group()) ?? abort(404)]);
+        $page = Content::page($id, $this->shop->store(), $this->shop->group()) ?? abort(404);
+        $this->shop->on('cms_page_view', 'cms_page_view_id_'.str_replace('/', '_', $page['identifier']));
+
+        return view('page', ['page' => $page]);
     }
 }

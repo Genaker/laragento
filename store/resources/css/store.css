@@ -68,6 +68,8 @@
 .prose h2, .prose h3 { @apply mb-3 mt-6 text-xl font-bold; }
 .prose a { @apply underline decoration-line hover:decoration-ink; }
 .prose dt { @apply font-semibold; }
+.footer-links ul { @apply mb-2 list-none space-y-2 pl-0; }
+.footer-links a { @apply no-underline hover:underline; }
 .prose:has(.blocks-promo) { @apply max-w-none; }
 
 /* the banners of the demo shop of Magento: a photo with the text on it */

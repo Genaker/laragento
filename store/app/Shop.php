@@ -6,6 +6,7 @@ use Illuminate\Contracts\Session\Session;
 use Laragento\Models\CustomerEntity;
 use Laragento\Models\Quote;
 use Laragento\Modules\Carts;
+use Laragento\Modules\Content;
 use Laragento\Modules\Currencies;
 use Laragento\Modules\Stores;
 
@@ -24,6 +25,38 @@ class Shop
     private Quote|false|null $cart = false;
 
     public function __construct(private Session $session) {}
+
+    /** Names of simple pages in the layout of Magento, for the widgets that the admin panel puts on them */
+    private const HANDLES = [
+        'home' => 'cms_index_index', 'search' => 'catalogsearch_result_index', 'cart' => 'checkout_cart_index', 'wishlist' => 'wishlist_index_index',
+        'login' => 'customer_account_login', 'create' => 'customer_account_create', 'account' => 'customer_account_index',
+    ];
+
+    /** @var string[]|null */
+    private ?array $handles = null;
+
+    private ?array $places = null;
+
+    // what the admin panel puts on the pages
+
+    /** This page is one of these for Content > Widgets, for example catalog_product_view_id_5 */
+    public function on(string ...$handles): void
+    {
+        [$this->handles, $this->places] = [$handles, null];
+    }
+
+    /**
+     * What is placed there on this page or on all pages: place('content.top'). It is given only once, so a template can take
+     * it and show it in its own way, and the layout does not repeat it.
+     */
+    public function place(string $name): array
+    {
+        $this->places ??= Content::places(['default', ...$this->handles ?? array_filter([self::HANDLES[request()->route()?->getName()] ?? null])], $this->store(), $this->group());
+        $parts = $this->places[$name] ?? [];
+        unset($this->places[$name]);
+
+        return $parts;
+    }
 
     // the store view and the currency
 

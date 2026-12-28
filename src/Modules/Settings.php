@@ -55,6 +55,7 @@ class Settings extends Module
         'webapi/jwtauth/customer_expiration' => '60',
         'general/locale/timezone' => 'America/Los_Angeles',
         'web/default/cms_home_page' => 'home',
+        'web/default/cms_no_route' => 'no-route',
         'currency/options/base' => 'USD',
         'currency/options/default' => 'USD',
         'currency/options/allow' => 'USD,EUR',

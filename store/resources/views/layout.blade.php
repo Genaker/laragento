@@ -41,13 +41,18 @@
     @hasSection('crumbs')<nav class="mb-5 flex flex-wrap gap-x-2 text-sm text-muted [&_b]:font-medium [&_b]:text-ink" aria-label="{{ __('Breadcrumbs') }}"><a href="{{ route('home') }}">{{ __('Home') }}</a> @yield('crumbs')</nav>@endif
     @if (session('message'))<p class="note note-good" role="status">{{ session('message') }}</p>@endif
     @foreach ($errors->all() as $error)<p class="note note-bad" role="alert">{{ __($error) }}</p>@endforeach
+    <x-place name="content.top" />
     @yield('content')
+    <x-place name="content" />
+    <x-place name="content.bottom" />
 </main>
 <footer class="mt-20 bg-soft">
     <div class="wrap grid gap-8 py-14 md:grid-cols-4">
         <div class="md:col-span-2"><x-logo /><p class="mt-3 max-w-sm text-muted">{{ __('A demonstration of Laragento: Laravel on the database of Magento') }}</p>
             <form method="post" action="{{ route('newsletter') }}" class="mt-6 flex max-w-sm gap-2">@csrf<input class="field bg-white" type="email" name="email" placeholder="{{ __('Enter your email address') }}" aria-label="{{ __('Sign Up for Our Newsletter:') }}" autocomplete="email" required><button class="button-2 shrink-0">{{ __('Subscribe') }}</button></form></div>
-        <ul class="space-y-2"><li><a href="/about-us">{{ __('About us') }}</a></li><li><a href="/customer-service">{{ __('Customer Service') }}</a></li><li><a href="/privacy-policy-cookie-restriction-mode">{{ __('Privacy and Cookie Policy') }}</a></li></ul>
+        {{-- the links are in the block that Content > Widgets puts here --}}
+        <div class="footer-links"><x-place name="cms_footer_links_container"><ul><li><a href="/about-us">{{ __('About us') }}</a></li><li><a href="/customer-service">{{ __('Customer Service') }}</a></li></ul></x-place>
+            <ul><li><a href="/privacy-policy-cookie-restriction-mode">{{ __('Privacy and Cookie Policy') }}</a></li></ul></div>
         <ul class="space-y-2">
             @live('links')</ul>
     </div>

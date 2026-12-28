@@ -83,6 +83,20 @@ class EagerLoadingTest extends TestCase
         Products::load($items, ['galery']);
     }
 
+    public function test_a_product_and_its_related_ones_are_read_together(): void
+    {
+        $id = $this->ids('configurable', 1)[0];
+        $page = fn () => [Products::get($id), Products::gallery($id), Products::related($id), Products::upsell($id), Products::crosssell($id)];
+        $prepared = function () use ($id, $page) {
+            Products::prepare($id);
+
+            return $page();
+        };
+        $this->assertNotEmpty($page()[2]);
+        $this->assertSame($page(), Cache::batch($prepared));
+        $this->assertLessThan($this->queriesOf(fn () => Cache::batch($page)) - 6, $this->queriesOf(fn () => Cache::batch($prepared)));
+    }
+
     public function test_prices_for_quantities(): void
     {
         $id = $this->ids('simple', 1)[0];

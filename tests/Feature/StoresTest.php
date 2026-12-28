@@ -140,6 +140,33 @@ class StoresTest extends TestCase
         $this->assertStringNotContainsString('{{', $parts[2]['html']);
     }
 
+    public function test_links_settings_and_variables_in_texts(): void
+    {
+        $setting = fn (string $path, string $value) => DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => $path], ['value' => $value]);
+        $setting('general/store_information/phone', '555 <1>');
+        $setting('general/store_information/region_id', '12');
+        $setting('payment/some/password', 'secret');
+        $this->assertSame('555 &lt;1&gt;, California, ', Content::html(
+            '{{config path="general/store_information/phone"}}, {{config path="general/store_information/region_id"}}, {{config path="payment/some/password"}}'
+        ));
+        $id = DB::table('variable')->insertGetId(['code' => 'hours', 'name' => 'Hours'], 'variable_id');
+        DB::table('variable_value')->insert(['variable_id' => $id, 'store_id' => 0, 'plain_value' => "from 9\n<to 18>", 'html_value' => '']);
+        $this->assertSame("from 9<br />\n&lt;to 18&gt;", Content::html('{{customVar code=hours}}'));
+        DB::table('variable_value')->insert(['variable_id' => $id, 'store_id' => 1, 'plain_value' => '', 'html_value' => '<b>always</b>']);
+        \Laragento\Modules\Cache::newRequest();
+        $this->assertSame('<b>always</b>', Content::html('{{customVar code="hours"}}'));
+        $this->assertSame('', Content::html('{{customVar code="nothing"}}'));
+
+        $page = DB::table('cms_page')->where('identifier', 'about-us')->value('page_id');
+        $link = fn (string $values) => Content::html('{{widget type="Magento\\'.$values.'}}');
+        $this->assertSame('<a href="/about-us" title="About us">About us</a>', $link('Cms\Block\Widget\Page\Link" page_id="'.$page.'"'));
+        $this->assertSame('<div><a href="/about-us" title="T &amp; T">Who we are</a></div>', $link('Cms\Block\Widget\Page\Link" anchor_text="Who we are" title="T & T" template="widget/link/link_block.phtml" page_id="'.$page.'"'));
+        $this->assertMatchesRegularExpression('~^<a href="/men[^"]*">Men</a>$~', $link('Catalog\Block\Category\Widget\Link" id_path="category/11"'));
+        $this->assertSame('<a href="/joust-duffle-bag.html">Joust Duffle Bag</a>', $link('Catalog\Block\Product\Widget\Link" id_path="product/1"'));
+        $this->assertSame('', $link('Catalog\Block\Product\Widget\Link" id_path="product/99999999"'));
+        $this->assertSame('404 Not Found', Content::notFound()['title']);
+    }
+
     public function test_cards_and_categories(): void
     {
         $id = fn (string $sku) => (int) DB::table('catalog_product_entity')->where('sku', $sku)->value('entity_id');

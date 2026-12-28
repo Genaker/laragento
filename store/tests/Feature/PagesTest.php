@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use Laragento\Modules\Cache;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -96,5 +98,48 @@ class PagesTest extends TestCase
         } finally {
             (new \Illuminate\Filesystem\Filesystem)->deleteDirectory(config('store.root'));
         }
+    }
+
+    public function test_a_block_in_a_template(): void
+    {
+        $this->assertStringContainsString('href="/customer-service"', Blade::render('<x-block id="footer_links_block" />'));
+        DB::table('cms_block')->where('identifier', 'footer_links_block')->update(['is_active' => 0]);
+        Cache::newRequest();
+        $this->assertSame('', trim(Blade::render('<x-block id="footer_links_block" />')));
+        $this->assertSame('', trim(Blade::render('<x-block id="there_is_no_such_block" />')));
+    }
+
+    public function test_the_admin_panel_puts_blocks_on_any_page(): void
+    {
+        DB::table('cms_block')->where('identifier', 'footer_links_block')->update(['content' => '<ul><li><a href="{{store url="new-link"}}">A new link</a></li></ul>']);
+        $this->get('/')->assertSee('href="/new-link"', false);
+        $this->get('/customer/login')->assertSee('Try Demo Customer Access');
+        $layout = DB::table('layout_update')->where('handle', 'default')->where('xml', 'like', '%cms_footer_links_container%')->first();
+        $put = function (string $handle, string $place) use ($layout) {
+            $id = DB::table('layout_update')->insertGetId(['handle' => $handle, 'xml' => str_replace('cms_footer_links_container', $place, $layout->xml), 'sort_order' => 0, 'updated_at' => '2026-01-01 00:00:00'], 'layout_update_id');
+            DB::table('layout_link')->insert(['layout_update_id' => $id, 'store_id' => 0, 'is_temporary' => 0,
+                'theme_id' => DB::table('layout_link')->where('layout_update_id', $layout->layout_update_id)->value('theme_id')]);
+        };
+        $times = fn (string $page) => substr_count($this->get($page)->getContent(), 'A new link');
+        $pages = ['/', '/about-us', '/joust-duffle-bag.html', '/men.html', '/checkout/cart', '/there-is-no-such-page'];
+        $this->assertSame(array_fill(0, 6, 1), array_map($times, $pages));
+        $put('catalog_product_view_id_1', 'content.bottom');
+        $put('cms_page_view_id_about-us', 'content');
+        $put('checkout_cart_index', 'content.top');
+        $this->assertSame([1, 2, 2, 1, 2, 1], array_map($times, $pages));
+        // on all pages, and on each of them once
+        $put('default', 'content.top');
+        $put('default', 'content');
+        $this->assertSame([3, 4, 4, 3, 4, 3], array_map($times, $pages));
+    }
+
+    public function test_a_page_without_an_address_and_a_wrong_address(): void
+    {
+        DB::table('url_rewrite')->where('request_path', 'about-us')->delete();
+        $this->get('/about-us')->assertOk()->assertSee('About us');
+        $this->get('/there-is-no-such-page')->assertNotFound()->assertSee('Whoops, our bad...')->assertDontSee('{{');
+        DB::table('cms_page')->update(['is_active' => 0]);
+        $this->get('/about-us')->assertNotFound()->assertSee('Page not found');
+        $this->getJson('/about-us')->assertNotFound()->assertJsonStructure(['message']);
     }
 }

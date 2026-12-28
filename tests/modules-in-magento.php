@@ -101,6 +101,31 @@ try {
     $ours = array_column(Products::related('MH01'), 'id');
     sort($theirs);
     sort($ours);
+    // texts of the admin panel: the words and the links of every block and page
+    $words = fn (string $html) => trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($html))));
+    $links = function (string $html): array {
+        preg_match_all('/<a [^>]*href="([^"]*)"/', $html, $found);
+
+        return array_map(fn ($url) => trim((string) parse_url(html_entity_decode($url), PHP_URL_PATH), '/'), $found[1]);
+    };
+    $texts = array_merge($adapter->fetchCol($select('cms_block', ['content'])), $adapter->fetchCol($select('cms_page', ['content'])), [
+        '{{config path="trans_email/ident_general/email"}} {{config path="general/store_information/name"}} {{config path="payment/checkmo/title"}}',
+        '{{widget type="Magento\\Cms\\Block\\Widget\\Page\\Link" template="widget/link/link_inline.phtml" page_id="5"}}',
+        '{{widget type="Magento\\Catalog\\Block\\Category\\Widget\\Link" template="category/widget/link/link_inline.phtml" id_path="category/11"}}',
+        '{{widget type="Magento\\Catalog\\Block\\Product\\Widget\\Link" template="product/widget/link/link_block.phtml" id_path="product/1" anchor_text="A bag"}}',
+        '{{block class="Magento\\Cms\\Block\\Block" block_id="footer_links_block"}}',
+    ]);
+    $texts = array_filter($texts, fn ($text) => ! str_contains((string) $text, 'ProductsList'));
+    $different = [];
+    foreach ($texts as $text) {
+        $theirs = $magento->get(Magento\Cms\Model\Template\FilterProvider::class)->getBlockFilter()->setStoreId(1)->filter((string) $text);
+        $ours = Laragento\Modules\Content::html($text, 1);
+        if ($words($ours) !== $words($theirs) || $links($ours) !== $links($theirs)) {
+            $different[] = substr((string) $text, 0, 90).' => '.substr($words($ours), 0, 60).' / '.substr($words($theirs), 0, 60).' '.json_encode([$links($ours), $links($theirs)]);
+        }
+    }
+    $check(count($texts).' texts of blocks and pages with the same words and links '.implode("\n", $different), count($texts) > 10 && ! $different);
+
     $check('the same related products', $theirs && $ours === $theirs);
 
     // special and tier prices, that the demo store does not have

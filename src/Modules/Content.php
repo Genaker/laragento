@@ -8,15 +8,26 @@ namespace Laragento\Modules;
  * The text comes in parts, because a widget with products is data and not HTML:
  *   [['type' => 'html', 'html' => '<div>...'], ['type' => 'products', 'title' => '', 'items' => the same as in Products::cards()]]
  *
- * Known are {{media}}, {{store}}, {{block}}, {{trans}} and the widgets of a block and of a list of products. Everything else
- * needs Magento and is left out.
+ * Known are {{media}}, {{store}}, {{block}}, {{trans}}, {{config}}, {{customVar}} and the widgets of a block, of a list of
+ * products and of a link to a page, a category or a product. Everything else needs Magento and is left out.
  */
 class Content extends Module
 {
     private const BLOCK = 'Magento\Cms\Block\Widget\Block';
+    /** Widget => the kind of address in Urls */
+    private const LINKS = [
+        'Magento\Cms\Block\Widget\Page\Link' => 'cms-page',
+        'Magento\Catalog\Block\Category\Widget\Link' => 'category',
+        'Magento\Catalog\Block\Product\Widget\Link' => 'product',
+    ];
+
+    /** The settings that Magento allows in {{config}}: others can be secret */
+    private const PUBLIC = '~^(web/(un)?secure/base_url|trans_email/ident_(general|sales|support|custom1|custom2)/(name|email)'
+        .'|general/store_information/(name|phone|hours|country_id|region_id|postcode|city|street_line1|street_line2|merchant_vat_number))$~';
+
     private const PRODUCTS = 'Magento\CatalogWidget\Block\Product\ProductsList';
 
-    /** @return array{id: int, title: string, heading: ?string, meta_title: string, meta_description: ?string, parts: array}|null */
+    /** @return array{id: int, identifier: string, title: string, heading: ?string, meta_title: string, meta_description: ?string, parts: array}|null */
     public static function page(int|string $page, int|string|null $store = null, int $group = 0): ?array
     {
         $storeId = static::storeId($store);
@@ -24,6 +35,7 @@ class Content extends Module
 
         return $row === null ? null : [
             'id' => (int) $row->page_id,
+            'identifier' => $row->identifier,
             'title' => $row->title,
             'heading' => $row->content_heading,
             'meta_title' => $row->meta_title ?: $row->title,
@@ -35,14 +47,26 @@ class Content extends Module
     /** The page that is chosen as the first one of the shop, with the widgets that are placed on it */
     public static function home(int|string|null $store = null, int $group = 0): ?array
     {
-        // when several pages have the same address, the setting is "home|2", where 2 is the ID
-        $chosen = explode('|', (string) Settings::get('web/default/cms_home_page', 'home', $store), 2);
-        $page = static::page(isset($chosen[1]) ? (int) $chosen[1] : $chosen[0], $store, $group);
+        $page = static::chosen('web/default/cms_home_page', $store, $group);
         if ($page !== null) {
-            $page['parts'] = [...$page['parts'], ...(static::places(['cms_index_index'], $store, $group)['content'] ?? [])];
+            $page['parts'] = [...$page['parts'], ...(static::places(['default', 'cms_index_index'], $store, $group)['content'] ?? [])];
         }
 
         return $page;
+    }
+
+    /** "404 Not Found": the page that is chosen for wrong addresses */
+    public static function notFound(int|string|null $store = null, int $group = 0): ?array
+    {
+        return static::chosen('web/default/cms_no_route', $store, $group);
+    }
+
+    private static function chosen(string $setting, int|string|null $store, int $group): ?array
+    {
+        // when several pages have the same address, the setting is "home|2", where 2 is the ID
+        $chosen = explode('|', (string) Settings::get($setting, '', $store), 2);
+
+        return static::page(isset($chosen[1]) ? (int) $chosen[1] : $chosen[0], $store, $group);
     }
 
     /** @return array|null the parts of the block, null when there is no such block or it is off */
@@ -139,6 +163,9 @@ class Content extends Module
             // from the beginning of this site, wherever it is
             'store' => $html(htmlspecialchars('/'.ltrim($values['direct_url'] ?? $values['url'] ?? '', '/'))),
             'trans' => $html(preg_match('/^"([^"]*)"|^\'([^\']*)\'/', $rest, $words) ? htmlspecialchars($words[2] ?? $words[1]) : ''),
+            'config' => $html(htmlspecialchars(static::setting($values['path'] ?? '', $storeId))),
+            // both ways of writing work in Magento
+            'customVar', 'customvar' => $html(static::variable($values['code'] ?? '', $storeId)),
             'block' => static::widget($values['class'] ?? self::BLOCK, ['block_id' => $values['id'] ?? $values['block_id'] ?? ''] + $values, $storeId, $group, $depth + 1),
             'widget' => static::widget(str_replace('\\\\', '\\', $values['type'] ?? ''), $values, $storeId, $group, $depth + 1),
             default => [],
@@ -164,8 +191,62 @@ class Content extends Module
 
             return $cards ? [['type' => 'products', 'title' => $values['title'] ?? '', 'items' => $cards]] : [];
         }
+        if (isset(self::LINKS[$type])) {
+            $link = static::link(self::LINKS[$type], $values, $storeId);
+
+            return $link === '' ? [] : [['type' => 'html', 'html' => $link]];
+        }
 
         return [];
+    }
+
+    /** A link to what the widget has chosen, with its own name when there is no other text */
+    private static function link(string $type, array $values, int $storeId): string
+    {
+        // a page has only the ID, the others "category/12", and a product can have a category after it: "product/5/12"
+        $id = (int) ($type === 'cms-page' ? $values['page_id'] ?? 0 : explode('/', $values['id_path'] ?? '')[1] ?? 0);
+        $page = $type === 'cms-page' ? static::row('page', $id, $storeId) : null;
+        $url = $type === 'cms-page' ? $page?->identifier : Urls::many($type, [$id], $storeId)[$id] ?? null;
+        if ($url === null) {
+            return '';
+        }
+        $text = $values['anchor_text'] ?? '';
+        if ($text === '') {
+            $model = $type === 'product' ? new \Laragento\Models\CatalogProductEntity : new \Laragento\Models\CatalogCategoryEntity;
+            $text = $page->title ?? $model->newQuery()->forStore($storeId)->select(['entity_id'])->selectAttributes(['name'])->find($id)?->name;
+        }
+        $title = $values['title'] ?? $page->title ?? '';
+        $link = '<a href="/'.htmlspecialchars($url).'"'.($title === '' ? '' : ' title="'.htmlspecialchars($title).'"').'>'.htmlspecialchars((string) $text).'</a>';
+
+        return str_contains($values['template'] ?? '', 'link_block') ? "<div>{$link}</div>" : $link;
+    }
+
+    private static function setting(string $path, int $storeId): string
+    {
+        if (! preg_match(self::PUBLIC, $path)) {
+            return '';
+        }
+        $value = (string) Settings::get($path, '', $storeId);
+
+        return match ($path) {
+            // the visitor sees "Ukraine", not "UA"
+            'general/store_information/country_id' => $value !== '' && class_exists(\Locale::class)
+                ? \Locale::getDisplayRegion("-{$value}", Settings::get('general/locale/code', 'en_US', $storeId)) : $value,
+            'general/store_information/region_id' => ctype_digit($value)
+                ? (string) static::table('directory_country_region')->where('region_id', (int) $value)->value('default_name') : $value,
+            default => $value,
+        };
+    }
+
+    /** System > Custom Variables. The plain text is used when there is no HTML. */
+    private static function variable(string $code, int $storeId): string
+    {
+        $rows = static::table('variable as v')->join('variable_value as t', 't.variable_id', '=', 'v.variable_id')
+            ->where('v.code', $code)->whereIn('t.store_id', [0, $storeId])->orderByDesc('t.store_id')->get(['t.html_value', 't.plain_value']);
+        // an empty field of the store is taken from all stores
+        $value = fn (string $field) => (string) $rows->pluck($field)->whereNotNull()->first();
+
+        return $value('html_value') !== '' ? $value('html_value') : nl2br(htmlspecialchars($value('plain_value')));
     }
 
     /**
@@ -203,10 +284,10 @@ class Content extends Module
     /** A page or a block of this store view, or the one of all store views */
     private static function row(string $type, int|string $id, int $storeId): ?object
     {
-        $row = static::table("cms_{$type} as c")->join("cms_{$type}_store as s", "s.{$type}_id", '=', "c.{$type}_id")
+        $row = Cache::once("cms.{$type}.".(is_int($id) ? '#' : '')."{$id}.{$storeId}", fn () => static::table("cms_{$type} as c")->join("cms_{$type}_store as s", "s.{$type}_id", '=', "c.{$type}_id")
             ->whereIn('s.store_id', [0, $storeId])->where('c.is_active', 1)
             ->where(is_int($id) ? "c.{$type}_id" : 'c.identifier', $id)
-            ->orderByDesc('s.store_id')->first(['c.*']);
+            ->orderByDesc('s.store_id')->first(['c.*']));
         // a block that is off now can be switched on later
         Cache::tag(($type === 'page' ? 'cms_p_' : 'cms_b_').($row->{"{$type}_id"} ?? $id));
 

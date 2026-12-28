@@ -57,6 +57,20 @@ After a change of the classes in the templates:
 npx tailwindcss@3 -i resources/css/store.css -o public/css/store.css --minify
 ```
 
+## Pages and blocks of the admin panel
+
+The pages from Content > Pages open at their addresses, also the home page and "404 Not Found". A block goes into any template with one line:
+
+```blade
+<x-block id="footer_links_block" />
+```
+
+What Content > Widgets puts on a page is shown in the places `content.top`, `content`, `content.bottom`, `cms_footer_links_container` on all pages, `sidebar.main` in a category and `customer.login.container` on the login page. For a place of your own:
+
+```blade
+<x-place name="my.place">this is shown when nothing is there</x-place>
+```
+
 ## Cache
 
 `STORE_CACHE` in `.env` lists the types that are on. They are kept where Laravel keeps its cache, in files at first; for several servers take Redis.
