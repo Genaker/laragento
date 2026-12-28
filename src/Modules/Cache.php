@@ -175,6 +175,16 @@ final class Cache
         return array_filter(array_intersect_key($loaded, array_flip($ids)), fn ($one) => $one !== null);
     }
 
+    /** What a query for something else has read too, so each() does not ask for it. @param array $found ID => data */
+    public static function know(string $name, array $found): void
+    {
+        if (self::$types) {
+            self::$once["each.{$name}"] = $found + (self::$once["each.{$name}"] ?? []);
+        } elseif (self::$depth) {
+            self::$batch["each.{$name}"] = $found + (self::$batch["each.{$name}"] ?? []);
+        }
+    }
+
     // keeping
 
     /**

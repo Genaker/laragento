@@ -103,9 +103,7 @@ class Products extends Module
             ];
         }
         $labels = static::attributeLabels(array_column($attributes, 'id'), $storeId);
-        $order = static::table('eav_attribute_option')
-            ->whereIntegerInRaw('option_id', array_merge(...array_map(fn ($one) => array_keys($one['options']), array_values($attributes))))
-            ->pluck('sort_order', 'option_id');
+        $order = static::optionOrder(array_merge(...array_map(fn ($one) => array_keys($one['options']), array_values($attributes))), $storeId);
         $list = [];
         foreach ($attributes as $code => $attribute) {
             $options = [];
@@ -185,18 +183,21 @@ class Products extends Module
 
     private static function pictures(int $id, int $storeId): array
     {
-        $values = static::table('catalog_product_entity_media_gallery_value')->where('entity_id', $id)
-            ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->get()->groupBy('value_id');
-        $videos = static::table('catalog_product_entity_media_gallery_value_video')->whereIntegerInRaw('value_id', $values->keys())
-            ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->pluck('url', 'value_id');
+        $values = static::table('catalog_product_entity_media_gallery_value_to_entity as e')
+            ->join('catalog_product_entity_media_gallery as g', 'g.value_id', '=', 'e.value_id')
+            ->leftJoin('catalog_product_entity_media_gallery_value as v', fn ($join) => $join->on('v.value_id', '=', 'g.value_id')
+                ->on('v.entity_id', '=', 'e.entity_id')->whereIntegerInRaw('v.store_id', [0, $storeId]))
+            ->where('e.entity_id', $id)->where('g.disabled', 0)->orderBy('v.store_id')
+            ->get(['g.value_id', 'g.value', 'g.media_type', 'v.label', 'v.position', 'v.disabled'])->groupBy('value_id');
+        $videoIds = $values->filter(fn ($rows) => $rows[0]->media_type !== 'image')->keys();
+        $videos = $videoIds->isNotEmpty() ? static::table('catalog_product_entity_media_gallery_value_video')
+            ->whereIntegerInRaw('value_id', $videoIds)
+            ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->pluck('url', 'value_id') : [];
         $main = CatalogProductEntity::forStore($storeId)->select('entity_id')->selectAttributes(['image'])->find($id)?->image;
-        $rows = static::table('catalog_product_entity_media_gallery as g')
-            ->join('catalog_product_entity_media_gallery_value_to_entity as e', 'e.value_id', '=', 'g.value_id')
-            ->where('e.entity_id', $id)->where('g.disabled', 0)->get(['g.value_id', 'g.value']);
         $pictures = [];
-        foreach ($rows as $row) {
+        foreach ($values as $settings) {
+            $row = $settings[0];
             // the row of the store wins, but an empty field is taken from the row of all stores
-            $settings = $values[$row->value_id] ?? new Collection;
             $field = fn (string $name) => $settings->pluck($name)->whereNotNull()->last();
             if ($field('disabled')) {
                 continue;
@@ -238,7 +239,7 @@ class Products extends Module
         $id = static::productId($product);
         $storeId = static::storeId($store);
         $inside = Catalog::children([$id], 'grouped', $storeId)[$id] ?? [];
-        $links = static::links($id, 3)->whereIn('l.linked_product_id', $inside)
+        $links = static::links($id, [3])->whereIn('l.linked_product_id', $inside)
             ->leftJoin('catalog_product_link_attribute as qa', fn ($join) => $join
                 ->on('qa.link_type_id', '=', 'l.link_type_id')->where('qa.product_link_attribute_code', 'qty'))
             ->leftJoin('catalog_product_link_attribute_decimal as q', fn ($join) => $join
@@ -301,18 +302,32 @@ class Products extends Module
     /** @return array ID of the attribute => its name in the store */
     public static function attributeLabels(array $ids, int $storeId): array
     {
-        $own = static::table('eav_attribute_label')->where('store_id', $storeId)->whereIntegerInRaw('attribute_id', $ids)
-            ->pluck('value', 'attribute_id')->filter()->all();
-
-        return $own + static::table('eav_attribute')->whereIntegerInRaw('attribute_id', $ids)
-            ->pluck('frontend_label', 'attribute_id')->all();
+        return array_map(fn ($one) => $one->label ?: $one->frontend_label, Cache::each("labels.{$storeId}", $ids, fn ($missing) => static::table('eav_attribute as a')
+            ->leftJoin('eav_attribute_label as l', fn ($join) => $join->on('l.attribute_id', '=', 'a.attribute_id')->where('l.store_id', $storeId))
+            ->whereIntegerInRaw('a.attribute_id', $missing)
+            ->get(['a.attribute_id', 'a.frontend_label', 'l.value as label'])->keyBy('attribute_id')->all()));
     }
 
     /** @return array ID of the option => its name in the store */
     public static function optionLabels(array $ids, int $storeId): array
     {
-        return static::table('eav_attribute_option_value')->whereIntegerInRaw('option_id', $ids)
-            ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->pluck('value', 'option_id')->all();
+        return array_filter(array_map(fn ($one) => $one->label, static::optionRows($ids, $storeId)), fn ($label) => $label !== null);
+    }
+
+    /** @return array ID of the option => its place in the list */
+    public static function optionOrder(array $ids, int $storeId): array
+    {
+        return array_map(fn ($one) => (int) $one->sort_order, static::optionRows($ids, $storeId));
+    }
+
+    private static function optionRows(array $ids, int $storeId): array
+    {
+        return Cache::each("options.{$storeId}", $ids, fn ($missing) => static::table('eav_attribute_option as o')
+            ->leftJoin('eav_attribute_option_value as v', fn ($join) => $join->on('v.option_id', '=', 'o.option_id')
+                ->whereIntegerInRaw('v.store_id', [0, $storeId]))
+            // the name for the store comes later and wins
+            ->whereIntegerInRaw('o.option_id', $missing)->orderBy('v.store_id')
+            ->get(['o.option_id', 'o.sort_order', 'v.value as label'])->keyBy('option_id')->all());
     }
 
     /** @return array ID => address of the main image, also for products that are not in the catalog alone; without one there is no key */
@@ -353,6 +368,7 @@ class Products extends Module
             return [];
         }
         Cache::tag(...array_map(fn ($id) => "cat_p_{$id}", $ids));
+        Cache::know('types', $rows->pluck('type_id', 'entity_id')->all());
         $prices = Prices::many($ids, $group, 1, $storeId);
         $regular = Prices::regular($ids, $storeId);
         $sellable = array_flip(Stock::sellable($ids));
@@ -364,8 +380,7 @@ class Products extends Module
             ->orderByDesc('v.position')->orderByDesc('g.value_id')->get(['v.entity_id', 'g.value'])
             ->whereNotIn('value', $rows->flatMap(fn ($row) => [$row->small_image, $row->image])->filter())->pluck('value', 'entity_id')->all();
         $urls = Urls::many('product', $ids, $storeId);
-        $ratings = static::table('review_entity_summary')->where('entity_type', 1)->where('store_id', $storeId)
-            ->whereIntegerInRaw('entity_pk_value', $ids)->get()->keyBy('entity_pk_value');
+        $ratings = Reviews::rows($ids, $storeId);
 
         return $rows->map(fn ($row) => [
             'id' => $row->entity_id,
@@ -390,21 +405,25 @@ class Products extends Module
     private static function linked(int|string|CatalogProductEntity $product, string $type, int $group, int|string|null $store): array
     {
         $storeId = static::storeId($store);
-        $ids = static::links(static::productId($product), self::LINKS[$type])->pluck('l.linked_product_id')->all();
+        $id = static::productId($product);
+        // the three lists are read together
+        $ids = Cache::each("links.{$id}", array_values(self::LINKS), fn ($types) => static::links($id, $types)
+            ->get(['l.link_type_id', 'l.linked_product_id'])->groupBy('link_type_id')
+            ->map(fn ($rows) => $rows->pluck('linked_product_id')->all())->all())[self::LINKS[$type]] ?? [];
         $cards = static::cards($ids, $group, $storeId);
 
         return Settings::isOn('cataloginventory/options/show_out_of_stock', $storeId)
             ? $cards : array_values(array_filter($cards, fn ($card) => $card['in_stock']));
     }
 
-    private static function links(int $id, int $type)
+    private static function links(int $id, array $types)
     {
         return static::table('catalog_product_link as l')
             ->leftJoin('catalog_product_link_attribute as pa', fn ($join) => $join
                 ->on('pa.link_type_id', '=', 'l.link_type_id')->where('pa.product_link_attribute_code', 'position'))
             ->leftJoin('catalog_product_link_attribute_int as p', fn ($join) => $join
                 ->on('p.link_id', '=', 'l.link_id')->on('p.product_link_attribute_id', '=', 'pa.product_link_attribute_id'))
-            ->where('l.product_id', $id)->where('l.link_type_id', $type)
+            ->where('l.product_id', $id)->whereIn('l.link_type_id', $types)
             ->orderByRaw('COALESCE(p.value, 0)')->orderBy('l.link_id');
     }
 

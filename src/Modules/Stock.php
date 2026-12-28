@@ -87,6 +87,8 @@ class Stock extends Module
         foreach (array_chunk($ids, 1000) as $part) {
             $types = static::types($part);
             $parents = ['configurable' => [], 'grouped' => []];
+            // the stock of what is inside is read with the same query
+            static::items(array_merge($part, ...Catalog::children($part), ...Catalog::children($part, 'grouped')));
             foreach (static::items($part) as $id => $item) {
                 $isAlone = in_array($types[$id] ?? '', ['simple', 'virtual', 'downloadable'], true);
                 if ($item->manage_stock && (! $item->is_in_stock || ($isAlone && ! $item->backorders && $item->qty <= $item->min_qty))) {

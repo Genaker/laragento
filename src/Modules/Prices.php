@@ -45,6 +45,13 @@ class Prices extends Module
         $prices = [];
         foreach (array_chunk(array_values(array_unique($ids)), 1000) as $part) {
             $types = new Collection(static::types($part));
+            // for these products and everything inside them at once
+            $inside = array_merge([], ...Catalog::children($part, 'configurable', $storeId), ...Catalog::children($part, 'grouped', $storeId));
+            static::values([...$part, ...$inside], $storeId);
+            $alone = array_merge(static::ofTypes($types, self::ALONE), $inside);
+            static::tierRows($alone, $group, static::websiteId($storeId));
+            static::rules($alone, $group, $storeId);
+            $inside && Stock::sellable([...$part, ...$inside]);
             $prices += static::alone(static::ofTypes($types, self::ALONE), $group, $qty, $storeId);
             foreach (['configurable', 'grouped'] as $type) {
                 $prices += static::cheapest(static::ofTypes($types, [$type]), $type, $group, $storeId);
@@ -128,10 +135,7 @@ class Prices extends Module
         $websiteId = static::websiteId($storeId);
         $today = Settings::now($storeId)->format('Y-m-d');
         $tiers = static::tierRows($ids, $group, $websiteId);
-        $rules = Cache::each("rules.{$today}.{$websiteId}.{$group}", $ids, fn ($missing) => static::table('catalogrule_product_price')
-            ->whereIntegerInRaw('product_id', $missing)
-            ->where('rule_date', $today)->where('website_id', $websiteId)->where('customer_group_id', $group)
-            ->pluck('rule_price', 'product_id')->all(), isLive: true);
+        $rules = static::rules($ids, $group, $storeId);
         $prices = [];
         foreach (static::values($ids, $storeId) as $product) {
             if ($product->price === null) {
@@ -154,6 +158,18 @@ class Prices extends Module
         }
 
         return $prices;
+    }
+
+    /** @return array<int, float|string> ID => the price of the catalog price rules for today */
+    private static function rules(array $ids, int $group, int $storeId): array
+    {
+        $today = Settings::now($storeId)->format('Y-m-d');
+        $websiteId = static::websiteId($storeId);
+
+        return Cache::each("rules.{$today}.{$websiteId}.{$group}", $ids, fn ($missing) => static::table('catalogrule_product_price')
+            ->whereIntegerInRaw('product_id', $missing)
+            ->where('rule_date', $today)->where('website_id', $websiteId)->where('customer_group_id', $group)
+            ->pluck('rule_price', 'product_id')->all(), isLive: true);
     }
 
     /** @return array<int, CatalogProductEntity> ID => the product with its price, special price and the dates of it */

@@ -43,10 +43,7 @@ class Stores extends Module
     /** The view that a visitor sees first, of a website by its code or of the main one. @return array as in views() */
     public static function first(?string $website = null): array
     {
-        $id = Cache::remember(Cache::CONFIG, 'first.'.$website, fn () => static::table('store_website as w')
-            ->join('store_group as g', 'g.group_id', '=', 'w.default_group_id')
-            ->when($website, fn ($one) => $one->where('w.code', $website), fn ($main) => $main->where('w.is_default', 1))
-            ->value('g.default_store_id'), ['stores']);
+        $id = $website ? static::stores()['first'][$website] ?? null : static::stores()['default'];
         foreach (static::views() as $view) {
             if ($view['id'] === (int) $id) {
                 return $view;

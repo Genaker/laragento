@@ -30,6 +30,11 @@ class Categories extends Module
             return null;
         }
         $image = $category->image;
+        // the categories above and right under this one, with one query for all of them
+        $above = array_slice($path, array_search($root, $path, true) + 1, -1);
+        $under = static::under($id);
+        Urls::load('category', [$id, ...$above, ...$under], $storeId);
+        $names = array_column(static::names([...$above, ...$under], $storeId), null, 'id');
 
         return [
             'id' => $id,
@@ -44,8 +49,8 @@ class Categories extends Module
             'mode' => $category->display_mode ?: 'PRODUCTS',
             // ID of the block, see Content::block()
             'block' => $category->landing_page ? (int) $category->landing_page : null,
-            'parents' => static::parents($id, $storeId),
-            'children' => static::children($id, $storeId),
+            'parents' => array_values(array_intersect_key($names, array_flip($above))),
+            'children' => array_values(array_intersect_key($names, array_flip($under))),
         ];
     }
 
@@ -104,10 +109,13 @@ class Categories extends Module
      */
     public static function children(int $id, int|string|null $store = null): array
     {
-        $ids = static::table('catalog_category_entity')->where('parent_id', $id)->orderBy('position')->orderBy('entity_id')
-            ->pluck('entity_id')->map(fn ($child) => (int) $child)->all();
+        return static::names(static::under($id), static::storeId($store));
+    }
 
-        return static::names($ids, static::storeId($store));
+    private static function under(int $id): array
+    {
+        return static::table('catalog_category_entity')->where('parent_id', $id)->orderBy('position')->orderBy('entity_id')
+            ->pluck('entity_id')->map(fn ($child) => (int) $child)->all();
     }
 
     /**
@@ -180,6 +188,7 @@ class Categories extends Module
         $rows = static::sort($query, $sort, $position, $storeId)
             // many products have the same position; without this one could be on two pages and another on none
             ->orderBy('e.entity_id')->get(['e.entity_id', 'e.type_id', 'p.min_price']);
+        Cache::know('types', $rows->pluck('type_id', 'entity_id')->all());
         $prices = static::prices($rows, $group, $websiteId);
         if (ltrim($sort, '-') === 'price') {
             $sort === 'price' ? asort($prices) : arsort($prices);
@@ -215,14 +224,17 @@ class Categories extends Module
         ];
     }
 
-    /** @return array code => ID, attributes with "Use in Layered Navigation" */
+    /** @return array code => ['id', 'table' => int, varchar or text, 'is_yes_no'], attributes with "Use in Layered Navigation" */
     private static function filterable(): array
     {
-        return Cache::remember(Cache::DATA, 'filterable', fn () => static::table('catalog_eav_attribute as c')
+        return Cache::remember(Cache::DATA, 'filters', fn () => static::table('catalog_eav_attribute as c')
             ->join('eav_attribute as a', 'a.attribute_id', '=', 'c.attribute_id')
             ->where('c.is_filterable', '>', 0)->whereIn('a.frontend_input', ['select', 'multiselect', 'boolean'])
             ->whereIn('a.backend_type', ['int', 'varchar', 'text'])
-            ->orderBy('c.position')->orderBy('a.attribute_id')->pluck('a.attribute_id', 'a.attribute_code')->all(), ['eav']);
+            ->orderBy('c.position')->orderBy('a.attribute_id')
+            ->get(['a.attribute_id', 'a.attribute_code', 'a.backend_type', 'a.frontend_input'])->mapWithKeys(fn ($row) => [$row->attribute_code => [
+                'id' => (int) $row->attribute_id, 'table' => $row->backend_type, 'is_yes_no' => $row->frontend_input === 'boolean',
+            ]])->all(), ['eav']);
     }
 
     /** @return array<int, float> ID => price, in the order of the rows */
@@ -261,13 +273,14 @@ class Categories extends Module
             }
         }
         $own = $rows->pluck('entity_id')->map(fn ($id) => (int) $id)->flip()->all();
-        $codes = array_flip($attributes);
+        $codes = array_flip(array_column($attributes, 'id'));
+        $codes = array_map(fn ($place) => array_keys($attributes)[$place], $codes);
         $values = [];
         foreach (array_chunk(array_keys($own + $parents), 5000) as $ids) {
             $found = [];
-            foreach (['int', 'varchar', 'text'] as $type) {
+            foreach (array_unique(array_column($attributes, 'table')) as $type) {
                 $list = static::table("catalog_product_entity_{$type}")->whereIntegerInRaw('entity_id', $ids)
-                    ->whereIn('attribute_id', array_values($attributes))->whereIn('store_id', [0, $storeId])
+                    ->whereIntegerInRaw('attribute_id', array_column(array_filter($attributes, fn ($one) => $one['table'] === $type), 'id'))->whereIn('store_id', [0, $storeId])
                     ->orderBy('store_id')->get(['entity_id', 'attribute_id', 'value']);
                 foreach ($list as $row) {
                     // the value of the store comes later and wins, also an empty one
@@ -308,21 +321,19 @@ class Categories extends Module
         }
         $optionIds = array_merge([], ...array_map('array_keys', array_values($counts)));
         $options = Products::optionLabels($optionIds, $storeId);
-        $order = static::table('eav_attribute_option')->whereIntegerInRaw('option_id', $optionIds)->pluck('sort_order', 'option_id');
+        $order = Products::optionOrder($optionIds, $storeId);
         $swatches = Products::swatchesOf($optionIds, $storeId);
-        $labels = Products::attributeLabels(array_values($attributes), $storeId);
-        $isYesNo = static::table('eav_attribute')->whereIntegerInRaw('attribute_id', $attributes)
-            ->where('frontend_input', 'boolean')->pluck('attribute_id')->flip();
+        $labels = Products::attributeLabels(array_column($attributes, 'id'), $storeId);
         $facets = [];
-        foreach ($attributes as $code => $id) {
+        foreach ($attributes as $code => ['id' => $id, 'is_yes_no' => $isYesNo]) {
             $list = [];
             foreach ($counts[$code] ?? [] as $value => $products) {
-                $label = isset($isYesNo[$id]) ? ($value ? 'Yes' : 'No') : $options[$value] ?? null;
+                $label = $isYesNo ? ($value ? 'Yes' : 'No') : $options[$value] ?? null;
                 if ($label !== null) {
                     $list[] = [
                         'id' => $value, 'label' => $label, 'count' => $products,
                         'is_chosen' => in_array($value, array_map('intval', (array) ($filters[$code] ?? [])), true),
-                        'swatch' => isset($isYesNo[$id]) ? null : $swatches[$value] ?? null,
+                        'swatch' => $isYesNo ? null : $swatches[$value] ?? null,
                     ];
                 }
             }

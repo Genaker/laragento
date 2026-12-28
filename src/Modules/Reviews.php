@@ -27,15 +27,16 @@ class Reviews extends Module
         $storeId = static::storeId($store);
         $query = static::table('review as r')->join('review_detail as d', 'd.review_id', '=', 'r.review_id')
             ->join('review_store as s', 's.review_id', '=', 'r.review_id')
-            ->where('r.entity_id', static::typeId())->where('r.entity_pk_value', $id)
+            ->join('review_entity as t', 't.entity_id', '=', 'r.entity_id')
+            ->where('t.entity_code', 'product')->where('r.entity_pk_value', $id)
             ->where('r.status_id', self::APPROVED)->where('s.store_id', $storeId);
         $total = $query->count();
         $pages = max(1, (int) ceil($total / $perPage));
         $page = max(1, min($page, $pages));
-        $rows = $query->orderByDesc('r.created_at')->orderByDesc('r.review_id')->forPage($page, $perPage)
+        $rows = $total === 0 ? collect() : $query->orderByDesc('r.created_at')->orderByDesc('r.review_id')->forPage($page, $perPage)
             ->get(['r.review_id', 'r.created_at', 'd.title', 'd.detail', 'd.nickname']);
         $names = array_column(static::ratings($storeId), 'label', 'id');
-        $votes = static::table('rating_option_vote')->whereIntegerInRaw('review_id', $rows->pluck('review_id')->all())
+        $votes = $total === 0 ? collect() : static::table('rating_option_vote')->whereIntegerInRaw('review_id', $rows->pluck('review_id')->all())
             ->orderBy('rating_id')->get(['review_id', 'rating_id', 'value'])->groupBy('review_id');
 
         return [
@@ -66,9 +67,7 @@ class Reviews extends Module
     /** @return array ID of the product => the same as summary(), for a list of products */
     public static function summaries(array $ids, int|string|null $store = null): array
     {
-        $rows = static::table('review_entity_summary')->whereIntegerInRaw('entity_pk_value', $ids)
-            ->where('entity_type', static::typeId())->where('store_id', static::storeId($store))
-            ->get(['entity_pk_value', 'reviews_count', 'rating_summary'])->keyBy('entity_pk_value');
+        $rows = static::rows($ids, static::storeId($store));
         $summaries = [];
         foreach ($ids as $id) {
             $summaries[$id] = [
@@ -77,6 +76,15 @@ class Reviews extends Module
         }
 
         return $summaries;
+    }
+
+    /** For the other modules: only the products that have reviews. @return array ID => reviews_count, rating_summary */
+    public static function rows(array $ids, int $storeId): array
+    {
+        return Cache::each("ratings.{$storeId}", $ids, fn ($missing) => static::table('review_entity_summary as s')
+            ->join('review_entity as t', 't.entity_id', '=', 's.entity_type')->where('t.entity_code', 'product')
+            ->whereIntegerInRaw('s.entity_pk_value', $missing)->where('s.store_id', $storeId)
+            ->get(['s.entity_pk_value', 's.reviews_count', 's.rating_summary'])->keyBy('entity_pk_value')->all(), isLive: true);
     }
 
     /**
@@ -88,13 +96,14 @@ class Reviews extends Module
     {
         $storeId = static::storeId($store);
 
-        return static::table('rating as r')->join('rating_store as s', 's.rating_id', '=', 'r.rating_id')
+        return Cache::once("stars.{$storeId}", fn () => static::table('rating as r')->join('rating_store as s', 's.rating_id', '=', 'r.rating_id')
+            ->join('rating_entity as e', 'e.entity_id', '=', 'r.entity_id')
             ->leftJoin('rating_title as t', fn ($join) => $join->on('t.rating_id', '=', 'r.rating_id')->where('t.store_id', $storeId))
-            ->where('r.entity_id', static::typeId('rating_entity'))->where('r.is_active', 1)->where('s.store_id', $storeId)
+            ->where('e.entity_code', 'product')->where('r.is_active', 1)->where('s.store_id', $storeId)
             ->orderBy('r.position')->orderBy('r.rating_id')->get(['r.rating_id', 'r.rating_code', 't.value'])
             ->map(fn ($row) => [
                 'id' => (int) $row->rating_id, 'code' => $row->rating_code, 'label' => $row->value ?: $row->rating_code,
-            ])->all();
+            ])->all());
     }
 
     /**
@@ -160,8 +169,8 @@ class Reviews extends Module
         return $votes;
     }
 
-    private static function typeId(string $table = 'review_entity'): int
+    private static function typeId(): int
     {
-        return (int) static::table($table)->where('entity_code', 'product')->value('entity_id');
+        return (int) static::table('review_entity')->where('entity_code', 'product')->value('entity_id');
     }
 }

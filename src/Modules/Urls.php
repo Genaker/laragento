@@ -79,9 +79,15 @@ class Urls extends Module
             throw new ModuleException('The type of an address is '.implode(', ', self::TYPES));
         }
 
-        return static::table('url_rewrite')->where('store_id', static::storeId($store))
-            ->where('entity_type', $type)->whereIntegerInRaw('entity_id', $ids)->where('redirect_type', 0)
+        return static::load($type, $ids, static::storeId($store));
+    }
+
+    /** The same; in a batch it is for reading several lists at once, before they are asked for */
+    public static function load(string $type, array $ids, int $storeId): array
+    {
+        return Cache::each("urls.{$type}.{$storeId}", $ids, fn ($missing) => static::table('url_rewrite')->where('store_id', $storeId)
+            ->where('entity_type', $type)->whereIntegerInRaw('entity_id', $missing)->where('redirect_type', 0)
             ->whereNull('metadata')->orderByDesc('url_rewrite_id')
-            ->pluck('request_path', 'entity_id')->all();
+            ->pluck('request_path', 'entity_id')->all(), isLive: true);
     }
 }

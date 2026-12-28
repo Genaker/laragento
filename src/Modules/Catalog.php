@@ -16,6 +16,8 @@ class Catalog extends Module
     public static function children(array $ids, string $type = 'configurable', int|string|null $store = null): array
     {
         $storeId = static::storeId($store);
+        // only products of this type have something inside
+        $ids = array_keys(array_filter(static::types($ids), fn ($one) => $one === $type));
         $children = Cache::each("children.{$type}.{$storeId}", $ids, fn ($missing) => static::enabled($missing, $type, $storeId));
         // a change of a color or a size changes the page of the main product
         Cache::tag(...array_map(fn ($id) => "cat_p_{$id}", array_merge([], ...array_values($children))));
@@ -25,22 +27,25 @@ class Catalog extends Module
 
     private static function enabled(array $ids, string $type, int $storeId): array
     {
-        $rows = $type === 'configurable'
-            ? static::table('catalog_product_super_link')->whereIntegerInRaw('parent_id', $ids)
-                ->get(['parent_id', 'product_id as child_id'])
-            : static::table('catalog_product_link')->where('link_type_id', 3)->whereIntegerInRaw('product_id', $ids)
-                ->get(['product_id as parent_id', 'linked_product_id as child_id']);
-        $enabled = [];
-        foreach ($rows->pluck('child_id')->unique()->chunk(1000) as $part) {
-            $enabled += CatalogProductEntity::forStore($storeId)->whereIntegerInRaw('entity_id', $part)
+        [$link, $parent, $child] = $type === 'configurable'
+            ? ['catalog_product_super_link', 'l.parent_id', 'l.product_id'] : ['catalog_product_link', 'l.product_id', 'l.linked_product_id'];
+        $children = $types = [];
+        foreach (array_chunk($ids, 1000) as $part) {
+            $rows = CatalogProductEntity::forStore($storeId)->join("{$link} as l", $child, '=', 'catalog_product_entity.entity_id')
+                ->whereIntegerInRaw($parent, $part)
+                ->when($type !== 'configurable', fn ($query) => $query->where('l.link_type_id', 3))
                 ->whereAttribute('status', 1)
-                ->whereIn('entity_id', static::table('catalog_product_website')->select('product_id')
+                ->whereIn('catalog_product_entity.entity_id', static::table('catalog_product_website')->select('product_id')
                     ->where('website_id', static::websiteId($storeId)))
-                ->pluck('entity_id', 'entity_id')->all();
+                ->orderBy('l.link_id')->toBase()->get(["{$parent} as parent", 'catalog_product_entity.entity_id as child', 'catalog_product_entity.type_id']);
+            foreach ($rows as $row) {
+                $children[(int) $row->parent][] = (int) $row->child;
+                $types[(int) $row->child] = $row->type_id;
+            }
         }
+        Cache::know('types', $types);
 
-        return $rows->filter(fn ($row) => isset($enabled[$row->child_id]))
-            ->groupBy('parent_id')->map(fn ($list) => $list->pluck('child_id')->map(fn ($id) => (int) $id)->all())->all();
+        return $children;
     }
 
     /**
