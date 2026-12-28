@@ -305,6 +305,16 @@ SalesOrder::select('entity_id')->selectAttributes(['increment_id', 'grand_total'
 The values are for reading: `save()` writes only the columns of the table. The price is the attribute, without price rules; the
 final prices are in `CatalogProductIndexPrice`.
 
+For many products at once there is `Values::read()`. It reads any number of attributes with one query, whatever tables they are in,
+and for hundreds of products it is several times faster than `selectAttributes()`:
+
+```php
+use Laragento\Eav\Values;
+
+Values::read(new CatalogProductEntity(), [1, 2], ['sku', 'name', 'price', 'special_price'], store: 1);
+// [1 => ['sku' => '24-MB01', 'name' => 'Joust Duffle Bag', 'price' => 34.0, 'special_price' => null], 2 => ...]
+```
+
 # Logic of Magento without Magento
 
 Models read the tables. The modules in `Laragento\Modules` know the rules of Magento: which price is valid now, can this

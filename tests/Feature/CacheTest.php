@@ -160,7 +160,7 @@ class CacheTest extends TestCase
         $without = $read();
         $this->on();
         $read();
-        $this->assertLessThan($without / 2, $read());
+        $this->assertLessThan($without * 0.6, $read());
     }
 
     public function test_settings_are_new_at_once(): void

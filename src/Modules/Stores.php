@@ -16,15 +16,16 @@ class Stores extends Module
     {
         $websiteId = $like === null ? null : static::websiteId(static::storeId($like));
 
-        return Cache::remember(Cache::CONFIG, "views.{$websiteId}", fn () => Cache::batch(fn () => static::list($websiteId)), ['stores'], fn () => Settings::version());
+        $views = Cache::remember(Cache::CONFIG, 'views', fn () => Cache::batch(fn () => static::list()), ['stores'], fn () => Settings::version());
+
+        return $websiteId === null ? $views : array_filter($views, fn ($view) => static::websiteId($view['id']) === $websiteId);
     }
 
-    private static function list(?int $websiteId): array
+    private static function list(): array
     {
         $rows = static::table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
             ->join('store_website as w', 'w.website_id', '=', 's.website_id')
             ->where('s.store_id', '>', 0)->where('s.is_active', 1)
-            ->when($websiteId !== null, fn ($one) => $one->where('s.website_id', $websiteId))
             ->orderBy('w.sort_order')->orderBy('s.group_id')->orderBy('s.sort_order')->orderBy('s.store_id')
             ->get(['s.store_id', 's.code', 's.name', 's.group_id', 'g.name as store', 'g.default_store_id', 'w.code as website']);
         $views = [];

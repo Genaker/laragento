@@ -140,6 +140,15 @@ class StoresTest extends TestCase
         $this->assertStringNotContainsString('{{', $parts[2]['html']);
     }
 
+    public function test_a_block_in_a_text_in_both_ways(): void
+    {
+        $id = DB::table('cms_block')->insertGetId(['title' => 'One', 'identifier' => 'one-more', 'content' => '<b>One</b>', 'is_active' => 1], 'block_id');
+        DB::table('cms_block_store')->insert(['block_id' => $id, 'store_id' => 0]);
+        foreach (['id="one-more"', "id=\"{$id}\"", 'class="Magento\Cms\Block\Block" block_id="one-more"'] as $way) {
+            $this->assertSame('<b>One</b>', Content::html("{{block {$way}}}"), $way);
+        }
+    }
+
     public function test_links_settings_and_variables_in_texts(): void
     {
         $setting = fn (string $path, string $value) => DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => $path], ['value' => $value]);

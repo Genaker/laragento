@@ -3,6 +3,7 @@
 namespace Laragento\Modules;
 
 use Illuminate\Support\Collection;
+use Laragento\Eav\Values;
 use Laragento\Models\CatalogProductEntity;
 
 /**
@@ -137,11 +138,10 @@ class Prices extends Module
         $tiers = static::tierRows($ids, $group, $websiteId);
         $rules = static::rules($ids, $group, $storeId);
         $prices = [];
-        foreach (static::values($ids, $storeId) as $product) {
+        foreach (static::values($ids, $storeId) as $id => $product) {
             if ($product->price === null) {
                 continue;
             }
-            $id = $product->entity_id;
             $price = (float) $product->price;
             $final = min($price, static::tier($tiers[$id] ?? [], $price, is_array($qty) ? $qty[$id] ?? 1 : $qty));
             // both days are included; zero means that there is no special price
@@ -172,13 +172,11 @@ class Prices extends Module
             ->pluck('rule_price', 'product_id')->all(), isLive: true);
     }
 
-    /** @return array<int, CatalogProductEntity> ID => the product with its price, special price and the dates of it */
+    /** @return array<int, object> ID => the price, the special price and the dates of it */
     private static function values(array $ids, int $storeId): array
     {
-        return Cache::each("prices.{$storeId}", $ids, fn ($missing) => CatalogProductEntity::forStore($storeId)
-            ->select('entity_id')
-            ->selectAttributes(['price', 'special_price', 'special_from_date', 'special_to_date'])
-            ->whereIntegerInRaw('entity_id', $missing)->get()->keyBy('entity_id')->all(), isLive: true);
+        return Cache::each("prices.{$storeId}", $ids, fn ($missing) => array_map(fn ($row) => (object) $row,
+            Values::read(new CatalogProductEntity(), $missing, ['price', 'special_price', 'special_from_date', 'special_to_date'], $storeId)), isLive: true);
     }
 
     private static function cheapest(array $ids, string $type, int $group, int $storeId): array

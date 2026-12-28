@@ -3,6 +3,7 @@
 namespace Laragento\Modules;
 
 use Illuminate\Support\Collection;
+use Laragento\Eav\Values;
 use Laragento\Models\CatalogProductEntity;
 
 /**
@@ -73,7 +74,7 @@ class Products extends Module
             return;
         }
         $storeId = static::storeId($store);
-        $id = static::productId($product);
+        $id = is_int($product) ? $product : static::productId($product);
         $ids = array_values(array_unique([$id, ...array_merge([], ...array_values(static::linkedIds($id)))]));
         Prices::many($ids, $group, 1, $storeId);
         Prices::regular($ids, $storeId);
@@ -190,9 +191,8 @@ class Products extends Module
 
     private static function variantRows(array $ids, int $storeId): array
     {
-        return Cache::each("variant.{$storeId}", $ids, fn ($missing) => CatalogProductEntity::forStore($storeId)
-            ->select(['entity_id', 'sku'])->selectAttributes(['image'])
-            ->whereIntegerInRaw('entity_id', $missing)->get()->keyBy('entity_id')->all());
+        return Cache::each("variant.{$storeId}", $ids, fn ($missing) => array_map(fn ($row) => (object) $row,
+            Values::read(new CatalogProductEntity(), $missing, ['sku', 'image'], $storeId)));
     }
 
     /**
@@ -335,8 +335,7 @@ class Products extends Module
         $attributes = static::table('eav_attribute as a')->join('catalog_eav_attribute as c', 'c.attribute_id', '=', 'a.attribute_id')
             ->where('c.is_visible_on_front', 1)->orderBy('c.position')->orderBy('a.attribute_id')
             ->get(['a.attribute_id', 'a.attribute_code', 'a.frontend_input']);
-        $row = CatalogProductEntity::forStore($storeId)->select('entity_id')
-            ->selectAttributes($attributes->pluck('attribute_code')->all())->findOrFail($id);
+        $row = (object) Values::read(new CatalogProductEntity(), [$id], $attributes->pluck('attribute_code')->all(), $storeId)[$id];
         $labels = static::attributeLabels($attributes->pluck('attribute_id')->all(), $storeId);
         $optionIds = [];
         foreach ($attributes->whereIn('frontend_input', ['select', 'multiselect']) as $attribute) {

@@ -101,12 +101,14 @@ try {
     $ours = array_column(Products::related('MH01'), 'id');
     sort($theirs);
     sort($ours);
+    $check('the same related products', $theirs && $ours === $theirs);
+
     // texts of the admin panel: the words and the links of every block and page
     $words = fn (string $html) => trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($html))));
     $links = function (string $html): array {
         preg_match_all('/<a [^>]*href="([^"]*)"/', $html, $found);
 
-        return array_map(fn ($url) => trim((string) parse_url(html_entity_decode($url), PHP_URL_PATH), '/'), $found[1]);
+        return array_map(fn ($url) => trim(str_replace('magento.php', '', (string) parse_url(html_entity_decode($url), PHP_URL_PATH)), '/'), $found[1]);
     };
     $texts = array_merge($adapter->fetchCol($select('cms_block', ['content'])), $adapter->fetchCol($select('cms_page', ['content'])), [
         '{{config path="trans_email/ident_general/email"}} {{config path="general/store_information/name"}} {{config path="payment/checkmo/title"}}',
@@ -125,8 +127,6 @@ try {
         }
     }
     $check(count($texts).' texts of blocks and pages with the same words and links '.implode("\n", $different), count($texts) > 10 && ! $different);
-
-    $check('the same related products', $theirs && $ours === $theirs);
 
     // special and tier prices, that the demo store does not have
     $product = $repository->get('24-MB04', true, 0, true);

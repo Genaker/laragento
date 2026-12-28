@@ -4,13 +4,20 @@ namespace Laragento\Eav;
 
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use Laragento\Modules\Cache;
 use WeakMap;
 
 /** What the table eav_attribute knows about an attribute */
 class Attribute
 {
-    /** @var WeakMap|null connection -> entity type and code -> attribute */
+    /** @var WeakMap|null connection -> entity type -> code -> attribute */
     private static ?WeakMap $found = null;
+
+    /** @var WeakMap|null connection -> entity type -> code -> row of eav_attribute */
+    private static ?WeakMap $rows = null;
+
+    /** Attributes that are columns in every Magento, there is no need to ask the database about them */
+    private const COLUMNS = ['sku', 'created_at', 'updated_at'];
 
     private function __construct(
         public readonly string $code,
@@ -36,24 +43,38 @@ class Attribute
     {
         $connection = $model->getConnection();
         self::$found ??= new WeakMap();
+        self::$rows ??= new WeakMap();
         $found = self::$found[$connection] ?? [];
-        $key = $model->getEavEntityType().' '.$code;
-        if (! isset($found[$key])) {
-            $found[$key] = self::read($model, $code);
+        $type = $model->getEavEntityType();
+        if (! isset($found[$type][$code])) {
+            // the rows of all attributes come with one query
+            $rows = self::$rows[$connection][$type] ?? Cache::remember(
+                Cache::DATA, 'attributes.'.$connection->getName().'.'.$connection->getDatabaseName().'.'.$type, fn () => self::read($model), ['eav']
+            );
+            // an attribute that is not there can be new
+            $rows = isset($rows[$code]) ? $rows : self::read($model);
+            self::$rows[$connection] = [$type => $rows] + (self::$rows[$connection] ?? []);
+            $found[$type][$code] = self::make($model, $code, isset($rows[$code]) ? (object) $rows[$code] : null);
             self::$found[$connection] = $found;
         }
 
-        return $found[$key];
+        return $found[$type][$code];
     }
 
-    private static function read(Model $model, string $code): self
+    /** @return array code => row */
+    private static function read(Model $model): array
+    {
+        return $model->getConnection()->table('eav_attribute as a')
+            ->join('eav_entity_type as t', 't.entity_type_id', '=', 'a.entity_type_id')
+            ->where('t.entity_type_code', $model->getEavEntityType())
+            ->get(['a.attribute_code', 'a.attribute_id', 'a.backend_type', 'a.backend_table', 'a.frontend_input', 'a.source_model'])
+            ->mapWithKeys(fn ($row) => [$row->attribute_code => array_diff_key((array) $row, ['attribute_code' => 1])])->all();
+    }
+
+    private static function make(Model $model, string $code, ?object $row): self
     {
         // not $model->getTable(), a relation of a table with itself gives it another name
         $table = (new $model())->getTable();
-        $row = $model->getConnection()->table('eav_attribute as a')
-            ->join('eav_entity_type as t', 't.entity_type_id', '=', 'a.entity_type_id')
-            ->where('t.entity_type_code', $model->getEavEntityType())->where('a.attribute_code', $code)
-            ->first(['a.attribute_id', 'a.backend_type', 'a.backend_table', 'a.frontend_input', 'a.source_model']);
         if ($row && $row->backend_type !== 'static') {
             return new self(
                 $code,
@@ -64,7 +85,7 @@ class Attribute
                     && (! $row->source_model || str_ends_with($row->source_model, 'Attribute\Source\Table')),
             );
         }
-        if (! $model->getConnection()->getSchemaBuilder()->hasColumn($table, $code)) {
+        if (! ($row && in_array($code, self::COLUMNS, true)) && ! $model->getConnection()->getSchemaBuilder()->hasColumn($table, $code)) {
             throw new InvalidArgumentException("{$model->getEavEntityType()} has no attribute \"{$code}\" with a value of its own");
         }
 

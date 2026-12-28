@@ -2,6 +2,7 @@
 
 namespace Laragento\Modules;
 
+use Laragento\Eav\Values;
 use Laragento\Models\CatalogProductEntity;
 
 /** Products inside other products, and what a customer can choose */
@@ -130,19 +131,18 @@ class Catalog extends Module
         }
         $codes = array_values(array_unique(array_merge(...array_values($attributes))));
         $children = static::children(array_keys($attributes), 'configurable', $storeId);
-        $rows = [];
-        foreach (array_chunk(array_unique(array_merge([], ...array_values($children))), 1000) as $part) {
-            $rows += CatalogProductEntity::forStore($storeId)->select(['entity_id'])
-                ->selectAttributes($codes)->selectLabels($codes)
-                ->whereIntegerInRaw('entity_id', $part)->get()->keyBy('entity_id')->all();
-        }
+        // the SKU and the photo of the variants are needed next, so they come with the same query
+        $rows = Values::read(new CatalogProductEntity(), array_merge([], ...array_values($children)), [...$codes, 'sku', 'image'], $storeId);
+        Cache::know("variant.{$storeId}", array_map(fn ($row) => (object) ['sku' => $row['sku'], 'image' => $row['image']], $rows));
+        $options = array_merge([], ...array_map(fn ($row) => array_values(array_intersect_key($row, array_flip($codes))), array_values($rows)));
+        $labels = Products::optionLabels(array_values(array_unique(array_filter($options))), $storeId);
         $variants = [];
         foreach ($children as $parent => $inside) {
             sort($inside);
             foreach ($inside as $id) {
                 $choice = [];
                 foreach ($attributes[$parent] as $attribute => $code) {
-                    $choice[$code] = ['attribute' => $attribute, 'value' => (int) $rows[$id]->$code, 'label' => (string) $rows[$id]->{$code.'_label'}];
+                    $choice[$code] = ['attribute' => $attribute, 'value' => (int) $rows[$id][$code], 'label' => (string) ($labels[$rows[$id][$code]] ?? '')];
                 }
                 $variants[$parent][] = ['id' => $id, 'choice' => $choice];
             }

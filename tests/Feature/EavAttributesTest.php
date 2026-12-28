@@ -6,6 +6,8 @@ use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Laragento\Eav\Attribute;
+use Laragento\Eav\Values;
 use Laragento\Models\CatalogCategoryEntity;
 use Laragento\Models\CatalogProductEntity;
 use Laragento\Models\CustomerAddressEntity;
@@ -188,5 +190,48 @@ class EavAttributesTest extends TestCase
         DB::table("{$type}_entity_{$backend}")->insert(
             ['attribute_id' => $attribute, 'entity_id' => $id, 'value' => $value] + ($store === null ? [] : ['store_id' => $store])
         );
+    }
+
+    public function test_values_of_many_products_with_one_query(): void
+    {
+        $codes = ['sku', 'name', 'price', 'special_price', 'special_from_date', 'status', 'color', 'description', 'tax_class_id'];
+        $ids = CatalogProductEntity::orderBy('entity_id')->limit(200)->pluck('entity_id')->all();
+        DB::enableQueryLog();
+        foreach ([0, 1] as $store) {
+            $models = CatalogProductEntity::forStore($store)->select('entity_id')->selectAttributes($codes)->whereIn('entity_id', $ids)->get()->keyBy('entity_id');
+            DB::flushQueryLog();
+            $values = Values::read(new CatalogProductEntity(), $ids, $codes, $store);
+            $this->assertCount(1, DB::getQueryLog());
+            foreach ($ids as $id) {
+                foreach ($codes as $code) {
+                    $this->assertEquals($models[$id]->$code, $values[$id][$code], "{$id} {$code}");
+                }
+            }
+        }
+    }
+
+    public function test_an_empty_value_of_the_store_wins_in_values(): void
+    {
+        $id = CatalogProductEntity::orderBy('entity_id')->value('entity_id');
+        $name = Attribute::find(new CatalogProductEntity(), 'name');
+        DB::table($name->table)
+            ->updateOrInsert(['attribute_id' => $name->id, 'store_id' => 1, 'entity_id' => $id], ['value' => null]);
+        $read = fn (int $store) => Values::read(new CatalogProductEntity(), [$id], ['name'], $store)[$id]['name'];
+        $this->assertNull($read(1));
+        $this->assertNotNull($read(0));
+        $this->assertSame([], Values::read(new CatalogProductEntity(), [], ['name']));
+    }
+
+    public function test_all_attributes_are_described_with_one_query(): void
+    {
+        // a connection that has not asked anything yet, as in a new request
+        config(['database.connections.fresh' => config('database.connections.'.config('database.default'))]);
+        DB::connection('fresh')->enableQueryLog();
+        $model = (new CatalogProductEntity())->setConnection('fresh');
+        foreach (['name', 'price', 'color', 'sku', 'status'] as $code) {
+            $this->assertSame($code, Attribute::find($model, $code)->code);
+        }
+        $this->assertCount(1, DB::connection('fresh')->getQueryLog());
+        DB::purge('fresh');
     }
 }

@@ -3,6 +3,8 @@
 namespace Laragento\Modules;
 
 use Illuminate\Database\Query\Builder;
+use Laragento\Eav\Values;
+use Laragento\Models\CatalogProductEntity;
 use Laragento\Models\CatalogCategoryEntity;
 
 /**
@@ -273,28 +275,16 @@ class Categories extends Module
             }
         }
         $own = $rows->pluck('entity_id')->map(fn ($id) => (int) $id)->flip()->all();
-        $codes = array_flip(array_column($attributes, 'id'));
-        $codes = array_map(fn ($place) => array_keys($attributes)[$place], $codes);
         $values = [];
         foreach (array_chunk(array_keys($own + $parents), 5000) as $ids) {
-            $found = [];
-            foreach (array_unique(array_column($attributes, 'table')) as $type) {
-                $list = static::table("catalog_product_entity_{$type}")->whereIntegerInRaw('entity_id', $ids)
-                    ->whereIntegerInRaw('attribute_id', array_column(array_filter($attributes, fn ($one) => $one['table'] === $type), 'id'))->whereIn('store_id', [0, $storeId])
-                    ->orderBy('store_id')->get(['entity_id', 'attribute_id', 'value']);
-                foreach ($list as $row) {
-                    // the value of the store comes later and wins, also an empty one
-                    $found[$row->attribute_id][$row->entity_id] = $row->value;
-                }
-            }
-            foreach ($found as $attribute => $products) {
-                foreach ($products as $id => $value) {
+            foreach (Values::read(new CatalogProductEntity(), $ids, array_keys($attributes), $storeId) as $id => $found) {
+                foreach ($found as $code => $value) {
                     if ($value === null || $value === '') {
                         continue;
                     }
                     $options = array_fill_keys(array_map('intval', explode(',', (string) $value)), true);
                     foreach (array_merge(isset($own[$id]) ? [$id] : [], $parents[$id] ?? []) as $product) {
-                        $values[$codes[$attribute]][$product] = ($values[$codes[$attribute]][$product] ?? []) + $options;
+                        $values[$code][$product] = ($values[$code][$product] ?? []) + $options;
                     }
                 }
             }

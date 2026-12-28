@@ -175,7 +175,7 @@ class Content extends Module
     private static function widget(string $type, array $values, int $storeId, int $group, int $depth): array
     {
         $type = ltrim($type, '\\');
-        if ($type === self::BLOCK && ($values['block_id'] ?? '') !== '' && $depth < 6) {
+        if (in_array($type, [self::BLOCK, 'Magento\Cms\Block\Block'], true) && ($values['block_id'] ?? '') !== '' && $depth < 6) {
             // a block can be inside of itself: not deeper than 5
             $id = $values['block_id'];
             $row = static::row('block', ctype_digit($id) ? (int) $id : $id, $storeId);
