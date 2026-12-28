@@ -175,7 +175,9 @@ jobs:
           PHP
           php bin/magento module:enable --all
           # The demo store was made by a newer Magento; an older one does not have all of its attribute classes
+          # and it was made without the modules for several warehouses
           if [ "${{ matrix.magento }}" != PostGento ]; then
+            php bin/magento module:disable --force $(grep -oE "Magento_Inventory[A-Za-z]*" app/etc/config.php | sort -u) > /dev/null
             php -r '
               require "app/bootstrap.php";
               $db = new PDO("mysql:host=127.0.0.1;dbname=magento", "magento", "magento");
