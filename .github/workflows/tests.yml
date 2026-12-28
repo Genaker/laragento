@@ -190,6 +190,9 @@ jobs:
                   }
               }'
           fi
+      - name: Prices of today, the demo store has its price rules counted for an older day
+        working-directory: shop
+        run: php bin/magento indexer:reindex catalogrule_rule catalog_product_price
       - name: Magento and Laragento read the same products
         working-directory: shop
         run: php vendor/genaker/laragento/tests/magento.php

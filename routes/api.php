@@ -1,0 +1,3 @@
+<?php
+
+Laragento\Api::routes();

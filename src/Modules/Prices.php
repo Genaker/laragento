@@ -59,6 +59,30 @@ class Prices extends Module
     }
 
     /**
+     * The usual prices, to cross out when the final one is lower
+     *
+     * @param int[] $ids
+     * @return array<int, float> ID => price
+     */
+    public static function regular(array $ids, int|string|null $store = null): array
+    {
+        $storeId = static::storeId($store);
+        $children = Catalog::children($ids, 'configurable', $storeId) + Catalog::children($ids, 'grouped', $storeId);
+        $all = array_unique(array_merge($ids, ...array_values($children)));
+        $own = CatalogProductEntity::forStore($storeId)->select('entity_id')->selectAttributes(['price'])
+            ->whereIntegerInRaw('entity_id', $all)->pluck('price', 'entity_id');
+        $prices = [];
+        foreach ($ids as $id) {
+            $price = isset($children[$id]) ? $own->only($children[$id])->whereNotNull()->min() : $own[$id] ?? null;
+            if ($price !== null) {
+                $prices[$id] = (float) $price;
+            }
+        }
+
+        return $prices;
+    }
+
+    /**
      * Prices for quantities, as the table "Buy 10 for $5 each"
      *
      * @return array quantity => price, only the ones that are lower than the usual price

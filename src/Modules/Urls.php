@@ -54,6 +54,18 @@ class Urls extends Module
         return static::many('cms-page', [$id], $store)[$id] ?? null;
     }
 
+    /** Address of a picture: Urls::media('catalog/product/m/b/mb01.jpg') */
+    public static function media(string $path, int|string|null $store = null): string
+    {
+        $settings = Settings::many(['web/secure/base_media_url', 'web/secure/base_url'], $store);
+        $base = $settings['web/secure/base_url'];
+        // {{base_url}} is "the address that the visitor has opened"
+        $base = $base === null || str_contains($base, '{{') ? '/' : rtrim($base, '/').'/';
+        $media = str_replace('{{secure_base_url}}', $base, $settings['web/secure/base_media_url'] ?: '{{secure_base_url}}media/');
+
+        return rtrim($media, '/').'/'.ltrim($path, '/');
+    }
+
     /**
      * Many addresses with one query
      *

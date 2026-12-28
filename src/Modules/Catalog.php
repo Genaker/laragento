@@ -40,7 +40,7 @@ class Catalog extends Module
     public static function options(int|string|CatalogProductEntity $product, int|string|null $store = null): array
     {
         $options = [];
-        foreach (static::variants(static::productId($product), static::storeId($store)) as $variant) {
+        foreach (static::variants($product, $store) as $variant) {
             foreach ($variant['choice'] as $code => $option) {
                 $options[$code][$option['value']] = $option['label'];
             }
@@ -81,8 +81,15 @@ class Catalog extends Module
         throw new ModuleException('There is no such product: '.implode(', ', $choice));
     }
 
-    private static function variants(int $productId, int $storeId): array
+    /**
+     * All that can be chosen in a configurable product
+     *
+     * @return array of ['id' => ID of the simple product, 'choice' => [code => ['attribute' => ID, 'value' => ID, 'label' => text]]]
+     */
+    public static function variants(int|string|CatalogProductEntity $product, int|string|null $store = null): array
     {
+        $productId = static::productId($product);
+        $storeId = static::storeId($store);
         $attributes = static::table('catalog_product_super_attribute as s')
             ->join('eav_attribute as a', 'a.attribute_id', '=', 's.attribute_id')
             ->where('s.product_id', $productId)->orderBy('s.position')->orderBy('s.product_super_attribute_id')

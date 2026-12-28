@@ -71,7 +71,7 @@ class Stock extends Module
     }
 
     /**
-     * The ones of these products that are in stock
+     * The ones of these products that are in stock. A configurable or grouped product needs one that is, inside.
      *
      * @param int[] $ids
      * @return int[]
@@ -80,9 +80,22 @@ class Stock extends Module
     {
         $result = [];
         foreach (array_chunk($ids, 1000) as $part) {
+            $types = static::table('catalog_product_entity')->whereIntegerInRaw('entity_id', $part)->pluck('type_id', 'entity_id');
+            $parents = ['configurable' => [], 'grouped' => []];
             foreach (static::items($part) as $id => $item) {
-                if (! $item->manage_stock || ($item->is_in_stock && ($item->backorders || $item->qty > $item->min_qty))) {
-                    $result[] = $id;
+                $isAlone = in_array($types[$id] ?? '', ['simple', 'virtual', 'downloadable'], true);
+                if ($item->manage_stock && (! $item->is_in_stock || ($isAlone && ! $item->backorders && $item->qty <= $item->min_qty))) {
+                    continue;
+                }
+                isset($parents[$types[$id] ?? '']) ? $parents[$types[$id]][] = $id : $result[] = $id;
+            }
+            foreach (array_filter($parents) as $type => $list) {
+                $children = Catalog::children($list, $type);
+                $sellable = array_flip(static::sellable(array_values(array_unique(array_merge([], ...array_values($children))))));
+                foreach ($children as $id => $inside) {
+                    if (array_intersect_key(array_flip($inside), $sellable)) {
+                        $result[] = $id;
+                    }
                 }
             }
         }

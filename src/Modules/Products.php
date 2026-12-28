@@ -1,0 +1,389 @@
+<?php
+
+namespace Laragento\Modules;
+
+use Illuminate\Support\Collection;
+use Laragento\Models\CatalogProductEntity;
+
+/**
+ * Everything for the page of a product. Every part is an array that is ready for JSON, so the page can load first and the
+ * rest later:
+ *
+ * Products::get('MH01')             name, price, description, picture
+ * Products::configurations('MH01')  sizes and colors with their prices, stock and pictures
+ * Products::swatches('MH01')        colors and pictures of the options
+ * Products::gallery('MH01')         all pictures and videos
+ * Products::related('MH01')         other products, also upsell() and crosssell()
+ */
+class Products extends Module
+{
+    private const LINKS = ['related' => 1, 'upsell' => 4, 'crosssell' => 5];
+
+    /** The main part of the page; null when a visitor cannot open it: switched off, hidden or of another website */
+    public static function get(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): ?array
+    {
+        $storeId = static::storeId($store);
+        try {
+            $id = static::productId($product);
+        } catch (ModuleException) {
+            return null;
+        }
+        $row = static::visible([$id], [2, 3, 4], $storeId)
+            ->selectAttributes(['description', 'short_description', 'meta_title', 'meta_description'])->first();
+        if (! $row) {
+            return null;
+        }
+
+        return static::toCards(new Collection([$row]), $group, $storeId)[0] + [
+            'description' => static::html($row->description, $storeId),
+            'short_description' => static::html($row->short_description, $storeId),
+            'meta_title' => $row->meta_title ?: $row->name,
+            'meta_description' => $row->meta_description,
+            'tiers' => in_array($row->type_id, ['simple', 'virtual', 'downloadable'], true)
+                ? array_map(
+                    fn ($qty, $price) => ['qty' => (float) $qty, 'price' => $price],
+                    array_keys($tiers = Prices::tiers($id, $group, $storeId)),
+                    $tiers
+                ) : [],
+        ];
+    }
+
+    /**
+     * Short data for a list, in the order of the IDs; the ones that a visitor cannot see are left out
+     *
+     * @param int[] $ids
+     * @return array of ['id', 'sku', 'type', 'name', 'url', 'image', 'price', 'old_price', 'in_stock', 'rating', 'reviews']
+     */
+    public static function cards(array $ids, int $group = 0, int|string|null $store = null): array
+    {
+        $storeId = static::storeId($store);
+        $order = array_flip(array_values($ids));
+        $rows = $ids ? static::visible($ids, [2, 3, 4], $storeId)->get()->sortBy(fn ($row) => $order[$row->entity_id])->values() : new Collection;
+
+        return static::toCards($rows, $group, $storeId);
+    }
+
+    /**
+     * Everything to choose in a configurable product
+     *
+     * @return array{attributes: array, variants: array} an attribute has 'code', 'label' and 'options' (['id', 'label']);
+     *   a variant has 'options' (code => ID of the option), 'id', 'sku', 'price', 'old_price', 'in_stock' and 'image'
+     */
+    public static function configurations(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): array
+    {
+        $storeId = static::storeId($store);
+        $variants = Catalog::variants($product, $storeId);
+        $ids = array_column($variants, 'id');
+        if (! $ids) {
+            return ['attributes' => [], 'variants' => []];
+        }
+        $rows = CatalogProductEntity::forStore($storeId)->select(['entity_id', 'sku'])->selectAttributes(['image'])
+            ->whereIntegerInRaw('entity_id', $ids)->get()->keyBy('entity_id');
+        $prices = Prices::many($ids, $group, 1, $storeId);
+        $regular = Prices::regular($ids, $storeId);
+        $sellable = array_flip(Stock::sellable($ids));
+        $attributes = $result = [];
+        foreach ($variants as ['id' => $id, 'choice' => $choice]) {
+            foreach ($choice as $code => $option) {
+                $attributes[$code]['id'] = $option['attribute'];
+                $attributes[$code]['options'][$option['value']] = $option['label'];
+            }
+            $result[] = [
+                'id' => $id,
+                'sku' => $rows[$id]->sku,
+                'options' => array_map(fn ($option) => $option['value'], $choice),
+                'price' => $prices[$id] ?? null,
+                'old_price' => static::oldPrice($prices[$id] ?? null, $regular[$id] ?? null),
+                'in_stock' => isset($sellable[$id]),
+                'image' => static::image($rows[$id]->image, $storeId),
+            ];
+        }
+        $labels = static::attributeLabels(array_column($attributes, 'id'), $storeId);
+        $order = static::table('eav_attribute_option')
+            ->whereIntegerInRaw('option_id', array_merge(...array_map(fn ($one) => array_keys($one['options']), array_values($attributes))))
+            ->pluck('sort_order', 'option_id');
+        $list = [];
+        foreach ($attributes as $code => $attribute) {
+            $options = [];
+            foreach ($attribute['options'] as $id => $label) {
+                $options[] = ['id' => $id, 'label' => $label];
+            }
+            usort($options, fn ($a, $b) => [$order[$a['id']] ?? 0, $a['id']] <=> [$order[$b['id']] ?? 0, $b['id']]);
+            $list[] = ['code' => $code, 'label' => $labels[$attribute['id']] ?? $code, 'options' => $options];
+        }
+
+        return ['attributes' => $list, 'variants' => $result];
+    }
+
+    /**
+     * How the options look
+     *
+     * @return array code of the attribute => [ID of the option => ['type' => 'color', 'image' or 'text', 'value' => '#1857f7']]
+     */
+    public static function swatches(int|string|CatalogProductEntity $product, int|string|null $store = null): array
+    {
+        $storeId = static::storeId($store);
+        $codes = [];
+        foreach (Catalog::variants($product, $storeId) as $variant) {
+            foreach ($variant['choice'] as $code => $option) {
+                $codes[$option['value']] = $code;
+            }
+        }
+        $result = [];
+        foreach (static::swatchesOf(array_keys($codes), $storeId) as $id => $swatch) {
+            $result[$codes[$id]][$id] = $swatch;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Swatches of any options, also for the filters of a category
+     *
+     * @param int[] $optionIds
+     */
+    public static function swatchesOf(array $optionIds, int|string|null $store = null): array
+    {
+        $storeId = static::storeId($store);
+        $rows = static::table('eav_attribute_option_swatch')->whereIntegerInRaw('option_id', $optionIds)
+            ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->orderBy('option_id')->get();
+        $result = [];
+        foreach ($rows as $row) {
+            if ((string) $row->value === '') {
+                // nothing is set for this store, or the swatch is empty
+                continue;
+            }
+            $result[$row->option_id] = match ((int) $row->type) {
+                1 => ['type' => 'color', 'value' => $row->value],
+                2 => ['type' => 'image', 'value' => Urls::media('attribute/swatch/'.ltrim($row->value, '/'), $storeId)],
+                default => ['type' => 'text', 'value' => $row->value],
+            };
+        }
+
+        return $result;
+    }
+
+    /**
+     * Pictures and videos in their order, without the hidden ones. The files are the originals, not resized.
+     *
+     * @return array of ['image', 'label', 'is_main', 'video' => address or null]
+     */
+    public static function gallery(int|string|CatalogProductEntity $product, int|string|null $store = null): array
+    {
+        $id = static::productId($product);
+        $storeId = static::storeId($store);
+        $values = static::table('catalog_product_entity_media_gallery_value')->where('entity_id', $id)
+            ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->get()->groupBy('value_id');
+        $videos = static::table('catalog_product_entity_media_gallery_value_video')->whereIntegerInRaw('value_id', $values->keys())
+            ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->pluck('url', 'value_id');
+        $main = CatalogProductEntity::forStore($storeId)->select('entity_id')->selectAttributes(['image'])->find($id)?->image;
+        $rows = static::table('catalog_product_entity_media_gallery as g')
+            ->join('catalog_product_entity_media_gallery_value_to_entity as e', 'e.value_id', '=', 'g.value_id')
+            ->where('e.entity_id', $id)->where('g.disabled', 0)->get(['g.value_id', 'g.value']);
+        $pictures = [];
+        foreach ($rows as $row) {
+            // the row of the store wins, but an empty field is taken from the row of all stores
+            $settings = $values[$row->value_id] ?? new Collection;
+            $field = fn (string $name) => $settings->pluck($name)->whereNotNull()->last();
+            if ($field('disabled')) {
+                continue;
+            }
+            $pictures[] = [
+                'image' => static::image($row->value, $storeId),
+                'label' => $field('label'),
+                'is_main' => $row->value === $main,
+                'video' => $videos[$row->value_id] ?? null,
+                'order' => [(int) $field('position'), (int) $row->value_id],
+            ];
+        }
+        usort($pictures, fn ($a, $b) => $a['order'] <=> $b['order']);
+
+        return array_map(fn ($picture) => array_diff_key($picture, ['order' => 0]), $pictures);
+    }
+
+    /** "Related Products", see cards() for the fields */
+    public static function related(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): array
+    {
+        return static::linked($product, 'related', $group, $store);
+    }
+
+    /** "We found other products you might like!" */
+    public static function upsell(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): array
+    {
+        return static::linked($product, 'upsell', $group, $store);
+    }
+
+    /** For the page of the cart */
+    public static function crosssell(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): array
+    {
+        return static::linked($product, 'crosssell', $group, $store);
+    }
+
+    /** Products inside a grouped product, with their usual quantities */
+    public static function grouped(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): array
+    {
+        $id = static::productId($product);
+        $storeId = static::storeId($store);
+        $inside = Catalog::children([$id], 'grouped', $storeId)[$id] ?? [];
+        $links = static::links($id, 3)->whereIn('l.linked_product_id', $inside)
+            ->leftJoin('catalog_product_link_attribute as qa', fn ($join) => $join
+                ->on('qa.link_type_id', '=', 'l.link_type_id')->where('qa.product_link_attribute_code', 'qty'))
+            ->leftJoin('catalog_product_link_attribute_decimal as q', fn ($join) => $join
+                ->on('q.link_id', '=', 'l.link_id')->on('q.product_link_attribute_id', '=', 'qa.product_link_attribute_id'))
+            ->pluck('q.value', 'l.linked_product_id');
+        // its products can be hidden, they are shown on this page only
+        $rows = static::visible($links->keys()->all(), [1, 2, 3, 4], $storeId)->get()
+            ->sortBy(fn ($row) => $links->keys()->search($row->entity_id))->values();
+
+        return array_map(
+            fn ($card) => $card + ['qty' => (float) $links[$card['id']]],
+            static::toCards($rows, $group, $storeId)
+        );
+    }
+
+    /**
+     * The table "More Information"
+     *
+     * @return array of ['code', 'label', 'value']
+     */
+    public static function attributes(int|string|CatalogProductEntity $product, int|string|null $store = null): array
+    {
+        $id = static::productId($product);
+        $storeId = static::storeId($store);
+        $attributes = static::table('eav_attribute as a')->join('catalog_eav_attribute as c', 'c.attribute_id', '=', 'a.attribute_id')
+            ->where('c.is_visible_on_front', 1)->orderBy('c.position')->orderBy('a.attribute_id')
+            ->get(['a.attribute_id', 'a.attribute_code', 'a.frontend_input']);
+        $row = CatalogProductEntity::forStore($storeId)->select('entity_id')
+            ->selectAttributes($attributes->pluck('attribute_code')->all())->findOrFail($id);
+        $labels = static::attributeLabels($attributes->pluck('attribute_id')->all(), $storeId);
+        $optionIds = [];
+        foreach ($attributes->whereIn('frontend_input', ['select', 'multiselect']) as $attribute) {
+            array_push($optionIds, ...array_filter(explode(',', (string) $row->{$attribute->attribute_code}), 'ctype_digit'));
+        }
+        $options = static::optionLabels($optionIds, $storeId);
+        $result = [];
+        foreach ($attributes as $attribute) {
+            $value = $row->{$attribute->attribute_code};
+            if ($value === null || $value === '') {
+                continue;
+            }
+            $result[] = [
+                'code' => $attribute->attribute_code,
+                'label' => $labels[$attribute->attribute_id] ?? $attribute->attribute_code,
+                'value' => match (true) {
+                    $attribute->frontend_input === 'boolean' => $value ? 'Yes' : 'No',
+                    in_array($attribute->frontend_input, ['select', 'multiselect'], true) => implode(
+                        ', ', array_map(fn ($option) => $options[$option] ?? $option, explode(',', (string) $value))
+                    ),
+                    default => $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : (string) $value,
+                },
+            ];
+        }
+
+        return $result;
+    }
+
+    // for the other modules
+
+    /** @return array ID of the attribute => its name in the store */
+    public static function attributeLabels(array $ids, int $storeId): array
+    {
+        $own = static::table('eav_attribute_label')->where('store_id', $storeId)->whereIntegerInRaw('attribute_id', $ids)
+            ->pluck('value', 'attribute_id')->filter()->all();
+
+        return $own + static::table('eav_attribute')->whereIntegerInRaw('attribute_id', $ids)
+            ->pluck('frontend_label', 'attribute_id')->all();
+    }
+
+    /** @return array ID of the option => its name in the store */
+    public static function optionLabels(array $ids, int $storeId): array
+    {
+        return static::table('eav_attribute_option_value')->whereIntegerInRaw('option_id', $ids)
+            ->whereIn('store_id', [0, $storeId])->orderBy('store_id')->pluck('value', 'option_id')->all();
+    }
+
+    // inside
+
+    private static function visible(array $ids, array $visibility, int $storeId)
+    {
+        return CatalogProductEntity::forStore($storeId)
+            ->select(['entity_id', 'sku', 'type_id'])->selectAttributes(['name', 'image', 'small_image'])
+            ->whereIntegerInRaw('entity_id', $ids)
+            ->whereAttribute('status', 1)->whereAttributeIn('visibility', $visibility)
+            ->whereIn('entity_id', static::table('catalog_product_website')->select('product_id')
+                ->where('website_id', static::websiteId($storeId)));
+    }
+
+    private static function toCards(Collection $rows, int $group, int $storeId): array
+    {
+        $ids = $rows->pluck('entity_id')->all();
+        if (! $ids) {
+            return [];
+        }
+        $prices = Prices::many($ids, $group, 1, $storeId);
+        $regular = Prices::regular($ids, $storeId);
+        $sellable = array_flip(Stock::sellable($ids));
+        $urls = Urls::many('product', $ids, $storeId);
+        $ratings = static::table('review_entity_summary')->where('entity_type', 1)->where('store_id', $storeId)
+            ->whereIntegerInRaw('entity_pk_value', $ids)->get()->keyBy('entity_pk_value');
+
+        return $rows->map(fn ($row) => [
+            'id' => $row->entity_id,
+            'sku' => $row->sku,
+            'type' => $row->type_id,
+            'name' => $row->name,
+            'url' => $urls[$row->entity_id] ?? null,
+            'image' => static::image($row->small_image, $storeId) ?? static::image($row->image, $storeId),
+            'price' => $prices[$row->entity_id] ?? null,
+            'old_price' => static::oldPrice($prices[$row->entity_id] ?? null, $regular[$row->entity_id] ?? null),
+            'in_stock' => isset($sellable[$row->entity_id]),
+            // from 0 to 100
+            'rating' => isset($ratings[$row->entity_id]) ? (int) $ratings[$row->entity_id]->rating_summary : null,
+            'reviews' => (int) ($ratings[$row->entity_id]->reviews_count ?? 0),
+        ])->all();
+    }
+
+    private static function linked(int|string|CatalogProductEntity $product, string $type, int $group, int|string|null $store): array
+    {
+        $storeId = static::storeId($store);
+        $ids = static::links(static::productId($product), self::LINKS[$type])->pluck('l.linked_product_id')->all();
+        $cards = static::cards($ids, $group, $storeId);
+
+        return Settings::isOn('cataloginventory/options/show_out_of_stock', $storeId)
+            ? $cards : array_values(array_filter($cards, fn ($card) => $card['in_stock']));
+    }
+
+    private static function links(int $id, int $type)
+    {
+        return static::table('catalog_product_link as l')
+            ->leftJoin('catalog_product_link_attribute as pa', fn ($join) => $join
+                ->on('pa.link_type_id', '=', 'l.link_type_id')->where('pa.product_link_attribute_code', 'position'))
+            ->leftJoin('catalog_product_link_attribute_int as p', fn ($join) => $join
+                ->on('p.link_id', '=', 'l.link_id')->on('p.product_link_attribute_id', '=', 'pa.product_link_attribute_id'))
+            ->where('l.product_id', $id)->where('l.link_type_id', $type)
+            ->orderByRaw('COALESCE(p.value, 0)')->orderBy('l.link_id');
+    }
+
+    private static function oldPrice(?float $price, ?float $regular): ?float
+    {
+        return $price !== null && $regular !== null && $regular > $price + 0.0001 ? $regular : null;
+    }
+
+    private static function image(?string $file, int $storeId): ?string
+    {
+        return $file === null || $file === '' || $file === 'no_selection'
+            ? null : Urls::media('catalog/product/'.ltrim($file, '/'), $storeId);
+    }
+
+    /** {{media url="..."}} becomes an address; widgets and blocks need Magento, they are left out */
+    private static function html(?string $text, int $storeId): string
+    {
+        $text = preg_replace_callback(
+            '/\{\{media\s+url=(?:"|\'|&quot;)?([^"\'}&]+)(?:"|\'|&quot;)?\s*\}\}/',
+            fn ($match) => Urls::media($match[1], $storeId),
+            (string) $text
+        );
+
+        return (string) preg_replace('/\{\{.*?\}\}/s', '', $text);
+    }
+}

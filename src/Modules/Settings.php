@@ -17,6 +17,7 @@ class Settings extends Module
         'general/locale/timezone' => 'America/Los_Angeles',
         'currency/options/base' => 'USD',
         'currency/options/default' => 'USD',
+        'cataloginventory/options/show_out_of_stock' => '0',
         'cataloginventory/item_options/manage_stock' => '1',
         'cataloginventory/item_options/backorders' => '0',
         'cataloginventory/item_options/min_qty' => '0',

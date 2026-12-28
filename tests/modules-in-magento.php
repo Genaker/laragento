@@ -10,9 +10,11 @@
 use Laragento\Models\CustomerEntity;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Catalog;
+use Laragento\Modules\Categories;
 use Laragento\Modules\Customers;
 use Laragento\Modules\Passwords;
 use Laragento\Modules\Prices;
+use Laragento\Modules\Products;
 use Laragento\Modules\Reports;
 use Laragento\Modules\Settings;
 use Laragento\Modules\Stock;
@@ -66,6 +68,38 @@ try {
     }
     $check('prices: '.count($configurable).' configurable products as on their pages '.implode(', ', array_slice($differences, 0, 5)),
         count($configurable) > 100 && ! $differences);
+
+    // categories: the same products as in Magento
+    $categories = $adapter->fetchCol($select('catalog_category_entity', ['entity_id'])->where('level > ?', 1));
+    $different = [];
+    foreach ($categories as $id) {
+        $category = $magento->create(Magento\Catalog\Model\Category::class)->setStoreId(1)->load($id);
+        if (! $category->getIsActive()) {
+            continue;
+        }
+        $theirs = $magento->create(CollectionFactory::class)->create()->setStoreId(1)->addCategoryFilter($category)
+            ->setVisibility([2, 4])->addPriceData(0, 1);
+        $magento->get(Magento\CatalogInventory\Helper\Stock::class)->addInStockFilterToCollection($theirs);
+        $theirs = array_map('intval', $theirs->getAllIds());
+        $ours = [];
+        for ($page = 1; $page <= Categories::products((int) $id, perPage: 200)['pages']; $page++) {
+            array_push($ours, ...array_column(Categories::products((int) $id, page: $page, perPage: 200)['items'], 'id'));
+        }
+        sort($theirs);
+        sort($ours);
+        $ours === $theirs || $different[] = "{$id}: ".count($ours).' and '.count($theirs);
+    }
+    $check(count($categories).' categories with the same products '.implode(', ', $different), count($categories) > 20 && ! $different);
+
+    // the page of a product
+    $of = $repository->get('MH01', false, 1, true);
+    $theirs = array_values(array_map(fn ($image) => $image->getUrl(), $of->getMediaGalleryImages()->getItems()));
+    $check('the same gallery', $theirs && array_map('basename', $theirs) === array_map('basename', array_column(Products::gallery('MH01'), 'image')));
+    $theirs = array_map('intval', $of->getRelatedProductCollection()->setPositionOrder()->getColumnValues('entity_id'));
+    $ours = array_column(Products::related('MH01'), 'id');
+    sort($theirs);
+    sort($ours);
+    $check('the same related products', $theirs && $ours === $theirs);
 
     // special and tier prices, that the demo store does not have
     $product = $repository->get('24-MB04', true, 0, true);

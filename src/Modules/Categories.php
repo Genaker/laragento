@@ -1,0 +1,335 @@
+<?php
+
+namespace Laragento\Modules;
+
+use Illuminate\Database\Query\Builder;
+use Laragento\Models\CatalogCategoryEntity;
+
+/**
+ * Everything for the page of a category: Categories::products(4, ['color' => [49], 'price' => [20, 50]], sort: 'price')
+ *
+ * No search engine is needed: the products, prices and options are read from the database, and the filters are counted for all
+ * products of the category. That is good for thousands of products in it; for more, cache the answer or let a search engine
+ * (Elasticsearch, OpenSearch, Algolia) find the products and give their IDs to list(): it adds the filters, prices and cards.
+ */
+class Categories extends Module
+{
+    private const VISIBLE_IN_CATALOG = [2, 4];
+    private const VISIBLE_IN_SEARCH = [3, 4];
+
+    /** @return array{id: int, name: string, url: ?string, description: ?string, image: ?string, parents: array}|null */
+    public static function get(int $id, int|string|null $store = null): ?array
+    {
+        $storeId = static::storeId($store);
+        $category = CatalogCategoryEntity::forStore($storeId)->select(['entity_id', 'path'])
+            ->selectAttributes(['name', 'is_active', 'description', 'image', 'meta_title', 'meta_description'])->find($id);
+        $root = static::root($storeId);
+        $path = array_map('intval', explode('/', (string) $category?->path));
+        if (! $category || ! $category->is_active || $id === $root || ! in_array($root, $path, true)) {
+            return null;
+        }
+        $above = array_slice($path, array_search($root, $path, true) + 1, -1);
+        $image = $category->image;
+
+        return [
+            'id' => $id,
+            'name' => $category->name,
+            'url' => Urls::category($id, $storeId),
+            'description' => $category->description,
+            // new versions keep the whole path, old ones only the name of the file
+            'image' => $image ? Urls::media(preg_replace('~^/?(media/)?~', '', str_contains($image, '/') ? $image : "catalog/category/{$image}"), $storeId) : null,
+            'meta_title' => $category->meta_title ?: $category->name,
+            'meta_description' => $category->meta_description,
+            'parents' => static::names($above, $storeId),
+        ];
+    }
+
+    /**
+     * The menu
+     *
+     * @return array of ['id', 'name', 'url', 'children' => the same]
+     */
+    public static function tree(int|string|null $store = null): array
+    {
+        $storeId = static::storeId($store);
+        $root = static::root($storeId);
+        $rows = CatalogCategoryEntity::forStore($storeId)->select(['entity_id', 'parent_id', 'position'])
+            ->selectAttributes(['name'])
+            ->where('path', 'like', static::table('catalog_category_entity')->where('entity_id', $root)->value('path').'/%')
+            ->whereAttribute('is_active', 1)->whereAttribute('include_in_menu', 1)
+            ->orderBy('position')->orderBy('entity_id')->get();
+        $urls = Urls::many('category', $rows->pluck('entity_id')->all(), $storeId);
+        $children = $rows->groupBy('parent_id');
+        $branch = function (int $parent) use (&$branch, $children, $urls): array {
+            return ($children[$parent] ?? collect())->map(fn ($row) => [
+                'id' => $row->entity_id, 'name' => $row->name, 'url' => $urls[$row->entity_id] ?? null, 'children' => $branch($row->entity_id),
+            ])->values()->all();
+        };
+
+        return $branch($root);
+    }
+
+    /**
+     * One page of a category with everything for the filters
+     *
+     * @param array $filters code of the attribute => ID of the option or several of them (one of them is enough),
+     *   'price' => [from, to], where one of them can be null
+     * @param string $sort position, name, price, new, or the code of an attribute; '-price' is from the largest
+     * @return array{items: array, total: int, page: int, pages: int, filters: array, price: array}
+     */
+    public static function products(
+        int $categoryId, array $filters = [], string $sort = 'position', int $page = 1, int $perPage = 12,
+        int $group = 0, int|string|null $store = null
+    ): array {
+        $storeId = static::storeId($store);
+        $index = "catalog_category_product_index_store{$storeId}";
+        $index = static::db()->getSchemaBuilder()->hasTable($index) ? $index : 'catalog_category_product_index';
+        $query = static::table("{$index} as c")->join('catalog_product_entity as e', 'e.entity_id', '=', 'c.product_id')
+            ->where('c.category_id', $categoryId)->where('c.store_id', $storeId)
+            ->whereIn('c.visibility', self::VISIBLE_IN_CATALOG);
+
+        return static::page($query, $filters, $sort, $page, $perPage, $group, $storeId, 'c.position');
+    }
+
+    /**
+     * The same for products that something else has found, for example a search engine: list([5, 3, 8])
+     *
+     * @param int[] $ids the order is kept with the sort "position"
+     */
+    public static function list(
+        array $ids, array $filters = [], string $sort = 'position', int $page = 1, int $perPage = 12,
+        int $group = 0, int|string|null $store = null
+    ): array {
+        $storeId = static::storeId($store);
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $visible = \Laragento\Models\CatalogProductEntity::forStore($storeId)->select('entity_id')
+            ->whereIntegerInRaw('entity_id', $ids)
+            ->whereAttribute('status', 1)->whereAttributeIn('visibility', self::VISIBLE_IN_SEARCH)->pluck('entity_id')->all();
+        $places = array_flip($ids);
+        $order = 'CASE e.entity_id';
+        foreach ($visible as $id) {
+            $order .= ' WHEN '.(int) $id.' THEN '.$places[$id];
+        }
+        $query = static::table('catalog_product_entity as e')->whereIntegerInRaw('e.entity_id', $visible);
+
+        return static::page($query, $filters, $sort, $page, $perPage, $group, $storeId, $visible ? $order.' END' : '1');
+    }
+
+    // inside
+
+    private static function page(
+        Builder $query, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, string $position
+    ): array {
+        if ($perPage < 1 || $perPage > 200) {
+            throw new ModuleException('A page has from 1 to 200 products');
+        }
+        $attributes = static::filterable();
+        if ($unknown = array_diff_key($filters, $attributes, ['price' => 1])) {
+            throw new ModuleException('There is no filter "'.array_key_first($unknown).'"');
+        }
+        $websiteId = static::websiteId($storeId);
+        $query->join('catalog_product_index_price as p', fn ($join) => $join->on('p.entity_id', '=', 'e.entity_id')
+            ->where('p.customer_group_id', $group)->where('p.website_id', $websiteId));
+        if (! Settings::isOn('cataloginventory/options/show_out_of_stock', $storeId)) {
+            $query->whereExists(fn ($stock) => $stock->from('cataloginventory_stock_status as s')
+                ->whereColumn('s.product_id', 'e.entity_id')->where('s.stock_status', 1));
+        }
+        $rows = static::sort($query, $sort, $position, $storeId)
+            // many products have the same position; without this one could be on two pages and another on none
+            ->orderBy('e.entity_id')->get(['e.entity_id', 'e.type_id', 'p.min_price']);
+        $prices = static::prices($rows, $group, $websiteId);
+        if (ltrim($sort, '-') === 'price') {
+            $sort === 'price' ? asort($prices) : arsort($prices);
+        }
+        $values = static::values($rows, $attributes, $storeId);
+
+        // what every filter alone lets through
+        $passed = [];
+        foreach ($filters as $code => $wanted) {
+            if ($code === 'price') {
+                [$from, $to] = array_pad(array_values((array) $wanted), 2, null);
+                $passed[$code] = array_filter($prices, fn ($price) => (! is_numeric($from) || $price >= $from - 0.0001)
+                    && (! is_numeric($to) || $price <= $to + 0.0001));
+            } else {
+                $wanted = array_flip(array_map('intval', (array) $wanted));
+                $passed[$code] = array_filter($prices, fn ($id) => (bool) array_intersect_key($values[$code][$id] ?? [], $wanted), ARRAY_FILTER_USE_KEY);
+            }
+        }
+        // all filters but one: the chosen options of an attribute do not hide its other options
+        $without = fn (?string $except) => array_intersect_key($prices, ...array_values(array_diff_key($passed, [$except => 1])));
+        $found = $without(null);
+        $pages = max(1, (int) ceil(count($found) / $perPage));
+        $page = max(1, min($page, $pages));
+        $range = $without('price');
+
+        return [
+            'items' => Products::cards(array_slice(array_keys($found), ($page - 1) * $perPage, $perPage), $group, $storeId),
+            'total' => count($found),
+            'page' => $page,
+            'pages' => $pages,
+            'filters' => static::facets($attributes, $values, $filters, $found, $without, $storeId),
+            'price' => ['min' => $range ? min($range) : null, 'max' => $range ? max($range) : null],
+        ];
+    }
+
+    /** @return array code => ID, attributes with "Use in Layered Navigation" */
+    private static function filterable(): array
+    {
+        return static::table('catalog_eav_attribute as c')->join('eav_attribute as a', 'a.attribute_id', '=', 'c.attribute_id')
+            ->where('c.is_filterable', '>', 0)->whereIn('a.frontend_input', ['select', 'multiselect', 'boolean'])
+            ->whereIn('a.backend_type', ['int', 'varchar', 'text'])
+            ->orderBy('c.position')->orderBy('a.attribute_id')->pluck('a.attribute_id', 'a.attribute_code')->all();
+    }
+
+    /** @return array<int, float> ID => price, in the order of the rows */
+    private static function prices(\Illuminate\Support\Collection $rows, int $group, int $websiteId): array
+    {
+        // Magento takes a price rule off a configurable product twice in "min_price"; the prices of its products are right
+        $cheapest = [];
+        foreach ($rows->where('type_id', 'configurable')->pluck('entity_id')->chunk(5000) as $ids) {
+            $cheapest += static::table('catalog_product_super_link as l')
+                ->join('catalog_product_index_price as c', 'c.entity_id', '=', 'l.product_id')
+                ->whereIntegerInRaw('l.parent_id', $ids)->where('c.customer_group_id', $group)->where('c.website_id', $websiteId)
+                ->groupBy('l.parent_id')->selectRaw('l.parent_id, MIN(c.final_price) AS price')->pluck('price', 'parent_id')->all();
+        }
+        $prices = [];
+        foreach ($rows as $row) {
+            $prices[(int) $row->entity_id] = (float) ($cheapest[$row->entity_id] ?? $row->min_price);
+        }
+
+        return $prices;
+    }
+
+    /**
+     * Options of the products and of what is inside the configurable ones. They are read from the values themselves: the
+     * attribute index of Magento can be switched off, and it does not have the colors and sizes of configurable products.
+     *
+     * @return array code => [ID of the product => [ID of the option => true]]
+     */
+    private static function values(\Illuminate\Support\Collection $rows, array $attributes, int $storeId): array
+    {
+        $parents = [];
+        foreach ($rows->where('type_id', 'configurable')->pluck('entity_id')->chunk(5000) as $ids) {
+            foreach (Catalog::children($ids->all(), 'configurable', $storeId) as $parent => $children) {
+                foreach ($children as $child) {
+                    $parents[$child][] = $parent;
+                }
+            }
+        }
+        $own = $rows->pluck('entity_id')->map(fn ($id) => (int) $id)->flip()->all();
+        $codes = array_flip($attributes);
+        $values = [];
+        foreach (array_chunk(array_keys($own + $parents), 5000) as $ids) {
+            $found = [];
+            foreach (['int', 'varchar', 'text'] as $type) {
+                $list = static::table("catalog_product_entity_{$type}")->whereIntegerInRaw('entity_id', $ids)
+                    ->whereIn('attribute_id', array_values($attributes))->whereIn('store_id', [0, $storeId])
+                    ->orderBy('store_id')->get(['entity_id', 'attribute_id', 'value']);
+                foreach ($list as $row) {
+                    // the value of the store comes later and wins, also an empty one
+                    $found[$row->attribute_id][$row->entity_id] = $row->value;
+                }
+            }
+            foreach ($found as $attribute => $products) {
+                foreach ($products as $id => $value) {
+                    if ($value === null || $value === '') {
+                        continue;
+                    }
+                    $options = array_fill_keys(array_map('intval', explode(',', (string) $value)), true);
+                    foreach (array_merge(isset($own[$id]) ? [$id] : [], $parents[$id] ?? []) as $product) {
+                        $values[$codes[$attribute]][$product] = ($values[$codes[$attribute]][$product] ?? []) + $options;
+                    }
+                }
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * How many products every option would give
+     *
+     * @return array of ['code', 'label', 'options' => ['id', 'label', 'count', 'is_chosen', 'swatch']]
+     */
+    private static function facets(
+        array $attributes, array $values, array $filters, array $found, \Closure $without, int $storeId
+    ): array {
+        $counts = [];
+        foreach ($values as $code => $products) {
+            foreach (array_intersect_key($products, isset($filters[$code]) ? $without($code) : $found) as $options) {
+                foreach ($options as $option => $true) {
+                    $counts[$code][$option] = ($counts[$code][$option] ?? 0) + 1;
+                }
+            }
+        }
+        $optionIds = array_merge([], ...array_map('array_keys', array_values($counts)));
+        $options = Products::optionLabels($optionIds, $storeId);
+        $order = static::table('eav_attribute_option')->whereIntegerInRaw('option_id', $optionIds)->pluck('sort_order', 'option_id');
+        $swatches = Products::swatchesOf($optionIds, $storeId);
+        $labels = Products::attributeLabels(array_values($attributes), $storeId);
+        $isYesNo = static::table('eav_attribute')->whereIntegerInRaw('attribute_id', $attributes)
+            ->where('frontend_input', 'boolean')->pluck('attribute_id')->flip();
+        $facets = [];
+        foreach ($attributes as $code => $id) {
+            $list = [];
+            foreach ($counts[$code] ?? [] as $value => $products) {
+                $label = isset($isYesNo[$id]) ? ($value ? 'Yes' : 'No') : $options[$value] ?? null;
+                if ($label !== null) {
+                    $list[] = [
+                        'id' => $value, 'label' => $label, 'count' => $products,
+                        'is_chosen' => in_array($value, array_map('intval', (array) ($filters[$code] ?? [])), true),
+                        'swatch' => isset($isYesNo[$id]) ? null : $swatches[$value] ?? null,
+                    ];
+                }
+            }
+            if ($list) {
+                usort($list, fn ($a, $b) => [$order[$a['id']] ?? 0, $a['id']] <=> [$order[$b['id']] ?? 0, $b['id']]);
+                $facets[] = ['code' => $code, 'label' => $labels[$id] ?? $code, 'options' => $list];
+            }
+        }
+
+        return $facets;
+    }
+
+    private static function sort(Builder $query, string $sort, string $position, int $storeId): Builder
+    {
+        $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
+        $sort = ltrim($sort, '-');
+        if (in_array($sort, ['position', 'price', 'new'], true)) {
+            return match ($sort) {
+                'position' => $query->orderByRaw("{$position} {$direction}"),
+                // the real prices are known later
+                'price' => $query,
+                // the newest is first
+                'new' => $query->orderBy('e.created_at', $direction === 'asc' ? 'desc' : 'asc'),
+            };
+        }
+        $attribute = static::table('eav_attribute as a')->join('catalog_eav_attribute as c', 'c.attribute_id', '=', 'a.attribute_id')
+            ->where('a.attribute_code', $sort)->where('c.used_for_sort_by', 1)
+            ->whereIn('a.backend_type', ['varchar', 'int', 'decimal', 'datetime'])->first(['a.attribute_id', 'a.backend_type'])
+            ?? throw new ModuleException("The products cannot be sorted by \"{$sort}\"");
+
+        return $query->orderBy(fn ($value) => $value->from("catalog_product_entity_{$attribute->backend_type} as v")
+            ->whereColumn('v.entity_id', 'e.entity_id')->where('v.attribute_id', $attribute->attribute_id)
+            ->whereIn('v.store_id', [0, $storeId])->orderByDesc('v.store_id')->limit(1)->select('v.value'), $direction);
+    }
+
+    private static function root(int $storeId): int
+    {
+        return (int) static::table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
+            ->where('s.store_id', $storeId)->value('g.root_category_id');
+    }
+
+    private static function names(array $ids, int $storeId): array
+    {
+        $names = CatalogCategoryEntity::forStore($storeId)->select('entity_id')->selectAttributes(['name'])
+            ->whereIntegerInRaw('entity_id', $ids)->whereAttribute('is_active', 1)->pluck('name', 'entity_id');
+        $urls = Urls::many('category', $ids, $storeId);
+
+        return array_values(array_map(
+            fn ($id) => ['id' => $id, 'name' => $names[$id], 'url' => $urls[$id] ?? null],
+            array_filter($ids, fn ($id) => isset($names[$id]))
+        ));
+    }
+
+}
