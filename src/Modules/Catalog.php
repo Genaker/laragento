@@ -105,30 +105,47 @@ class Catalog extends Module
         $productId = static::productId($product);
         $storeId = static::storeId($store);
 
-        return Cache::once("variants.{$productId}.{$storeId}", fn () => static::variantsOf($productId, $storeId));
+        return static::variantsOf([$productId], $storeId)[$productId] ?? [];
     }
 
-    private static function variantsOf(int $productId, int $storeId): array
+    /** @param int[] $ids @return array ID => the same as variants(), for the configurable ones of these products */
+    public static function variantsOf(array $ids, int|string|null $store = null): array
     {
-        $attributes = static::table('catalog_product_super_attribute as s')
+        $storeId = static::storeId($store);
+
+        return Cache::each("variants.{$storeId}", $ids, fn ($missing) => static::readVariants($missing, $storeId));
+    }
+
+    private static function readVariants(array $ids, int $storeId): array
+    {
+        $attributes = [];
+        foreach (static::table('catalog_product_super_attribute as s')
             ->join('eav_attribute as a', 'a.attribute_id', '=', 's.attribute_id')
-            ->where('s.product_id', $productId)->orderBy('s.position')->orderBy('s.product_super_attribute_id')
-            ->pluck('a.attribute_code', 'a.attribute_id')->all();
+            ->whereIntegerInRaw('s.product_id', $ids)->orderBy('s.position')->orderBy('s.product_super_attribute_id')
+            ->get(['s.product_id', 'a.attribute_code', 'a.attribute_id']) as $row) {
+            $attributes[(int) $row->product_id][(int) $row->attribute_id] = $row->attribute_code;
+        }
         if (! $attributes) {
             return [];
         }
-        $codes = array_values($attributes);
-        $children = CatalogProductEntity::forStore($storeId)->select('entity_id')
-            ->selectAttributes($codes)->selectLabels($codes)
-            ->whereIntegerInRaw('entity_id', static::children([$productId], 'configurable', $storeId)[$productId] ?? [])
-            ->orderBy('entity_id')->get();
+        $codes = array_values(array_unique(array_merge(...array_values($attributes))));
+        $children = static::children(array_keys($attributes), 'configurable', $storeId);
+        $rows = [];
+        foreach (array_chunk(array_unique(array_merge([], ...array_values($children))), 1000) as $part) {
+            $rows += CatalogProductEntity::forStore($storeId)->select(['entity_id'])
+                ->selectAttributes($codes)->selectLabels($codes)
+                ->whereIntegerInRaw('entity_id', $part)->get()->keyBy('entity_id')->all();
+        }
         $variants = [];
-        foreach ($children as $child) {
-            $choice = [];
-            foreach ($attributes as $id => $code) {
-                $choice[$code] = ['attribute' => (int) $id, 'value' => (int) $child->$code, 'label' => (string) $child->{$code.'_label'}];
+        foreach ($children as $parent => $inside) {
+            sort($inside);
+            foreach ($inside as $id) {
+                $choice = [];
+                foreach ($attributes[$parent] as $attribute => $code) {
+                    $choice[$code] = ['attribute' => $attribute, 'value' => (int) $rows[$id]->$code, 'label' => (string) $rows[$id]->{$code.'_label'}];
+                }
+                $variants[$parent][] = ['id' => $id, 'choice' => $choice];
             }
-            $variants[] = ['id' => (int) $child->entity_id, 'choice' => $choice];
         }
 
         return $variants;

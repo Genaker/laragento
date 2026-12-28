@@ -471,6 +471,13 @@ $page = Cache::batch(fn () => [
 ]);
 ```
 
+Galleries, variants and swatches are not in a list by default. `load()` adds them to all of its products at once:
+
+```php
+$items = Categories::products(12)['items'];
+$items = Products::load($items, ['gallery', 'configurations', 'swatches']);
+```
+
 Everything is forgotten at the end of the batch, so prices and stock are never old. Use it only for reading: a change made inside is not seen until the end.
 
 ## JSON API

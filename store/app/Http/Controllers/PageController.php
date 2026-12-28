@@ -76,11 +76,11 @@ class PageController
     /** Colors and sizes for the products of a list; the page asks for them after it is shown */
     public function swatches(Request $request)
     {
+        [$group, $store] = [$this->shop->group(), $this->shop->store()];
+        $cards = Products::cards(array_slice(array_map('intval', explode(',', $request->string('ids'))), 0, 36), $group, $store);
         $result = [];
-        foreach (Products::cards(array_slice(array_map('intval', explode(',', $request->string('ids'))), 0, 36), $this->shop->group(), $this->shop->store()) as $card) {
-            if ($card['type'] === 'configurable') {
-                $result[$card['id']] = $this->choice($card['id']);
-            }
+        foreach (Products::load(array_filter($cards, fn ($card) => $card['type'] === 'configurable'), ['configurations', 'swatches'], $group, $store) as $card) {
+            $result[$card['id']] = $this->choice($card);
         }
 
         return response()->json($result);
@@ -115,7 +115,7 @@ class PageController
         return view('product', [
             'product' => $product,
             'gallery' => Products::gallery($id, $store),
-            'choice' => $product['type'] === 'configurable' ? $this->choice($id) : null,
+            'choice' => $product['type'] === 'configurable' ? $this->choice(Products::load([$product], ['configurations', 'swatches'], $group, $store)[0]) : null,
             'grouped' => $product['type'] === 'grouped' ? Products::grouped($id, $group, $store) : [],
             'attributes' => Products::attributes($id, $store),
             'reviews' => Reviews::list($id, store: $store),
@@ -127,10 +127,9 @@ class PageController
     }
 
     /** @return array{attributes: array, variants: array} every option with its swatch */
-    private function choice(int $id): array
+    private function choice(array $product): array
     {
-        $choice = Products::configurations($id, $this->shop->group(), $this->shop->store());
-        $swatches = Products::swatches($id, $this->shop->store());
+        ['configurations' => $choice, 'swatches' => $swatches] = $product;
         foreach ($choice['attributes'] as &$attribute) {
             foreach ($attribute['options'] as &$option) {
                 $option['swatch'] = $swatches[$attribute['code']][$option['id']] ?? null;

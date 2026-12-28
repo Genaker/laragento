@@ -65,6 +65,24 @@ class EagerLoadingTest extends TestCase
         $this->assertLessThan(12, $gallery);
     }
 
+    public function test_more_is_loaded_for_all_products_of_a_page(): void
+    {
+        $parts = ['gallery', 'configurations', 'swatches'];
+        $items = [...Products::cards($this->ids('configurable', 20)), ...Products::cards($this->ids('simple', 3))];
+        $two = $this->queriesOf(fn () => Products::load(array_slice($items, 0, 2), $parts));
+        $this->assertSame($two, $this->queriesOf(fn () => Products::load($items, $parts)));
+        $this->assertLessThan(25, $two);
+        foreach (Products::load($items, $parts) as $place => $item) {
+            $this->assertSame($items[$place], array_diff_key($item, array_flip($parts)));
+            $this->assertSame(Products::gallery($item['id']), $item['gallery']);
+            $this->assertSame(Products::configurations($item['id']), $item['configurations']);
+            $this->assertSame(Products::swatches($item['id']), $item['swatches']);
+        }
+        $this->assertSame([], Products::load([], $parts));
+        $this->expectExceptionMessage('Nothing to load with the name "galery"');
+        Products::load($items, ['galery']);
+    }
+
     public function test_prices_for_quantities(): void
     {
         $id = $this->ids('simple', 1)[0];

@@ -61,6 +61,14 @@ class EagerLoadingTest extends TestCase
         $this->assertLessThan(60, $this->queriesOf('/'));
     }
 
+    public function test_the_colors_in_a_category(): void
+    {
+        $ids = DB::table('catalog_product_entity')->where('type_id', 'configurable')->orderBy('entity_id')->limit(36)->pluck('entity_id');
+        $two = $this->queriesOf('/swatches?ids='.$ids->take(2)->implode(','));
+        $this->assertSame($two, $this->queriesOf('/swatches?ids='.$ids->implode(',')));
+        $this->assertGreaterThan(30, count($this->get('/swatches?ids='.$ids->implode(','))->json()));
+    }
+
     private function queriesOf(string $page): int
     {
         // the attributes are remembered by the connection, so the first visit is only a warm-up
