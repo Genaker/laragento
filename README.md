@@ -15,6 +15,54 @@ Laragento is a collection of PHP classes built on top of **Eloquent ORM** (from 
 
 You can use legacy Magento 2 as the backend (administration panel), and any other PHP app  (Symfony/Laravel/Lumen/Vanilla.PHP etc.) and query that data (as a Model layer). It's easier to use Laragento with Laravel, but you're free to use it with any PHP project using Composer.
 
+```
+composer require genaker/laragento
+```
+```
+Laragento\DB::connectMagento('/var/www/magento');
+
+$orders = Laragento\Models\SalesOrder::with('sales_order_items')->where('status', 'pending')->limit(10)->get();
+```
+
+Contents: [What is new in version 2](#what-is-new-in-version-2) · [MySQL and PostgreSQL](#mysql-and-postgresql) ·
+[Install](#install-laragento) · [Versions and conflicts](#versions-and-conflicts-in-composer) ·
+[Inside Magento](#integration-with-magento-2-framework) · [Laravel application](#a-full-laravel-app-on-top-of-the-model-library)
+
+# What is new in version 2
+
+| | 1.0 (2021) | 2.0 |
+|---|---|---|
+| Laravel's database library | 8 | 10, 11, 12, 13 |
+| PHP | 7.3 and newer | 8.1 and newer |
+| Database | MySQL | MySQL and PostgreSQL |
+| Relations between the models | 240 looked for columns that do not exist | all 745 work |
+| Tables with a primary key of several columns | could not be saved or deleted | `save()` and `delete()` work |
+| Settings of the database | written by hand | `DB::connectMagento()` reads `app/etc/env.php` |
+| Inside Magento | a second connection | the open connection of Magento, with its transactions |
+| Tests | none | on every change, with both databases and in real shops |
+| In the repository | the models | also a storefront and a product import, as a Laravel application |
+
+**Upgrade from 1.0:** `composer require genaker/laragento:^2.0`. The names of the models are the same. Look at these places:
+
+- Password hashes are not in the JSON of a model any more.
+- `DB::connect()` uses `utf8mb4`, before it was `utf8`.
+- `DB::getMageConfig()` is a static method now.
+
+# MySQL and PostgreSQL
+
+The same models work with both, you do not change your code. Magento itself runs on PostgreSQL with
+[PostGento](https://github.com/Genaker/postgento).
+
+- Inside a shop there is nothing to set: `DB::connectMagento()` sees in `app/etc/env.php` which database it is.
+- In a Laravel project write `DB_CONNECTION=pgsql` and `DB_PORT=5432`.
+- In any other script give `'driver' => 'pgsql'` to `DB::connect()`.
+- The import works with both too: `upsert()` is `ON DUPLICATE KEY UPDATE` in MySQL and `ON CONFLICT` in PostgreSQL.
+
+SQL that you write yourself, as in `DB::raw()` or `whereRaw()`, must fit your database. For example, MySQL's `IFNULL()` and
+`GROUP_CONCAT()` do not exist in PostgreSQL; `COALESCE()` works in both.
+
+All tests run with MySQL 8.4 and PostgreSQL 18.
+
 # A Full Laravel App on Top of the Model Library
 
 This repo is now also a runnable Laravel 13 application built on the model
@@ -184,11 +232,35 @@ If you have any issues and Enterprise (Adobe Commerce) Version support create a 
 In a Magento shop, a Laravel project or any other PHP project:
 
 ```
-composer require genaker/laragento:dev-main
+composer require genaker/laragento
 ```
 
 Only the models and Laravel's database library are installed. The application of this repository (the import and the
 storefront) stays out of your project; to use it, clone the repository and run `composer install`.
+
+# Versions and conflicts in Composer
+
+Magento and Laravel use some of the same packages, such as `brick/math`, `psr/container` and `psr/clock`, and one shop can
+have only one version of each. So Laragento asks for one package of Laravel, `illuminate/database`, in any version from 10
+to 13, and Composer takes the newest one that fits your shop:
+
+| Magento | PHP | Laravel's database library that Composer takes | Packages of Magento that change |
+|---|---|---|---|
+| 2.4.4, 2.4.5, 2.4.6 | 8.1 | 10 | none |
+| 2.4.7 | 8.2 | 12 | none |
+| 2.4.8 | 8.3 | 12 | none |
+
+Magento itself does not use Laravel or Carbon. There can be a conflict only when another module of your shop needs an old
+version of them, for example Laravel 9 or older. Then:
+
+1. `composer why-not illuminate/database 12` names the package that is in the way.
+2. Update the module that asks for the old version. Usually this is enough.
+3. `composer require genaker/laragento -W --dry-run` shows what would change if Composer may also update installed packages.
+   If you agree with the list, run it without `--dry-run`.
+4. If your shop needs a version that is not in our range, open an issue.
+
+Do not use `--ignore-platform-reqs`, an alias such as `"3.0 as 2.0"`, or a second `vendor` folder inside a module. PHP
+loads a class only once, so both sides get the version that was loaded first: Composer is quiet, and the shop breaks later.
 
 # Other PHP Framework (not Laravel and Magento) Setup
 
@@ -244,7 +316,7 @@ All Laravel applications include Tinker by default. However, you may install Tin
 composer create-project laravel/laravel laragento 
 cd laragento
 composer require laravel/tinker
-composer require genaker/laragento:dev-main
+composer require genaker/laragento
 ```
 
 Set proper DB to connect in the **.env**  file:
@@ -328,10 +400,10 @@ More about Eloquent you can watch here:
 
 https://www.youtube.com/watch?v=uyQH90okBNQ&list=PL8nVHL94VZ18EGJX9iSR01Xx7vgzX6Uar
 
-# Integration with Magento 2 / 1 Framework 
+# Integration with Magento 2 Framework
 
 ```
-composer require genaker/laragento:dev-main
+composer require genaker/laragento
 ```
 
 It installs next to Magento 2.4.6, 2.4.7, 2.4.8 and PostGento, and no package of Magento is changed;
