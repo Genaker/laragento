@@ -7,9 +7,9 @@ use Laragento\Models\CustomerEntity;
 /**
  * "My Orders" of a customer, and any order with its documents for the back office. New orders: see Checkout.
  *
- * Orders::get($customer, '000000001')                       for the page of a customer, only an own order
- * Orders::find('000000001', with: ['items', 'invoices'])    any order: check first who asks
- * Orders::full('000000001')                                 with all parts
+ * Orders::get('000000001')                                  any order by its number: check first who asks
+ * Orders::get('000000001', ['items', 'invoices'])           with these parts, Orders::full('000000001') has all of them
+ * Orders::get($customer, '000000001')                       for the page of a customer: null when it is an order of somebody else
  */
 class Orders extends Module
 {
@@ -39,9 +39,21 @@ class Orders extends Module
         ];
     }
 
-    /** One order with its products, sums and addresses; null when it is not of this customer */
-    public static function get(CustomerEntity $customer, string $number): ?array
+    /**
+     * An order by its number, as find(). With a customer first it is only an own order, with its products, sums and addresses.
+     *
+     * @param CustomerEntity|int|string $customer the customer, or the number of the order (an integer is its ID)
+     * @param string|string[] $number the number when the customer is first, otherwise the parts to add, from PARTS
+     */
+    public static function get(CustomerEntity|int|string $customer, string|array $number = []): ?array
     {
+        if (! $customer instanceof CustomerEntity) {
+            return static::find($customer, (array) $number);
+        }
+        if (! is_string($number)) {
+            throw new ModuleException('Which order of the customer? Its number is needed');
+        }
+
         $row = static::table('sales_order')->where('customer_id', $customer->entity_id)->where('increment_id', $number)->first();
         if (! $row) {
             return null;

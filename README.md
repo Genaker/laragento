@@ -343,7 +343,7 @@ Orders::full('000000001');
 | Product | `gallery`, `variants`, `configurations`, `prices`, `stock`, `related`, `upsell`, `crosssell` | `Products::get()` with `gallery`, `configurations`, `swatches`, `attributes`, `related`, `upsell`, `crosssell`, `grouped`; `Products::full()` |
 | Category | `parents`, `children`, `products` | `Categories::get()` |
 | Customer | `addresses`, `orders`, `wishlist` | `Customers::get()` with `addresses`, `orders`, `wishlist`, `is_subscribed`; `Customers::full()` |
-| Order | `items`, `addresses`, `payments`, `invoices`, `shipments`, `creditmemos`, `history` | `Orders::find()` with `items`, `addresses`, `payment`, `invoices`, `shipments`, `creditmemos`, `history`; `Orders::full()` |
+| Order | `items`, `addresses`, `payments`, `invoices`, `shipments`, `creditmemos`, `history` | `Orders::get('000000001')` with `items`, `addresses`, `payment`, `invoices`, `shipments`, `creditmemos`, `history`; `Orders::full()` |
 | Invoice, Shipment, Creditmemo | `order`, `items`, `comments`, and `tracks` of a shipment | `Orders::invoice()`, `Orders::shipment()`, `Orders::creditmemo()` by the number |
 
 `full()` works for all these models and for `Cart`. Another store view or group of customers:
@@ -354,8 +354,8 @@ Product::with(['prices' => fn ($prices) => $prices->forStore(2)->forGroup(3)])->
 
 - `Product::has('gallery')` and `has('variants')` work. Prices, stock and related products are counted in PHP, a query cannot look for them.
 - These parts are for reading, changes of them are not saved.
-- `Orders::find()`, `Orders::invoice()` and `Customers::get()` give any order and any account: check first who asks. For the pages of a
-  customer there is `Orders::get($customer, $number)`.
+- An order by its number, `Orders::invoice()` and `Customers::get()` can be of anybody: check first who asks. For the pages of a customer
+  put the customer first, `Orders::get($customer, '000000001')`: an order of somebody else is null then.
 
 # Logic of Magento without Magento
 

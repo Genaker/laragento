@@ -90,6 +90,21 @@ class FullModelsTest extends TestCase
         $this->assertSame('paid', $order['invoices'][0]['state']);
     }
 
+    public function test_an_order_by_its_number_and_of_a_customer(): void
+    {
+        $customer = CustomerEntity::orderBy('entity_id')->first();
+        $order = SalesOrder::orderBy('entity_id')->first();
+        $order->newQuery()->whereKey($order->entity_id)->update(['customer_id' => $customer->entity_id]);
+        $this->assertSame((int) $order->entity_id, Orders::get($order->increment_id)['id']);
+        $this->assertSame(Orders::full($order->increment_id), Orders::get($order->increment_id, Orders::PARTS));
+        $this->assertSame($order->increment_id, Orders::get($customer, $order->increment_id)['number']);
+        $order->newQuery()->whereKey($order->entity_id)->update(['customer_id' => null]);
+        $this->assertNull(Orders::get($customer, $order->increment_id));
+        $this->assertNotNull(Orders::get($order->increment_id));
+        $this->expectException(ModuleException::class);
+        Orders::get($customer);
+    }
+
     public function test_a_credit_memo(): void
     {
         $memo = SalesCreditmemo::full()->orderBy('entity_id')->firstOrFail();
@@ -102,10 +117,14 @@ class FullModelsTest extends TestCase
 
     public function test_the_choice_and_what_is_not_there(): void
     {
-        $id = DB::table('sales_order_item as i')->join('sales_order_item as c', 'c.parent_item_id', '=', 'i.item_id')
-            ->where('i.product_type', 'configurable')->value('i.order_id');
-        $item = array_values(array_filter(Orders::find((int) $id, ['items'])['items'], fn ($one) => $one['type'] === 'configurable'))[0];
-        $this->assertNotEmpty($item['choice']);
+        $id = SalesOrder::orderBy('entity_id')->value('entity_id');
+        $options = ['attributes_info' => [['label' => 'Size', 'value' => 'XS'], ['label' => 'Color', 'value' => 'Red']], 'options' => [['label' => 'Name on it', 'value' => 'Anna']]];
+        $row = ['order_id' => $id, 'sku' => 'WS03-XS-Red', 'name' => 'Iris', 'qty_ordered' => 2, 'price' => 29, 'row_total' => 58, 'base_price' => 29, 'base_row_total' => 58];
+        $parent = DB::table('sales_order_item')->insertGetId($row + ['product_type' => 'configurable', 'product_options' => json_encode($options)], 'item_id');
+        DB::table('sales_order_item')->insert(['price' => 0, 'base_price' => 0, 'row_total' => 0, 'base_row_total' => 0] + $row + ['product_type' => 'simple', 'parent_item_id' => $parent]);
+        $item = array_values(array_filter(Orders::find((int) $id, ['items'])['items'], fn ($one) => $one['id'] === (int) $parent))[0];
+        $this->assertSame(['Size' => 'XS', 'Color' => 'Red', 'Name on it' => 'Anna'], $item['choice']);
+        $this->assertSame([2.0, 58.0], [$item['qty'], $item['total']]);
         $this->assertCount(1, $item['inside']);
         $this->assertNull(Orders::full('no such order'));
         $this->assertNull(Orders::invoice('no such invoice'));
