@@ -67,19 +67,23 @@ class EagerLoadingTest extends TestCase
 
     public function test_more_is_loaded_for_all_products_of_a_page(): void
     {
-        $parts = ['gallery', 'configurations', 'swatches'];
-        $items = [...Products::cards($this->ids('configurable', 20)), ...Products::cards($this->ids('simple', 3))];
-        $two = $this->queriesOf(fn () => Products::load(array_slice($items, 0, 2), $parts));
-        $this->assertSame($two, $this->queriesOf(fn () => Products::load($items, $parts)));
-        $this->assertLessThan(25, $two);
+        $parts = Products::PARTS;
+        $items = [...Products::cards($this->ids('configurable', 20)), ...Products::cards($this->ids('simple', 3)), ...Products::cards($this->ids('grouped', 3))];
+        // one product of each type, and then all
+        $few = array_values(array_column($items, null, 'type'));
+        $two = $this->queriesOf(fn () => Products::load($few, $parts));
+        // a related product of one more type needs one more query, but it never depends on the number of products
+        $this->assertGreaterThan(20, count($items));
+        $this->assertEqualsWithDelta($two, $this->queriesOf(fn () => Products::load($items, $parts)), 5);
+        $this->assertLessThan(45, $two);
         foreach (Products::load($items, $parts) as $place => $item) {
             $this->assertSame($items[$place], array_diff_key($item, array_flip($parts)));
-            $this->assertSame(Products::gallery($item['id']), $item['gallery']);
-            $this->assertSame(Products::configurations($item['id']), $item['configurations']);
-            $this->assertSame(Products::swatches($item['id']), $item['swatches']);
+            foreach ($parts as $part) {
+                $this->assertSame(Products::$part($item['id']), $item[$part], "{$item['id']} {$part}");
+            }
         }
         $this->assertSame([], Products::load([], $parts));
-        $this->expectExceptionMessage('Nothing to load with the name "galery"');
+        $this->expectExceptionMessage('A product has no part "galery"');
         Products::load($items, ['galery']);
     }
 

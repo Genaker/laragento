@@ -9,6 +9,8 @@ namespace Laragento\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Relations\HasCategoryParts;
+use Laragento\Relations\HasFull;
 use Laragento\Eav\HasEavAttributes;
 
 /**
@@ -37,6 +39,11 @@ use Laragento\Eav\HasEavAttributes;
  */
 class CatalogCategoryEntity extends Model
 {
+	use HasCategoryParts, HasFull;
+
+	/** What full() loads */
+	protected array $full = ['parents', 'children'];
+
 	use HasEavAttributes;
 
 	protected $eavEntityType = 'catalog_category';

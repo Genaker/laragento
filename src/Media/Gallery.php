@@ -25,15 +25,15 @@ class Gallery extends Collection
      * @param int[] $ids
      * @return array<int, static> ID => gallery, an empty one for a product without pictures
      */
-    public static function ofProducts(array $ids, int $storeId = 0): array
+    public static function ofProducts(array $ids, int|string|null $store = null): array
     {
-        return Cache::batch(function () use ($ids, $storeId) {
-            $media = Products::media($ids, $storeId);
-            $main = $media ? Products::mainFiles($ids, $storeId) : [];
+        return Cache::batch(function () use ($ids, $store) {
+            $media = Products::media($ids, $store);
+            $main = $media ? Products::mainFiles($ids, $store) : [];
             $galleries = [];
             foreach ($ids as $id) {
                 $galleries[$id] = new static(array_map(fn ($one) => [
-                    'image' => Products::image($one['file'], $storeId),
+                    'image' => Products::image($one['file'], $store),
                     'label' => $one['label'],
                     'is_main' => $one['file'] === ($main[$id] ?? null),
                     'video' => $one['video'],

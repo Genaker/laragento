@@ -116,20 +116,19 @@ class PageController
     private function product(int $id, ?int $category)
     {
         [$group, $store] = [$this->shop->group(), $this->shop->store()];
-        Products::prepare($id, $group, $store);
-        $product = Products::get($id, $group, $store) ?? abort(404);
+        $product = Products::get($id, $group, $store, ['gallery', 'configurations', 'swatches', 'attributes', 'grouped', 'related', 'upsell']) ?? abort(404);
         $this->shop->on('catalog_product_view', "catalog_product_view_type_{$product['type']}", "catalog_product_view_id_{$id}");
 
         return view('product', [
             'product' => $product,
-            'gallery' => Products::gallery($id, $store),
-            'choice' => $product['type'] === 'configurable' ? $this->choice(Products::load([$product], ['configurations', 'swatches'], $group, $store)[0]) : null,
-            'grouped' => $product['type'] === 'grouped' ? Products::grouped($id, $group, $store) : [],
-            'attributes' => Products::attributes($id, $store),
+            'gallery' => $product['gallery'],
+            'choice' => $product['type'] === 'configurable' ? $this->choice($product) : null,
+            'grouped' => $product['grouped'],
+            'attributes' => $product['attributes'],
             'reviews' => Reviews::list($id, store: $store),
             'ratings' => Reviews::ratings($store),
-            'related' => Products::related($id, $group, $store),
-            'upsell' => Products::upsell($id, $group, $store),
+            'related' => $product['related'],
+            'upsell' => $product['upsell'],
             'parents' => $category ? [...Categories::parents($category, $store), Categories::get($category, $store)] : [],
         ]);
     }

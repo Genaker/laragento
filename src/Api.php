@@ -59,7 +59,11 @@ class Api
 
     private static function products(): void
     {
-        Route::get('products/{id}', fn (Request $request, int $id) => self::json(Products::get($id, self::group($request), self::store($request))))->whereNumber('id');
+        // ?with=gallery,related or ?with=all adds other parts
+        Route::get('products/{id}', fn (Request $request, int $id) => self::json(self::safely(fn () => Products::get(
+            $id, self::group($request), self::store($request),
+            ($with = self::text($request, 'with')) === 'all' ? Products::PARTS : array_values(array_unique(array_filter(array_map('trim', explode(',', $with)))))
+        ))))->whereNumber('id');
         foreach (['configurations', 'related', 'upsell', 'crosssell', 'grouped'] as $part) {
             Route::get("products/{id}/{$part}", fn (Request $request, int $id) => self::json(
                 Products::get($id) ? Products::$part($id, self::group($request), self::store($request)) : null

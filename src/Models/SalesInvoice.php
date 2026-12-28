@@ -9,6 +9,7 @@ namespace Laragento\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Relations\HasFull;
 use Laragento\Eav\HasEavAttributes;
 
 /**
@@ -74,6 +75,11 @@ use Laragento\Eav\HasEavAttributes;
  */
 class SalesInvoice extends Model
 {
+	use HasFull;
+
+	/** What full() loads */
+	protected array $full = ['order', 'items', 'comments'];
+
 	use HasEavAttributes;
 
 	protected $eavEntityType = 'invoice';

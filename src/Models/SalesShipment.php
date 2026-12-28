@@ -9,6 +9,7 @@ namespace Laragento\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Relations\HasFull;
 use Laragento\Casts\Blob;
 use Laragento\Eav\HasEavAttributes;
 
@@ -48,6 +49,11 @@ use Laragento\Eav\HasEavAttributes;
  */
 class SalesShipment extends Model
 {
+	use HasFull;
+
+	/** What full() loads */
+	protected array $full = ['order', 'items', 'tracks', 'comments'];
+
 	use HasEavAttributes;
 
 	protected $eavEntityType = 'shipment';

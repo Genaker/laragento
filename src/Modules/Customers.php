@@ -10,6 +10,47 @@ use Laragento\Models\CustomerEntity;
  */
 class Customers extends Module
 {
+    /** What can be added to a customer: the new keys */
+    public const PARTS = ['addresses', 'orders', 'wishlist', 'is_subscribed'];
+
+    /**
+     * The data of an account, without the password: Customers::get($customer, with: ['addresses', 'orders'])
+     *
+     * @param CustomerEntity|int $customer the model or its ID: check first who asks
+     * @param string[] $with from PARTS; the orders are the last 10, for all of them see Orders::ofCustomer()
+     */
+    public static function get(CustomerEntity|int $customer, array $with = [], int|string|null $store = null): ?array
+    {
+        if ($unknown = array_diff($with, self::PARTS)) {
+            throw new ModuleException('A customer has no part "'.reset($unknown).'", there are '.implode(', ', self::PARTS));
+        }
+        $customer = is_int($customer) ? CustomerEntity::find($customer) : $customer;
+        if (! $customer) {
+            return null;
+        }
+        $result = [
+            'id' => (int) $customer->entity_id, 'email' => $customer->email, 'firstname' => $customer->firstname, 'lastname' => $customer->lastname,
+            'group' => (int) $customer->group_id, 'website' => (int) $customer->website_id, 'is_active' => (bool) $customer->is_active,
+            'created_at' => $customer->created_at?->format('Y-m-d H:i:s'),
+        ];
+        foreach ($with as $part) {
+            $result[$part] = match ($part) {
+                'addresses' => Addresses::list($customer),
+                'orders' => Orders::ofCustomer($customer)['items'],
+                'wishlist' => Wishlists::items($customer, $store),
+                'is_subscribed' => Newsletter::isSubscribed($customer, $store),
+            };
+        }
+
+        return $result;
+    }
+
+    /** The account with everything about it */
+    public static function full(CustomerEntity|int $customer, int|string|null $store = null): ?array
+    {
+        return static::get($customer, self::PARTS, $store);
+    }
+
     public static function find(string $email, int|string|null $store = null): ?CustomerEntity
     {
         $query = CustomerEntity::where('email', $email);

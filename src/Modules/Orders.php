@@ -4,9 +4,20 @@ namespace Laragento\Modules;
 
 use Laragento\Models\CustomerEntity;
 
-/** "My Orders" of a customer. New orders: see Checkout. */
+/**
+ * "My Orders" of a customer, and any order with its documents for the back office. New orders: see Checkout.
+ *
+ * Orders::get($customer, '000000001')                       for the page of a customer, only an own order
+ * Orders::find('000000001', with: ['items', 'invoices'])    any order: check first who asks
+ * Orders::full('000000001')                                 with all parts
+ */
 class Orders extends Module
 {
+    /** What can be added to an order: the new keys */
+    public const PARTS = ['items', 'addresses', 'payment', 'invoices', 'shipments', 'creditmemos', 'history'];
+
+    private const STATES = ['invoice' => [1 => 'pending', 2 => 'paid', 3 => 'canceled'], 'creditmemo' => [1 => 'pending', 2 => 'refunded', 3 => 'canceled']];
+
     /**
      * @return array{items: array, total: int, page: int, pages: int}
      */
@@ -35,12 +46,7 @@ class Orders extends Module
         if (! $row) {
             return null;
         }
-        $addresses = static::table('sales_order_address')->where('parent_id', $row->entity_id)->get()->keyBy('address_type');
-        $address = fn (string $type) => isset($addresses[$type]) ? [
-            'name' => trim("{$addresses[$type]->firstname} {$addresses[$type]->lastname}"),
-            'street' => $addresses[$type]->street, 'city' => $addresses[$type]->city, 'region' => $addresses[$type]->region,
-            'postcode' => $addresses[$type]->postcode, 'country' => $addresses[$type]->country_id, 'phone' => $addresses[$type]->telephone,
-        ] : null;
+        $addresses = static::addresses((int) $row->entity_id);
 
         return static::short($row, static::statuses([$row->status])) + [
             'items' => static::table('sales_order_item')->where('order_id', $row->entity_id)->whereNull('parent_item_id')
@@ -48,10 +54,9 @@ class Orders extends Module
                     'sku' => $item->sku, 'name' => $item->name, 'qty' => (float) $item->qty_ordered,
                     'price' => (float) $item->price, 'total' => (float) $item->row_total,
                 ])->all(),
-            'subtotal' => (float) $row->subtotal, 'shipping' => (float) $row->shipping_amount,
-            'discount' => (float) $row->discount_amount, 'tax' => (float) $row->tax_amount,
+        ] + static::sums($row) + [
             'shipping_method' => $row->shipping_description,
-            'shipping_address' => $address('shipping'), 'billing_address' => $address('billing'),
+            'shipping_address' => $addresses['shipping'], 'billing_address' => $addresses['billing'],
         ];
     }
 
@@ -79,6 +84,166 @@ class Orders extends Module
         }
 
         return $missed;
+    }
+
+    /**
+     * Any order: a text is its number, an integer is its ID. The money is in the currency of the order.
+     *
+     * @param string[] $with from PARTS
+     */
+    public static function find(int|string $order, array $with = []): ?array
+    {
+        $row = static::table('sales_order')->where(is_int($order) ? 'entity_id' : 'increment_id', $order)->orderByDesc('entity_id')->first();
+        if ($unknown = array_diff($with, self::PARTS)) {
+            throw new ModuleException('An order has no part "'.reset($unknown).'", there are '.implode(', ', self::PARTS));
+        }
+        if (! $row) {
+            return null;
+        }
+        $id = (int) $row->entity_id;
+        $result = ['id' => $id] + static::short($row, static::statuses([$row->status])) + [
+            'state' => $row->state, 'store' => (int) $row->store_id,
+            'customer' => $row->customer_id === null ? null : (int) $row->customer_id, 'email' => $row->customer_email,
+            'name' => trim("{$row->customer_firstname} {$row->customer_lastname}"), 'coupon' => $row->coupon_code,
+        ] + static::sums($row) + [
+            'paid' => (float) $row->total_paid, 'refunded' => (float) $row->total_refunded, 'shipping_method' => $row->shipping_description,
+        ];
+        foreach ($with as $part) {
+            $result[$part] = match ($part) {
+                'items' => static::items($id),
+                'addresses' => static::addresses($id),
+                'payment' => static::payment($id),
+                'invoices' => static::documents('invoice', 'order_id', $id),
+                'shipments' => static::documents('shipment', 'order_id', $id),
+                'creditmemos' => static::documents('creditmemo', 'order_id', $id),
+                'history' => static::history($id),
+            };
+        }
+
+        return $result;
+    }
+
+    /** An order with everything about it */
+    public static function full(int|string $order): ?array
+    {
+        return static::find($order, self::PARTS);
+    }
+
+    /** One invoice by its number: number, date, state, the sums, items, and 'order' with the number of the order */
+    public static function invoice(string $number): ?array
+    {
+        return static::documents('invoice', 'increment_id', $number)[0] ?? null;
+    }
+
+    /** One shipment by its number, with 'tracks' */
+    public static function shipment(string $number): ?array
+    {
+        return static::documents('shipment', 'increment_id', $number)[0] ?? null;
+    }
+
+    public static function creditmemo(string $number): ?array
+    {
+        return static::documents('creditmemo', 'increment_id', $number)[0] ?? null;
+    }
+
+    // inside
+
+    private static function items(int $order): array
+    {
+        $rows = static::table('sales_order_item')->where('order_id', $order)->orderBy('item_id')->get();
+        $inside = $rows->whereNotNull('parent_item_id')->groupBy('parent_item_id');
+        $item = fn (object $row) => [
+            'id' => (int) $row->item_id, 'product' => $row->product_id === null ? null : (int) $row->product_id, 'type' => $row->product_type,
+            'sku' => $row->sku, 'name' => $row->name, 'qty' => (float) $row->qty_ordered, 'invoiced' => (float) $row->qty_invoiced,
+            'shipped' => (float) $row->qty_shipped, 'refunded' => (float) $row->qty_refunded, 'canceled' => (float) $row->qty_canceled,
+            'price' => (float) $row->price, 'tax' => (float) $row->tax_amount, 'discount' => (float) $row->discount_amount, 'total' => (float) $row->row_total,
+        ];
+
+        return $rows->whereNull('parent_item_id')->values()->map(fn ($row) => $item($row) + [
+            // the size and the color, and the options that the customer has written
+            'choice' => array_column(array_merge(...array_map(
+                fn ($name) => (json_decode((string) $row->product_options, true) ?: [])[$name] ?? [], ['attributes_info', 'options']
+            )), 'value', 'label'),
+            // what is in a bundle; a configurable product has its variant here
+            'inside' => ($inside[$row->item_id] ?? collect())->map($item)->values()->all(),
+        ])->all();
+    }
+
+    /** @return array{shipping: ?array, billing: ?array} */
+    private static function addresses(int $order): array
+    {
+        $rows = static::table('sales_order_address')->where('parent_id', $order)->get()->keyBy('address_type');
+
+        return ['shipping' => static::address($rows['shipping'] ?? null), 'billing' => static::address($rows['billing'] ?? null)];
+    }
+
+    private static function address(?object $row): ?array
+    {
+        return $row ? [
+            'name' => trim("{$row->firstname} {$row->lastname}"),
+            'street' => $row->street, 'city' => $row->city, 'region' => $row->region,
+            'postcode' => $row->postcode, 'country' => $row->country_id, 'phone' => $row->telephone,
+        ] : null;
+    }
+
+    /** Only the method and the sums: the other fields can have data of cards */
+    private static function payment(int $order): ?array
+    {
+        $row = static::table('sales_order_payment')->where('parent_id', $order)->orderBy('entity_id')->first();
+
+        return $row ? [
+            'method' => $row->method, 'title' => (json_decode((string) $row->additional_information, true) ?: [])['method_title'] ?? $row->method,
+            'ordered' => (float) $row->amount_ordered, 'paid' => (float) $row->amount_paid, 'refunded' => (float) $row->amount_refunded,
+        ] : null;
+    }
+
+    private static function history(int $order): array
+    {
+        $rows = static::table('sales_order_status_history')->where('parent_id', $order)->orderBy('created_at')->orderBy('entity_id')->get();
+        $statuses = static::statuses($rows->pluck('status')->filter()->unique()->values()->all());
+
+        return $rows->map(fn ($row) => [
+            'date' => $row->created_at, 'status' => $statuses[$row->status] ?? $row->status, 'comment' => $row->comment,
+            // may the customer see it?
+            'is_visible' => (bool) $row->is_visible_on_front, 'is_sent' => (bool) $row->is_customer_notified,
+        ])->all();
+    }
+
+    /** @param string $type invoice, shipment or creditmemo */
+    private static function documents(string $type, string $column, int|string $value): array
+    {
+        $rows = static::table("sales_{$type} as d")->join('sales_order as o', 'o.entity_id', '=', 'd.order_id')
+            ->where("d.{$column}", $value)->orderBy('d.entity_id')->get(['d.*', 'o.increment_id as order_number']);
+        $ids = $rows->pluck('entity_id')->all();
+        // what is inside of a configurable product or a bundle has a row too
+        $items = $ids ? static::table("sales_{$type}_item as i")->join('sales_order_item as o', 'o.item_id', '=', 'i.order_item_id')
+            ->whereIntegerInRaw('i.parent_id', $ids)->whereNull('o.parent_item_id')->orderBy('i.entity_id')->get(['i.*'])->groupBy('parent_id') : [];
+        $tracks = $ids && $type === 'shipment' ? static::table('sales_shipment_track')->whereIntegerInRaw('parent_id', $ids)->orderBy('entity_id')
+            ->get()->groupBy('parent_id') : [];
+
+        return $rows->map(fn ($row) => [
+            'number' => $row->increment_id, 'date' => substr($row->created_at, 0, 10), 'order' => $row->order_number,
+        ] + ($type === 'shipment' ? [
+            'qty' => (float) $row->total_qty,
+            'tracks' => ($tracks[$row->entity_id] ?? collect())->map(fn ($track) => [
+                'carrier' => $track->carrier_code, 'title' => $track->title, 'number' => $track->track_number,
+            ])->all(),
+        ] : [
+            'state' => self::STATES[$type][$row->state] ?? null, 'grand_total' => (float) $row->grand_total, 'currency' => $row->order_currency_code,
+        ] + static::sums($row)) + [
+            'items' => ($items[$row->entity_id] ?? collect())->map(fn ($item) => [
+                'sku' => $item->sku, 'name' => $item->name, 'qty' => (float) $item->qty,
+                'price' => (float) $item->price, 'total' => (float) $item->row_total,
+            ])->all(),
+        ])->all();
+    }
+
+    private static function sums(object $row): array
+    {
+        return [
+            'subtotal' => (float) $row->subtotal, 'shipping' => (float) $row->shipping_amount,
+            'discount' => (float) $row->discount_amount, 'tax' => (float) $row->tax_amount,
+        ];
     }
 
     private static function short(object $row, array $statuses): array

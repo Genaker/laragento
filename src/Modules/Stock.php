@@ -11,6 +11,8 @@ use Laragento\Models\CatalogProductEntity;
  */
 class Stock extends Module
 {
+    private const PARENTS = ['configurable', 'grouped', 'bundle'];
+
     private const FIELDS = [
         'manage_stock' => 'use_config_manage_stock',
         'backorders' => 'use_config_backorders',
@@ -62,7 +64,33 @@ class Stock extends Module
     public static function available(int|string|CatalogProductEntity $product): ?float
     {
         $id = static::productId($product);
-        $item = static::items([$id])[$id] ?? null;
+
+        return static::rest(static::items([$id])[$id] ?? null);
+    }
+
+    /**
+     * The stock of many products
+     *
+     * @param int[] $ids
+     * @return array<int, array{in_stock: bool, qty: ?float}> "qty" as in available(); for a configurable, grouped or bundle product it
+     *   is null, its products have it
+     */
+    public static function many(array $ids): array
+    {
+        return Cache::batch(function () use ($ids) {
+            $sellable = array_flip(static::sellable($ids));
+            $types = static::types($ids);
+            $items = static::items($ids);
+
+            return array_combine($ids, array_map(fn ($id) => [
+                'in_stock' => isset($sellable[$id]),
+                'qty' => in_array($types[$id] ?? '', self::PARENTS, true) ? null : static::rest($items[$id] ?? null),
+            ], $ids));
+        });
+    }
+
+    private static function rest(?object $item): ?float
+    {
         if ($item === null || ($item->manage_stock && ! $item->is_in_stock)) {
             return 0.0;
         }

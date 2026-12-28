@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Schema;
 use Laragento\Casts\Blob;
 use ReflectionClass;
 use ReflectionMethod;
+use Laragento\Relations\Part;
 use Tests\TestCase;
 use Throwable;
 
@@ -209,8 +210,8 @@ class ModelsMatchTheDatabaseTest extends TestCase
             }
         }
         foreach ($this->relations() as $name => $relation) {
-            if ($relation instanceof \Laragento\Media\GalleryRelation) {
-                continue; // it joins several tables, see GalleryTest
+            if ($relation instanceof Part) {
+                continue; // it is in several tables, see ProductPartsTest
             }
             $table = $relation->getParent()->getTable();
             $related = $relation->getRelated()->getTable();
@@ -263,8 +264,11 @@ class ModelsMatchTheDatabaseTest extends TestCase
             $method = substr($name, strpos($name, ':') + 2);
             try {
                 // a transaction, because PostgreSQL refuses everything after an error
-                DB::transaction(function () use ($model, $method) {
+                DB::transaction(function () use ($model, $method, $relation) {
                     $model->newQuery()->with($method)->limit(2)->get();
+                    if ($relation instanceof Part && ! $relation->canBeAsked()) {
+                        return;
+                    }
                     DB::select('EXPLAIN '.$model->newQuery()->whereHas($method)->limit(1)->toRawSql());
                 });
             } catch (Throwable $e) {

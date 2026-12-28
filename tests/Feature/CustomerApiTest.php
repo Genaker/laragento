@@ -235,4 +235,15 @@ class CustomerApiTest extends TestCase
     {
         DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => $path], ['value' => $value]);
     }
+
+    public function test_a_product_with_its_parts(): void
+    {
+        $id = DB::table('catalog_product_entity')->where('sku', 'MH01')->value('entity_id');
+        $main = $this->getJson("/api/products/{$id}")->assertOk()->json();
+        $this->assertArrayNotHasKey('gallery', $main);
+        $gallery = $this->getJson("/api/products/{$id}/gallery")->json();
+        $this->assertSame($main + ['gallery' => $gallery], $this->getJson("/api/products/{$id}?with=gallery")->json());
+        $this->assertSame(\Laragento\Modules\Products::PARTS, array_slice(array_keys($this->getJson("/api/products/{$id}?with=all")->json()), -8));
+        $this->getJson("/api/products/{$id}?with=secret")->assertStatus(422);
+    }
 }

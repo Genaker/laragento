@@ -247,8 +247,8 @@ The relations are shorter too, `$order->items` is `$order->sales_order_items`:
 
 | | |
 |---|---|
-| Product | `categories`, `websites`, `stock_items`, `options`, `tier_prices` |
-| Category | `products` |
+| Product | `categories`, `websites`, `stock_items`, `options`, `tier_prices`, `gallery`, `variants`, `configurations`, `prices`, `stock`, `related`, `upsell`, `crosssell` |
+| Category | `products`, `parents`, `children` |
 | Customer | `website`, `addresses`, `orders` |
 | CustomerAddress | `customer` |
 | Cart | `items`, `addresses`, `payments` |
@@ -315,25 +315,47 @@ Values::read(new CatalogProductEntity(), [1, 2], ['sku', 'name', 'price', 'speci
 // [1 => ['sku' => '24-MB01', 'name' => 'Joust Duffle Bag', 'price' => 34.0, 'special_price' => null], 2 => ...]
 ```
 
-# Galleries of products
+# Whole objects: a product, a category, a customer, an order
 
-The file, the label and the order of a photo are in different tables of Magento. The relation `gallery` puts them together, for all
-products of the list at once:
+A product of Magento is in dozens of tables. You do not have to know them: ask for the parts by their names, as a model or as an array.
+Both ways use the same rules of Magento and read every part for the whole list at once, so 100 products do not need more queries than 2.
 
 ```php
-$products = CatalogProductEntity::with('gallery')->limit(20)->get();
+use Laragento\{Product, Category, Customer, Order};
+use Laragento\Modules\{Products, Categories, Customers, Orders};
 
-foreach ($products as $product) {
-    $product->gallery;                  // Laragento\Media\Gallery, a collection of arrays: image, label, is_main, video
-    $product->gallery->main()['image']; // /media/catalog/product/m/b/mb01-blue-0.jpg
-    $product->gallery->photos();        // without videos; videos() gives only them
-}
+// models: Eloquent, for lists and your own conditions
+$products = Product::with(['gallery', 'variants', 'prices', 'stock'])->limit(20)->get();
+$products[0]->gallery->main()['image'];        // also ->photos() and ->videos()
+$products[0]->prices['price'];                 // with special prices, price rules and tier prices
+$products[0]->stock['in_stock'];
+$products[0]->related;                         // without with() it is read now
+Order::full()->find(1);                        // everything at once
 
-$products->load(['gallery' => fn ($gallery) => $gallery->forStore(1)]);   // labels and order of a store view
+// arrays: ready for JSON and for templates
+Products::get('MH01', with: ['gallery', 'configurations']);
+Products::full('MH01');
+Orders::full('000000001');
 ```
 
-`Products::gallery('MH01')` gives the same as a simple array. `main()` of a product without pictures is null. Hidden pictures are left
-out, and `CatalogProductEntity::has('gallery')` finds the products with pictures. The gallery is for reading, changes of it are not saved.
+| | Model | Array |
+|---|---|---|
+| Product | `gallery`, `variants`, `configurations`, `prices`, `stock`, `related`, `upsell`, `crosssell` | `Products::get()` with `gallery`, `configurations`, `swatches`, `attributes`, `related`, `upsell`, `crosssell`, `grouped`; `Products::full()` |
+| Category | `parents`, `children`, `products` | `Categories::get()` |
+| Customer | `addresses`, `orders`, `wishlist` | `Customers::get()` with `addresses`, `orders`, `wishlist`, `is_subscribed`; `Customers::full()` |
+| Order | `items`, `addresses`, `payments`, `invoices`, `shipments`, `creditmemos`, `history` | `Orders::find()` with `items`, `addresses`, `payment`, `invoices`, `shipments`, `creditmemos`, `history`; `Orders::full()` |
+| Invoice, Shipment, Creditmemo | `order`, `items`, `comments`, and `tracks` of a shipment | `Orders::invoice()`, `Orders::shipment()`, `Orders::creditmemo()` by the number |
+
+`full()` works for all these models and for `Cart`. Another store view or group of customers:
+
+```php
+Product::with(['prices' => fn ($prices) => $prices->forStore(2)->forGroup(3)])->get();
+```
+
+- `Product::has('gallery')` and `has('variants')` work. Prices, stock and related products are counted in PHP, a query cannot look for them.
+- These parts are for reading, changes of them are not saved.
+- `Orders::find()`, `Orders::invoice()` and `Customers::get()` give any order and any account: check first who asks. For the pages of a
+  customer there is `Orders::get($customer, $number)`.
 
 # Logic of Magento without Magento
 
@@ -504,7 +526,7 @@ $page = Cache::batch(fn () => [
 ]);
 ```
 
-Galleries, variants and swatches are not in a list by default. `load()` adds them to all of its products at once:
+Galleries, variants, swatches and the other parts are not in a list by default. `load()` adds them to all of its products at once:
 
 ```php
 $items = Categories::products(12)['items'];
@@ -527,7 +549,7 @@ Laragento\Api::routes();
 | `GET stores`, `GET currencies` | languages and currencies |
 | `GET categories`, `categories/{id}`, `categories/{id}/products?color=49,50&price=20-50&sort=-price&page=2` | the menu, a category, its products with filters |
 | `GET search?q=black hoodie` | the same for a search |
-| `GET products/{id}`, and after it `/configurations`, `/swatches`, `/gallery`, `/attributes`, `/related`, `/upsell`, `/crosssell`, `/grouped`, `/reviews` | a product, part by part |
+| `GET products/{id}`, `?with=gallery,related` or `?with=all` adds parts to it, and after it `/configurations`, `/swatches`, `/gallery`, `/attributes`, `/related`, `/upsell`, `/crosssell`, `/grouped`, `/reviews` | a product, part by part |
 | `POST products/{id}/reviews` | a new review |
 | `POST carts`, `GET carts/{cart}`, `POST carts/{cart}/items`, `PUT` and `DELETE carts/{cart}/items/{sku}` | a cart |
 | `PUT carts/{cart}/store` with `store` and `currency` | the cart in another language or currency |

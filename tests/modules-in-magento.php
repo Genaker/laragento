@@ -103,6 +103,46 @@ try {
     sort($ours);
     $check('the same related products', $theirs && $ours === $theirs);
 
+    // orders and their documents, as the back office shows them
+    $wrong = [];
+    $orders = $magento->create(Magento\Sales\Model\ResourceModel\Order\CollectionFactory::class)->create()->setOrder('entity_id', 'DESC');
+    $withDocuments = array_merge($adapter->fetchCol($select('sales_shipment', ['order_id'])), $adapter->fetchCol($select('sales_creditmemo', ['order_id'])));
+    $items = function ($document): array {
+        $list = [];
+        foreach ($document->getItems() as $item) {
+            $item->getOrderItem()->getParentItem() || $list[] = [$item->getSku(), (float) $item->getQty()];
+        }
+
+        return $list;
+    };
+    $short = fn (array $documents) => array_map(fn ($one) => [$one['number'], array_map(fn ($item) => [$item['sku'], $item['qty']], $one['items'])], $documents);
+    $count = 0;
+    foreach ($orders as $order) {
+        if ($count >= 20 && ! in_array($order->getId(), $withDocuments)) {
+            continue;
+        }
+        $count++;
+        $ours = Laragento\Modules\Orders::full((int) $order->getId());
+        $documents = fn ($collection) => array_values(array_map(fn ($one) => [$one->getIncrementId(), $items($one)], $collection->getItems()));
+        $theirs = [
+            $order->getIncrementId(), (string) $order->getStatusLabel(), (float) $order->getGrandTotal(), (float) $order->getSubtotal(), $order->getPayment()->getMethod(),
+            $order->getBillingAddress()?->getCity(), $order->getShippingAddress()?->getCity(),
+            array_values(array_map(fn ($item) => [$item->getSku(), $item->getName(), (float) $item->getQtyOrdered(), (float) $item->getRowTotal()], $order->getAllVisibleItems())),
+            $documents($order->getInvoiceCollection()), $documents($order->getShipmentsCollection()), $documents($order->getCreditmemosCollection()),
+            count($order->getAllStatusHistory()),
+        ];
+        $mine = [
+            $ours['number'], $ours['status'], $ours['grand_total'], $ours['subtotal'], $ours['payment']['method'],
+            $ours['addresses']['billing']['city'] ?? null, $ours['addresses']['shipping']['city'] ?? null,
+            array_map(fn ($item) => [$item['sku'], $item['name'], $item['qty'], $item['total']], $ours['items']),
+            $short($ours['invoices']), $short($ours['shipments']), $short($ours['creditmemos']), count($ours['history']),
+        ];
+        if ($mine !== $theirs) {
+            $wrong[] = json_encode([$mine, $theirs]);
+        }
+    }
+    $check("{$count} orders with the same items, sums, invoices, shipments and credit memos ".implode("\n", $wrong), $count > 5 && ! $wrong);
+
     // texts of the admin panel: the words and the links of every block and page
     $words = fn (string $html) => trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($html))));
     $links = function (string $html): array {

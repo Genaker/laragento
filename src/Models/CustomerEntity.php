@@ -9,6 +9,7 @@ namespace Laragento\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Relations\HasFull;
 use Laragento\Eav\HasEavAttributes;
 
 /**
@@ -77,6 +78,11 @@ use Laragento\Eav\HasEavAttributes;
  */
 class CustomerEntity extends Model
 {
+	use HasFull;
+
+	/** What full() loads */
+	protected array $full = ['website', 'addresses', 'orders', 'wishlist'];
+
 	use HasEavAttributes;
 
 	protected $eavEntityType = 'customer';

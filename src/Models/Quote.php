@@ -9,6 +9,7 @@ namespace Laragento\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Laragento\Relations\HasFull;
 
 /**
  * Class Quote
@@ -78,6 +79,11 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Quote extends Model
 {
+	use HasFull;
+
+	/** What full() loads */
+	protected array $full = ['items', 'addresses', 'payments'];
+
 	protected $table = 'quote';
 	protected $primaryKey = 'entity_id';
 

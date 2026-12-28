@@ -16,20 +16,49 @@ use Laragento\Models\CatalogProductEntity;
  * Products::swatches('MH01')        colors and pictures of the options
  * Products::gallery('MH01')         all pictures and videos
  * Products::related('MH01')         other products, also upsell() and crosssell()
+ * Products::full('MH01')            all of them together
  */
 class Products extends Module
 {
     private const LINKS = ['related' => 1, 'upsell' => 4, 'crosssell' => 5];
 
-    /** The main part of the page; null when a visitor cannot open it: switched off, hidden or of another website */
-    public static function get(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): ?array
+    /** What can be added to a product: the names of the methods and of the keys */
+    public const PARTS = ['gallery', 'configurations', 'swatches', 'attributes', 'related', 'upsell', 'crosssell', 'grouped'];
+
+    /**
+     * The main part of the page; null when a visitor cannot open it: switched off, hidden or of another website
+     *
+     * @param string[] $with what to add, see PARTS: Products::get('MH01', with: ['gallery', 'related'])
+     */
+    public static function get(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null, array $with = []): ?array
     {
         $storeId = static::storeId($store);
+        static::checkParts($with);
         try {
-            $id = static::productId($product);
+            // main() finds out whether an ID exists
+            $id = is_int($product) ? $product : static::productId($product);
         } catch (ModuleException) {
             return null;
         }
+
+        return Cache::batch(function () use ($id, $group, $storeId, $with) {
+            if (array_intersect(array_keys(self::LINKS), $with)) {
+                static::prepare($id, $group, $storeId);
+            }
+            $main = static::main($id, $group, $storeId);
+
+            return $main && $with ? static::load([$main], $with, $group, $storeId)[0] : $main;
+        });
+    }
+
+    /** Everything about a product with one call: get() with all PARTS */
+    public static function full(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): ?array
+    {
+        return static::get($product, $group, $store, self::PARTS);
+    }
+
+    private static function main(int $id, int $group, int $storeId): ?array
+    {
         $row = static::visible([$id], [2, 3, 4], $storeId)
             ->selectAttributes(['description', 'short_description', 'meta_title', 'meta_description'])->first();
         if (! $row) {
@@ -76,7 +105,7 @@ class Products extends Module
         }
         $storeId = static::storeId($store);
         $id = is_int($product) ? $product : static::productId($product);
-        $ids = array_values(array_unique([$id, ...array_merge([], ...array_values(static::linkedIds($id)))]));
+        $ids = array_values(array_unique([$id, ...array_merge([], ...array_values(static::linkedIds([$id])[$id] ?? []))]));
         Prices::many($ids, $group, 1, $storeId);
         Prices::regular($ids, $storeId);
         Stock::sellable($ids);
@@ -92,22 +121,34 @@ class Products extends Module
      * Products::load(Categories::products(12)['items'], ['gallery', 'configurations', 'swatches'])
      *
      * @param array $items from cards(), or from anywhere else, with the key 'id'
-     * @param string[] $parts gallery, configurations, swatches; these are the new keys, see the methods with the same names
+     * @param string[] $parts from PARTS; these are the new keys, see the methods with the same names
      */
     public static function load(array $items, array $parts, int $group = 0, int|string|null $store = null): array
     {
-        if ($unknown = array_diff($parts, ['gallery', 'configurations', 'swatches'])) {
-            throw new ModuleException('Nothing to load with the name "'.reset($unknown).'"');
+        $found = static::parts(array_map('intval', array_column($items, 'id')), $parts, $group, $store);
+        foreach ($items as &$item) {
+            foreach ($parts as $part) {
+                $item[$part] = $found[$part][$item['id']];
+            }
         }
+
+        return $items;
+    }
+
+    /**
+     * Parts of many products by their IDs. Everything is read at once, and then every product takes its own part of it.
+     *
+     * @param int[] $ids
+     * @param string[] $parts from PARTS
+     * @return array<string, array<int, array>> part => [ID => the same as the method with this name gives]
+     */
+    public static function parts(array $ids, array $parts, int $group = 0, int|string|null $store = null): array
+    {
+        static::checkParts($parts);
         $storeId = static::storeId($store);
 
-        return Cache::batch(function () use ($items, $parts, $group, $storeId) {
-            $ids = array_map('intval', array_column($items, 'id'));
-            // here everything is read at once, and then every product takes its own part of it
+        return Cache::batch(function () use ($ids, $parts, $group, $storeId) {
             static::types($ids);
-            if (in_array('gallery', $parts, true)) {
-                static::galleries($ids, $storeId);
-            }
             if (array_intersect(['configurations', 'swatches'], $parts)) {
                 $variants = array_merge([], ...Catalog::variantsOf($ids, $storeId));
                 $options = array_merge([], ...array_map(fn ($one) => array_values($one['choice']), $variants));
@@ -123,17 +164,50 @@ class Products extends Module
             if (in_array('swatches', $parts, true)) {
                 static::swatchesOf(array_column($options, 'value'), $storeId);
             }
-            foreach ($items as &$item) {
-                foreach ($parts as $part) {
-                    $item[$part] = match ($part) {
-                        'gallery' => static::gallery((int) $item['id'], $storeId),
-                        'configurations' => static::configurations((int) $item['id'], $group, $storeId),
-                        'swatches' => static::swatches((int) $item['id'], $storeId),
-                    };
-                }
+            $links = static::linkedOf($ids, array_values(array_intersect(array_keys(self::LINKS), $parts)), $group, $storeId);
+            $found = [];
+            foreach ($parts as $part) {
+                $found[$part] = match ($part) {
+                    'gallery' => static::galleries($ids, $storeId),
+                    'configurations' => array_combine($ids, array_map(fn ($id) => static::choices($id, $group, $storeId), $ids)),
+                    'swatches' => array_combine($ids, array_map(fn ($id) => static::swatches($id, $storeId), $ids)),
+                    'attributes' => static::attributesOf($ids, $storeId),
+                    'grouped' => static::groupedOf($ids, $group, $storeId),
+                    default => $links[$part],
+                } + array_fill_keys($ids, []);
             }
 
-            return $items;
+            return $found;
+        });
+    }
+
+    private static function checkParts(array $parts): void
+    {
+        if ($unknown = array_diff($parts, self::PARTS)) {
+            throw new ModuleException('A product has no part "'.reset($unknown).'", there are '.implode(', ', self::PARTS));
+        }
+    }
+
+    /**
+     * What products cost now, in short; the rules are in Prices
+     *
+     * @param int[] $ids
+     * @return array<int, array{price: ?float, old_price: ?float, is_from: bool}> "is_from": the variants have different prices
+     */
+    public static function prices(array $ids, int $group = 0, int|string|null $store = null): array
+    {
+        $storeId = static::storeId($store);
+
+        return Cache::batch(function () use ($ids, $group, $storeId) {
+            $prices = Prices::many($ids, $group, 1, $storeId);
+            $regular = Prices::regular($ids, $storeId);
+            $different = static::different($ids, $group, $storeId);
+
+            return array_combine($ids, array_map(fn ($id) => [
+                'price' => $prices[$id] ?? null,
+                'old_price' => static::oldPrice($prices[$id] ?? null, $regular[$id] ?? null),
+                'is_from' => isset($different[$id]),
+            ], $ids));
         });
     }
 
@@ -292,22 +366,32 @@ class Products extends Module
     public static function grouped(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): array
     {
         $id = static::productId($product);
-        $storeId = static::storeId($store);
-        $inside = Catalog::children([$id], 'grouped', $storeId)[$id] ?? [];
-        $links = static::links($id, [3])->whereIn('l.linked_product_id', $inside)
+
+        return static::groupedOf([$id], $group, static::storeId($store))[$id] ?? [];
+    }
+
+    private static function groupedOf(array $ids, int $group, int $storeId): array
+    {
+        if (! $children = Catalog::children($ids, 'grouped', $storeId)) {
+            return [];
+        }
+        $links = static::links(array_keys($children), [3])
             ->leftJoin('catalog_product_link_attribute as qa', fn ($join) => $join
                 ->on('qa.link_type_id', '=', 'l.link_type_id')->where('qa.product_link_attribute_code', 'qty'))
             ->leftJoin('catalog_product_link_attribute_decimal as q', fn ($join) => $join
                 ->on('q.link_id', '=', 'l.link_id')->on('q.product_link_attribute_id', '=', 'qa.product_link_attribute_id'))
-            ->pluck('q.value', 'l.linked_product_id');
+            ->get(['l.product_id', 'l.linked_product_id', 'q.value']);
         // its products can be hidden, they are shown on this page only
-        $rows = static::visible($links->keys()->all(), [1, 2, 3, 4], $storeId)->get()
-            ->sortBy(fn ($row) => $links->keys()->search($row->entity_id))->values();
+        $rows = static::visible(array_values(array_unique(array_merge(...array_values($children)))), [1, 2, 3, 4], $storeId)->get();
+        $cards = array_column(static::toCards($rows, $group, $storeId), null, 'id');
+        $result = [];
+        foreach ($links as $link) {
+            if (in_array((int) $link->linked_product_id, $children[$link->product_id], true) && isset($cards[$link->linked_product_id])) {
+                $result[(int) $link->product_id][] = $cards[$link->linked_product_id] + ['qty' => (float) $link->value];
+            }
+        }
 
-        return array_map(
-            fn ($card) => $card + ['qty' => (float) $links[$card['id']]],
-            static::toCards($rows, $group, $storeId)
-        );
+        return $result;
     }
 
     /**
@@ -318,34 +402,43 @@ class Products extends Module
     public static function attributes(int|string|CatalogProductEntity $product, int|string|null $store = null): array
     {
         $id = static::productId($product);
-        $storeId = static::storeId($store);
+
+        return static::attributesOf([$id], static::storeId($store))[$id];
+    }
+
+    private static function attributesOf(array $ids, int $storeId): array
+    {
         $attributes = static::table('eav_attribute as a')->join('catalog_eav_attribute as c', 'c.attribute_id', '=', 'a.attribute_id')
             ->where('c.is_visible_on_front', 1)->orderBy('c.position')->orderBy('a.attribute_id')
             ->get(['a.attribute_id', 'a.attribute_code', 'a.frontend_input']);
-        $row = (object) Values::read(new CatalogProductEntity(), [$id], $attributes->pluck('attribute_code')->all(), $storeId)[$id];
+        $values = Values::read(new CatalogProductEntity(), $ids, $attributes->pluck('attribute_code')->all(), $storeId);
         $labels = static::attributeLabels($attributes->pluck('attribute_id')->all(), $storeId);
         $optionIds = [];
-        foreach ($attributes->whereIn('frontend_input', ['select', 'multiselect']) as $attribute) {
-            array_push($optionIds, ...array_filter(explode(',', (string) $row->{$attribute->attribute_code}), 'ctype_digit'));
+        foreach ($attributes->whereIn('frontend_input', ['select', 'multiselect'])->pluck('attribute_code') as $code) {
+            foreach (array_column($values, $code) as $value) {
+                array_push($optionIds, ...array_filter(explode(',', (string) $value), 'ctype_digit'));
+            }
         }
         $options = static::optionLabels($optionIds, $storeId);
-        $result = [];
-        foreach ($attributes as $attribute) {
-            $value = $row->{$attribute->attribute_code};
-            if ($value === null || $value === '') {
-                continue;
+        $result = array_fill_keys($ids, []);
+        foreach ($values as $id => $row) {
+            foreach ($attributes as $attribute) {
+                $value = $row[$attribute->attribute_code];
+                if ($value === null || $value === '') {
+                    continue;
+                }
+                $result[$id][] = [
+                    'code' => $attribute->attribute_code,
+                    'label' => $labels[$attribute->attribute_id] ?? $attribute->attribute_code,
+                    'value' => match (true) {
+                        $attribute->frontend_input === 'boolean' => $value ? 'Yes' : 'No',
+                        in_array($attribute->frontend_input, ['select', 'multiselect'], true) => implode(
+                            ', ', array_map(fn ($option) => $options[$option] ?? $option, explode(',', (string) $value))
+                        ),
+                        default => $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : (string) $value,
+                    },
+                ];
             }
-            $result[] = [
-                'code' => $attribute->attribute_code,
-                'label' => $labels[$attribute->attribute_id] ?? $attribute->attribute_code,
-                'value' => match (true) {
-                    $attribute->frontend_input === 'boolean' => $value ? 'Yes' : 'No',
-                    in_array($attribute->frontend_input, ['select', 'multiselect'], true) => implode(
-                        ', ', array_map(fn ($option) => $options[$option] ?? $option, explode(',', (string) $value))
-                    ),
-                    default => $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : (string) $value,
-                },
-            ];
         }
 
         return $result;
@@ -404,8 +497,10 @@ class Products extends Module
      *
      * @return array ID => list of ['file', 'label', 'video'] in their order, without the hidden ones
      */
-    public static function media(array $ids, int $storeId): array
+    public static function media(array $ids, int|string|null $store = null): array
     {
+        $storeId = static::storeId($store);
+
         return Cache::each("media.{$storeId}", $ids, fn ($missing) => static::readMedia($missing, $storeId));
     }
 
@@ -440,17 +535,19 @@ class Products extends Module
     }
 
     /** @return array ID => the file of the main photo */
-    public static function mainFiles(array $ids, int $storeId): array
+    public static function mainFiles(array $ids, int|string|null $store = null): array
     {
+        $storeId = static::storeId($store);
+
         return Cache::each("main_file.{$storeId}", $ids, fn ($missing) => CatalogProductEntity::forStore($storeId)
             ->select(['entity_id'])->selectAttributes(['image'])->whereIntegerInRaw('entity_id', $missing)->pluck('image', 'entity_id')->all());
     }
 
     /** Address of a photo; Magento writes "no_selection" when there is none */
-    public static function image(?string $file, int $storeId): ?string
+    public static function image(?string $file, int|string|null $store = null): ?string
     {
         return $file === null || $file === '' || $file === 'no_selection'
-            ? null : Urls::media('catalog/product/'.ltrim($file, '/'), $storeId);
+            ? null : Urls::media('catalog/product/'.ltrim($file, '/'), $store);
     }
 
     // inside
@@ -478,10 +575,8 @@ class Products extends Module
         }
         Cache::tag(...array_map(fn ($id) => "cat_p_{$id}", $ids));
         Cache::know('types', $rows->pluck('type_id', 'entity_id')->all());
-        $prices = Prices::many($ids, $group, 1, $storeId);
-        $regular = Prices::regular($ids, $storeId);
+        $prices = static::prices($ids, $group, $storeId);
         $sellable = array_flip(Stock::sellable($ids));
-        $different = static::different($ids, $group, $storeId);
         Cache::know("main_file.{$storeId}", $rows->pluck('image', 'entity_id')->all());
         $media = static::media($ids, $storeId);
         // the first photo that is not on the card already
@@ -499,10 +594,10 @@ class Products extends Module
             'image' => static::image($row->small_image, $storeId) ?? static::image($row->image, $storeId),
             // another photo, for example to show it under the mouse
             'second_image' => static::image($second($row), $storeId),
-            'price' => $prices[$row->entity_id] ?? null,
+            'price' => $prices[$row->entity_id]['price'],
             // do the variants of the product have different prices? Then the price is "from"
-            'is_from' => isset($different[$row->entity_id]),
-            'old_price' => static::oldPrice($prices[$row->entity_id] ?? null, $regular[$row->entity_id] ?? null),
+            'is_from' => $prices[$row->entity_id]['is_from'],
+            'old_price' => $prices[$row->entity_id]['old_price'],
             'in_stock' => isset($sellable[$row->entity_id]),
             // from 0 to 100
             'rating' => isset($ratings[$row->entity_id]) ? (int) $ratings[$row->entity_id]->rating_summary : null,
@@ -512,20 +607,44 @@ class Products extends Module
 
     private static function linked(int|string|CatalogProductEntity $product, string $type, int $group, int|string|null $store): array
     {
-        $storeId = static::storeId($store);
-        $ids = static::linkedIds(static::productId($product))[self::LINKS[$type]] ?? [];
-        $cards = static::cards($ids, $group, $storeId);
+        $id = static::productId($product);
 
-        return Settings::isOn('cataloginventory/options/show_out_of_stock', $storeId)
-            ? $cards : array_values(array_filter($cards, fn ($card) => $card['in_stock']));
+        return static::linkedOf([$id], [$type], $group, static::storeId($store))[$type][$id] ?? [];
     }
 
-    /** @return array type of the link => IDs; the three lists are read together */
-    private static function linkedIds(int $id): array
+    /** @return array type => [ID => cards]; all the products are read together */
+    private static function linkedOf(array $ids, array $types, int $group, int $storeId): array
     {
-        return Cache::each("links.{$id}", array_values(self::LINKS), fn ($types) => static::links($id, $types)
-            ->get(['l.link_type_id', 'l.linked_product_id'])->groupBy('link_type_id')
-            ->map(fn ($rows) => $rows->pluck('linked_product_id')->map(fn ($linked) => (int) $linked)->all())->all());
+        if (! $types) {
+            return [];
+        }
+        $links = static::linkedIds($ids);
+        $wanted = array_map(fn ($of) => array_merge([], ...array_values(array_intersect_key($of, array_flip(array_map(fn ($type) => self::LINKS[$type], $types))))), $links);
+        $cards = array_column(static::cards(array_values(array_unique(array_merge([], ...array_values($wanted)))), $group, $storeId), null, 'id');
+        if (! Settings::isOn('cataloginventory/options/show_out_of_stock', $storeId)) {
+            $cards = array_filter($cards, fn ($card) => $card['in_stock']);
+        }
+        $result = array_fill_keys($types, []);
+        foreach ($types as $type) {
+            foreach ($ids as $id) {
+                $result[$type][$id] = array_values(array_filter(array_map(fn ($linked) => $cards[$linked] ?? null, $links[$id][self::LINKS[$type]] ?? [])));
+            }
+        }
+
+        return $result;
+    }
+
+    /** @return array ID => [type of the link => IDs]; the three lists are read together */
+    private static function linkedIds(array $ids): array
+    {
+        return Cache::each('links', $ids, function ($missing) {
+            $links = [];
+            foreach (static::links($missing, array_values(self::LINKS))->get(['l.product_id', 'l.link_type_id', 'l.linked_product_id']) as $row) {
+                $links[(int) $row->product_id][(int) $row->link_type_id][] = (int) $row->linked_product_id;
+            }
+
+            return $links;
+        });
     }
 
     /** Products whose variants have different prices */
@@ -538,14 +657,14 @@ class Products extends Module
             ->where('website_id', $websiteId)->whereColumn('max_price', '>', 'min_price')->pluck('entity_id', 'entity_id')->all(), isLive: true);
     }
 
-    private static function links(int $id, array $types)
+    private static function links(array $ids, array $types)
     {
         return static::table('catalog_product_link as l')
             ->leftJoin('catalog_product_link_attribute as pa', fn ($join) => $join
                 ->on('pa.link_type_id', '=', 'l.link_type_id')->where('pa.product_link_attribute_code', 'position'))
             ->leftJoin('catalog_product_link_attribute_int as p', fn ($join) => $join
                 ->on('p.link_id', '=', 'l.link_id')->on('p.product_link_attribute_id', '=', 'pa.product_link_attribute_id'))
-            ->where('l.product_id', $id)->whereIn('l.link_type_id', $types)
+            ->whereIntegerInRaw('l.product_id', $ids)->whereIn('l.link_type_id', $types)
             ->orderByRaw('COALESCE(p.value, 0)')->orderBy('l.link_id');
     }
 

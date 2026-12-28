@@ -89,11 +89,42 @@ class Categories extends Module
     /** The categories above, from the top one: the breadcrumbs. For the nearest one: Categories::parent($id) */
     public static function parents(int $id, int|string|null $store = null): array
     {
-        $storeId = static::storeId($store);
-        $path = array_map('intval', explode('/', (string) static::table('catalog_category_entity')->where('entity_id', $id)->value('path')));
-        $place = array_search(static::root($storeId), $path, true);
+        return static::parentsOf([$id], $store)[$id];
+    }
 
-        return $place === false ? [] : static::names(array_slice($path, $place + 1, -1), $storeId);
+    /** @param int[] $ids @return array<int, array> ID => the same as parents(), for many categories */
+    public static function parentsOf(array $ids, int|string|null $store = null): array
+    {
+        $storeId = static::storeId($store);
+        $root = static::root($storeId);
+        $above = array_fill_keys($ids, []);
+        foreach (static::table('catalog_category_entity')->whereIntegerInRaw('entity_id', $ids)->pluck('path', 'entity_id') as $id => $path) {
+            $path = array_map('intval', explode('/', $path));
+            $place = array_search($root, $path, true);
+            $above[$id] = $place === false ? [] : array_slice($path, $place + 1, -1);
+        }
+
+        return static::withNames($above, $storeId);
+    }
+
+    /** @param int[] $ids @return array<int, array> ID => the same as children(), for many categories */
+    public static function childrenOf(array $ids, int|string|null $store = null): array
+    {
+        $under = array_fill_keys($ids, []);
+        foreach (static::table('catalog_category_entity')->whereIntegerInRaw('parent_id', $ids)->orderBy('position')->orderBy('entity_id')
+            ->get(['entity_id', 'parent_id']) as $row) {
+            $under[$row->parent_id][] = (int) $row->entity_id;
+        }
+
+        return static::withNames($under, static::storeId($store));
+    }
+
+    /** @param array<int, int[]> $lists */
+    private static function withNames(array $lists, int $storeId): array
+    {
+        $names = array_column(static::names(array_values(array_unique(array_merge([], ...array_values($lists)))), $storeId), null, 'id');
+
+        return array_map(fn ($ids) => array_values(array_filter(array_map(fn ($id) => $names[$id] ?? null, $ids))), $lists);
     }
 
     /** @return array{id: int, name: string, url: ?string}|null null for a category of the first level */
@@ -111,7 +142,7 @@ class Categories extends Module
      */
     public static function children(int $id, int|string|null $store = null): array
     {
-        return static::names(static::under($id), static::storeId($store));
+        return static::childrenOf([$id], $store)[$id];
     }
 
     private static function under(int $id): array
