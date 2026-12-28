@@ -217,6 +217,19 @@ jobs:
       - name: Magento and Laragento read the same products
         working-directory: shop
         run: php vendor/genaker/laragento/tests/magento.php
+      - name: Postgres Search in Magento and in Laragento
+        if: matrix.magento == 'PostGento'
+        working-directory: shop
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U magento magento -c "DELETE FROM core_config_data WHERE path = 'catalog/search/engine'" \
+            -c "INSERT INTO core_config_data (scope, scope_id, path, value) VALUES ('default', 0, 'catalog/search/engine', 'postgres')"
+          php bin/magento cache:flush > /dev/null
+          php -r '
+            require "app/bootstrap.php";
+            $magento = Magento\Framework\App\Bootstrap::create(BP, $_SERVER)->getObjectManager();
+            $magento->get(Magento\Framework\App\State::class)->setAreaCode("crontab");
+            $magento->create(Magento\CatalogSearch\Model\Indexer\Fulltext::class, ["data" => ["indexer_id" => "catalogsearch_fulltext"]])->executeFull();'
+          php vendor/genaker/laragento/tests/search-in-magento.php
       - name: The same in a compiled shop
         working-directory: shop
         run: |

@@ -3,15 +3,27 @@
 namespace Laragento\Modules;
 
 /**
- * A simple search in the database: Search::products('black jacket', ['price' => [20, 60]])
+ * Search in the database: Search::products('black jacket', ['price' => [20, 60]])
  *
- * Every word must be in the name, the SKU, the description or another attribute with "Use in Search". The colors and sizes of
- * a configurable product are found by the names of what is inside it. It reads all the texts, so it is for shops with thousands
- * of products. A bigger shop asks its search engine for the IDs and gives them to Categories::list(), the answer is the same.
+ * When the shop uses the search module of PostGento, its index finds the products, see PostgresIndex. In other shops this is
+ * a simple search: every word must be in the name, the SKU, the description or another attribute with "Use in Search". The
+ * colors and sizes of a configurable product are found by the names of what is inside it. It reads all the texts, so it is for
+ * shops with thousands of products. A bigger shop connects its own search engine with Search::using().
  */
 class Search extends Module
 {
     private const WORDS = 8;
+
+    private static ?\Closure $engine = null;
+
+    /**
+     * Another search engine: a function that gets the text and the ID of the store and returns the IDs of products, the best
+     * first, or null when it cannot answer. Filters, prices and pages stay the same. Search::using(null) removes it.
+     */
+    public static function using(?callable $engine): void
+    {
+        self::$engine = $engine === null ? null : $engine(...);
+    }
 
     /** @return array the same as Categories::products() */
     public static function products(
@@ -25,6 +37,14 @@ class Search extends Module
     public static function ids(string $text, int|string|null $store = null): array
     {
         $storeId = static::storeId($store);
+        $found = self::$engine ? (self::$engine)($text, $storeId) : PostgresIndex::ids($text, $storeId);
+
+        return $found === null ? static::simple($text, $storeId) : array_values(array_unique(array_map('intval', $found)));
+    }
+
+    /** @return int[] */
+    private static function simple(string $text, int $storeId): array
+    {
         preg_match_all('/[\p{L}\p{N}][\p{L}\p{N}\-_.]*/u', mb_strtolower($text), $words);
         $words = array_slice(array_unique($words[0]), 0, self::WORDS);
         if (mb_strlen(implode('', $words)) < 2) {

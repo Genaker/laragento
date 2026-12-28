@@ -46,6 +46,8 @@ class Settings extends Module
         'tax/calculation/price_includes_tax' => '0',
         'tax/calculation/shipping_includes_tax' => '0',
         'tax/classes/shipping_tax_class' => '0',
+        'catalog/search/engine' => '',
+        'catalog/search/postgres_index_prefix' => 'magento2',
         'catalog/review/active' => '1',
         'catalog/review/allow_guest' => '1',
         'newsletter/general/active' => '1',

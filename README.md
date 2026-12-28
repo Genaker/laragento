@@ -340,7 +340,7 @@ Reviews::add('MH01', 'Great', 'Very warm', 'Anna', ['Rating' => 5]);   // waits 
 // And of a category. The filters (layered navigation) with their numbers come from the tables, no search engine is needed
 Categories::tree();                                // the menu; also get, parent, parents, children
 Categories::products(14, ['color' => [49, 50], 'price' => [20, 50]], sort: '-price', page: 2);
-Search::products('black hoodie');                  // a simple search in names and SKUs, with the same filters
+Search::products('black hoodie');                  // the same list with the same filters, see "Search"
 
 // Addresses of pages, with redirects
 Urls::find('joust-duffle-bag.html');               // ['type' => 'product', 'id' => 1, 'redirect' => null, ...]
@@ -396,6 +396,19 @@ When something is not possible, they throw `Laragento\Modules\ModuleException` a
 three customer groups, 200 answers about the stock, addresses, passwords and tokens in both directions, and the totals of 60
 random carts, half of them in a second currency, with eleven cart price rules, coupons, taxes and delivery. Then a cart is ordered
 twice, here and in Magento, once in USD and once in EUR, and all 500 values of both orders must be the same. Magento makes an invoice for the order from here.
+
+**Search.** `Search::products()` takes the products from one of three places, and the filters, prices and pages are the same:
+
+- the index of [Postgres Search](https://github.com/Genaker/postgento-search), when the shop uses this engine, as PostGento does. It is
+  found by itself. Laragento reads the index in the database, without Magento. GitHub checks that one word finds the same products
+  here and in Magento. For several words you get the products with all of them; Magento also adds the ones with any of them.
+  Typos and search by meaning work only in Magento;
+- your own engine: a function that returns the IDs, the best first;
+- otherwise a simple search that reads all the texts of the catalog, for shops with thousands of products.
+
+```php
+Search::using(fn (string $text, int $storeId) => $elastic->idsOf($text, $storeId));   // null: use the simple search
+```
 
 **What the checkout knows:** cart price rules with all four actions and with conditions about the cart, the address and the
 products; coupons and their limits; taxes for prices without a tax inside; Flat Rate, Table Rates and Free Shipping; Check / Money
