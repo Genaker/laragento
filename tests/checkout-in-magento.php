@@ -184,7 +184,8 @@ $adapter->beginTransaction();
 try {
     $tables = ['sales_order' => 'entity_id', 'sales_order_item' => 'order_id', 'sales_order_address' => 'parent_id', 'sales_order_payment' => 'parent_id',
         'sales_order_grid' => 'entity_id', 'sales_order_tax' => 'order_id'];
-    $adapter->isTableExists('sales_order_status_change_history') && $tables['sales_order_status_change_history'] = 'order_id';
+    // the demo database is newer than some of the versions: 2.4.7 has this table there and does not write to it
+    class_exists(Magento\Sales\Observer\StoreStatusChangeObserver::class) && $tables['sales_order_status_change_history'] = 'order_id';
     $rowsOf = function (int $orderId) use ($adapter, $tables, $isNewest) {
         $rows = [];
         foreach ($tables as $table => $key) {
