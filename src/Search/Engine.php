@@ -11,7 +11,8 @@ abstract class Engine extends Module implements SearchEngine
     public function products(SearchQuery $query): array
     {
         return Categories::list(
-            $this->ids($query->text, $query->storeId), $query->filters, $query->sort, $query->page, $query->perPage, $query->group, $query->storeId
+            $this->ids($query->text, $query->storeId), $query->filters, $query->sort, $query->page, $query->perPage, $query->group, $query->storeId,
+            $query->fields
         );
     }
 }

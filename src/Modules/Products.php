@@ -3,6 +3,7 @@
 namespace Laragento\Modules;
 
 use Illuminate\Support\Collection;
+use Laragento\Fields;
 use Laragento\Eav\Values;
 use Laragento\Media\Gallery;
 use Laragento\Models\CatalogProductEntity;
@@ -17,23 +18,37 @@ use Laragento\Models\CatalogProductEntity;
  * Products::gallery('MH01')         all pictures and videos
  * Products::related('MH01')         other products, also upsell() and crosssell()
  * Products::full('MH01')            all of them together
+ * Products::get('MH01', fields: ['price'])   nothing but the price
  */
 class Products extends Module
 {
     private const LINKS = ['related' => 1, 'upsell' => 4, 'crosssell' => 5];
 
     /** What can be added to a product: the names of the methods and of the keys */
+    public const CARD = ['id', 'sku', 'type', 'name', 'url', 'image', 'second_image', 'price', 'is_from', 'old_price', 'in_stock', 'rating', 'reviews'];
+
+    private const TEXTS = ['description', 'short_description', 'meta_title', 'meta_description'];
+
     public const PARTS = ['gallery', 'configurations', 'swatches', 'attributes', 'related', 'upsell', 'crosssell', 'grouped'];
 
     /**
      * The main part of the page; null when a visitor cannot open it: switched off, hidden or of another website
      *
      * @param string[] $with what to add, see PARTS: Products::get('MH01', with: ['gallery', 'related'])
+     * @param string|string[]|Fields|null $fields only these, also from PARTS: Products::get('MH01', fields: ['name', 'price', 'gallery.image']).
+     *   and what is in $with. The rest is not read from the database
      */
-    public static function get(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null, array $with = []): ?array
-    {
+    public static function get(
+        int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null, array $with = [], string|array|Fields|null $fields = null
+    ): ?array {
         $storeId = static::storeId($store);
         static::checkParts($with);
+        $fields = Fields::of($fields);
+        if (! $fields->isAll()) {
+            $fields->check([...self::CARD, ...self::TEXTS, 'tiers', ...self::PARTS]);
+            $fields = $fields->plus(...$with);
+            $with = array_values(array_filter(self::PARTS, fn ($part) => $fields->needs($part)));
+        }
         try {
             // main() finds out whether an ID exists
             $id = is_int($product) ? $product : static::productId($product);
@@ -41,13 +56,13 @@ class Products extends Module
             return null;
         }
 
-        return Cache::batch(function () use ($id, $group, $storeId, $with) {
-            if (array_intersect(array_keys(self::LINKS), $with)) {
+        return Cache::batch(function () use ($id, $group, $storeId, $with, $fields) {
+            if ($fields->isAll() && array_intersect(array_keys(self::LINKS), $with)) {
                 static::prepare($id, $group, $storeId);
             }
-            $main = static::main($id, $group, $storeId);
+            $main = static::main($id, $group, $storeId, $fields);
 
-            return $main && $with ? static::load([$main], $with, $group, $storeId)[0] : $main;
+            return $fields->pick($main && $with ? static::load([$main], $with, $group, $storeId)[0] : $main);
         });
     }
 
@@ -57,20 +72,21 @@ class Products extends Module
         return static::get($product, $group, $store, self::PARTS);
     }
 
-    private static function main(int $id, int $group, int $storeId): ?array
+    private static function main(int $id, int $group, int $storeId, Fields $fields): ?array
     {
-        $row = static::visible([$id], [2, 3, 4], $storeId)
-            ->selectAttributes(['description', 'short_description', 'meta_title', 'meta_description'])->first();
+        $row = static::visible([$id], [2, 3, 4], $storeId)->selectAttributes(array_values(array_filter(self::TEXTS, fn ($code) => $fields->needs($code))))->first();
         if (! $row) {
             return null;
         }
 
-        return static::toCards(new Collection([$row]), $group, $storeId)[0] + [
+        $isAlone = in_array($row->type_id, ['simple', 'virtual', 'downloadable'], true);
+
+        return static::toCards(new Collection([$row]), $group, $storeId, $fields)[0] + [
             'description' => Content::html($row->description, $storeId),
             'short_description' => Content::html($row->short_description, $storeId),
             'meta_title' => $row->meta_title ?: $row->name,
             'meta_description' => $row->meta_description,
-            'tiers' => in_array($row->type_id, ['simple', 'virtual', 'downloadable'], true)
+            'tiers' => $isAlone && $fields->needs('tiers')
                 ? array_map(
                     fn ($qty, $price) => ['qty' => (float) $qty, 'price' => $price],
                     array_keys($tiers = Prices::tiers($id, $group, $storeId)),
@@ -83,15 +99,18 @@ class Products extends Module
      * Short data for a list, in the order of the IDs; the ones that a visitor cannot see are left out
      *
      * @param int[] $ids
-     * @return array of ['id', 'sku', 'type', 'name', 'url', 'image', 'price', 'old_price', 'in_stock', 'rating', 'reviews']
+     * @param string|string[]|Fields|null $fields only these from CARD; the rest is not read from the database
+     * @return array of the arrays with the keys CARD
      */
-    public static function cards(array $ids, int $group = 0, int|string|null $store = null): array
+    public static function cards(array $ids, int $group = 0, int|string|null $store = null, string|array|Fields|null $fields = null): array
     {
         $storeId = static::storeId($store);
+        $fields = Fields::of($fields);
+        $fields->check(self::CARD);
         $order = array_flip(array_values($ids));
         $rows = $ids ? static::visible($ids, [2, 3, 4], $storeId)->get()->sortBy(fn ($row) => $order[$row->entity_id])->values() : new Collection;
 
-        return static::toCards($rows, $group, $storeId);
+        return $fields->pick(static::toCards($rows, $group, $storeId, $fields));
     }
 
     /**
@@ -562,12 +581,13 @@ class Products extends Module
                 ->where('website_id', static::websiteId($storeId)));
     }
 
-    private static function toCards(Collection $rows, int $group, int $storeId): array
+    private static function toCards(Collection $rows, int $group, int $storeId, ?Fields $fields = null): array
     {
-        return Cache::batch(fn () => static::withDetails($rows, $group, $storeId));
+        return Cache::batch(fn () => static::withDetails($rows, $group, $storeId, $fields ?? Fields::of(null)));
     }
 
-    private static function withDetails(Collection $rows, int $group, int $storeId): array
+    /** A field that nobody needs is null */
+    private static function withDetails(Collection $rows, int $group, int $storeId, Fields $fields): array
     {
         $ids = $rows->pluck('entity_id')->all();
         if (! $ids) {
@@ -575,15 +595,15 @@ class Products extends Module
         }
         Cache::tag(...array_map(fn ($id) => "cat_p_{$id}", $ids));
         Cache::know('types', $rows->pluck('type_id', 'entity_id')->all());
-        $prices = static::prices($ids, $group, $storeId);
-        $sellable = array_flip(Stock::sellable($ids));
+        $prices = $fields->needs('price', 'is_from', 'old_price') ? static::prices($ids, $group, $storeId) : [];
+        $sellable = $fields->needs('in_stock') ? array_flip(Stock::sellable($ids)) : [];
         Cache::know("main_file.{$storeId}", $rows->pluck('image', 'entity_id')->all());
-        $media = static::media($ids, $storeId);
+        $media = $fields->needs('second_image') ? static::media($ids, $storeId) : [];
         // the first photo that is not on the card already
         $second = fn ($row) => array_values(array_filter(array_column(array_filter($media[$row->entity_id] ?? [], fn ($one) => $one['video'] === null), 'file'),
             fn ($file) => ! in_array($file, [$row->small_image, $row->image], true)))[0] ?? null;
-        $urls = Urls::many('product', $ids, $storeId);
-        $ratings = Reviews::rows($ids, $storeId);
+        $urls = $fields->needs('url') ? Urls::many('product', $ids, $storeId) : [];
+        $ratings = $fields->needs('rating', 'reviews') ? Reviews::rows($ids, $storeId) : [];
 
         return $rows->map(fn ($row) => [
             'id' => $row->entity_id,
@@ -594,10 +614,10 @@ class Products extends Module
             'image' => static::image($row->small_image, $storeId) ?? static::image($row->image, $storeId),
             // another photo, for example to show it under the mouse
             'second_image' => static::image($second($row), $storeId),
-            'price' => $prices[$row->entity_id]['price'],
+            'price' => $prices[$row->entity_id]['price'] ?? null,
             // do the variants of the product have different prices? Then the price is "from"
-            'is_from' => $prices[$row->entity_id]['is_from'],
-            'old_price' => $prices[$row->entity_id]['old_price'],
+            'is_from' => $prices[$row->entity_id]['is_from'] ?? null,
+            'old_price' => $prices[$row->entity_id]['old_price'] ?? null,
             'in_stock' => isset($sellable[$row->entity_id]),
             // from 0 to 100
             'rating' => isset($ratings[$row->entity_id]) ? (int) $ratings[$row->entity_id]->rating_summary : null,

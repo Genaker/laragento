@@ -541,16 +541,19 @@ One line in `routes/api.php` of a Laravel project gives all of this to a browser
 
 ```
 Laragento\Api::routes();
+Laragento\Api::docs();     // if you want it: Swagger UI at /api/docs and OpenAPI at /api/openapi.json
 ```
+
+Laravel puts everything from this file under `/api`: the first address below is `https://shop.example.com/api/page/...`.
 
 | Address | What it does |
 | --- | --- |
-| `GET page/{path}` | what is at this address: a product or a category with its content, or a redirect. With `?with=all` it is the whole page with one request |
+| `GET page/{path}` | what is at this address: a product or a category with its content, or a redirect. With `?include=all` it is the whole page with one request |
 | `GET stores`, `GET currencies` | languages and currencies |
-| `GET categories`, `categories/{id}`, `categories/{id}/products?color=49,50&price=20-50&sort=-price&page=2` | the menu, a category, its products with filters. `categories/{id}?with=products` is both together |
-| `GET categories/{id}/filters?color=49` | only the filters, with the number of products for each option |
+| `GET categories`, `categories/{id}`, `categories/{id}/products?filter[color]=49,50&filter[price]=20-50&sort=-price&page=2` | the menu, a category, its products with filters. `categories/{id}?include=products` is both together |
+| `GET categories/{id}/filters?filter[color]=49` | only the filters, with the number of products for each option |
 | `GET search?q=black hoodie` | the same for a search |
-| `GET products/{id}` or `products/sku/{sku}`, `?with=gallery,related` or `?with=all` adds parts to it, and after it `/configurations`, `/swatches`, `/gallery`, `/attributes`, `/related`, `/upsell`, `/crosssell`, `/grouped`, `/reviews` | a product, part by part |
+| `GET products/{id}` or `products/sku/{sku}`, `?include=gallery,related` or `?include=all` adds parts to it, and after it `/configurations`, `/swatches`, `/gallery`, `/attributes`, `/related`, `/upsell`, `/crosssell`, `/grouped`, `/reviews` | a product, part by part |
 | `POST products/{id}/reviews` | a new review |
 | `POST carts`, `GET carts/{cart}`, `POST carts/{cart}/items`, `PUT` and `DELETE carts/{cart}/items/{sku}` | a cart |
 | `PUT carts/{cart}/store` with `store` and `currency` | the cart in another language or currency |
@@ -564,6 +567,40 @@ and one from here is good there. For that give the key of `app/etc/env.php` to `
 `carts/mine` is the cart of the customer.
 
 The header `Store: de` chooses the store view, as in the API of Magento.
+
+### Only the fields you need
+
+`fields` leaves only these fields in an answer, also inside of others, and in a list in every element of it:
+
+```
+GET /api/products/sku/MH01?fields=price                              {"price": 52}
+GET /api/products/sku/MH01?fields=name,price,gallery.image
+GET /api/categories/14/products?fields=total,items.name,items.price
+```
+
+What a product or a list does not need is not read from the database. The same in PHP:
+
+```php
+Products::get('MH01', fields: ['name', 'price', 'gallery.image']);
+Categories::products(14, fields: ['items.name', 'items.price']);
+```
+
+With `include` and `fields` together there are both the fields and the parts. The older names `with=gallery` and `color=49` work too.
+
+### JSON:API
+
+With the header `Accept: application/vnd.api+json` the same addresses answer in the standard [JSON:API](https://jsonapi.org), so a frontend can use
+any ready client for it. It is made with the JSON:API resources of Laravel itself: Laravel 13 has them, and 12 since December 2025. With an older one the answer is 406.
+
+```
+GET /api/categories/14/products?filter[color]=49&sort=-price&page[number]=2&page[size]=24&fields[products]=name,price
+
+{"data": [{"type": "products", "id": "388", "attributes": {"name": "...", "price": 52}}],
+ "meta": {"total": 6, "filters": [...]}, "links": {"self": "...", "first": "...", "prev": "...", "next": null, "last": "..."}, "jsonapi": {"version": "1.1"}}
+```
+
+Related products and the categories around are `relationships`, with their data in `included`. Mistakes are `errors`. The type of a product
+(simple, configurable) is `product_type`, because `type` is a word of the standard. A body can be `{"data": {"type": "...", "attributes": {...}}}`.
 
 # Laravel Storefront: a whole store
 

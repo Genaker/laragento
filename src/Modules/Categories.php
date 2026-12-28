@@ -4,6 +4,7 @@ namespace Laragento\Modules;
 
 use Illuminate\Database\Query\Builder;
 use Laragento\Eav\Values;
+use Laragento\Fields;
 use Laragento\Models\CatalogProductEntity;
 use Laragento\Models\CatalogCategoryEntity;
 
@@ -157,16 +158,17 @@ class Categories extends Module
      * @param array $filters code of the attribute => ID of the option or several of them (one of them is enough),
      *   'price' => [from, to], where one of them can be null
      * @param string $sort position, name, price, new, or the code of an attribute; '-price' is from the largest
+     * @param string|string[]|Fields|null $fields only these: ['items.name', 'items.price', 'total']; without "filters" they are not counted
      * @return array{items: array, total: int, page: int, pages: int, filters: array, price: array}
      */
     public static function products(
         int $categoryId, array $filters = [], string $sort = 'position', int $page = 1, int $perPage = 12,
-        int $group = 0, int|string|null $store = null
+        int $group = 0, int|string|null $store = null, string|array|Fields|null $fields = null
     ): array {
         static::checkSize($perPage);
         $storeId = static::storeId($store);
 
-        return Cache::batch(fn () => static::page(static::inCategory($categoryId, $storeId), $filters, $sort, $page, $perPage, $group, $storeId, 'c.position'));
+        return Cache::batch(fn () => static::page(static::inCategory($categoryId, $storeId), $filters, $sort, $page, $perPage, $group, $storeId, 'c.position', $fields));
     }
 
     private static function inCategory(int $categoryId, int $storeId): Builder
@@ -203,7 +205,7 @@ class Categories extends Module
      */
     public static function list(
         array $ids, array $filters = [], string $sort = 'position', int $page = 1, int $perPage = 12,
-        int $group = 0, int|string|null $store = null
+        int $group = 0, int|string|null $store = null, string|array|Fields|null $fields = null
     ): array {
         static::checkSize($perPage);
         $storeId = static::storeId($store);
@@ -218,7 +220,7 @@ class Categories extends Module
         }
         $query = static::table('catalog_product_entity as e')->whereIntegerInRaw('e.entity_id', $visible);
 
-        return Cache::batch(fn () => static::page($query, $filters, $sort, $page, $perPage, $group, $storeId, $visible ? $order.' END' : '1'));
+        return Cache::batch(fn () => static::page($query, $filters, $sort, $page, $perPage, $group, $storeId, $visible ? $order.' END' : '1', $fields));
     }
 
     // inside
@@ -231,8 +233,11 @@ class Categories extends Module
     }
 
     private static function page(
-        Builder $query, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, string $position
+        Builder $query, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, string $position,
+        string|array|Fields|null $fields = null
     ): array {
+        $fields = Fields::of($fields);
+        $fields->check(['items', 'total', 'page', 'pages', 'filters', 'price']);
         $attributes = static::filterable();
         if ($unknown = array_diff_key($filters, $attributes, ['price' => 1])) {
             throw new ModuleException('There is no filter "'.array_key_first($unknown).'"');
@@ -252,7 +257,8 @@ class Categories extends Module
         if (ltrim($sort, '-') === 'price') {
             $sort === 'price' ? asort($prices) : arsort($prices);
         }
-        $values = static::values($rows, $attributes, $storeId);
+        // the options of all products of the category are the slowest part, they are only for the filters
+        $values = $fields->needs('filters') || array_diff_key($filters, ['price' => 1]) ? static::values($rows, $attributes, $storeId) : [];
 
         // what every filter alone lets through
         $passed = [];
@@ -273,14 +279,15 @@ class Categories extends Module
         $page = max(1, min($page, $pages));
         $range = $without('price');
 
-        return [
-            'items' => Products::cards(array_slice(array_keys($found), ($page - 1) * $perPage, $perPage), $group, $storeId),
+        return $fields->pick([
+            'items' => $fields->needs('items')
+                ? Products::cards(array_slice(array_keys($found), ($page - 1) * $perPage, $perPage), $group, $storeId, $fields->under('items')) : [],
             'total' => count($found),
             'page' => $page,
             'pages' => $pages,
-            'filters' => static::facets($attributes, $values, $filters, $found, $without, $storeId),
+            'filters' => $fields->needs('filters') ? static::facets($attributes, $values, $filters, $found, $without, $storeId) : [],
             'price' => ['min' => $range ? min($range) : null, 'max' => $range ? max($range) : null],
-        ];
+        ]);
     }
 
     /** @return array code => ['id', 'table' => int, varchar or text, 'is_yes_no'], attributes with "Use in Layered Navigation" */

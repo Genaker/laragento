@@ -73,13 +73,17 @@ What Content > Widgets puts on a page is shown in the places `content.top`, `con
 
 ## API for a headless frontend
 
-Everything is also JSON at `/api`, and a page of any website may ask for it. A product, a category or its filters are one request each:
+Everything is also JSON at `/api`, and a page of any website may ask for it. All requests are described at `/api/docs` with Swagger UI, where
+each one can be tried, and at `/api/openapi.json` for programs. Swagger UI is loaded from a CDN; `STORE_API_DOCS=false` switches both off.
+
+A product, a category or its filters are one request each:
 
 ```
-curl 'http://localhost:8000/api/products/sku/MH01?with=all'                     # the product, photos, sizes and colors, related products
-curl 'http://localhost:8000/api/categories/14?with=products&color=49&page=2'    # the category, its products and filters
-curl 'http://localhost:8000/api/categories/14/filters?color=49'                 # only the filters
-curl 'http://localhost:8000/api/page/men/tops-men/jackets-men.html?with=all'    # what is at this address of the shop
+curl 'http://localhost:8000/api/products/sku/MH01?include=all'                  # the product, photos, sizes and colors, related products
+curl 'http://localhost:8000/api/products/sku/MH01?fields=price'                 # only the price
+curl -g 'http://localhost:8000/api/categories/14?include=products&filter[color]=49&page=2'  # the category, its products and filters
+curl -g 'http://localhost:8000/api/categories/14/filters?filter[color]=49'      # only the filters
+curl 'http://localhost:8000/api/page/men/tops-men/jackets-men.html?include=all' # what is at this address of the shop
 ```
 
 The cart, the checkout, the login and the account are there too, see [all addresses](../README.md#json-api). To allow only your own

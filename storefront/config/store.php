@@ -10,6 +10,8 @@ return [
     'payments' => array_values(array_filter(explode(',', (string) env('STORE_PAYMENTS', '')))),
     // requests to the API in a minute from one address, 0 is without a limit
     'api_limit' => (int) env('STORE_API_LIMIT', 300),
+    // the description of the API at /api/docs
+    'api_docs' => (bool) env('STORE_API_DOCS', true),
     // types of the cache that are on, see Laragento\Modules\Cache
     'cache' => array_values(array_filter(array_map('trim', explode(',', (string) env('STORE_CACHE', 'config,data,FPC'))))),
     'cache_seconds' => (int) env('STORE_CACHE_SECONDS', 3600),
