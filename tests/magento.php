@@ -31,7 +31,17 @@ foreach ($products as $product) {
 }
 $check(count($expected).' products from Magento', count($expected) === 20);
 
+// a connection of its own, to look from outside
+$other = DB::connect(DB::paramsOfMagento(BP))->getConnection();
+$isPostgres = $other->getDriverName() === 'pgsql';
+$idOfConnection = $isPostgres ? 'select pg_backend_pid() as id' : 'select connection_id() as id';
+
 DB::connectMagento(BP);
+$adapter = $magento->get(Magento\Framework\App\ResourceConnection::class)->getConnection();
+$connection = CatalogProductEntity::query()->getConnection();
+$check('the connection of Magento is used', $connection->getPdo() === $adapter->getConnection()
+    && $connection->selectOne($idOfConnection)->id == $adapter->fetchOne($idOfConnection)
+    && $connection->selectOne($idOfConnection)->id != $other->selectOne($idOfConnection)->id);
 $nameId = EavAttribute::where('entity_type_id', 4)->where('attribute_code', 'name')->value('attribute_id');
 $names = CatalogProductEntity::with('catalog_product_entity_varchars')
     ->whereIn('sku', array_map('strval', array_keys($expected)))->get()
@@ -43,10 +53,39 @@ ksort($names);
 ksort($expected);
 $check('the same products from Laragento', $names === $expected);
 
-$connection = CatalogProductEntity::query()->getConnection();
-$connection->beginTransaction();
+$count = fn ($connection) => $connection->table('catalog_product_entity')->where('sku', 'laragento-magento')->count();
+$adapter->beginTransaction();
 $product = CatalogProductEntity::create(['sku' => 'laragento-magento', 'type_id' => 'simple', 'attribute_set_id' => 4]);
 CatalogProductWebsite::create(['product_id' => $product->entity_id, 'website_id' => 1])->delete();
-$check('a product is written', CatalogProductEntity::where('sku', 'laragento-magento')->count() === 1);
-$connection->rollBack();
+$check('a product is written', $count($connection) === 1);
+$check('Magento sees it before it is saved', $magento->get(CollectionFactory::class)->create()
+    ->addFieldToFilter('sku', 'laragento-magento')->getSize() === 1 && $count($other) === 0);
+$connection->transaction(fn () => $product->update(['type_id' => 'virtual']));
+$check('a transaction inside the one of Magento does not save it', $adapter->getTransactionLevel() === 1 && $count($other) === 0);
+$adapter->rollBack();
+$check('Magento takes it back', $count($connection) === 0 && $connection->transactionLevel() === 0);
+
+$kill = function () use ($other, $adapter, $idOfConnection, $isPostgres): void {
+    $id = (int) $adapter->fetchOne($idOfConnection);
+    $other->unprepared($isPostgres ? "select pg_terminate_backend($id)" : "kill $id");
+    usleep(200000);
+};
+$kill();
+$check('a lost connection is opened again', $count($connection) === 0 && $connection->getPdo() === $adapter->getConnection());
+$adapter->beginTransaction();
+$kill();
+$isStopped = false;
+try {
+    $count($connection);
+} catch (Illuminate\Database\QueryException $e) {
+    $isStopped = true;
+}
+$check('but not in the middle of a transaction', $isStopped);
+$adapter->closeConnection();
+// Magento still counts the lost transaction, so it gets one to roll back
+$adapter->getConnection()->beginTransaction();
+$adapter->rollBack();
+$check('Magento opens another connection, and Laragento follows', $count($connection) === 0
+    && $connection->selectOne($idOfConnection)->id == $adapter->fetchOne($idOfConnection));
+
 $check('and Magento still works', $magento->get(CollectionFactory::class)->create()->getSize() > 20);

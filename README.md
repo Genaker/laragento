@@ -339,12 +339,14 @@ It installs next to Magento 2.4.6, 2.4.7, 2.4.8 and PostGento, and no package of
 in your module or script, after Magento has started:
 
 ```
-Laragento\DB::connectMagento(BP);
+Laragento\DB::connectMagento(BP); // the open connection of Magento, not a second one
 
 $orders = Laragento\Models\SalesOrder::with('sales_order_items')->latest('entity_id')->limit(10)->get();
 ```
 
-- It opens a connection of its own, so it does not see what Magento has not committed yet, and the other way round.
+- Both work on one connection. A model sees what Magento has not committed yet, `DB::transaction()` inside a
+  transaction of Magento is a part of it, and a rollback in Magento takes back the changes of the models too.
+- For a connection of its own use `Laragento\DB::connect(Laragento\DB::paramsOfMagento(BP))`.
 - Models write to the tables only. Magento's events, indexers and cache know nothing about it.
 
 Overhead of loading Laravel with 100 product in magento is : 0.0051751136779785 seconds 
