@@ -77,7 +77,7 @@ class Shop
         if ($cart) {
             $this->cart = Carts::moveTo($cart, $view['id'], $this->currency());
         }
-        $isOurs = $path === '' || preg_match('#^(checkout|customer|catalogsearch)(/|$)#', $path);
+        $isOurs = $path === '' || preg_match('#^(checkout|customer|catalogsearch|wishlist)(/|$)#', $path);
 
         return $isOurs ? $path : (string) Stores::translate($path, $old, $view['id']);
     }
@@ -212,7 +212,8 @@ class Shop
         return $url !== null && $media && str_starts_with($url, '/media/') ? rtrim($media, '/').substr($url, 6) : $url;
     }
 
-    private function mark(CustomerEntity $customer): string
+    /** It changes with the password */
+    public function mark(CustomerEntity $customer): string
     {
         return hash_hmac('sha256', (string) $customer->password_hash, (string) config('app.key'));
     }

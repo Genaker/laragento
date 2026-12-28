@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\WishlistController;
 use Illuminate\Support\Facades\Route;
 
 // the addresses are the ones of Magento
@@ -14,6 +15,13 @@ Route::post('change', [PageController::class, 'change'])->name('change');
 Route::get('swatches', [PageController::class, 'swatches'])->name('swatches');
 Route::post('review/{id}', [PageController::class, 'review'])->whereNumber('id')->middleware('throttle:10,1')->name('review');
 Route::get('media/{path}', [PageController::class, 'media'])->where('path', '.*');
+
+Route::controller(WishlistController::class)->group(function () {
+    Route::get('wishlist', 'show')->name('wishlist');
+    Route::post('wishlist/{product}', 'add')->whereNumber('product')->name('wishlist.add');
+    Route::delete('wishlist/{item}', 'remove')->whereNumber('item')->name('wishlist.remove');
+    Route::post('newsletter', 'newsletter')->middleware('throttle:10,1')->name('newsletter');
+});
 
 Route::get('checkout/cart', [CartController::class, 'show'])->name('cart');
 Route::post('checkout/cart', [CartController::class, 'add'])->name('cart.add');
@@ -32,6 +40,12 @@ Route::prefix('customer')->controller(AccountController::class)->group(function 
     Route::post('create', 'create')->middleware('throttle:20,1');
     Route::post('logout', 'logout')->name('logout');
     Route::get('account', 'account')->name('account');
+    Route::get('forgot', 'forgotForm')->name('forgot');
+    Route::post('forgot', 'forgot')->middleware('throttle:5,1');
+    Route::get('reset/{id}/{mark}', 'resetForm')->whereNumber('id')->middleware('signed:relative')->name('reset');
+    Route::post('reset/{id}/{mark}', 'reset')->whereNumber('id')->middleware(['signed:relative', 'throttle:10,1']);
+    Route::put('profile', 'profile')->middleware('throttle:10,1')->name('profile');
+    Route::post('orders/{number}/again', 'again')->name('again');
     Route::put('password', 'password')->middleware('throttle:10,1')->name('password');
     Route::get('orders', 'orders')->name('orders');
     Route::get('orders/{number}', 'order')->name('order');

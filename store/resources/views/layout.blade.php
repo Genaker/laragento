@@ -47,7 +47,8 @@
 </main>
 <footer class="mt-20 bg-soft">
     <div class="wrap grid gap-8 py-14 md:grid-cols-4">
-        <div class="md:col-span-2"><x-logo /><p class="mt-3 max-w-sm text-muted">{{ __('A demonstration of Laragento: Laravel on the database of Magento') }}</p></div>
+        <div class="md:col-span-2"><x-logo /><p class="mt-3 max-w-sm text-muted">{{ __('A demonstration of Laragento: Laravel on the database of Magento') }}</p>
+            <form method="post" action="{{ route('newsletter') }}" class="mt-6 flex max-w-sm gap-2">@csrf<input class="field bg-white" type="email" name="email" placeholder="{{ __('Enter your email address') }}" aria-label="{{ __('Sign Up for Our Newsletter:') }}" autocomplete="email" required><button class="button-2 shrink-0">{{ __('Subscribe') }}</button></form></div>
         <ul class="space-y-2"><li><a href="/about-us">{{ __('About us') }}</a></li><li><a href="/customer-service">{{ __('Customer Service') }}</a></li><li><a href="/privacy-policy-cookie-restriction-mode">{{ __('Privacy and Cookie Policy') }}</a></li></ul>
         <ul class="space-y-2">
             @if ($shop->customer())<li><a href="{{ route('account') }}">{{ __('My Account') }}</a></li><li><a href="{{ route('orders') }}">{{ __('My Orders') }}</a></li><li><form method="post" action="{{ route('logout') }}">@csrf<button class="hover:underline">{{ __('Sign Out') }}</button></form></li>

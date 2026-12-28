@@ -94,6 +94,29 @@ class Customers extends Module
         return CustomerEntity::findOrFail($id);
     }
 
+    /** The name of a customer, and the e-mail: a new one needs the password, so check it with login() first */
+    public static function change(CustomerEntity $customer, string $firstName, string $lastName, ?string $email = null): void
+    {
+        [$firstName, $lastName, $email] = [trim($firstName), trim($lastName), trim($email ?? $customer->email)];
+        if ($firstName === '' || $lastName === '') {
+            throw new ModuleException('A customer needs a first name and a last name');
+        }
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new ModuleException('The e-mail is wrong');
+        }
+        $other = static::find($email, (int) $customer->store_id);
+        if ($other && (int) $other->entity_id !== (int) $customer->entity_id) {
+            throw new ModuleException('There is an account with this e-mail already');
+        }
+        static::db()->transaction(function () use ($customer, $firstName, $lastName, $email) {
+            // the subscription and the open cart follow the account
+            static::table('newsletter_subscriber')->where('customer_id', $customer->entity_id)->update(['subscriber_email' => $email]);
+            static::table('quote')->where('customer_id', $customer->entity_id)->where('is_active', 1)
+                ->update(['customer_email' => $email, 'customer_firstname' => $firstName, 'customer_lastname' => $lastName]);
+            static::save($customer, ['firstname' => $firstName, 'lastname' => $lastName, 'email' => $email]);
+        });
+    }
+
     public static function setPassword(CustomerEntity $customer, string $password): void
     {
         static::checkStrength($password, $customer->email);

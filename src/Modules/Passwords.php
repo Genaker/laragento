@@ -27,7 +27,7 @@ class Passwords
     public static function check(string $password, ?string $hash): bool
     {
         $parts = explode(':', (string) $hash, 3);
-        if (count($parts) !== 3 || $parts[0] === '') {
+        if ($password === '' || count($parts) !== 3 || $parts[0] === '') {
             return false;
         }
         [$expected, $salt, $versions] = $parts;

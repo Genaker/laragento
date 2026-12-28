@@ -23,5 +23,6 @@
     @endif
     <a href="/{{ $item['url'] }}" class="mt-2 font-semibold leading-snug">{{ $item['name'] }}</a>
     <x-price :product="$item" />
+    {{ $slot }}
     @if ($item['reviews'])<div class="mt-0.5 text-sm text-muted"><x-stars :percent="$item['rating']" /> {{ $item['reviews'] }}</div>@endif
 </li>

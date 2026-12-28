@@ -219,7 +219,7 @@ class Categories extends Module
     /** @return array<int, float> ID => price, in the order of the rows */
     private static function prices(\Illuminate\Support\Collection $rows, int $group, int $websiteId): array
     {
-        // Magento takes a price rule off a configurable product twice in "min_price"; the prices of its products are right
+        // "min_price" of a configurable product can be old after a change of a price rule; the prices of its products are right
         $cheapest = [];
         foreach ($rows->where('type_id', 'configurable')->pluck('entity_id')->chunk(5000) as $ids) {
             $cheapest += static::table('catalog_product_super_link as l')

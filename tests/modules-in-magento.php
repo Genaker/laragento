@@ -47,7 +47,7 @@ try {
         $prices = Prices::many(array_column($rows, 'entity_id'), $group);
         foreach ($rows as $row) {
             $type = $types[$row['entity_id']];
-            // in the index a catalog price rule is taken off a configurable product twice, so its page is compared below
+            // the index of a configurable product can be old after a change of a price rule, so its page is compared below
             if ($type === 'configurable') {
                 continue;
             }
@@ -221,6 +221,22 @@ try {
     $order = $magento->get(Magento\Quote\Model\QuoteManagement::class)->submit($quote);
     $check('and makes an order of it', $order && (float) $order->getSubtotal() === $cart->subtotal && count($order->getAllVisibleItems()) === 2
         && (int) $order->getCustomerId() === $customer->entity_id);
+
+    // the wish list and the newsletter
+    $adapter->delete('wishlist', ['customer_id = ?' => $customer->entity_id]);
+    Laragento\Modules\Wishlists::add($customer, 'MH01', 2);
+    $theirs = $magento->create(Magento\Wishlist\Model\Wishlist::class)->loadByCustomerId($customer->entity_id);
+    $check('Magento sees the wish list', array_values(array_map(fn ($item) => [$item->getProduct()->getSku(), (float) $item->getQty()], $theirs->getItemCollection()->getItems())) === [['MH01', 2.0]]);
+    $theirs->addNewItem($repository->get('MH01'), new Magento\Framework\DataObject(['product' => $repository->get('MH01')->getId(), 'qty' => 1]));
+    $theirs->addNewItem($repository->get('24-MB01'), new Magento\Framework\DataObject(['product' => $repository->get('24-MB01')->getId(), 'qty' => 1]));
+    $list = array_column(Laragento\Modules\Wishlists::items($customer), 'qty', 'sku');
+    ksort($list);
+    $check('and what it adds is seen here '.json_encode($list), $list === ['24-MB01' => 1.0, 'MH01' => 3.0]);
+    Laragento\Modules\Newsletter::subscribe($customer);
+    $subscriber = fn () => $magento->create(Magento\Newsletter\Model\Subscriber::class)->loadByCustomer($customer->entity_id, 1);
+    $check('Magento sees the subscriber', $subscriber()->isSubscribed() && $subscriber()->getEmail() === $customer->email);
+    $subscriber()->unsubscribe();
+    $check('and unsubscribes', ! Laragento\Modules\Newsletter::isSubscribed($customer));
 
     // reports
     $today = Reports::sales()->last();

@@ -311,8 +311,8 @@ Models read the tables. The modules in `Laragento\Modules` know the rules of Mag
 quantity be bought, who may log in. They need only the database, so they work in Laravel, in any PHP script and inside Magento.
 
 ```
-use Laragento\Modules\{Addresses, Carts, Catalog, Categories, Checkout, Content, Currencies, Customers, Orders, Prices, Products, Reports,
-    Reviews, Search, Settings, Stock, Stores, Urls};
+use Laragento\Modules\{Addresses, Carts, Catalog, Categories, Checkout, Content, Currencies, Customers, Newsletter, Orders, Prices, Products, Reports,
+    Reviews, Search, Settings, Stock, Stores, Urls, Wishlists};
 
 // Prices: special price, prices for quantities and groups, catalog price rules
 Prices::final('24-MB01');                          // 34.0
@@ -375,6 +375,9 @@ Checkout::totals($cart, $address);                 // discounts, delivery method
 Checkout::place($cart, 'anna@example.com', $address, 'flatrate_flatrate', 'checkmo');   // 000000042
 Orders::ofCustomer($customer);
 Addresses::save($customer, $address);
+Orders::again($customer, '000000042', $cart);      // the same products once more
+Wishlists::add($customer, 'MH01');                 // also items, remove
+Newsletter::subscribe($customer);
 
 // Settings: of the store, then of the website, then of the shop
 Settings::get('general/locale/timezone', store: 'default');
@@ -424,7 +427,8 @@ Laragento\Api::routes();
 | `PUT carts/{cart}/store` with `store` and `currency` | the cart in another language or currency |
 | `PUT carts/{cart}/coupon`, `GET carts/{cart}/totals`, `GET payments`, `GET countries`, `POST carts/{cart}/order` | the checkout |
 | `POST customer/token`, `DELETE customer/token`, `POST customer`, `GET customer` | login, logout, registration |
-| `customer/addresses`, `customer/orders`, `customer/orders/{number}` | the account |
+| `PUT customer`, `customer/addresses`, `customer/orders`, `customer/orders/{number}`, `POST customer/orders/{number}/reorder` | the account |
+| `customer/wishlist`, `newsletter` | the wish list and the newsletter |
 
 A customer is the header `Authorization: Bearer <token>`. The tokens are the ones of Magento: a token from its REST is good here
 and one from here is good there. For that give the key of `app/etc/env.php` to `Laragento\Modules\Tokens::useKey()`. With a token

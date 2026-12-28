@@ -53,21 +53,11 @@ $person = ['firstname' => 'Anna', 'lastname' => 'Bond', 'street' => "1 Main St\n
 $ofMagento = function (Quote $cart, array $address, ?string $method, string $payment) use ($magento, $adapter, $person) {
     // otherwise it counts the cart while it reads it, without the address, and keeps the answers of the rules
     $adapter->update('quote', ['trigger_recollect' => 0], ['entity_id = ?' => $cart->entity_id]);
-    // the objects of the cart before remember their rules
-    foreach ([Magento\SalesRule\Model\Validator::class, Magento\OfflineShipping\Model\SalesRule\Calculator::class, Magento\SalesRule\Model\RulesApplier::class] as $class) {
-        $object = $magento->get($class);
-        method_exists($object, '_resetState') && $object->_resetState();
-    }
-    foreach ([Magento\SalesRule\Model\DeltaPriceRound::class => 'roundingDeltas', Magento\SalesRule\Model\Utility::class => '_roundingDeltas'] as $class => $field) {
-        (new ReflectionProperty($class, $field))->setValue($magento->get($class), []);
-    }
-    (new ReflectionProperty(Magento\SalesRule\Model\Utility::class, '_baseRoundingDeltas'))->setValue($magento->get(Magento\SalesRule\Model\Utility::class), []);
-    // new versions have this one
-    $class = 'Magento\SalesRule\Model\Rule\Action\Discount\ExistingDiscountRuleCollector';
-    $before = class_exists($class) ? $magento->get($class) : new stdClass;
-    foreach ((new ReflectionClass($before))->getProperties() as $property) {
-        $property->setValue($before, []);
-    }
+    // the objects of the cart before remember its rules and roundings: this one gets new objects, as in another request
+    $shared = new ReflectionProperty(Magento\Framework\ObjectManager\ObjectManager::class, '_sharedInstances');
+    $shared->setValue($magento, array_filter(
+        $shared->getValue($magento), fn ($class) => ! preg_match('/^\\\\?Magento\\\\(SalesRule|OfflineShipping|Quote|Tax|Shipping)\\\\/', $class), ARRAY_FILTER_USE_KEY
+    ));
     $magento->get(Magento\Store\Model\StoreManagerInterface::class)->getStore(1)->setCurrentCurrency(
         $magento->create(Magento\Directory\Model\Currency::class)->load($cart->quote_currency_code)
     );

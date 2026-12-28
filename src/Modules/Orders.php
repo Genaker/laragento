@@ -55,6 +55,32 @@ class Orders extends Module
         ];
     }
 
+    /**
+     * "Reorder": the products of an old order go to a cart, with the prices of today
+     *
+     * @return string[] the names of those that cannot be bought now
+     */
+    public static function again(CustomerEntity $customer, string $number, \Laragento\Models\Quote $cart): array
+    {
+        $order = static::table('sales_order')->where('customer_id', $customer->entity_id)->where('increment_id', $number)->value('entity_id')
+            ?? throw new ModuleException('There is no such order');
+        $codes = static::table('eav_attribute')->where('entity_type_id', 4)->pluck('attribute_code', 'attribute_id');
+        $missed = [];
+        foreach (static::table('sales_order_item')->where('order_id', $order)->whereNull('parent_item_id')->orderBy('item_id')->get() as $item) {
+            $choice = [];
+            foreach (json_decode((string) $item->product_options, true)['info_buyRequest']['super_attribute'] ?? [] as $attribute => $option) {
+                $choice[$codes[$attribute] ?? $attribute] = $option;
+            }
+            try {
+                Carts::add($cart, (int) $item->product_id, (float) $item->qty_ordered, $choice);
+            } catch (ModuleException|\Illuminate\Database\Eloquent\ModelNotFoundException) {
+                $missed[] = $item->name;
+            }
+        }
+
+        return $missed;
+    }
+
     private static function short(object $row, array $statuses): array
     {
         return [

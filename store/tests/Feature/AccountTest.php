@@ -88,6 +88,96 @@ class AccountTest extends TestCase
         }
     }
 
+    public function test_a_forgotten_password(): void
+    {
+        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        $letters = $this->app['mailer']->getSymfonyTransport();
+        $answer = fn (string $email) => str_replace($email, '', $this->post('/customer/forgot', ['email' => $email])->assertRedirect('/customer/login')->getSession()->get('message'));
+        $this->assertSame($answer('nobody@example.com'), $answer(self::EMAIL));
+        $this->assertCount(1, $letters->messages());
+        $text = $letters->messages()[0]->getOriginalMessage()->getTextBody();
+        $this->assertSame(1, preg_match('~'.preg_quote(config('app.url')).'(/customer/reset/\S+)~', $text, $found), $text);
+        $link = $found[1];
+
+        $this->get($link)->assertOk()->assertSee('Set a New Password');
+        $this->get(str_replace('signature=', 'signature=0', $link))->assertForbidden();
+        $new = ['password' => 'Another-pass-2', 'password_again' => 'Another-pass-2'];
+        $this->post($link, ['password_again' => 'other'] + $new)->assertSessionHasErrors();
+        $this->post($link, $new)->assertRedirect('/customer/login');
+        $this->post('/customer/login', ['email' => self::EMAIL, 'password' => 'Another-pass-2'])->assertRedirect('/customer/account');
+        // only once, and not for ever
+        $this->post($link, $new)->assertForbidden();
+        $this->post('/customer/logout');
+        $answer(self::EMAIL);
+        preg_match('~/customer/reset/\S+~', $letters->messages()[1]->getOriginalMessage()->getTextBody(), $found);
+        $this->travel(3)->hours();
+        $this->get($found[0])->assertForbidden();
+    }
+
+    public function test_the_name_and_the_email(): void
+    {
+        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        Customers::register('other-'.self::EMAIL, self::PASSWORD, 'Other', 'One');
+        $this->login();
+        $this->put('/customer/profile', ['firstname' => 'Hanna', 'lastname' => 'Bond', 'email' => self::EMAIL])->assertSessionHas('message');
+        $this->get('/customer/account')->assertSee('Hanna Bond');
+        $new = ['firstname' => 'Hanna', 'lastname' => 'Bond', 'email' => 'new-'.self::EMAIL];
+        $this->put('/customer/profile', $new)->assertSessionHasErrors();
+        $this->put('/customer/profile', ['email' => 'other-'.self::EMAIL, 'current_password' => self::PASSWORD] + $new)->assertSessionHasErrors();
+        $this->assertNotNull(Customers::find(self::EMAIL));
+        $this->put('/customer/profile', ['current_password' => self::PASSWORD] + $new);
+        $this->get('/customer/account')->assertOk()->assertSee('new-'.self::EMAIL);
+        $this->assertNull(Customers::find(self::EMAIL));
+    }
+
+    public function test_a_wish_list(): void
+    {
+        $id = $this->id('MH01');
+        $this->from('/chaz-kangeroo-hoodie.html')->post("/wishlist/{$id}")->assertRedirect('/customer/login');
+        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        $this->post('/customer/login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertRedirect('/chaz-kangeroo-hoodie.html');
+        $this->post("/wishlist/{$id}")->assertSessionHas('message');
+        $this->get('/wishlist')->assertOk()->assertSee('Chaz Kangeroo Hoodie');
+        $item = DB::table('wishlist_item')->where('product_id', $id)->orderByDesc('wishlist_item_id')->value('wishlist_item_id');
+        $this->delete("/wishlist/{$item}");
+        $this->get('/wishlist')->assertSee('You have no items in your wish list.');
+    }
+
+    public function test_the_newsletter(): void
+    {
+        $status = fn () => (int) DB::table('newsletter_subscriber')->where('subscriber_email', self::EMAIL)->value('subscriber_status');
+        $this->post('/newsletter', ['email' => 'wrong'])->assertSessionHasErrors();
+        $this->post('/newsletter', ['email' => self::EMAIL])->assertSessionHas('message');
+        $this->assertSame(1, $status());
+        $this->post('/newsletter', ['off' => 1])->assertSessionHasErrors();
+        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        $this->login();
+        $this->get('/customer/account')->assertSee('You are subscribed');
+        $this->post('/newsletter', ['off' => 1]);
+        $this->assertSame(3, $status());
+        $this->post('/newsletter');
+        $this->assertSame(1, $status());
+    }
+
+    public function test_the_same_order_once_more(): void
+    {
+        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        $this->login();
+        $options = DB::table('eav_attribute as a')->join('catalog_product_entity_int as v', 'v.attribute_id', '=', 'a.attribute_id')
+            ->where('v.entity_id', $this->id('MH01-M-Black'))->where('v.store_id', 0)->whereIn('a.attribute_code', ['color', 'size'])->pluck('v.value', 'a.attribute_code')->all();
+        $this->add('MH01', 1, $options)->assertOk();
+        $this->add('24-MB01', 2)->assertOk();
+        $this->postJson('/checkout', ['address' => self::ADDRESS, 'method' => 'flatrate_flatrate', 'payment' => 'checkmo'])->assertOk();
+        $number = DB::table('sales_order')->where('customer_email', self::EMAIL)->value('increment_id');
+        $this->get("/customer/orders/{$number}")->assertSee('Reorder');
+        $this->post("/customer/orders/{$number}/again")->assertRedirect('/checkout/cart')->assertSessionHasNoErrors();
+        $this->get('/checkout/cart')->assertSee('$120.00')->assertSee('MH01-M-Black');
+        // one of the products is sold out
+        DB::table('cataloginventory_stock_item')->where('product_id', $this->id('24-MB01'))->update(['qty' => 0, 'is_in_stock' => 0]);
+        $this->post("/customer/orders/{$number}/again")->assertSessionHasErrors();
+        $this->post('/customer/orders/999999999/again')->assertSessionHasErrors();
+    }
+
     public function test_the_api_is_the_same_store(): void
     {
         Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');

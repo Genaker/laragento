@@ -1,6 +1,6 @@
 @extends('layout')
 @section('content')
 <div class="gap-8 md:flex"><nav class="mb-6 shrink-0 md:w-56">
-    @foreach (['account' => __('My Account'), 'orders' => __('My Orders'), 'addresses' => __('Address Book')] as $route => $label)<a href="{{ route($route) }}" @class(['block border-l-2 px-4 py-2 hover:no-underline', 'border-ink font-semibold' => request()->routeIs($route), 'border-transparent' => ! request()->routeIs($route)])>{{ $label }}</a>@endforeach
+    @foreach (['account' => __('My Account'), 'orders' => __('My Orders'), 'wishlist' => __('My Wish List'), 'addresses' => __('Address Book')] as $route => $label)<a href="{{ route($route) }}" @class(['block border-l-2 px-4 py-2 hover:no-underline', 'border-ink font-semibold' => request()->routeIs($route), 'border-transparent' => ! request()->routeIs($route)])>{{ $label }}</a>@endforeach
 </nav><section class="grow"><h1 class="mb-5 title">@yield('title')</h1>@yield('account')</section></div>
 @endsection

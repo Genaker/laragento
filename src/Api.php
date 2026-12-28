@@ -13,6 +13,7 @@ use Laragento\Modules\Checkout;
 use Laragento\Modules\Currencies;
 use Laragento\Modules\Customers;
 use Laragento\Modules\ModuleException;
+use Laragento\Modules\Newsletter;
 use Laragento\Modules\Orders;
 use Laragento\Modules\Products;
 use Laragento\Modules\Reviews;
@@ -20,6 +21,7 @@ use Laragento\Modules\Search;
 use Laragento\Modules\Stores;
 use Laragento\Modules\Tokens;
 use Laragento\Modules\Urls;
+use Laragento\Modules\Wishlists;
 
 /**
  * JSON API of the shop for a Laravel project. One line in routes/api.php: Laragento\Api::routes();
@@ -151,6 +153,46 @@ class Api
             Tokens::revoke(self::customerOf($request));
 
             return response()->noContent();
+        });
+        // first_name, last_name, email; a new e-mail needs the password too
+        Route::put('customer', function (Request $request) {
+            $customer = self::customerOf($request);
+            $email = self::text($request, 'email') ?: $customer->email;
+            if (strcasecmp($email, $customer->email) !== 0 && ! Customers::login($customer->email, self::text($request, 'password'), (int) $customer->store_id)) {
+                abort(response()->json(['message' => 'A new e-mail needs the right password'], 422));
+            }
+            self::safely(fn () => Customers::change($customer, self::text($request, 'first_name') ?: $customer->firstname,
+                self::text($request, 'last_name') ?: $customer->lastname, $email));
+
+            return self::json(self::about($customer));
+        });
+        Route::get('customer/wishlist', fn (Request $request) => self::json(Wishlists::items(self::customerOf($request), self::store($request))));
+        Route::post('customer/wishlist', function (Request $request) {
+            $customer = self::customerOf($request);
+            self::safely(fn () => Wishlists::add($customer, self::text($request, 'sku'), (float) $request->input('qty', 1), self::store($request)));
+
+            return self::json(Wishlists::items($customer, self::store($request)), 201);
+        });
+        Route::delete('customer/wishlist/{item}', function (Request $request, int $item) {
+            Wishlists::remove(self::customerOf($request), $item);
+
+            return response()->noContent();
+        })->whereNumber('item');
+        // email of a visitor, or the token of a customer
+        Route::post('newsletter', function (Request $request) {
+            self::safely(fn () => Newsletter::subscribe(self::visitor($request) ?? self::text($request, 'email'), self::store($request)));
+
+            return response()->noContent();
+        });
+        Route::delete('newsletter', function (Request $request) {
+            Newsletter::unsubscribe(self::customerOf($request), self::store($request));
+
+            return response()->noContent();
+        });
+        Route::post('customer/orders/{number}/reorder', function (Request $request, string $number) {
+            $cart = Carts::create($customer = self::customerOf($request), self::store($request));
+
+            return self::json(['missed' => self::safely(fn () => Orders::again($customer, $number, $cart)), 'cart' => self::cart($cart->refresh())]);
         });
         Route::get('customer/addresses', fn (Request $request) => self::json(Addresses::list(self::customerOf($request))));
         // the fields of an address, and is_default=1 for the main one

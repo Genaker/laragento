@@ -52,6 +52,7 @@
                 </div>
             @endif
         </form>
+        <form method="post" action="{{ route('wishlist.add', $product['id']) }}" class="mt-3">@csrf<button class="flex items-center gap-2 font-semibold hover:underline"><x-icon name="heart" class="h-5 w-5" /> {{ __('Add to Wish List') }}</button></form>
         <p class="mt-4 flex items-center gap-2 text-sm text-muted"><span @class(['h-2 w-2 rounded-full', 'bg-[#15803d]' => $product['in_stock'], 'bg-accent' => ! $product['in_stock']])></span> {{ $product['in_stock'] ? __('In stock') : __('Out of stock') }} · SKU <span x-text="variant?.sku || @js($product['sku'])">{{ $product['sku'] }}</span></p>
         <div class="mt-6 border-t border-line">
             @if ($product['description'])<details class="fold" open><summary>{{ __('Details') }}</summary><div class="prose pb-4">{!! App\Shop::html($product['description']) !!}</div></details>@endif

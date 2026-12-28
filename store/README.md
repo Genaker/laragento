@@ -30,7 +30,8 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
 - Cart in a side panel and on a page, coupons and cart price rules
 - Checkout on one page: contact, address, delivery and payment, with the taxes and the total counted at once
 - Check / Money order and Bank transfer. "Credit card" is a demonstration: it is always declined, and the number never leaves the browser
-- Registration, login with the passwords of Magento, orders, address book
+- Registration, login with the passwords of Magento, orders that can be repeated, address book, wish list, newsletter, a link for a
+  forgotten password
 - Languages are the store views of Magento, as always: the switcher shows the views of the website, and a product opens at its address
   in the other language. The words of the pages are in `lang/`, there is English and Ukrainian; for German add `lang/de.json`
 - Currencies from Stores > Currency, with their rates. The order is in the currency of the customer
