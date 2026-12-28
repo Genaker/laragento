@@ -2,7 +2,8 @@
 
 [![Tests](https://github.com/Genaker/laragento/actions/workflows/tests.yml/badge.svg)](https://github.com/Genaker/laragento/actions/workflows/tests.yml)
 
-**Laravel 12 and 13, PHP 8.3 and newer, Magento 2 on MySQL or PostgreSQL.**
+**The models: PHP 8.1 and newer, Laravel's database library 10 to 13, Magento 2 on MySQL or PostgreSQL.**
+**The application: Laravel 12 and 13, PHP 8.3 and newer.**
 
 Magento 2 has legacy code based on abandoned **Zend Framework 1** with really ugly ORM on top of outdated **Zend_DB**. Zend_DB is not even in the latest version. 
 
@@ -180,17 +181,14 @@ If you have any issues and Enterprise (Adobe Commerce) Version support create a 
 
 # Install Laragento 
 
-You need to use Composer to install Laragento into your project:
+In a Magento shop, a Laravel project or any other PHP project:
 
 ```
 composer require genaker/laragento:dev-main
 ```
-The installation via Composer is not recommended. Please use the Other PHP Framework installation by adding an additional autoload file instead of the Composer version. We are not able to provide compatibility to all Magento versions anymore. Also, Magento uses outdated packages and Eloquent replaces those dependencies with new ones and that produces the issues. But, you can try, there is a way to fix. Read -> **Integration with Magento 2 / 1 Framework**
 
-# Install without Eloquent. Minimal 
-```
-composer require illuminate/database
-```
+Only the models and Laravel's database library are installed. The application of this repository (the import and the
+storefront) stays out of your project; to use it, clone the repository and run `composer install`.
 
 # Other PHP Framework (not Laravel and Magento) Setup
 
@@ -332,28 +330,23 @@ https://www.youtube.com/watch?v=uyQH90okBNQ&list=PL8nVHL94VZ18EGJX9iSR01Xx7vgzX6
 
 # Integration with Magento 2 / 1 Framework 
 
-Install this ORM to the separate folder 
 ```
-mkdir orm
-cd orm
-composer require genaker/laragento @dev
+composer require genaker/laragento:dev-main
 ```
 
-Run this command. Magento 2 uses outdated Monolog version and has conflict in the composers: 
+It installs next to Magento 2.4.6, 2.4.7, 2.4.8 and PostGento, and no package of Magento is changed;
+[GitHub](https://github.com/Genaker/laragento/actions) checks it on every change, also in a compiled shop. Connect once,
+in your module or script, after Magento has started:
 
 ```
-find ./orm/vendor/ -type f -exec sed -i -e 's/Monolog/Monolog2/g' {} \;
-mv ./orm/vendor/monolog/monolog/src/Monolog/ vendor/monolog/monolog/src/Monolog2/
+Laragento\DB::connectMagento(BP);
+
+$orders = Laragento\Models\SalesOrder::with('sales_order_items')->latest('entity_id')->limit(10)->get();
 ```
 
-add to the **app/bootstrap.php** additional autoloader 
-```
-# After This
-require_once __DIR__ . '/autoload.php';
-# Insert This
-require_once __DIR__ . '/../orm/vendor/autoload.php';
+- It opens a connection of its own, so it does not see what Magento has not committed yet, and the other way round.
+- Models write to the tables only. Magento's events, indexers and cache know nothing about it.
 
-```
 Overhead of loading Laravel with 100 product in magento is : 0.0051751136779785 seconds 
 10 products: 0.0026481151580811 seconds.
 Just autoload:  0.00015616416931152 seconds.

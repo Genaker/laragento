@@ -72,3 +72,131 @@ jobs:
           DB_CONNECTION: ${{ matrix.database }}
           DB_PORT: ${{ matrix.database == 'pgsql' && '5432' || '3306' }}
         run: vendor/bin/phpunit --fail-on-skipped
+
+  # Laragento as a library: installed with Composer in a shop, which must compile and work with it
+  magento:
+    name: Installed in ${{ matrix.magento }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { magento: 2.4.6-p13, php: "8.2" }
+          - { magento: 2.4.7-p8, php: "8.3" }
+          - { magento: 2.4.8-p3, php: "8.4" }
+          - { magento: PostGento, php: "8.4" }
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: magento, POSTGRES_PASSWORD: magento, POSTGRES_DB: magento }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U magento" --health-interval 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: magento, MYSQL_DATABASE: magento, MYSQL_USER: magento, MYSQL_PASSWORD: magento }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -pmagento" --health-interval 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: laragento, persist-credentials: false }
+      - uses: actions/checkout@v4
+        if: matrix.magento == 'PostGento'
+        with: { repository: Genaker/postgento, path: shop, persist-credentials: false }
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_pgsql, pdo_mysql, intl, gd, soap, xsl, zip, bcmath, sockets, sodium, ftp
+          ini-values: memory_limit=-1
+          tools: composer:v2
+          coverage: none
+      - name: Install Magento, then Laragento
+        run: |
+          mkdir -p shop && cd shop
+          if [ "${{ matrix.magento }}" != PostGento ]; then
+            # the packages of Magento Open Source from a public mirror
+            cat > composer.json <<'JSON'
+          {
+              "name": "laragento/shop",
+              "version": "1.0.0",
+              "require": {"magento/product-community-edition": "${{ matrix.magento }}"},
+              "repositories": {"magento": {"type": "composer", "url": "https://mirror.mage-os.org/"}},
+              "config": {"allow-plugins": true, "audit": {"block-insecure": false}},
+              "extra": {"magento-force": "override"},
+              "prefer-stable": true
+          }
+          JSON
+          fi
+          composer install --no-interaction --no-progress --no-audit
+          # like everybody does it: no -W, so nothing of Magento may change
+          cp composer.lock /tmp/before.lock
+          composer config repositories.laragento '{"type": "path", "url": "../laragento", "options": {"symlink": false}}'
+          composer require "genaker/laragento:@dev" --no-interaction --no-progress --no-audit
+          php -r '
+            $read = fn ($file) => array_column(json_decode(file_get_contents($file), true)["packages"], "version", "name");
+            $changed = array_diff_assoc($read("/tmp/before.lock"), $read("composer.lock"));
+            echo $changed ? "Changed packages of Magento: " . json_encode($changed) : "No package of Magento changed", "\n";
+            exit($changed ? 1 : 0);'
+          composer show illuminate/database | grep versions
+      - name: Load the demo store
+        working-directory: shop
+        run: |
+          engine=innodb; port=3306
+          if [ "${{ matrix.magento }}" = PostGento ]; then
+            engine=postgresql; port=5432
+            curl -fsSL --retry 3 "$STORE/postgres.dump" -o /tmp/postgres.dump
+            docker exec -i "${{ job.services.postgres.id }}" pg_restore -U magento --no-owner -d magento < /tmp/postgres.dump
+          else
+            curl -fsSL --retry 3 "$STORE/mysql.sql.gz" -o /tmp/mysql.sql.gz
+            mysql="docker exec -i ${{ job.services.mysql.id }} mysql -uroot -pmagento"
+            $mysql -e "SET GLOBAL log_bin_trust_function_creators = 1"
+            gunzip -c /tmp/mysql.sql.gz | $mysql magento
+          fi
+          cat > app/etc/env.php <<PHP
+          <?php
+          return [
+              'backend' => ['frontName' => 'admin'],
+              'crypt' => ['key' => '0123456789abcdef0123456789abcdef'],
+              'db' => ['table_prefix' => '', 'connection' => ['default' => [
+                  'host' => '127.0.0.1:$port', 'dbname' => 'magento', 'username' => 'magento', 'password' => 'magento',
+                  'model' => 'mysql4', 'engine' => '$engine', 'active' => '1',
+              ]]],
+              'resource' => ['default_setup' => ['connection' => 'default']],
+              'MAGE_MODE' => 'developer',
+              'session' => ['save' => 'files'],
+              'install' => ['date' => 'Mon, 28 Dec 2026 00:00:00 +0000'],
+          ];
+          PHP
+          php bin/magento module:enable --all
+      - name: Magento and Laragento read the same products
+        working-directory: shop
+        run: php vendor/genaker/laragento/tests/magento.php
+      - name: The same in a compiled shop
+        working-directory: shop
+        run: |
+          php bin/magento setup:di:compile
+          php vendor/genaker/laragento/tests/magento.php
+      - name: Logs
+        if: failure()
+        run: tail -n 30 shop/var/log/*.log | cut -c1-600 || true
+
+  laravel:
+    name: Installed in a new Laravel project
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: laragento, persist-credentials: false }
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.4", tools: "composer:v2", coverage: none }
+      - name: Install
+        run: |
+          composer create-project laravel/laravel project --no-interaction --no-progress
+          cd project
+          composer config repositories.laragento '{"type": "path", "url": "../laragento", "options": {"symlink": false}}'
+          composer require "genaker/laragento:@dev" --no-interaction --no-progress
+      - name: The project keeps its own App, and the models are there
+        working-directory: project
+        run: |
+          php artisan about --only=environment
+          php artisan tinker --execute 'exit(class_exists(App\Models\User::class) && !class_exists(App\Support\EavFlattener::class) && (new Laragento\Models\SalesOrder)->getTable() === "sales_order" ? 0 : 1);'
