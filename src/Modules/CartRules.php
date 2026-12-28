@@ -25,9 +25,19 @@ class CartRules extends Module
     /** @var array<string, array{0: string, 1: mixed}> type of the field and the value, by "product/attribute" */
     private array $values = [];
 
+    /** @var array<int, float> ID of the line => its price in the currency that is counted now */
+    private array $prices;
+
+    /** Rate of this currency; the sums of the rules are in the base one */
+    private float $rate = 1.0;
+
+    /** @var array<int, array<int, float>> rule => line => its part of a discount for the whole cart, in the base currency */
+    private array $shares = [];
+
     /** @param array $lines every line of the cart, the products inside others too */
     private function __construct(private array $lines, private array $address, private int $storeId)
     {
+        $this->prices = array_map(fn ($line) => $line['price'], $lines);
         foreach ($lines as $line) {
             if ($line['parent']) {
                 $this->children[$line['parent']][] = $line;
@@ -38,20 +48,36 @@ class CartRules extends Module
     /**
      * @param array $lines ID => line
      * @param array $address with base_subtotal, total_qty, weight, shipping_method, payment_method and the fields of the address
-     * @return array{lines: array, rules: int[], labels: string[], is_free: bool, delivery: array} a line has 'discount', 'percent', 'rules' and
-     *   'free' (true, or how many of them are delivered free); 'delivery' is for ofDelivery()
+     * @param float $rate of the currency of the customer; a line has 'own_price' in it
+     * @return array{lines: array, rules: int[], labels: string[], is_free: bool, delivery: array} a line has 'discount', 'own_discount' (in the
+     *   currency of the customer), 'percent', 'rules' and 'free' (true, or how many of them are delivered free); 'delivery' is for ofDelivery()
      */
-    public static function apply(array $lines, array $address, int $group, ?int $customerId, int $storeId, ?string $coupon = null): array
-    {
-        return (new self($lines, $address, $storeId))->run(static::rules($group, $customerId, $storeId, $coupon));
+    public static function apply(
+        array $lines, array $address, int $group, ?int $customerId, int $storeId, ?string $coupon = null, float $rate = 1.0
+    ): array {
+        $rules = static::rules($group, $customerId, $storeId, $coupon);
+        $cart = new self($lines, $address, $storeId);
+        $result = $cart->run($rules);
+        $own = $result;
+        if ($rate !== 1.0) {
+            // the same rules again: the cents are rounded in each currency on their own, as in Magento
+            $cart->rate = $rate;
+            $cart->prices = array_map(fn ($line) => $line['own_price'], $lines);
+            $own = $cart->run($rules);
+        }
+        foreach ($own['lines'] as $id => $line) {
+            $result['lines'][$id]['own_discount'] = $line['discount'];
+        }
+
+        return $result;
     }
 
     /** The discount of the delivery: rules with "Apply to Shipping Amount" */
-    public static function ofDelivery(array $rules, float $price): float
+    public static function ofDelivery(array $rules, float $price, float $rate = 1.0): float
     {
         $discount = 0.0;
         foreach ($rules as $rule) {
-            $more = $rule->simple_action === 'by_percent' ? ($price - $discount) * min(100, $rule->discount_amount) / 100 : (float) $rule->discount_amount;
+            $more = $rule->simple_action === 'by_percent' ? ($price - $discount) * min(100, $rule->discount_amount) / 100 : $rule->discount_amount * $rate;
             $discount = round(min($discount + $more, $price), 2);
             if ($rule->stop_rules_processing) {
                 break;
@@ -111,7 +137,7 @@ class CartRules extends Module
                     $discount += $rest[$key] ?? 0;
                     $rest[$key] = $discount - round($discount, 2);
                 }
-                $result[$id]['discount'] = min($result[$id]['discount'] + round($discount, 2), $line['price'] * $line['qty']);
+                $result[$id]['discount'] = min($result[$id]['discount'] + round($discount, 2), $this->prices[$id] * $line['qty']);
                 $result[$id]['rules'][] = $applied[] = (int) $rule->rule_id;
                 if ($rule->stop_rules_processing) {
                     $isStopped[$id] = true;
@@ -135,6 +161,10 @@ class CartRules extends Module
     /** A sum for the whole cart is divided between the products by what they cost after the discounts before it */
     private function shares(object $rule, array $ids, array $result): array
     {
+        if ($this->rate !== 1.0) {
+            return array_map(fn ($id) => min(round($this->shares[$rule->rule_id][$id] * $this->rate, 2), $this->prices[$id] * $this->qty($rule, $this->lines[$id])),
+                array_combine($ids, $ids));
+        }
         $sums = [];
         foreach ($ids as $id) {
             $sums[$id] = $this->qty($rule, $this->lines[$id]) * $this->lines[$id]['price'];
@@ -149,7 +179,9 @@ class CartRules extends Module
                 $share += $rest;
                 $rest = $share - round($share, 2);
             }
-            $share = min(round($share, 2), $sums[$id]);
+            $share = round($share, 2);
+            $this->shares[$rule->rule_id][$id] = $share;
+            $share = min($share, $sums[$id]);
             if ($place === array_key_last($ids)) {
                 $share = min($share, $left);
             }
@@ -169,6 +201,7 @@ class CartRules extends Module
     {
         $qty = $this->qty($rule, $line);
         $amount = (float) $rule->discount_amount;
+        $price = $this->prices[$line['id']];
         $step = (float) $rule->discount_step;
         if ($rule->simple_action === 'buy_x_get_y') {
             if (! $step || $amount > $step) {
@@ -177,20 +210,20 @@ class CartRules extends Module
             $periods = floor($qty / ($step + $amount));
 
             return ($periods * $amount + max(0, $qty - $periods * ($step + $amount) - $step))
-                * max(0, $line['price'] - $result['discount'] / $line['qty']);
+                * max(0, $price - $result['discount'] / $line['qty']);
         }
         if ($step) {
             $qty = floor($qty / $step) * $step;
         }
         if ($rule->simple_action === 'by_fixed') {
-            return min($line['price'] * $line['qty'] - $result['discount'], $amount * $qty);
+            return min($price * $line['qty'] - $result['discount'], $amount * $this->rate * $qty);
         }
         $percent = min(100, $amount);
         if (! ($rule->discount_qty > 0) || $rule->discount_qty >= $qty) {
             $result['percent'] = min(100, $result['percent'] + $percent);
         }
 
-        return round(($qty * $line['price'] - $result['discount']) * $percent / 100, 2);
+        return round(($qty * $price - $result['discount']) * $percent / 100, 2);
     }
 
     /** Free delivery is for some products, or for the whole cart when one product matches */

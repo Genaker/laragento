@@ -72,6 +72,20 @@ jobs:
           DB_CONNECTION: ${{ matrix.database }}
           DB_PORT: ${{ matrix.database == 'pgsql' && '5432' || '3306' }}
         run: vendor/bin/phpunit --fail-on-skipped
+      - name: Tests of the example store
+        if: matrix.laravel == 13
+        working-directory: store
+        env:
+          DB_CONNECTION: ${{ matrix.database }}
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ matrix.database == 'pgsql' && '5432' || '3306' }}
+          DB_DATABASE: magento
+          DB_USERNAME: magento
+          DB_PASSWORD: magento
+          MAGENTO_ROOT: ""
+        run: |
+          composer install --no-interaction --no-progress
+          vendor/bin/phpunit --fail-on-skipped --fail-on-risky
 
   # Laragento as a library: installed with Composer in a shop, which must compile and work with it
   magento:

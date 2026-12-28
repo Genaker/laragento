@@ -22,7 +22,7 @@ class Categories extends Module
     {
         $storeId = static::storeId($store);
         $category = CatalogCategoryEntity::forStore($storeId)->select(['entity_id', 'path'])
-            ->selectAttributes(['name', 'is_active', 'description', 'image', 'meta_title', 'meta_description'])->find($id);
+            ->selectAttributes(['name', 'is_active', 'description', 'image', 'meta_title', 'meta_description', 'display_mode', 'landing_page'])->find($id);
         $root = static::root($storeId);
         $path = array_map('intval', explode('/', (string) $category?->path));
         if (! $category || ! $category->is_active || $id === $root || ! in_array($root, $path, true)) {
@@ -34,11 +34,15 @@ class Categories extends Module
             'id' => $id,
             'name' => $category->name,
             'url' => Urls::category($id, $storeId),
-            'description' => $category->description,
+            'description' => Content::html($category->description, $storeId),
             // new versions keep the whole path, old ones only the name of the file
             'image' => $image ? Urls::media(preg_replace('~^/?(media/)?~', '', str_contains($image, '/') ? $image : "catalog/category/{$image}"), $storeId) : null,
             'meta_title' => $category->meta_title ?: $category->name,
             'meta_description' => $category->meta_description,
+            // PRODUCTS, PAGE (only the block and the widgets) or PRODUCTS_AND_PAGE
+            'mode' => $category->display_mode ?: 'PRODUCTS',
+            // ID of the block, see Content::block()
+            'block' => $category->landing_page ? (int) $category->landing_page : null,
             'parents' => static::parents($id, $storeId),
             'children' => static::children($id, $storeId),
         ];

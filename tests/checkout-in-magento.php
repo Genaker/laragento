@@ -62,10 +62,15 @@ $ofMagento = function (Quote $cart, array $address, ?string $method, string $pay
         (new ReflectionProperty($class, $field))->setValue($magento->get($class), []);
     }
     (new ReflectionProperty(Magento\SalesRule\Model\Utility::class, '_baseRoundingDeltas'))->setValue($magento->get(Magento\SalesRule\Model\Utility::class), []);
-    $before = $magento->get(Magento\SalesRule\Model\Rule\Action\Discount\ExistingDiscountRuleCollector::class);
+    // new versions have this one
+    $class = 'Magento\SalesRule\Model\Rule\Action\Discount\ExistingDiscountRuleCollector';
+    $before = class_exists($class) ? $magento->get($class) : new stdClass;
     foreach ((new ReflectionClass($before))->getProperties() as $property) {
         $property->setValue($before, []);
     }
+    $magento->get(Magento\Store\Model\StoreManagerInterface::class)->getStore(1)->setCurrentCurrency(
+        $magento->create(Magento\Directory\Model\Currency::class)->load($cart->quote_currency_code)
+    );
     $quote = $magento->create(Magento\Quote\Model\Quote::class)->setStoreId(1)->load($cart->entity_id);
     $quote->getBillingAddress()->addData($address + $person);
     $quote->getShippingAddress()->addData($address + $person)->setCollectShippingRates(true)->setShippingMethod($method);
@@ -89,6 +94,8 @@ try {
     $count = (int) (getenv('CARTS') ?: 60);
     for ($i = 0; $i < $count; $i++) {
         $cart = $i % 3 ? Carts::create() : Carts::create($customer, 1);
+        // every second one is paid in another currency
+        $cart = Carts::moveTo($cart, 1, $i % 2 ? 'EUR' : 'USD');
         foreach (range(1, mt_rand(1, 4)) as $n) {
             $qty = mt_rand(1, 5);
             if (mt_rand(0, 1)) {
@@ -124,10 +131,20 @@ try {
             'subtotal' => $to->getSubtotal(), 'discount' => -$to->getDiscountAmount(), 'shipping' => $to->getShippingAmount(), 'tax' => $to->getTaxAmount(),
             'total' => $to->getGrandTotal(),
         ];
+        $base = [
+            'subtotal' => $to->getBaseSubtotal(), 'discount' => -$to->getBaseDiscountAmount(), 'shipping' => $to->getBaseShippingAmount(),
+            'tax' => $to->getBaseTaxAmount(), 'total' => $to->getBaseGrandTotal(),
+        ];
+        foreach ($base as $field => $value) {
+            $theirs["base {$field}"] = $value;
+            $ours["base {$field}"] = $ours[$field];
+            $ours[$field] = $ours['currency'][$field];
+        }
+        $seen[$cart->quote_currency_code] = ($seen[$cart->quote_currency_code] ?? 0) + 1;
         foreach ($theirs as $field => $value) {
             if (abs($value - $ours[$field]) > 0.001) {
                 $lines = implode(' ', array_map(fn ($item) => "{$item['sku']}x{$item['qty']}", Carts::items($cart)));
-                $different[] = "{$field}: {$ours[$field]} and {$value} ({$lines}, {$address['region']}, {$method}, {$cart->coupon_code}, rules {$quote->getAppliedRuleIds()})";
+                $different[] = "{$field}: {$ours[$field]} and {$value} ({$lines}, {$address['region']}, {$method}, {$cart->coupon_code}, {$cart->quote_currency_code}, rules {$quote->getAppliedRuleIds()})";
             }
         }
         $rates = [];
@@ -139,7 +156,7 @@ try {
         ksort($methods);
         // Magento shows free products as free only in the chosen method, so ask it again as if the other one were chosen
         foreach (array_diff_assoc($rates, $methods) as $code => $price) {
-            $code === $method || $rates[$code] = round((float) $ofMagento($cart, $address, $code, 'checkmo')->getShippingAddress()->getShippingAmount(), 2);
+            $code === $method || $rates[$code] = round((float) $ofMagento($cart, $address, $code, 'checkmo')->getShippingAddress()->getBaseShippingAmount(), 2);
         }
         if ($rates != $methods) {
             $lines = implode(' ', array_map(fn ($item) => "{$item['sku']}x{$item['qty']}", Carts::items($cart)));
@@ -159,6 +176,7 @@ try {
 }
 
 // one cart, two orders: every row of both
+foreach (['USD', 'EUR'] as $currency) {
 $adapter->beginTransaction();
 try {
     $tables = ['sales_order' => 'entity_id', 'sales_order_item' => 'order_id', 'sales_order_address' => 'parent_id', 'sales_order_payment' => 'parent_id',
@@ -187,7 +205,7 @@ try {
     $orders = $left = [];
     $address = $addresses[1] + $person;
     foreach (['ours', 'theirs'] as $who) {
-        $cart = Carts::create($customer, 1);
+        $cart = Carts::moveTo(Carts::create($customer, 1), 1, $currency);
         Carts::add($cart, '24-MB01', 3);
         Carts::add($cart, 'MH01', 4, ['color' => 'Black', 'size' => 'M']);
         $before = $stock();
@@ -214,7 +232,7 @@ try {
     foreach ($different as $line) {
         echo "      {$line}\n";
     }
-    $check('an order from here has the same '.count($orders['theirs']).' values as an order of Magento', count($orders['theirs']) > 300 && ! $different);
+    $check("an order in {$currency} from here has the same ".count($orders['theirs']).' values as an order of Magento', count($orders['theirs']) > 300 && ! $different);
     $check('and takes the same from the stock '.json_encode($left), $left['ours'] == $left['theirs'] && array_filter($left['ours']));
 
     // Magento goes on with an order from here
@@ -226,4 +244,5 @@ try {
     $check('Magento takes the money for it '.json_encode([$invoice->getGrandTotal(), $order->getGrandTotal(), $order->getState(), $order->getTotalPaid()]), abs($invoice->getGrandTotal() - $order->getGrandTotal()) < 0.001 && $order->getState() === 'processing');
 } finally {
     $adapter->rollBack();
+}
 }

@@ -128,7 +128,8 @@ class CheckoutTest extends TestCase
         $cart = $this->cart(['24-MB01' => 1]);
         $this->assertEquals(0, Checkout::totals($cart)['discount']);
         $this->assertSame('TEN', Checkout::coupon($cart, ' TEN ')->coupon_code);
-        $this->assertEquals([3.4, ['TEN'], 'TEN'], array_values(array_intersect_key(Checkout::totals($cart), array_flip(['discount', 'discount_labels', 'coupon']))));
+        $totals = Checkout::totals($cart);
+        $this->assertEquals([3.4, ['TEN'], 'TEN'], [$totals['discount'], $totals['discount_labels'], $totals['coupon']]);
         $this->assertNull(Checkout::coupon($cart, '')->coupon_code);
 
         $isWrong = function (array $values) use ($cart, $coupon) {

@@ -1,0 +1,5 @@
+/vendor
+.env
+.phpunit.result.cache
+/node_modules
+composer.lock

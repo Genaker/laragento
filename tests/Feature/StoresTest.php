@@ -1,0 +1,165 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Laragento\Modules\Carts;
+use Laragento\Modules\Categories;
+use Laragento\Modules\Checkout;
+use Laragento\Modules\Content;
+use Laragento\Modules\Currencies;
+use Laragento\Modules\ModuleException;
+use Laragento\Modules\Products;
+use Laragento\Modules\Stores;
+use Tests\SecondStoreView;
+use Tests\TestCase;
+
+/** Languages, currencies and the content of the pages */
+class StoresTest extends TestCase
+{
+    use DatabaseTransactions, SecondStoreView;
+
+    private const ADDRESS = [
+        'firstname' => 'Anna', 'lastname' => 'Bond', 'street' => '1 Main St', 'city' => 'Los Angeles', 'region' => 'CA',
+        'postcode' => '90001', 'country_id' => 'US', 'telephone' => '555-1234',
+    ];
+
+    public function test_store_views(): void
+    {
+        $this->assertSame(['default'], array_keys(Stores::views()));
+        $id = $this->secondStoreView();
+        $views = Stores::views();
+        $this->assertSame(['default', 'uk'], array_keys($views));
+        $this->assertSame(['uk_UA', 'EUR', false], [$views['uk']['locale'], $views['uk']['currency'], $views['uk']['is_default']]);
+        $this->assertSame(['en_US', 'USD', true], [$views['default']['locale'], $views['default']['currency'], $views['default']['is_default']]);
+        $this->assertSame('default', Stores::first()['code']);
+        $this->assertSame($views, Stores::views('uk'));
+
+        DB::table('store')->where('store_id', $id)->update(['is_active' => 0]);
+        $this->assertSame(['default'], array_keys(Stores::views()));
+        $this->expectException(ModuleException::class);
+        Stores::first('nothing');
+    }
+
+    public function test_the_same_page_in_another_view(): void
+    {
+        $id = $this->secondStoreView();
+        $this->assertSame('sportyvna-sumka.html', Stores::translate('joust-duffle-bag.html', 'default', 'uk'));
+        $this->assertSame('joust-duffle-bag.html', Stores::translate('sportyvna-sumka.html', $id, 1));
+        $this->assertSame('gear/bags.html', Stores::translate('gear/bags.html', 1, $id));
+        $this->assertNull(Stores::translate('nothing.html', 1, $id));
+        $this->assertSame('Спортивна сумка', Products::get('24-MB01', 0, 'uk')['name']);
+        $this->assertSame('Joust Duffle Bag', Products::get('24-MB01')['name']);
+    }
+
+    public function test_currencies(): void
+    {
+        $this->allowEur(0.7067);
+        $this->assertEquals(['USD' => 1.0, 'EUR' => 0.7067], Currencies::allowed());
+        $this->assertSame(36.75, Currencies::convert(52, 'EUR'));
+        $this->assertSame(52.0, Currencies::convert(52, 'USD'));
+        $this->assertSame('$1,234.50', Currencies::format(1234.5, 'USD'));
+        $this->assertStringContainsString('1.234,50', Currencies::format(1234.5, 'EUR', 'de_DE'));
+
+        // allowed, but nobody gave a rate
+        DB::table('core_config_data')->where('path', 'currency/options/allow')->update(['value' => 'USD,EUR,PLN']);
+        DB::table('directory_currency_rate')->where('currency_to', 'PLN')->delete();
+        $this->assertArrayNotHasKey('PLN', Currencies::allowed());
+        $this->expectException(ModuleException::class);
+        Currencies::rate('PLN');
+    }
+
+    public function test_a_cart_follows_the_visitor(): void
+    {
+        $id = $this->secondStoreView();
+        DB::table('salesrule')->update(['is_active' => 0]);
+        $cart = Carts::add(Carts::create(), '24-MB01', 3);
+        $this->assertEquals(['USD', 102, 102], [$cart->quote_currency_code, $cart->subtotal, $cart->base_subtotal]);
+
+        // the view has its own currency, and a visitor may keep the old one
+        $cart = Carts::moveTo($cart, $id, 'EUR');
+        $this->assertEquals([$id, 'EUR', 51, 102], [$cart->store_id, $cart->quote_currency_code, $cart->subtotal, $cart->base_subtotal]);
+        $item = Carts::items($cart)[0];
+        $this->assertEquals(['Спортивна сумка', 34, 102, 17, 51], [$item['name'], $item['price'], $item['total'], $item['own_price'], $item['own_total']]);
+        // a currency that is not allowed becomes the one of the view
+        $this->assertSame('EUR', Carts::moveTo($cart, $id, 'XXX')->quote_currency_code);
+        $this->assertSame('USD', Carts::moveTo($cart, 1, 'USD')->quote_currency_code);
+    }
+
+    public function test_an_order_in_another_currency(): void
+    {
+        $id = $this->secondStoreView();
+        DB::table('salesrule')->update(['is_active' => 0]);
+        DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => 'carriers/tablerate/active'], ['value' => 0]);
+        DB::table('cataloginventory_stock_item')->update(['qty' => 100, 'is_in_stock' => 1]);
+        $cart = Carts::moveTo(Carts::add(Carts::create(), '24-MB01', 1), $id, 'EUR');
+        $totals = Checkout::totals($cart, self::ADDRESS, 'flatrate_flatrate');
+        $this->assertEquals([34, 5, 39], [$totals['subtotal'], $totals['shipping'], $totals['total']]);
+        $this->assertEquals(
+            ['code' => 'EUR', 'rate' => 0.5, 'subtotal' => 17, 'discount' => 0, 'shipping' => 2.5, 'tax' => 0, 'total' => 19.5], $totals['currency']
+        );
+
+        $number = Checkout::place($cart, 'laragento-eur@example.com', self::ADDRESS, 'flatrate_flatrate', 'checkmo', null, 39, ['checkmo']);
+        $order = DB::table('sales_order')->where('customer_email', 'laragento-eur@example.com')->first();
+        $this->assertSame($number, $order->increment_id);
+        $this->assertEquals([$id, 'EUR', 'USD', 19.5, 39, 0.5],
+            [$order->store_id, $order->order_currency_code, $order->base_currency_code, $order->grand_total, $order->base_grand_total, $order->base_to_order_rate]);
+    }
+
+    public function test_content(): void
+    {
+        $home = Content::home();
+        $this->assertNotNull($home);
+        $this->assertNull(Content::page('there-is-no-such-page'));
+
+        $parts = Content::parts('<p>{{trans "Hello"}}</p><img src="{{media url="wysiwyg/a.jpg"}}">'
+            .'{{widget type="Magento\\CatalogWidget\\Block\\Product\\ProductsList" title="Bags" products_count="4" '
+            .'conditions_encoded="^[`1`:^[`type`:`Magento||CatalogWidget||Model||Rule||Condition||Combine`,`aggregator`:`all`,`value`:`1`,`new_child`:``^],'
+            .'`1--1`:^[`type`:`Magento||CatalogWidget||Model||Rule||Condition||Product`,`attribute`:`sku`,`operator`:`()`,`value`:`24-MB01, 24-MB04`^]^]"}}'
+            .'{{unknown thing="1"}}<b>end</b>');
+        $this->assertSame(['html', 'products', 'html'], array_column($parts, 'type'));
+        $this->assertStringContainsString('<p>Hello</p>', $parts[0]['html']);
+        $this->assertStringContainsString('/media/wysiwyg/a.jpg', $parts[0]['html']);
+        $this->assertSame('Bags', $parts[1]['title']);
+        $this->assertEqualsCanonicalizing(['24-MB01', '24-MB04'], array_column($parts[1]['items'], 'sku'));
+        $this->assertStringNotContainsString('{{', $parts[2]['html']);
+    }
+
+    public function test_cards_and_categories(): void
+    {
+        $id = fn (string $sku) => (int) DB::table('catalog_product_entity')->where('sku', $sku)->value('entity_id');
+        $cards = array_column(Products::cards([$id('24-MB01'), $id('MH01')]), null, 'sku');
+        $this->assertFalse($cards['24-MB01']['is_from']);
+        // all variants of the hoodie cost the same until one becomes cheaper
+        $this->assertFalse($cards['MH01']['is_from']);
+        $this->setAttribute('product', $id('MH01-M-Black'), 'special_price', 10);
+        DB::table('catalog_product_index_price')->where('entity_id', $id('MH01'))->update(['min_price' => 10]);
+        $this->assertTrue(Products::cards([$id('MH01')])[0]['is_from']);
+
+        $women = DB::table('url_rewrite')->where(['request_path' => 'women.html', 'store_id' => 1])->value('entity_id');
+        $this->assertSame('PAGE', Categories::get((int) $women)['mode']);
+        $bags = DB::table('url_rewrite')->where(['request_path' => 'gear/bags.html', 'store_id' => 1])->value('entity_id');
+        $this->assertSame('PRODUCTS', Categories::get((int) $bags)['mode']);
+    }
+
+    public function test_api(): void
+    {
+        $this->secondStoreView();
+        $product = DB::table('catalog_product_entity')->where('sku', '24-MB01')->value('entity_id');
+        $this->getJson('/api/stores')->assertOk()->assertJsonPath('1.code', 'uk')->assertJsonPath('1.locale', 'uk_UA');
+        $this->getJson('/api/currencies')->assertOk()->assertJsonPath('EUR', 0.5);
+        $this->getJson("/api/products/{$product}")->assertJsonPath('name', 'Joust Duffle Bag');
+        $this->getJson("/api/products/{$product}", ['Store' => 'uk'])->assertJsonPath('name', 'Спортивна сумка');
+        $this->getJson('/api/page/sportyvna-sumka.html', ['Store' => 'uk'])->assertJsonPath('content.name', 'Спортивна сумка');
+        $this->getJson('/api/page/sportyvna-sumka.html')->assertNotFound();
+        $this->getJson('/api/categories', ['Store' => 'nothing'])->assertStatus(422);
+
+        $cart = $this->postJson('/api/carts')->assertCreated()->assertJsonPath('currency', 'USD')->json('id');
+        $this->postJson("/api/carts/{$cart}/items", ['sku' => '24-MB01', 'qty' => 2])->assertOk();
+        $this->putJson("/api/carts/{$cart}/store", ['store' => 'uk', 'currency' => 'EUR'])->assertOk()
+            ->assertJsonPath('currency', 'EUR')->assertJsonPath('items.0.name', 'Спортивна сумка');
+        $this->putJson("/api/carts/{$cart}/store", ['store' => 'nothing'])->assertStatus(422);
+        $this->getJson("/api/carts/{$cart}/totals")->assertJsonPath('currency.code', 'EUR');
+    }
+}

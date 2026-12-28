@@ -35,8 +35,8 @@ class Products extends Module
         }
 
         return static::toCards(new Collection([$row]), $group, $storeId)[0] + [
-            'description' => static::html($row->description, $storeId),
-            'short_description' => static::html($row->short_description, $storeId),
+            'description' => Content::html($row->description, $storeId),
+            'short_description' => Content::html($row->short_description, $storeId),
             'meta_title' => $row->meta_title ?: $row->name,
             'meta_description' => $row->meta_description,
             'tiers' => in_array($row->type_id, ['simple', 'virtual', 'downloadable'], true)
@@ -334,6 +334,13 @@ class Products extends Module
         $prices = Prices::many($ids, $group, 1, $storeId);
         $regular = Prices::regular($ids, $storeId);
         $sellable = array_flip(Stock::sellable($ids));
+        $different = static::table('catalog_product_index_price')->whereIntegerInRaw('entity_id', $ids)->where('customer_group_id', $group)
+            ->where('website_id', static::websiteId($storeId))->whereColumn('max_price', '>', 'min_price')->pluck('entity_id', 'entity_id')->all();
+        $second = static::table('catalog_product_entity_media_gallery as g')
+            ->join('catalog_product_entity_media_gallery_value as v', 'v.value_id', '=', 'g.value_id')
+            ->whereIntegerInRaw('v.entity_id', $ids)->where('v.store_id', 0)->where('v.disabled', 0)->where('g.disabled', 0)->where('g.media_type', 'image')
+            ->orderByDesc('v.position')->orderByDesc('g.value_id')->get(['v.entity_id', 'g.value'])
+            ->whereNotIn('value', $rows->flatMap(fn ($row) => [$row->small_image, $row->image])->filter())->pluck('value', 'entity_id')->all();
         $urls = Urls::many('product', $ids, $storeId);
         $ratings = static::table('review_entity_summary')->where('entity_type', 1)->where('store_id', $storeId)
             ->whereIntegerInRaw('entity_pk_value', $ids)->get()->keyBy('entity_pk_value');
@@ -345,7 +352,11 @@ class Products extends Module
             'name' => $row->name,
             'url' => $urls[$row->entity_id] ?? null,
             'image' => static::image($row->small_image, $storeId) ?? static::image($row->image, $storeId),
+            // another photo, for example to show it under the mouse
+            'second_image' => static::image($second[$row->entity_id] ?? null, $storeId),
             'price' => $prices[$row->entity_id] ?? null,
+            // do the variants of the product have different prices? Then the price is "from"
+            'is_from' => isset($different[$row->entity_id]),
             'old_price' => static::oldPrice($prices[$row->entity_id] ?? null, $regular[$row->entity_id] ?? null),
             'in_stock' => isset($sellable[$row->entity_id]),
             // from 0 to 100
@@ -384,17 +395,5 @@ class Products extends Module
     {
         return $file === null || $file === '' || $file === 'no_selection'
             ? null : Urls::media('catalog/product/'.ltrim($file, '/'), $storeId);
-    }
-
-    /** {{media url="..."}} becomes an address; widgets and blocks need Magento, they are left out */
-    private static function html(?string $text, int $storeId): string
-    {
-        $text = preg_replace_callback(
-            '/\{\{media\s+url=(?:"|\'|&quot;)?([^"\'}&]+)(?:"|\'|&quot;)?\s*\}\}/',
-            fn ($match) => Urls::media($match[1], $storeId),
-            (string) $text
-        );
-
-        return (string) preg_replace('/\{\{.*?\}\}/s', '', $text);
     }
 }

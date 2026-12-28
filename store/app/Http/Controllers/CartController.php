@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Shop;
+use Illuminate\Http\Request;
+use Laragento\Modules\Carts;
+use Laragento\Modules\Checkout;
+
+class CartController
+{
+    public function __construct(private Shop $shop) {}
+
+    public function show()
+    {
+        $cart = $this->shop->cart();
+
+        return view('cart', [
+            'cart' => $cart,
+            'items' => $cart ? Carts::items($cart) : [],
+            'totals' => $cart && $cart->items_count ? Checkout::totals($cart) : null,
+        ]);
+    }
+
+    /** product, qty, options[color]=49 */
+    public function add(Request $request)
+    {
+        // a grouped product sends the quantities of what is inside it
+        $quantities = $request->has('products') ? array_filter((array) $request->input('products'), fn ($qty) => (float) $qty > 0)
+            : [$request->integer('product') => $request->input('qty', 1)];
+        if (! $quantities) {
+            throw new \Laragento\Modules\ModuleException(__('Choose the quantity'));
+        }
+        $cart = $this->shop->openCart();
+        foreach ($quantities as $id => $qty) {
+            Carts::add($cart, (int) $id, (float) $qty, array_filter((array) $request->input('options')));
+        }
+
+        return $this->answer($request, __('You added it to your shopping cart.'));
+    }
+
+    /** items[SKU] = quantity, 0 takes the product out */
+    public function update(Request $request)
+    {
+        $cart = $this->shop->cart();
+        foreach ($cart ? (array) $request->input('items') : [] as $sku => $qty) {
+            Carts::update($cart, (string) $sku, (float) $qty);
+        }
+
+        return $this->answer($request, __('The cart is updated.'));
+    }
+
+    public function coupon(Request $request)
+    {
+        $code = $request->boolean('remove') ? '' : $request->string('code')->toString();
+        if ($this->shop->cart()) {
+            Checkout::coupon($this->shop->cart(), $code);
+        }
+
+        return $this->answer($request, $code === '' ? __('The coupon is taken off.') : __('You used coupon code ":code".', ['code' => $code]));
+    }
+
+    private function answer(Request $request, string $message)
+    {
+        return $request->expectsJson()
+            ? response()->json(['message' => $message, 'count' => (float) $this->shop->cart()?->items_qty, 'html' => view('components.minicart', ['shop' => $this->shop])->render()])
+            : back()->with('message', $message);
+    }
+}

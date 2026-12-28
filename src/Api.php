@@ -10,12 +10,14 @@ use Laragento\Modules\Addresses;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Checkout;
+use Laragento\Modules\Currencies;
 use Laragento\Modules\Customers;
 use Laragento\Modules\ModuleException;
 use Laragento\Modules\Orders;
 use Laragento\Modules\Products;
 use Laragento\Modules\Reviews;
 use Laragento\Modules\Search;
+use Laragento\Modules\Stores;
 use Laragento\Modules\Tokens;
 use Laragento\Modules\Urls;
 
@@ -24,6 +26,7 @@ use Laragento\Modules\Urls;
  *
  * A customer is the header "Authorization: Bearer <token>" with a token from POST customer/token or from the REST of Magento,
  * see Modules\Tokens. With it the prices are of the group of the customer, and "mine" is the ID of the customer's cart.
+ * The header "Store: de" chooses a store view, as in the API of Magento: the language, the settings and the addresses are its own.
  * Your own limits and caching are middleware of your project: Route::middleware('throttle:60,1')->group(...)
  */
 class Api
@@ -31,10 +34,13 @@ class Api
     /** @param string[] $payments ways to pay that are allowed although they are off in the admin panel, see Checkout::payments() */
     public static function routes(array $payments = []): void
     {
-        Route::get('page/{path}', fn (Request $request, string $path) => self::json(self::page($path, self::group($request))))
+        Route::get('page/{path}', fn (Request $request, string $path) => self::json(self::page($path, self::group($request), self::store($request))))
             ->where('path', '.*');
-        Route::get('categories', fn () => self::json(Categories::tree()));
-        Route::get('categories/{id}', fn (int $id) => self::json(Categories::get($id)))->whereNumber('id');
+        // store views with their languages and currencies, and the rates of the currencies
+        Route::get('stores', fn () => self::json(array_values(Stores::views())));
+        Route::get('currencies', fn (Request $request) => self::json(Currencies::allowed(self::store($request))));
+        Route::get('categories', fn (Request $request) => self::json(Categories::tree(self::store($request))));
+        Route::get('categories/{id}', fn (Request $request, int $id) => self::json(Categories::get($id, self::store($request))))->whereNumber('id');
         // ?color=49,50&price=20-50&sort=-price&page=2&per_page=24
         Route::get('categories/{id}/products', fn (Request $request, int $id) => self::json(
             Categories::get($id) ? self::safely(fn () => Categories::products($id, ...self::listing($request))) : null
@@ -51,31 +57,39 @@ class Api
 
     private static function products(): void
     {
-        Route::get('products/{id}', fn (Request $request, int $id) => self::json(Products::get($id, self::group($request))))->whereNumber('id');
+        Route::get('products/{id}', fn (Request $request, int $id) => self::json(Products::get($id, self::group($request), self::store($request))))->whereNumber('id');
         foreach (['configurations', 'related', 'upsell', 'crosssell', 'grouped'] as $part) {
             Route::get("products/{id}/{$part}", fn (Request $request, int $id) => self::json(
-                Products::get($id) ? Products::$part($id, self::group($request)) : null
+                Products::get($id) ? Products::$part($id, self::group($request), self::store($request)) : null
             ))->whereNumber('id');
         }
         foreach (['swatches', 'gallery', 'attributes'] as $part) {
-            Route::get("products/{id}/{$part}", fn (int $id) => self::json(Products::get($id) ? Products::$part($id) : null))
+            Route::get("products/{id}/{$part}", fn (Request $request, int $id) => self::json(
+                Products::get($id) ? Products::$part($id, self::store($request)) : null
+            ))
                 ->whereNumber('id');
         }
-        Route::get('ratings', fn () => self::json(Reviews::ratings()));
+        Route::get('ratings', fn (Request $request) => self::json(Reviews::ratings(self::store($request))));
         Route::get('products/{id}/reviews', fn (Request $request, int $id) => self::json(
-            Products::get($id) ? Reviews::list($id, $request->integer('page', 1)) : null
+            Products::get($id) ? Reviews::list($id, $request->integer('page', 1), store: self::store($request)) : null
         ))->whereNumber('id');
         // title, text, nickname, stars[Rating]=5; it is seen after an approval in the admin panel
         Route::post('products/{id}/reviews', fn (Request $request, int $id) => self::json(['id' => self::safely(fn () => Reviews::add(
             $id, self::text($request, 'title'), self::text($request, 'text'), self::text($request, 'nickname'),
-            (array) $request->input('stars', []), self::visitor($request)
+            (array) $request->input('stars', []), self::visitor($request), self::store($request)
         ))], 201))->whereNumber('id');
     }
 
     private static function carts(): void
     {
-        Route::post('carts', fn (Request $request) => self::json(self::cart(Carts::create(self::visitor($request))), 201));
+        Route::post('carts', fn (Request $request) => self::json(self::cart(Carts::create(self::visitor($request), self::store($request))), 201));
         Route::get('carts/{cart}', fn (Request $request, string $cart) => self::json(self::cart(self::find($request, $cart))));
+        // store=de and currency=EUR, one of them or both: the cart follows the visitor
+        Route::put('carts/{cart}/store', fn (Request $request, string $cart) => self::json(self::cart(self::safely(function () use ($request, $cart) {
+            $cart = self::find($request, $cart);
+
+            return Carts::moveTo($cart, self::view(self::text($request, 'store')) ?? (int) $cart->store_id, self::text($request, 'currency') ?: null);
+        }))));
         // sku, qty, options[color]=Black
         Route::post('carts/{cart}/items', fn (Request $request, string $cart) => self::json(self::cart(self::safely(fn () => Carts::add(
             self::find($request, $cart), self::text($request, 'sku'), (float) $request->input('qty', 1), (array) $request->input('options', [])
@@ -91,7 +105,7 @@ class Api
     private static function checkout(array $payments): void
     {
         Route::get('countries', fn () => self::json(Addresses::countries()));
-        Route::get('payments', fn () => self::json(array_values(Checkout::payments(also: $payments))));
+        Route::get('payments', fn (Request $request) => self::json(array_values(Checkout::payments(self::store($request), $payments))));
         // ?country_id=US&region_id=12&postcode=90001&method=flatrate_flatrate, everything can be left out
         Route::get('carts/{cart}/totals', fn (Request $request, string $cart) => self::json(self::safely(fn () => Checkout::totals(
             self::find($request, $cart), array_filter([
@@ -121,7 +135,7 @@ class Api
     {
         // email, password, and cart when the visitor has one: its products go to the cart of the customer
         Route::post('customer/token', function (Request $request) {
-            $customer = Customers::login(self::text($request, 'email'), self::text($request, 'password'));
+            $customer = Customers::login(self::text($request, 'email'), self::text($request, 'password'), self::store($request));
             if (! $customer) {
                 abort(response()->json(['message' => 'The e-mail or the password is wrong, or the account is blocked for some time'], 401));
             }
@@ -129,7 +143,7 @@ class Api
             return self::welcome($request, $customer);
         });
         Route::post('customer', fn (Request $request) => self::welcome($request, self::safely(fn () => Customers::register(
-            self::text($request, 'email'), self::text($request, 'password'), self::text($request, 'first_name'), self::text($request, 'last_name')
+            self::text($request, 'email'), self::text($request, 'password'), self::text($request, 'first_name'), self::text($request, 'last_name'), self::store($request)
         )), 201));
         Route::get('customer', fn (Request $request) => self::json(self::about(self::customerOf($request))));
         // on all devices
@@ -160,15 +174,15 @@ class Api
     }
 
     /** What is at the address, with its content: one request for the first view of a page */
-    private static function page(string $path, int $group): ?array
+    private static function page(string $path, int $group, ?int $store): ?array
     {
-        $found = Urls::find($path);
+        $found = Urls::find($path, $store);
         if ($found === null || $found['redirect'] !== null) {
             return $found;
         }
         $content = match ($found['type']) {
-            'product' => Products::get($found['id'], $group),
-            'category' => Categories::get($found['id']),
+            'product' => Products::get($found['id'], $group, $store),
+            'category' => Categories::get($found['id'], $store),
             default => [],
         };
 
@@ -184,7 +198,7 @@ class Api
 
         return [
             'filters' => $filters, 'sort' => self::text($request, 'sort') ?: 'position', 'page' => $request->integer('page', 1),
-            'perPage' => $request->integer('per_page', 12), 'group' => self::group($request),
+            'perPage' => $request->integer('per_page', 12), 'group' => self::group($request), 'store' => self::store($request),
         ];
     }
 
@@ -198,6 +212,17 @@ class Api
     {
         return Tokens::customer($request->bearerToken())
             ?? abort(response()->json(['message' => 'Log in first: the token is missing, old or wrong'], 401));
+    }
+
+    /** The store view of the header "Store: de"; null is the main one */
+    private static function store(Request $request): ?int
+    {
+        return self::safely(fn () => self::view((string) $request->header('Store')));
+    }
+
+    private static function view(string $code): ?int
+    {
+        return $code === '' ? null : Stores::views()[$code]['id'] ?? throw new ModuleException("There is no store \"{$code}\"");
     }
 
     private static function group(Request $request): int
@@ -226,7 +251,7 @@ class Api
     private static function find(Request $request, string $cart): Quote
     {
         if ($cart === 'mine') {
-            return Carts::create(self::customerOf($request));
+            return Carts::create(self::customerOf($request), self::store($request));
         }
         $found = Carts::find($cart);
 
@@ -238,7 +263,7 @@ class Api
     {
         return [
             'id' => $cart->customer_id ? 'mine' : Carts::maskedId($cart), 'items' => Carts::items($cart),
-            'qty' => $cart->items_qty, 'subtotal' => $cart->subtotal,
+            'qty' => $cart->items_qty, 'subtotal' => $cart->subtotal, 'currency' => $cart->quote_currency_code,
         ];
     }
 

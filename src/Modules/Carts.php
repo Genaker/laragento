@@ -114,6 +114,28 @@ class Carts extends Module
         return $own->refresh();
     }
 
+    /** After a change of the store view or of the currency: the names and the prices of the products are from there */
+    public static function moveTo(Quote $cart, int|string $store, ?string $currency = null): Quote
+    {
+        $storeId = static::storeId($store);
+        $currency ??= $cart->quote_currency_code;
+        $allowed = Currencies::allowed($storeId);
+        $currency = isset($allowed[$currency]) ? $currency : Settings::get('currency/options/default', Currencies::base($storeId), $storeId);
+        static::table('quote')->where('entity_id', $cart->entity_id)->update([
+            'store_id' => $storeId, 'quote_currency_code' => $currency, 'base_currency_code' => Currencies::base($storeId),
+            'store_currency_code' => Currencies::base($storeId), 'base_to_quote_rate' => $allowed[$currency] ?? 1,
+        ]);
+
+        return static::change($cart->refresh(), function () use ($cart, $storeId) {
+            $items = static::table('quote_item')->where('quote_id', $cart->entity_id)->get(['item_id', 'product_id']);
+            $names = \Laragento\Models\CatalogProductEntity::forStore($storeId)->select('entity_id')->selectAttributes(['name'])
+                ->whereIntegerInRaw('entity_id', $items->pluck('product_id')->all())->pluck('name', 'entity_id');
+            foreach ($items as $item) {
+                static::table('quote_item')->where('item_id', $item->item_id)->update(['store_id' => $storeId, 'name' => $names[$item->product_id]]);
+            }
+        });
+    }
+
     /** @param array $choice for a configurable product, ['color' => 'Black', 'size' => 'M'] */
     public static function add(Quote $cart, int|string $product, float $qty = 1, array $choice = []): Quote
     {
@@ -201,6 +223,8 @@ class Carts extends Module
         return $rows->whereNull('parent_item_id')->values()->map(fn ($item) => [
             'sku' => $item->sku, 'name' => $item->name, 'qty' => (float) $item->qty,
             'price' => (float) $item->base_price, 'total' => (float) $item->base_row_total,
+            // in the currency of the cart
+            'own_price' => round((float) $item->row_total / $item->qty, 2), 'own_total' => (float) $item->row_total,
             'product' => (int) $item->product_id, 'url' => $urls[$item->product_id] ?? null,
             // the black one has a black picture
             'image' => $images[$inside[$item->item_id] ?? 0] ?? $images[$item->product_id] ?? null,
@@ -293,14 +317,17 @@ class Carts extends Module
             $quantities[$sold[$item->item_id]] = (float) $item->qty;
         }
         $prices = Prices::many($sold->values()->all(), (int) $cart->customer_group_id, $quantities, $storeId);
-        $subtotal = 0.0;
+        $rate = Currencies::rate($cart->fresh()->quote_currency_code, $storeId);
+        $subtotal = $own = 0.0;
         foreach ($visible as $item) {
             $price = $prices[$sold[$item->item_id]]
                 ?? throw new ModuleException("The product {$item->sku} has no price");
             $total = round($price * $item->qty, 2);
+            $ownTotal = round(round($price * $rate, 2) * $item->qty, 2);
             $subtotal += $total;
+            $own += $ownTotal;
             static::table('quote_item')->where('item_id', $item->item_id)->update([
-                'price' => $price, 'base_price' => $price, 'row_total' => $total, 'base_row_total' => $total,
+                'price' => $price, 'base_price' => $price, 'row_total' => $ownTotal, 'base_row_total' => $total,
                 'row_weight' => (float) $item->weight * $item->qty,
             ]);
         }
@@ -308,9 +335,9 @@ class Carts extends Module
             'items_count' => $visible->count(),
             'items_qty' => $visible->sum('qty'),
             'is_virtual' => $visible->isNotEmpty() && $visible->every(fn ($item) => (bool) $item->is_virtual) ? 1 : 0,
-            'subtotal' => $subtotal, 'base_subtotal' => $subtotal,
-            'subtotal_with_discount' => $subtotal, 'base_subtotal_with_discount' => $subtotal,
-            'grand_total' => $subtotal, 'base_grand_total' => $subtotal,
+            'subtotal' => $own, 'base_subtotal' => $subtotal,
+            'subtotal_with_discount' => $own, 'base_subtotal_with_discount' => $subtotal,
+            'grand_total' => $own, 'base_grand_total' => $subtotal,
             'updated_at' => gmdate('Y-m-d H:i:s'),
             // Magento counts everything again when it opens the cart
             'trigger_recollect' => 1,

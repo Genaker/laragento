@@ -13,7 +13,7 @@ use Laragento\Models\Quote;
  * For payments that need no answer of a bank: Check / Money Order and Bank Transfer. The order is the same as Magento makes:
  * the admin panel shows it, takes the money and ships it. Magento sends its e-mail only with
  * "Asynchronous sending" in Stores > Configuration > Sales > Sales Emails, otherwise your application does it.
- * What cannot be counted the same way as in Magento (prices with a tax inside, another currency, an unusual rule) is an exception.
+ * What cannot be counted the same way as in Magento (prices with a tax inside, an unusual rule) is an exception.
  */
 class Checkout extends Module
 {
@@ -57,14 +57,16 @@ class Checkout extends Module
      * @param array $address at least 'country_id', with 'region_id' and 'postcode' the taxes and the delivery are exact
      * @param string|null $method code of the delivery; without it the first one
      * @return array{subtotal: float, discount: float, discount_labels: array, shipping: float, tax: float, total: float,
-     *   method: ?string, methods: array, coupon: ?string}
+     *   method: ?string, methods: array, coupon: ?string, currency: array} the sums are in the base currency of the shop, and in 'currency' they are
+     *   in the one of the customer: ['code', 'rate', 'subtotal', 'discount', 'shipping', 'tax', 'total']
      */
     public static function totals(Quote $cart, array $address = [], ?string $method = null, ?string $payment = null): array
     {
         $count = static::count($cart, $address, $method, $payment, $cart->coupon_code);
 
         return array_intersect_key($count, array_flip(['subtotal', 'discount', 'discount_labels', 'shipping', 'tax', 'total', 'method', 'methods']))
-            + ['coupon' => $cart->coupon_code];
+            + ['coupon' => $cart->coupon_code, 'currency' => ['code' => $cart->quote_currency_code]
+                + array_intersect_key($count['own'], array_flip(['rate', 'subtotal', 'discount', 'shipping', 'tax', 'total']))];
     }
 
     /**
@@ -128,11 +130,13 @@ class Checkout extends Module
     ): array {
         $storeId = (int) $cart->store_id;
         Taxes::checkSettings($storeId);
-        if ($cart->base_currency_code !== $cart->quote_currency_code) {
-            throw new ModuleException('An order in another currency can be placed only in Magento');
-        }
+        $rate = Currencies::rate($cart->quote_currency_code, $storeId);
         $address += ['country_id' => Settings::get('general/country/default', null, $storeId), 'region_id' => null, 'region' => null, 'postcode' => null];
-        $lines = static::lines($cart, $storeId);
+        $lines = array_map(function (array $line) use ($rate) {
+            $price = round($line['price'] * $rate, 2);
+
+            return $line + ['own_price' => $price, 'own_row' => round($price * $line['qty'], 2)];
+        }, static::lines($cart, $storeId));
         if (! $lines) {
             throw new ModuleException('The cart is empty');
         }
@@ -143,7 +147,7 @@ class Checkout extends Module
         $rulesFor = fn (?string $chosen) => CartRules::apply($lines, [
             'base_subtotal' => $subtotal, 'total_qty' => array_sum(array_column($physical, 'qty')),
             'weight' => array_sum(array_column($physical, 'row_weight')), 'shipping_method' => $chosen, 'payment_method' => $payment,
-        ] + $address, (int) $cart->customer_group_id, $cart->customer_id, $storeId, $coupon);
+        ] + $address, (int) $cart->customer_group_id, $cart->customer_id, $storeId, $coupon, $rate);
         $rules = $rulesFor($method);
         $methods = $isVirtual ? [] : static::methods($main, $rules, $subtotal, $address, $storeId);
         $chosen = $isVirtual ? null : ($method !== null && isset($methods[$method]) ? $method : array_key_first($methods));
@@ -154,27 +158,35 @@ class Checkout extends Module
             $chosen = isset($methods[$chosen]) ? $chosen : null;
         }
         $shipping = $methods[$chosen]['price'] ?? 0.0;
-        $shippingDiscount = CartRules::ofDelivery($rules['delivery'], $shipping);
-
-        $sums = [];
-        foreach ($main as $id => $line) {
-            $sums[$id] = ['row' => $line['row'], 'discount' => $rules['lines'][$id]['discount'], 'class' => $line['tax_class']];
-        }
-        $sums['shipping'] = [
-            'row' => $shipping, 'discount' => $shippingDiscount, 'class' => (int) Settings::get('tax/classes/shipping_tax_class', 0, $storeId),
-        ];
         $isBilling = $isVirtual || Settings::get('tax/calculation/based_on', null, $storeId) === 'billing';
-        $taxes = Taxes::count($sums, $isBilling && $billing ? $billing : $address, (int) $cart->customer_group_id, $storeId);
-        $discount = round(array_sum(array_column($rules['lines'], 'discount')) + $shippingDiscount, 2);
-        $tax = round(array_sum(array_column($taxes, 'tax')), 2);
+        $sum = function (string $own, float $shipping, float $rate) use ($main, $rules, $isBilling, $billing, $address, $cart, $storeId): array {
+            $shippingDiscount = CartRules::ofDelivery($rules['delivery'], $shipping, $rate);
+            $sums = [];
+            foreach ($main as $id => $line) {
+                $sums[$id] = ['row' => $line["{$own}row"], 'discount' => $rules['lines'][$id]["{$own}discount"], 'class' => $line['tax_class']];
+            }
+            $sums['shipping'] = [
+                'row' => $shipping, 'discount' => $shippingDiscount, 'class' => (int) Settings::get('tax/classes/shipping_tax_class', 0, $storeId),
+            ];
+            $taxes = Taxes::count($sums, $isBilling && $billing ? $billing : $address, (int) $cart->customer_group_id, $storeId);
+            $subtotal = round(array_sum(array_column($main, "{$own}row")), 2);
+            $discount = round(array_sum(array_column($rules['lines'], "{$own}discount")) + $shippingDiscount, 2);
+            $tax = round(array_sum(array_column($taxes, 'tax')), 2);
+
+            return [
+                'subtotal' => $subtotal, 'discount' => $discount, 'shipping' => $shipping, 'shipping_discount' => $shippingDiscount, 'tax' => $tax,
+                'total' => round($subtotal - $discount + $shipping + $tax, 2), 'taxes' => $taxes, 'rate' => $rate,
+            ];
+        };
+        $base = $sum('', $shipping, 1.0);
 
         return [
-            'lines' => $lines, 'is_free' => $rules['is_free'], 'rules' => $rules['rules'], 'of_lines' => $rules['lines'], 'taxes' => $taxes, 'is_virtual' => $isVirtual,
-            'subtotal' => $subtotal, 'discount' => $discount, 'discount_labels' => $rules['labels'], 'shipping_discount' => $shippingDiscount,
-            'shipping' => $shipping, 'tax' => $tax, 'total' => round($subtotal - $discount + $shipping + $tax, 2),
-            'method' => $chosen, 'methods' => array_values($methods), 'coupons' => $rules['coupons'],
+            // the same in the currency of the customer
+            'own' => $rate === 1.0 ? $base : $sum('own_', round($shipping * $rate, 2), $rate),
+            'lines' => $lines, 'is_free' => $rules['is_free'], 'rules' => $rules['rules'], 'of_lines' => $rules['lines'], 'is_virtual' => $isVirtual,
+            'discount_labels' => $rules['labels'], 'method' => $chosen, 'methods' => array_values($methods), 'coupons' => $rules['coupons'],
             'weight' => array_sum(array_column($physical, 'row_weight')),
-        ];
+        ] + $base;
     }
 
     private static function methods(array $lines, array $rules, float $subtotal, array $address, int $storeId): array
@@ -270,16 +282,19 @@ class Checkout extends Module
         $methodTitle = array_column($count['methods'], 'title', 'code')[$count['method']] ?? null;
         $labels = implode(', ', $count['discount_labels']);
         $main = array_filter($count['lines'], fn ($line) => ! $line['parent']);
-        $taxOfProducts = array_sum(array_map(fn ($id) => $count['taxes'][$id]['before'], array_keys($main)));
-        $shippingTax = $count['taxes']['shipping'];
-        $sums = [
-            'subtotal' => $count['subtotal'], 'discount_amount' => -$count['discount'], 'shipping_amount' => $count['shipping'],
-            'shipping_tax_amount' => $shippingTax['tax'], 'shipping_discount_amount' => $count['shipping_discount'],
-            'tax_amount' => $count['tax'], 'grand_total' => $count['total'], 'subtotal_incl_tax' => $count['subtotal'] + $taxOfProducts,
-            'shipping_incl_tax' => $count['shipping'] + $shippingTax['before'], 'total_due' => $count['total'],
-            'discount_tax_compensation_amount' => 0,
-        ];
-        $orderId = (int) static::table('sales_order')->insertGetId($sums + static::base($sums) + [
+        $sums = function (array $of) use ($main): array {
+            $taxOfProducts = array_sum(array_map(fn ($id) => $of['taxes'][$id]['before'], array_keys($main)));
+
+            return [
+                'subtotal' => $of['subtotal'], 'discount_amount' => -$of['discount'], 'shipping_amount' => $of['shipping'],
+                'shipping_tax_amount' => $of['taxes']['shipping']['tax'], 'shipping_discount_amount' => $of['shipping_discount'],
+                'tax_amount' => $of['tax'], 'grand_total' => $of['total'], 'subtotal_incl_tax' => $of['subtotal'] + $taxOfProducts,
+                'shipping_incl_tax' => $of['shipping'] + $of['taxes']['shipping']['before'], 'total_due' => $of['total'],
+                'discount_tax_compensation_amount' => 0,
+            ];
+        };
+        $own = $count['own'];
+        $orderId = (int) static::table('sales_order')->insertGetId($sums($own) + static::base($sums($count)) + [
             'shipping_discount_tax_compensation_amount' => 0, 'base_shipping_discount_tax_compensation_amnt' => 0,
             'state' => 'new', 'status' => $status, 'increment_id' => $number, 'protect_code' => bin2hex(random_bytes(16)),
             'store_id' => $storeId, 'store_name' => $storeName, 'quote_id' => $cart->entity_id, 'is_virtual' => (int) $count['is_virtual'],
@@ -288,9 +303,9 @@ class Checkout extends Module
             'customer_id' => $cart->customer_id, 'customer_group_id' => (int) $cart->customer_group_id, 'customer_email' => $email,
             'customer_firstname' => $first, 'customer_lastname' => $last, 'customer_is_guest' => $cart->customer_id ? 0 : 1, 'customer_note_notify' => 1,
             'total_qty_ordered' => array_sum(array_column($main, 'qty')), 'total_item_count' => count($main), 'weight' => $count['weight'],
-            'base_currency_code' => $cart->base_currency_code, 'order_currency_code' => $cart->base_currency_code,
+            'base_currency_code' => $cart->base_currency_code, 'order_currency_code' => $cart->quote_currency_code,
             'store_currency_code' => $cart->base_currency_code, 'global_currency_code' => $cart->global_currency_code,
-            'base_to_global_rate' => 1, 'base_to_order_rate' => 1, 'store_to_base_rate' => 0, 'store_to_order_rate' => 0,
+            'base_to_global_rate' => 1, 'base_to_order_rate' => $own['rate'], 'store_to_base_rate' => 0, 'store_to_order_rate' => 0,
             // with asynchronous sending Magento sends the e-mail
             'send_email' => 1, 'created_at' => $now, 'updated_at' => $now,
         ], 'entity_id');
@@ -303,12 +318,12 @@ class Checkout extends Module
         }
         static::table('sales_order')->where('entity_id', $orderId)->update($addresses);
         $itemIds = static::saveItems($orderId, $storeId, $count, $now);
-        static::saveTaxes($orderId, $count['taxes'], $itemIds);
+        static::saveTaxes($orderId, $count['taxes'], $own['taxes'], $itemIds);
         $about = static::payment($payment, $storeId);
         $text = ['checkmo' => 'mailing_address', 'banktransfer' => 'instructions'][$payment];
         static::table('sales_order_payment')->insert([
-            'parent_id' => $orderId, 'method' => $payment, 'amount_ordered' => $count['total'], 'base_amount_ordered' => $count['total'],
-            'shipping_amount' => $count['shipping'], 'base_shipping_amount' => $count['shipping'],
+            'parent_id' => $orderId, 'method' => $payment, 'amount_ordered' => $own['total'], 'base_amount_ordered' => $count['total'],
+            'shipping_amount' => $own['shipping'], 'base_shipping_amount' => $count['shipping'],
             'additional_information' => json_encode(['method_title' => $about['title']] + array_filter([
                 'payable_to' => $payment === 'checkmo' ? Settings::get('payment/checkmo/payable_to', null, $storeId) : null,
                 $text => Settings::get("payment/{$payment}/{$text}", null, $storeId),
@@ -333,7 +348,9 @@ class Checkout extends Module
         $ids = [];
         foreach ($count['lines'] as $id => $line) {
             $of = $count['of_lines'][$id];
-            $tax = $count['taxes'][$id] ?? ['tax' => 0, 'percent' => 0, 'before' => 0];
+$none = ['tax' => 0, 'percent' => 0, 'before' => 0];
+            $tax = $count['taxes'][$id] ?? $none;
+            $ownTax = $count['own']['taxes'][$id] ?? $none;
             $own = ($options[$id] ?? collect())->pluck('value', 'code');
             $product = ['info_buyRequest' => json_decode($own['info_buyRequest'] ?? '{}', true)];
             $qty = $line['parent'] ? $count['lines'][$line['parent']]['qty'] * $line['qty'] : $line['qty'];
@@ -345,12 +362,14 @@ class Checkout extends Module
             }
             // what is delivered free weighs nothing for the delivery
             $free = $count['is_free'] || $of['free'] === true ? $line['qty'] : (float) $of['free'];
-            $sums = [
-                'price' => $line['price'], 'original_price' => $line['price'], 'tax_amount' => $tax['tax'], 'discount_amount' => $of['discount'],
-                'row_total' => $line['row'], 'price_incl_tax' => round(($line['row'] + $tax['before']) / $line['qty'], 2),
-                'row_total_incl_tax' => $line['row'] + $tax['before'], 'discount_tax_compensation_amount' => 0,
+            $sums = fn (float $price, float $row, float $discount, array $tax) => [
+                'price' => $price, 'tax_amount' => $tax['tax'], 'discount_amount' => $discount,
+                'row_total' => $row, 'price_incl_tax' => round(($row + $tax['before']) / $line['qty'], 2),
+                'row_total_incl_tax' => $row + $tax['before'], 'discount_tax_compensation_amount' => 0,
             ];
-            $ids[$id] = (int) static::table('sales_order_item')->insertGetId($sums + static::base($sums) + [
+            $ids[$id] = (int) static::table('sales_order_item')->insertGetId($sums($line['own_price'], $line['own_row'], $of['own_discount'], $ownTax)
+                + static::base($sums($line['price'], $line['row'], $of['discount'], $tax)) + [
+                'base_original_price' => $line['price'], 'original_price' => round($line['price'] * $count['own']['rate'], 4),
                 'order_id' => $orderId, 'parent_item_id' => $line['parent'] ? $ids[$line['parent']] : null, 'quote_item_id' => $id,
                 'store_id' => $storeId, 'product_id' => $line['product'], 'product_type' => $line['type'], 'product_options' => json_encode($product),
                 'sku' => $line['sku'], 'name' => $line['item']->name, 'weight' => $line['weight'] ?: null, 'row_weight' => $line['row_weight'] ? $line['weight'] * max(0, $line['qty'] - $free) : 0,
@@ -374,14 +393,16 @@ class Checkout extends Module
         ], array_keys($options), $options);
     }
 
-    private static function saveTaxes(int $orderId, array $taxes, array $itemIds): void
+    private static function saveTaxes(int $orderId, array $taxes, array $ownTaxes, array $itemIds): void
     {
         $rows = [];
         foreach ($taxes as $line => $tax) {
             foreach ($tax['applied'] as $key => $applied) {
-                $rows[$key] ??= $applied + ['total' => 0, 'items' => []];
+                $rows[$key] ??= $applied + ['total' => 0, 'own' => 0, 'items' => []];
                 $rows[$key]['total'] += $applied['amount'];
-                $rows[$key]['items'][$line] = $applied['amount'];
+                $own = $ownTaxes[$line]['applied'][$key]['amount'];
+                $rows[$key]['own'] += $own;
+                $rows[$key]['items'][$line] = [$applied['amount'], $own];
             }
         }
         $process = 0;
@@ -390,13 +411,13 @@ class Checkout extends Module
                 $part = $row['percent'] ? $rate['percent'] / $row['percent'] : 0;
                 $taxId = static::table('sales_order_tax')->insertGetId([
                     'order_id' => $orderId, 'code' => $rate['code'], 'title' => $rate['title'], 'percent' => $rate['percent'],
-                    'priority' => $rate['priority'], 'position' => $rate['position'], 'process' => $process, 'amount' => $row['total'],
+                    'priority' => $rate['priority'], 'position' => $rate['position'], 'process' => $process, 'amount' => $row['own'],
                     'base_amount' => $row['total'], 'base_real_amount' => $row['total'] * $part,
                 ], 'tax_id');
-                foreach ($row['items'] as $line => $amount) {
+                foreach ($row['items'] as $line => [$amount, $own]) {
                     static::table('sales_order_tax_item')->insert([
-                        'tax_id' => $taxId, 'item_id' => $itemIds[$line] ?? null, 'tax_percent' => $rate['percent'], 'amount' => $amount,
-                        'base_amount' => $amount, 'real_amount' => $amount * $part, 'real_base_amount' => $amount * $part,
+                        'tax_id' => $taxId, 'item_id' => $itemIds[$line] ?? null, 'tax_percent' => $rate['percent'], 'amount' => $own,
+                        'base_amount' => $amount, 'real_amount' => $own * $part, 'real_base_amount' => $amount * $part,
                         'taxable_item_type' => $line === 'shipping' ? 'shipping' : 'product',
                     ]);
                 }
@@ -414,11 +435,11 @@ class Checkout extends Module
             'shipping_name' => $count['is_virtual'] ? null : "{$address['firstname']} {$address['lastname']}",
             'billing_name' => "{$billing['firstname']} {$billing['lastname']}", 'billing_address' => $line($billing),
             'shipping_address' => $count['is_virtual'] ? null : $line($address), 'shipping_information' => $order->shipping_description,
-            'customer_group' => (string) $order->customer_group_id, 'shipping_and_handling' => $order->shipping_amount,
+            'customer_group' => (string) $order->customer_group_id, 'shipping_and_handling' => $order->base_shipping_amount, 'subtotal' => $order->base_subtotal,
             'customer_name' => "{$order->customer_firstname} {$order->customer_lastname}", 'payment_method' => $payment,
         ];
         foreach (['entity_id', 'status', 'store_id', 'store_name', 'customer_id', 'base_grand_total', 'grand_total', 'increment_id',
-            'base_currency_code', 'order_currency_code', 'created_at', 'updated_at', 'customer_email', 'subtotal'] as $field) {
+            'base_currency_code', 'order_currency_code', 'created_at', 'updated_at', 'customer_email'] as $field) {
             $row[$field] = $order->$field;
         }
         static::table('sales_order_grid')->insert($row);
@@ -473,11 +494,11 @@ class Checkout extends Module
 
     private static function closeCart(Quote $cart, string $email, string $first, string $last, string $number, array $count, string $now): void
     {
-        $withDiscount = $count['subtotal'] - $count['discount'];
+        $own = $count['own'];
         static::table('quote')->where('entity_id', $cart->entity_id)->update([
             'is_active' => 0, 'reserved_order_id' => $number, 'customer_email' => $email, 'customer_firstname' => $first, 'customer_lastname' => $last,
-            'subtotal' => $count['subtotal'], 'base_subtotal' => $count['subtotal'], 'subtotal_with_discount' => $withDiscount,
-            'base_subtotal_with_discount' => $withDiscount, 'grand_total' => $count['total'], 'base_grand_total' => $count['total'],
+            'subtotal' => $own['subtotal'], 'base_subtotal' => $count['subtotal'], 'subtotal_with_discount' => $own['subtotal'] - $own['discount'],
+            'base_subtotal_with_discount' => $count['subtotal'] - $count['discount'], 'grand_total' => $own['total'], 'base_grand_total' => $count['total'],
             'applied_rule_ids' => implode(',', $count['rules']) ?: null, 'trigger_recollect' => 0, 'updated_at' => $now,
         ]);
         $cart->refresh();

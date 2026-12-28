@@ -1,0 +1,176 @@
+// Everything that the store does in the browser. The pages come ready from the server; this only makes them quicker to use.
+const token = () => document.querySelector('meta[name=csrf-token]').content;
+
+async function send(url, body, method = 'POST') {
+    if (method !== 'POST') body.append('_method', method);
+    const answer = await fetch(url, {method: 'POST', body, headers: {'X-CSRF-TOKEN': token(), 'Accept': 'application/json'}});
+    const data = await answer.json().catch(() => ({}));
+    if (!answer.ok) throw new Error(data.message || 'Error ' + answer.status);
+    return data;
+}
+
+const form = values => {
+    const data = new FormData();
+    Object.entries(values).forEach(([name, value]) => data.append(name, value));
+    return data;
+};
+
+document.addEventListener('alpine:init', () => {
+    Alpine.store('message', {
+        text: '', isError: false,
+        show(text, isError = false) {
+            Object.assign(this, {text, isError});
+            clearTimeout(this.timer);
+            this.timer = setTimeout(() => { this.text = ''; }, 5000);
+        },
+    });
+    Alpine.store('cart', {count: Number(document.getElementById('cart-count')?.textContent || 0)});
+
+    // choosing of a color and a size, for the page of a product and for the lists
+    const options = {
+        attributes: [], variants: [], chosen: {}, isBusy: false,
+        // is there something in stock with this option and with what is chosen in the other attributes?
+        isPossible(code, id) {
+            const wanted = {...this.chosen, [code]: id};
+            return this.variants.some(one => one.in_stock && Object.entries(wanted).every(([name, value]) => one.options[name] === value));
+        },
+        get variant() {
+            return this.variants.length && this.attributes.every(one => this.chosen[one.code])
+                ? this.variants.find(one => this.attributes.every(({code}) => one.options[code] === this.chosen[code])) : null;
+        },
+        // the picture of the color, also before the size is chosen
+        get pictureOfChoice() {
+            const chosen = Object.entries(this.chosen);
+            return chosen.length ? this.variants.find(one => one.image && chosen.every(([code, id]) => one.options[code] === id))?.image : null;
+        },
+        async put(body) {
+            this.isBusy = true;
+            try {
+                const data = await send('/checkout/cart', body);
+                window.dispatchEvent(new CustomEvent('cart', {detail: data}));
+            } catch (error) {
+                Alpine.store('message').show(error.message, true);
+            } finally {
+                this.isBusy = false;
+            }
+        },
+    };
+    // getters must stay getters
+    const mix = own => Object.defineProperties({}, {...Object.getOwnPropertyDescriptors(options), chosen: {value: {}, writable: true, enumerable: true, configurable: true}, ...Object.getOwnPropertyDescriptors(own)});
+
+    Alpine.data('product', data => mix({
+        ...data, shown: data.main, isZoomed: false, isOwn: true,
+        get picture() { return (!this.isOwn && this.pictureOfChoice) || this.pictures[this.shown]?.image; },
+        show(number) { this.shown = number; this.isOwn = true; },
+        turn(step) { this.show((this.shown + step + this.pictures.length) % this.pictures.length); },
+        choose(code, id) { this.chosen[code] = id; this.isOwn = false; },
+        label(code) { return this.attributes.find(one => one.code === code).options.find(one => one.id === this.chosen[code])?.label || ''; },
+        add(element) { return this.put(new FormData(element)); },
+    }));
+
+    Alpine.data('card', (id, type) => mix({
+        id, type,
+        get image() { return this.pictureOfChoice; },
+        // the colors are first
+        get ordered() { return [...this.attributes].sort((one, two) => !!this.caption(one.options[0]) - !!this.caption(two.options[0])); },
+        fill(all) {
+            if (!all[id]) return;
+            Object.assign(this, {attributes: all[id].attributes, variants: all[id].variants});
+            // the color of the filter is the color of the picture
+            const filters = JSON.parse(this.$root.closest('[data-chosen]')?.dataset.chosen || '{}');
+            this.attributes.forEach(({code, options}) => {
+                const found = options.filter(one => (filters[code] || []).map(Number).includes(one.id));
+                if (found.length === 1) this.chosen[code] = found[0].id;
+            });
+        },
+        choose(code, option) {
+            if (this.chosen[code] === option) delete this.chosen[code]; else this.chosen[code] = option;
+        },
+        look: ({swatch}) => swatch?.type === 'color' ? 'background:' + swatch.value : (swatch?.type === 'image' ? `background:center/cover url("${swatch.value}")` : ''),
+        caption: ({swatch, label}) => ['color', 'image'].includes(swatch?.type) ? '' : (swatch?.value || label),
+        add(element, page) {
+            // nothing is chosen yet: the page of the product is the place for that
+            if (type !== 'simple' && type !== 'virtual' && !this.variant) { location.href = page; return; }
+            const body = new FormData(element);
+            Object.entries(this.chosen).forEach(([code, option]) => body.append(`options[${code}]`, option));
+            return this.put(body);
+        },
+    }));
+
+    // one question to the server about all products of the list, when the list is seen
+    Alpine.data('swatches', () => ({
+        init() {
+            new IntersectionObserver(async ([entry], observer) => {
+                if (!entry.isIntersecting) return;
+                observer.disconnect();
+                const ids = [...this.$root.querySelectorAll('[data-product]')].map(one => one.dataset.product);
+                const answer = await fetch('/swatches?ids=' + ids.join(','));
+                if (answer.ok) window.dispatchEvent(new CustomEvent('swatches', {detail: await answer.json()}));
+            }).observe(this.$root);
+        },
+    }));
+
+    // the cart at the side of the page
+    Alpine.data('minicart', () => ({
+        isOpen: false,
+        open() { this.isOpen = true; this.$nextTick(() => this.$refs.close.focus()); },
+        update({count, html}) { Alpine.store('cart').count = count; this.$refs.body.innerHTML = html; },
+        async set(sku, qty) {
+            try { this.update(await send('/checkout/cart', form({[`items[${sku}]`]: qty}), 'PUT')); } catch (error) { Alpine.store('message').show(error.message, true); }
+        },
+    }));
+
+    Alpine.data('search', () => ({
+        found: '', last: 0,
+        async ask(text) {
+            const number = ++this.last;
+            const answer = text.trim().length < 2 ? null : await fetch('/search/suggest?q=' + encodeURIComponent(text));
+            const html = answer?.ok ? await answer.text() : '';
+            // an older answer must not replace a newer one
+            if (number === this.last) this.found = html;
+        },
+    }));
+
+    Alpine.data('address', (country, region) => ({
+        country, region, all: JSON.parse(document.getElementById('regions').textContent),
+        get regions() { return this.all[this.country] || []; },
+        init() { this.$watch('country', () => { this.region = ''; }); },
+    }));
+
+    Alpine.data('checkout', (totals, couponUrl) => ({
+        payment: '', same: '1', book: '0', error: '', isBusy: false, last: 0,
+        init() { this.book = this.$refs.address.dataset.book; this.payment = this.$refs.form.querySelector('[name=payment]:checked')?.value; },
+        changed({target}) {
+            if (/^address|^method$|^payment$/.test(target.name) && !/name\]|telephone|street|company|city/.test(target.name)) this.$nextTick(() => this.count());
+        },
+        async count() {
+            const number = ++this.last;
+            this.isBusy = true;
+            try {
+                const data = await send(totals, new FormData(this.$refs.form));
+                // an older answer must not replace a newer one
+                if (number !== this.last) return;
+                if (this.$refs.methods) this.$refs.methods.innerHTML = data.methods;
+                this.$refs.summary.innerHTML = data.summary;
+                this.$refs.total.value = data.total;
+                this.error = '';
+            } catch (error) {
+                this.error = error.message;
+            } finally {
+                if (number === this.last) this.isBusy = false;
+            }
+        },
+        async coupon(code) {
+            try { await send(couponUrl, form(code ? {code} : {remove: 1}), 'PUT'); this.error = ''; await this.count(); } catch (error) { this.error = error.message; }
+        },
+        async place(element) {
+            this.isBusy = true;
+            try { location.href = (await send(element.action, new FormData(element))).url; } catch (error) {
+                this.isBusy = false;
+                await this.count();
+                this.error = error.message;
+                window.scrollTo({top: 0, behavior: 'smooth'});
+            }
+        },
+    }));
+});

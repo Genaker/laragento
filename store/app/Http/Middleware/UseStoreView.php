@@ -1,0 +1,20 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Shop;
+use Closure;
+use Illuminate\Http\Request;
+
+/** The words of the pages are in the language of the store view: lang/uk.json for uk_UA */
+class UseStoreView
+{
+    public function __construct(private Shop $shop) {}
+
+    public function handle(Request $request, Closure $next)
+    {
+        app()->setLocale(substr($this->shop->view()['locale'], 0, 2));
+
+        return $next($request);
+    }
+}

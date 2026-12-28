@@ -311,7 +311,8 @@ Models read the tables. The modules in `Laragento\Modules` know the rules of Mag
 quantity be bought, who may log in. They need only the database, so they work in Laravel, in any PHP script and inside Magento.
 
 ```
-use Laragento\Modules\{Addresses, Carts, Catalog, Categories, Checkout, Customers, Orders, Prices, Products, Reports, Reviews, Search, Settings, Stock, Urls};
+use Laragento\Modules\{Addresses, Carts, Catalog, Categories, Checkout, Content, Currencies, Customers, Orders, Prices, Products, Reports,
+    Reviews, Search, Settings, Stock, Stores, Urls};
 
 // Prices: special price, prices for quantities and groups, catalog price rules
 Prices::final('24-MB01');                          // 34.0
@@ -345,6 +346,17 @@ Search::products('black hoodie');                  // a simple search in names a
 Urls::find('joust-duffle-bag.html');               // ['type' => 'product', 'id' => 1, 'redirect' => null, ...]
 Urls::product('24-MB01');                          // joust-duffle-bag.html
 
+// Pages, blocks and widgets from the admin panel: HTML and lists of products
+Content::home();
+Content::page('about-us');
+Content::block('footer_links');
+
+// Languages are store views, and every module takes one: Products::get('MH01', store: 'de')
+Stores::views();                                   // for a switcher: ['de' => ['name' => 'Deutsch', 'locale' => 'de_DE', 'currency' => 'EUR', ...], ...]
+Stores::translate('joust-duffle-bag.html', 'default', 'de');   // the address of the same page in the other language
+Currencies::allowed();                             // ['USD' => 1.0, 'EUR' => 0.7067]
+Currencies::format(Currencies::convert(52, 'EUR'), 'EUR', 'de_DE');   // 36,75 €
+
 // Accounts: the same passwords and the same blocking after mistakes as in Magento
 Customers::register('anna@example.com', 'Strong-pass-1', 'Anna', 'Bond');
 $customer = Customers::login('anna@example.com', 'Strong-pass-1');   // null if it is wrong
@@ -355,10 +367,11 @@ Carts::add($cart, '24-MB01', 2);
 Carts::add($cart, 'MH01', 1, ['size' => 'M', 'color' => 'Black']);
 $cart->subtotal;
 Carts::maskedId($cart);                            // for a cookie, or to continue with the REST or GraphQL of Magento
+Carts::moveTo($cart, 'de', 'EUR');                 // the visitor has changed the language or the currency
 Checkout::coupon($cart, 'H20');
 $address = ['firstname' => 'Anna', 'lastname' => 'Bond', 'street' => '1 Main St', 'city' => 'Calder', 'region' => 'MI',
     'postcode' => '49628', 'country_id' => 'US', 'telephone' => '555-1234'];
-Checkout::totals($cart, $address);                 // discounts, delivery methods with prices, taxes, total
+Checkout::totals($cart, $address);                 // discounts, delivery methods with prices, taxes, total; 'currency' has the same in EUR
 Checkout::place($cart, 'anna@example.com', $address, 'flatrate_flatrate', 'checkmo');   // 000000042
 Orders::ofCustomer($customer);
 Addresses::save($customer, $address);
@@ -378,14 +391,14 @@ When something is not possible, they throw `Laragento\Modules\ModuleException` a
 
 **They give the same as Magento.** On every change GitHub installs real shops and compares: the prices of all products for
 three customer groups, 200 answers about the stock, addresses, passwords and tokens in both directions, and the totals of 60
-random carts with eleven cart price rules, coupons, taxes and delivery. Then one cart is ordered twice, here and in Magento, and
-all 500 values of both orders must be the same. Magento makes an invoice for the order from here.
+random carts, half of them in a second currency, with eleven cart price rules, coupons, taxes and delivery. Then a cart is ordered
+twice, here and in Magento, once in USD and once in EUR, and all 500 values of both orders must be the same. Magento makes an invoice for the order from here.
 
 **What the checkout knows:** cart price rules with all four actions and with conditions about the cart, the address and the
 products; coupons and their limits; taxes for prices without a tax inside; Flat Rate, Table Rates and Free Shipping; Check / Money
 order and Bank Transfer. When a shop uses something else, there is an exception and no order: never a price that Magento would not give.
 
-**What stays in Magento:** payments with cards, other delivery services, prices with a tax inside, orders in a second currency,
+**What stays in Magento:** payments with cards, other delivery services, prices with a tax inside,
 bundle, grouped and downloadable products in a cart, custom options and several stocks (MSI has its own tables; here only the
 default stock is read, with its reservations). Gift cards are a part of Adobe Commerce, and for it, where products have
 `row_id`, the modules are not tested. Settings from `app/etc/env.php` and `config.php` are not seen. The e-mail about an order is sent
@@ -402,11 +415,13 @@ Laragento\Api::routes();
 | Address | What it does |
 | --- | --- |
 | `GET page/{path}` | what is at this address: a product or a category with its content, or a redirect |
+| `GET stores`, `GET currencies` | languages and currencies |
 | `GET categories`, `categories/{id}`, `categories/{id}/products?color=49,50&price=20-50&sort=-price&page=2` | the menu, a category, its products with filters |
 | `GET search?q=black hoodie` | the same for a search |
 | `GET products/{id}`, and after it `/configurations`, `/swatches`, `/gallery`, `/attributes`, `/related`, `/upsell`, `/crosssell`, `/grouped`, `/reviews` | a product, part by part |
 | `POST products/{id}/reviews` | a new review |
 | `POST carts`, `GET carts/{cart}`, `POST carts/{cart}/items`, `PUT` and `DELETE carts/{cart}/items/{sku}` | a cart |
+| `PUT carts/{cart}/store` with `store` and `currency` | the cart in another language or currency |
 | `PUT carts/{cart}/coupon`, `GET carts/{cart}/totals`, `GET payments`, `GET countries`, `POST carts/{cart}/order` | the checkout |
 | `POST customer/token`, `DELETE customer/token`, `POST customer`, `GET customer` | login, logout, registration |
 | `customer/addresses`, `customer/orders`, `customer/orders/{number}` | the account |
@@ -414,6 +429,17 @@ Laragento\Api::routes();
 A customer is the header `Authorization: Bearer <token>`. The tokens are the ones of Magento: a token from its REST is good here
 and one from here is good there. For that give the key of `app/etc/env.php` to `Laragento\Modules\Tokens::useKey()`. With a token
 `carts/mine` is the cart of the customer.
+
+The header `Store: de` chooses the store view, as in the API of Magento.
+
+# An example: a whole store
+
+The folder [store](store) has an online store on Laravel with all of this: categories, filters, swatches, cart, checkout on one page,
+accounts, languages and currencies. It runs by itself, only the database of Magento is needed:
+
+```
+cd store && composer install && php artisan serve
+```
 
 # A model for another table
 

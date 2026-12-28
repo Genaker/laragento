@@ -1,0 +1,1 @@
+<a href="{{ route('home') }}" {{ $attributes->merge(['class' => 'text-2xl font-extrabold tracking-tighter hover:no-underline']) }} aria-label="{{ config('app.name') }}">laragento<span class="text-accent">.</span></a>

@@ -1,0 +1,96 @@
+/* Onest, all weights in one file, only with the letters that a shop needs: 13 KB, and 9 KB more when there is Cyrillic on the page */
+@font-face { font-family: Onest; font-weight: 400 800; font-display: swap; src: url('/fonts/onest-latin.woff2') format('woff2'); unicode-range: U+20-7E, U+A0-BB, U+D7, U+2013-2014, U+2018-201D, U+2022, U+2026, U+20AC, U+2122, U+2212; }
+@font-face { font-family: Onest; font-weight: 400 800; font-display: swap; src: url('/fonts/onest-cyrillic.woff2') format('woff2'); unicode-range: U+401-457, U+490-491, U+2116, U+20B4; }
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* pages change softly, in the browsers that can do it */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { *, ::view-transition-group(*) { animation: none !important; transition: none !important; } }
+
+@layer base {
+    html { @apply scroll-smooth; }
+    body { @apply bg-white text-[0.9375rem] leading-relaxed text-ink antialiased; }
+    a { @apply underline-offset-4 hover:underline; }
+    h1, h2, h3 { @apply tracking-tight; }
+    summary { @apply cursor-pointer list-none; }
+    summary::-webkit-details-marker { display: none; }
+    :focus-visible { @apply outline-none ring-2 ring-ink ring-offset-2; }
+}
+@layer components {
+    .wrap { @apply mx-auto max-w-[88rem] px-4 md:px-8; }
+    .title { @apply text-3xl font-bold md:text-4xl; }
+    .link { @apply font-medium underline decoration-line hover:decoration-ink; }
+    .field { @apply w-full rounded-lg border border-line bg-white px-3.5 py-2.5 transition-colors placeholder:text-muted hover:border-muted focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink focus:ring-offset-0; }
+    .button { @apply inline-flex items-center justify-center rounded-full bg-ink px-6 py-3 text-center font-semibold text-white transition hover:bg-accent hover:no-underline active:scale-[.98] disabled:pointer-events-none disabled:opacity-40; }
+    .button-2 { @apply inline-flex items-center justify-center rounded-full border border-line bg-white px-5 py-2.5 font-semibold transition hover:border-ink hover:no-underline; }
+    .icon-button { @apply relative inline-flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-soft; }
+    .icon-button svg, .icon { @apply h-[1.375rem] w-[1.375rem] fill-none stroke-current stroke-[1.6]; }
+    .note { @apply mb-4 rounded-lg bg-soft px-4 py-3 font-medium; }
+    .note-good { @apply bg-[#e8f4ec] text-[#14532d]; }
+    .note-bad { @apply bg-[#fdecea] text-[#9f1d12]; }
+    .badge { @apply inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[0.6875rem] font-bold leading-none text-white; }
+    .chip { @apply inline-flex items-center gap-2 rounded-full bg-soft px-3.5 py-1.5 text-sm font-medium transition hover:bg-line hover:no-underline; }
+    .panel { @apply rounded-2xl bg-soft p-6; }
+
+    /* a color is a circle, a size is a small button */
+    .swatch { @apply inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-full border border-black/10 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-25; }
+    .swatch.is-text { @apply rounded-md border-line bg-white px-1.5; }
+    .swatch-big { @apply h-10 min-w-10 text-sm; }
+    .swatch-big.is-text { @apply h-11 min-w-14 rounded-lg px-3; }
+    .swatch.is-chosen, .peer:checked + .swatch { @apply ring-2 ring-ink ring-offset-2; }
+    .swatch.is-text.is-chosen, .peer:checked + .swatch.is-text { @apply border-ink bg-ink text-white ring-0 ring-offset-0; }
+    .peer:focus-visible + .swatch { @apply ring-2 ring-accent ring-offset-2; }
+    .peer:disabled + .swatch { @apply cursor-not-allowed opacity-25; }
+
+    /* the photos have a white background: this puts them on the color of the page */
+    .photo { @apply overflow-hidden rounded-2xl bg-soft; }
+    .photo img { @apply mix-blend-multiply; }
+
+    .choices { @apply divide-y divide-line overflow-hidden rounded-xl border border-line; }
+    .choice { @apply flex cursor-pointer items-center gap-3 p-4 transition-colors hover:bg-soft/60; }
+    .choice:has(:checked) { @apply bg-soft; }
+    [type=radio], [type=checkbox] { accent-color: #17181c; }
+    .fold { @apply border-b border-line; }
+    .fold > summary { @apply flex items-center justify-between py-4 font-semibold; }
+    .fold > summary::after { content: ''; @apply h-2 w-2 -translate-y-0.5 rotate-45 border-b-2 border-r-2 border-current transition-transform; }
+    .fold[open] > summary::after { @apply translate-y-0.5 -rotate-[135deg]; }
+}
+
+/* These classes come from the texts of the shop and are in no template, so they are outside of the layer: Tailwind keeps them. */
+/* texts of the admin panel */
+.prose { @apply max-w-prose; }
+.prose p, .prose ul, .prose ol, .prose dl { @apply mb-4; }
+.prose ul { @apply list-disc pl-5; }
+.prose ol { @apply list-decimal pl-5; }
+.prose h2, .prose h3 { @apply mb-3 mt-6 text-xl font-bold; }
+.prose a { @apply underline decoration-line hover:decoration-ink; }
+.prose dt { @apply font-semibold; }
+.prose:has(.blocks-promo) { @apply max-w-none; }
+
+/* the banners of the demo shop of Magento: a photo with the text on it */
+.blocks-promo { @apply mb-14 grid gap-4 md:gap-6; }
+.blocks-promo .block-promo-wrapper { @apply grid gap-4 md:auto-rows-[20rem] md:grid-cols-2 md:gap-6 lg:grid-cols-3; }
+.blocks-promo .block-promo-2columns { @apply lg:grid-cols-2; }
+.blocks-promo .block-promo { @apply relative isolate grid min-h-72 items-end overflow-hidden rounded-3xl bg-ink text-white no-underline hover:no-underline; }
+.blocks-promo > .block-promo { @apply min-h-[26rem] md:min-h-[34rem]; }
+.blocks-promo .home-pants { @apply md:row-span-2; }
+.blocks-promo .block-promo::after { content: ''; @apply absolute inset-0 z-[1] bg-gradient-to-t from-black/75 via-black/20 to-transparent; }
+.blocks-promo .block-promo img { @apply absolute inset-0 h-full w-full object-cover transition-transform duration-700; }
+.blocks-promo .block-promo:hover img { @apply scale-105; }
+.blocks-promo .content { @apply flex flex-col items-start gap-1.5 p-6 md:p-8; }
+.blocks-promo .content > :not(img) { @apply relative z-[2]; }
+.blocks-promo .title { @apply text-2xl font-bold leading-tight tracking-tight; }
+.blocks-promo .info { @apply max-w-md text-white/85; }
+.blocks-promo .info > span { @apply mr-1 font-bold; }
+.blocks-promo .icon { @apply mt-1 h-auto w-auto font-semibold underline decoration-white/50 underline-offset-4; }
+.blocks-promo .button { @apply mt-4 bg-white text-ink; }
+.blocks-promo .block-promo:hover .button { @apply bg-accent text-white; }
+.blocks-promo > .block-promo .title { @apply max-w-xl text-4xl md:text-6xl; }
+.blocks-promo > .block-promo .content { @apply md:ml-auto md:w-1/2 md:self-center md:p-14; }
+.blocks-promo > .block-promo::after { @apply md:bg-gradient-to-l md:from-black/60 md:via-black/20; }
+.content-heading { @apply mb-6; }
+.content-heading .title { @apply m-0 text-2xl font-bold tracking-tight md:text-3xl; }
+.content-heading .info { @apply mb-0 text-muted; }
