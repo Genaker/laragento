@@ -26,7 +26,7 @@ $inMagento = function (string $text) use ($magento): array {
     return array_map('intval', $layer->getColumnValues('entity_id'));
 };
 
-$check('the index of Postgres Search is read', Laragento\Modules\PostgresIndex::ids('jacket', 1) !== null);
+$check('the index of Postgres Search is read', Search::engine(1) instanceof Laragento\Search\PostgresEngine);
 foreach (['jacket', 'jackets', 'hoodie', 'yoga', 'bag', 'MB01', 'waterproof', 'purple', 'xyzzy'] as $word) {
     $ours = array_column(Search::products($word, perPage: 200)['items'], 'id');
     $total = Search::products($word)['total'];

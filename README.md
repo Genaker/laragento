@@ -397,17 +397,29 @@ three customer groups, 200 answers about the stock, addresses, passwords and tok
 random carts, half of them in a second currency, with eleven cart price rules, coupons, taxes and delivery. Then a cart is ordered
 twice, here and in Magento, once in USD and once in EUR, and all 500 values of both orders must be the same. Magento makes an invoice for the order from here.
 
-**Search.** `Search::products()` takes the products from one of three places, and the filters, prices and pages are the same:
+**Search.** `Search::products()` is one door for all the search engines, and the answer has the same form with each of them. The first
+engine that is ready answers:
 
-- the index of [Postgres Search](https://github.com/Genaker/postgento-search), when the shop uses this engine, as PostGento does. It is
-  found by itself. Laragento reads the index in the database, without Magento. GitHub checks that one word finds the same products
-  here and in Magento. For several words you get the products with all of them; Magento also adds the ones with any of them.
-  Typos and search by meaning work only in Magento;
-- your own engine: a function that returns the IDs, the best first;
-- otherwise a simple search that reads all the texts of the catalog, for shops with thousands of products.
+| Engine | When | How |
+|---|---|---|
+| yours | after `Search::using($engine)` | as you write it |
+| `PostgresEngine` | the shop uses [Postgres Search](https://github.com/Genaker/postgento-search), as PostGento does | reads its index in the database, without Magento |
+| `DatabaseEngine` | always, MySQL and Postgres | reads all the texts of the catalog, for shops with thousands of products |
+
+GitHub checks that `PostgresEngine` finds the same products for one word as Magento. For several words you get the products with all of
+them; Magento also adds the ones with any of them. Typos and search by meaning work only in Magento.
+
+An engine of your own needs two methods. Filters, prices and pages are ready; if your engine counts them itself, write `products()` too.
 
 ```php
-Search::using(fn (string $text, int $storeId) => $elastic->idsOf($text, $storeId));   // null: use the simple search
+class ElasticEngine extends Laragento\Search\Engine
+{
+    public function isReady(int $storeId): bool { /* is the index there? */ }
+
+    public function ids(string $text, int $storeId): array { /* IDs of products, the best first */ }
+}
+
+Search::using(new ElasticEngine);
 ```
 
 **What the checkout knows:** cart price rules with all four actions and with conditions about the cart, the address and the
@@ -419,29 +431,6 @@ Laragento counts as 2.4.9 and Mage-OS do. For example, a rule "20% off from $200
 the rules before it, and until 2.4.7 Table Rates counted products with free delivery twice. Carts without price rules are the same in all the
 versions. In our test, where eleven rules meet in one shop, 11 of 60 carts are different in 2.4.8 and 47 of 60 in 2.4.6 and 2.4.7.
 So if your shop has one of these versions and uses cart price rules, do not take orders with Laragento before you compare the totals.
-
-**Search.** `Search::products()` takes the products from one of three places, and the filters, prices and pages are the same:
-
-- the index of [Postgres Search](https://github.com/Genaker/postgento-search), when the shop uses this engine, as PostGento does. It is
-  found by itself. Laragento reads the index in the database, without Magento. GitHub checks that one word finds the same products
-  here and in Magento. For several words you get the products with all of them; Magento also adds the ones with any of them.
-  Typos and search by meaning work only in Magento;
-- your own engine: a function that returns the IDs, the best first;
-- otherwise a simple search that reads all the texts of the catalog, for shops with thousands of products.
-
-```php
-Search::using(fn (string $text, int $storeId) => $elastic->idsOf($text, $storeId));   // null: use the simple search
-```
-
-**What the checkout knows:** cart price rules with all four actions and with conditions about the cart, the address and the
-products; coupons and their limits; taxes for prices without a tax inside; Flat Rate, Table Rates and Free Shipping; Check / Money
-order and Bank Transfer. When a shop uses something else, there is an exception and no order.
-
-**Magento 2.4.6, 2.4.7 and 2.4.8 count several rules in one cart in another way.** Magento changed it in 2.4.9, and Laragento counts
-as 2.4.9 and Mage-OS do. For example, a rule "20% off from $200" now looks at the sum after the discounts of the rules before it, and older versions
-look at the sum without them. In our test, where eleven rules meet in one shop, about 10 of 60 carts get another discount or
-delivery price than in these versions. If your shop has an older Magento and several rules can work in one cart, compare
-the totals before you take orders with Laragento.
 
 **What stays in Magento:** payments with cards, other delivery services, prices with a tax inside,
 bundle, grouped and downloadable products in a cart, custom options and several stocks (MSI has its own tables; here only the

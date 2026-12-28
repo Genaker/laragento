@@ -1,6 +1,8 @@
 <?php
 
-namespace Laragento\Modules;
+namespace Laragento\Search;
+
+use Laragento\Modules\Settings;
 
 /**
  * The index of Genaker_PgSearch, the search module of PostGento, read without Magento
@@ -8,17 +10,21 @@ namespace Laragento\Modules;
  * Magento fills the index, so a search here takes as long as one query. It knows the forms of words in the language of the
  * store view. Typos and search by meaning stay in Magento's search.
  */
-class PostgresIndex extends Module
+class PostgresEngine extends Engine
 {
     private const LIMIT = 1000;
     private const WORDS = 32;
 
-    /** @return int[]|null the best is first; null when the shop does not search with this index */
-    public static function ids(string $text, int $storeId): ?array
+    public function isReady(int $storeId): bool
+    {
+        return static::index($storeId) !== null;
+    }
+
+    public function ids(string $text, int $storeId): array
     {
         $index = static::index($storeId);
         if (! $index) {
-            return null;
+            return [];
         }
         $words = static::words($text);
         if (mb_strlen(implode('', $words)) < 2) {
