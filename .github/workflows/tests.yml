@@ -123,6 +123,12 @@ jobs:
               "repositories": {"magento": {"type": "composer", "url": "https://mirror.mage-os.org/"}},
               "config": {"allow-plugins": true, "audit": {"block-insecure": false}},
               "extra": {"magento-force": "override"},
+              "autoload": {
+                  "psr-4": {"Magento\\Setup\\": "setup/src/Magento/Setup/"},
+                  "psr-0": {"": ["app/code/", "generated/code/"]},
+                  "files": ["app/etc/NonComposerComponentRegistration.php"],
+                  "exclude-from-classmap": ["**/dev/**", "**/update/**", "**/Test/**"]
+              },
               "prefer-stable": true
           }
           JSON
