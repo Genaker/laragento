@@ -209,6 +209,9 @@ class ModelsMatchTheDatabaseTest extends TestCase
             }
         }
         foreach ($this->relations() as $name => $relation) {
+            if ($relation instanceof \Laragento\Media\GalleryRelation) {
+                continue; // it joins several tables, see GalleryTest
+            }
             $table = $relation->getParent()->getTable();
             $related = $relation->getRelated()->getTable();
             if ($relation instanceof BelongsTo) {

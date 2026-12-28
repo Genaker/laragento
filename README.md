@@ -315,6 +315,26 @@ Values::read(new CatalogProductEntity(), [1, 2], ['sku', 'name', 'price', 'speci
 // [1 => ['sku' => '24-MB01', 'name' => 'Joust Duffle Bag', 'price' => 34.0, 'special_price' => null], 2 => ...]
 ```
 
+# Galleries of products
+
+The file, the label and the order of a photo are in different tables of Magento. The relation `gallery` puts them together, for all
+products of the list at once:
+
+```php
+$products = CatalogProductEntity::with('gallery')->limit(20)->get();
+
+foreach ($products as $product) {
+    $product->gallery;                  // Laragento\Media\Gallery, a collection of arrays: image, label, is_main, video
+    $product->gallery->main()['image']; // /media/catalog/product/m/b/mb01-blue-0.jpg
+    $product->gallery->photos();        // without videos; videos() gives only them
+}
+
+$products->load(['gallery' => fn ($gallery) => $gallery->forStore(1)]);   // labels and order of a store view
+```
+
+`Products::gallery('MH01')` gives the same as a simple array. `main()` of a product without pictures is null. Hidden pictures are left
+out, and `CatalogProductEntity::has('gallery')` finds the products with pictures. The gallery is for reading, changes of it are not saved.
+
 # Logic of Magento without Magento
 
 Models read the tables. The modules in `Laragento\Modules` know the rules of Magento: which price is valid now, can this

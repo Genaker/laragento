@@ -4,6 +4,7 @@ namespace Laragento\Modules;
 
 use Illuminate\Support\Collection;
 use Laragento\Eav\Values;
+use Laragento\Media\Gallery;
 use Laragento\Models\CatalogProductEntity;
 
 /**
@@ -266,21 +267,7 @@ class Products extends Module
     {
         $storeId = static::storeId($store);
 
-        return Cache::batch(function () use ($ids, $storeId) {
-            $main = static::mainFiles($ids, $storeId);
-
-            $galleries = [];
-            foreach (static::media($ids, $storeId) as $id => $pictures) {
-                $galleries[$id] = array_map(fn ($one) => [
-                    'image' => static::image($one['file'], $storeId),
-                    'label' => $one['label'],
-                    'is_main' => $one['file'] === ($main[$id] ?? null),
-                    'video' => $one['video'],
-                ], $pictures);
-            }
-
-            return $galleries;
-        });
+        return array_map(fn ($gallery) => $gallery->toArray(), array_filter(Gallery::ofProducts($ids, $storeId), fn ($gallery) => $gallery->isNotEmpty()));
     }
 
     /** "Related Products", see cards() for the fields */
@@ -411,15 +398,13 @@ class Products extends Module
             ->filter()->all();
     }
 
-    // inside
-
     /**
-     * The pictures and videos of the products: a card takes the second photo from here, and gallery() takes everything,
+     * The pictures and videos of the products: a card takes the second photo from here, and Laragento\Media\Gallery takes everything,
      * so they are read once
      *
      * @return array ID => list of ['file', 'label', 'video'] in their order, without the hidden ones
      */
-    private static function media(array $ids, int $storeId): array
+    public static function media(array $ids, int $storeId): array
     {
         return Cache::each("media.{$storeId}", $ids, fn ($missing) => static::readMedia($missing, $storeId));
     }
@@ -455,11 +440,20 @@ class Products extends Module
     }
 
     /** @return array ID => the file of the main photo */
-    private static function mainFiles(array $ids, int $storeId): array
+    public static function mainFiles(array $ids, int $storeId): array
     {
         return Cache::each("main_file.{$storeId}", $ids, fn ($missing) => CatalogProductEntity::forStore($storeId)
             ->select(['entity_id'])->selectAttributes(['image'])->whereIntegerInRaw('entity_id', $missing)->pluck('image', 'entity_id')->all());
     }
+
+    /** Address of a photo; Magento writes "no_selection" when there is none */
+    public static function image(?string $file, int $storeId): ?string
+    {
+        return $file === null || $file === '' || $file === 'no_selection'
+            ? null : Urls::media('catalog/product/'.ltrim($file, '/'), $storeId);
+    }
+
+    // inside
 
     private static function visible(array $ids, array $visibility, int $storeId)
     {
@@ -558,11 +552,5 @@ class Products extends Module
     private static function oldPrice(?float $price, ?float $regular): ?float
     {
         return $price !== null && $regular !== null && $regular > $price + 0.0001 ? $regular : null;
-    }
-
-    private static function image(?string $file, int $storeId): ?string
-    {
-        return $file === null || $file === '' || $file === 'no_selection'
-            ? null : Urls::media('catalog/product/'.ltrim($file, '/'), $storeId);
     }
 }
