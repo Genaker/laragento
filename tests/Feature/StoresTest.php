@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Laragento\Modules\Addresses;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Checkout;
@@ -51,6 +52,19 @@ class StoresTest extends TestCase
         $this->assertNull(Stores::translate('nothing.html', 1, $id));
         $this->assertSame('Спортивна сумка', Products::get('24-MB01', 0, 'uk')['name']);
         $this->assertSame('Joust Duffle Bag', Products::get('24-MB01')['name']);
+    }
+
+    public function test_countries_are_in_the_language_of_the_view(): void
+    {
+        $id = $this->secondStoreView();
+        $this->assertSame('United States', Addresses::countries()['US']['name']);
+        $this->assertSame('Michigan', Addresses::countries()['US']['regions'][33]);
+        DB::table('directory_country_region_name')->insert(['locale' => 'uk_UA', 'region_id' => 33, 'name' => 'Мічиган']);
+        $countries = Addresses::countries($id);
+        $this->assertSame('Мічиган', $countries['US']['regions'][33]);
+        $this->assertSame('Україна', $countries['UA']['name']);
+        DB::table('core_config_data')->insert(['scope' => 'stores', 'scope_id' => $id, 'path' => 'general/country/allow', 'value' => 'UA,PL']);
+        $this->assertSame(['PL', 'UA'], array_keys(Addresses::countries($id)));
     }
 
     public function test_currencies(): void

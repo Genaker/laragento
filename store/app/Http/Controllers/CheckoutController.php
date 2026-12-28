@@ -33,7 +33,7 @@ class CheckoutController
         return view('checkout', [
             'addresses' => $addresses,
             'address' => $address,
-            'countries' => Addresses::countries(),
+            'countries' => Addresses::countries($this->shop->store()),
             'payments' => Checkout::payments($this->shop->store(), config('store.payments')),
         ] + $this->numbers($request, $cart, $address));
     }

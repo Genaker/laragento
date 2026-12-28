@@ -98,20 +98,28 @@ class Addresses extends Module
         return $fields;
     }
 
-    /** @return array code => ['name', 'regions' => [ID => name]] */
-    public static function countries(): array
+    /** In the language of the store. @return array code => ['name', 'regions' => [ID => name]] */
+    public static function countries(int|string|null $store = null): array
     {
-        $regions = static::table('directory_country_region')->orderBy('default_name')->get()->groupBy('country_id');
-        $countries = [];
-        foreach (static::table('directory_country')->pluck('country_id') as $code) {
-            if (static::isAllowed($code)) {
-                $countries[$code] = [
-                    'name' => class_exists(\Locale::class) ? \Locale::getDisplayRegion("-{$code}", 'en') : $code,
-                    'regions' => ($regions[$code] ?? collect())->pluck('default_name', 'region_id')->all(),
-                ];
-            }
+        $settings = Settings::many(['general/locale/code', 'general/country/allow'], $store);
+        $locale = $settings['general/locale/code'];
+        $regions = static::table('directory_country_region as r')
+            ->leftJoin('directory_country_region_name as n', fn ($join) => $join->on('n.region_id', '=', 'r.region_id')->where('n.locale', $locale))
+            ->orderBy('r.default_name')->get(['r.region_id', 'r.country_id', 'r.default_name', 'n.name'])->groupBy('country_id');
+        $codes = static::table('directory_country')->pluck('country_id')->all();
+        // without a setting all countries are allowed
+        if ($settings['general/country/allow']) {
+            $codes = array_intersect($codes, explode(',', $settings['general/country/allow']));
         }
-        uasort($countries, fn ($a, $b) => strcmp($a['name'], $b['name']));
+        $countries = [];
+        foreach ($codes as $code) {
+            $countries[$code] = [
+                'name' => class_exists(\Locale::class) ? \Locale::getDisplayRegion("-{$code}", $locale) : $code,
+                'regions' => ($regions[$code] ?? collect())->mapWithKeys(fn ($region) => [$region->region_id => $region->name ?: $region->default_name])->all(),
+            ];
+        }
+        $collator = class_exists(\Collator::class) ? new \Collator($locale) : null;
+        uasort($countries, fn ($a, $b) => $collator ? $collator->compare($a['name'], $b['name']) : strcmp($a['name'], $b['name']));
 
         return $countries;
     }

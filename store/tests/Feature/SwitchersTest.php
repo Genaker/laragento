@@ -18,6 +18,7 @@ class SwitchersTest extends TestCase
         $this->post('/change', ['store' => 'uk', 'path' => 'joust-duffle-bag.html'])->assertRedirect('/sportyvna-sumka.html');
         $this->get('/sportyvna-sumka.html')->assertOk()->assertSee('<html lang="uk"', false)
             ->assertSee('Спортивна сумка')->assertSee('Додати до кошика')->assertSee('17,00')->assertDontSee('Add to Cart');
+        $this->get('/gear/bags.html')->assertOk()->assertSee('Спортивна сумка');
         $this->get('/catalogsearch/result?q=yoga')->assertSee('Результати пошуку')->assertSee(' товар');
         $this->postJson('/checkout/cart', ['product' => $this->id('24-MB01'), 'qty' => 0])->assertStatus(422)
             ->assertJsonPath('message', 'Кількість має бути більшою за нуль');

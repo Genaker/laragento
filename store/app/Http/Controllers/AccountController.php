@@ -95,7 +95,7 @@ class AccountController
         $addresses = Addresses::list($this->customer());
 
         return view('account.addresses', [
-            'addresses' => $addresses, 'countries' => Addresses::countries(),
+            'addresses' => $addresses, 'countries' => Addresses::countries($this->shop->store()),
             'address' => $id === null ? null : (collect($addresses)->firstWhere('id', $id) ?? abort(404)),
         ]);
     }

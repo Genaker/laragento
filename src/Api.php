@@ -104,7 +104,7 @@ class Api
 
     private static function checkout(array $payments): void
     {
-        Route::get('countries', fn () => self::json(Addresses::countries()));
+        Route::get('countries', fn (Request $request) => self::json(Addresses::countries(self::store($request))));
         Route::get('payments', fn (Request $request) => self::json(array_values(Checkout::payments(self::store($request), $payments))));
         // ?country_id=US&region_id=12&postcode=90001&method=flatrate_flatrate, everything can be left out
         Route::get('carts/{cart}/totals', fn (Request $request, string $cart) => self::json(self::safely(fn () => Checkout::totals(

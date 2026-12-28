@@ -25,6 +25,11 @@ trait SecondStoreView
         $name = DB::table('eav_attribute')->where(['entity_type_id' => 4, 'attribute_code' => 'name'])->value('attribute_id');
         DB::table('catalog_product_entity_varchar')->insert(['entity_id' => $product, 'attribute_id' => $name, 'store_id' => $id, 'value' => 'Спортивна сумка']);
 
+        // the products of the categories; Magento puts them in a table of the view when it reindexes
+        $columns = ['category_id', 'product_id', 'position', 'is_parent', 'visibility'];
+        DB::table('catalog_category_product_index')->insertUsing([...$columns, 'store_id'],
+            DB::table('catalog_category_product_index_store1')->where('store_id', 1)->select($columns)->selectRaw($id));
+
         // Magento makes a table with the numbers of orders for every view; a new table would end the transaction, so it is the one of the first view
         $meta = (array) DB::table('sales_sequence_meta')->where(['entity_type' => 'order', 'store_id' => 1])->first();
         $profile = (array) DB::table('sales_sequence_profile')->where('meta_id', $meta['meta_id'])->first();
