@@ -160,7 +160,129 @@ class Orders extends Module
         return static::documents('creditmemo', 'increment_id', $number)[0] ?? null;
     }
 
+    /**
+     * An order that is not paid and not shipped is not needed any more: its products are in the stock again, and its coupon can be used again
+     *
+     * @return bool false when it cannot be canceled, or is canceled already
+     */
+    public static function cancel(string $number, string $comment = ''): bool
+    {
+        $products = [];
+        $order = static::db()->transaction(function () use ($number, $comment, &$products) {
+            $order = static::table('sales_order')->where('increment_id', $number)->orderByDesc('entity_id')->lockForUpdate()->first();
+            if (! $order || ! in_array($order->state, ['new', 'pending_payment', 'payment_review'], true) || $order->total_invoiced > 0 || $order->total_paid > 0) {
+                return null;
+            }
+            $items = static::table('sales_order_item')->where('order_id', $order->entity_id)->orderBy('item_id')->get();
+            $parents = $items->pluck('parent_item_id')->filter()->flip();
+            $sold = [];
+            foreach ($items as $item) {
+                // Magento does not count what is inside of a configurable product
+                $item->parent_item_id || static::table('sales_order_item')->where('item_id', $item->item_id)->update([
+                    'qty_canceled' => $item->qty_ordered, 'tax_canceled' => $item->base_tax_amount,
+                    'discount_tax_compensation_canceled' => $item->discount_tax_compensation_amount,
+                ]);
+                if (! isset($parents[$item->item_id]) && $item->product_id) {
+                    $sold[(int) $item->product_id] = ($sold[(int) $item->product_id] ?? 0) + (float) $item->qty_ordered;
+                }
+            }
+            $canceled = [];
+            foreach (['', 'base_'] as $base) {
+                $canceled += [
+                    "{$base}subtotal_canceled" => $order->{"{$base}subtotal"}, "{$base}tax_canceled" => $order->{"{$base}tax_amount"},
+                    "{$base}shipping_canceled" => $order->{"{$base}shipping_amount"}, "{$base}discount_canceled" => abs((float) $order->{"{$base}discount_amount"}),
+                    "{$base}total_canceled" => $order->{"{$base}grand_total"},
+                ];
+            }
+            static::table('sales_order')->where('entity_id', $order->entity_id)->update($canceled);
+            static::setState((int) $order->entity_id, 'canceled');
+            $comment === '' || static::comment((int) $order->entity_id, $comment);
+            static::backToStock($sold, $order);
+            static::forgetRules($order);
+            $products = array_keys($sold);
+
+            return $order;
+        });
+        if (! $order) {
+            return false;
+        }
+        Cache::clearTags(array_map(fn ($id) => "cat_p_{$id}", $products));
+        static::tell(new \Laragento\Events\OrderCanceled($order->increment_id, (int) $order->store_id));
+
+        return true;
+    }
+
+    /** A note in the history of an order; the customer does not see it. $about is 'order', 'invoice', 'shipment' or 'creditmemo' */
+    public static function comment(int $order, string $text, string $about = 'order', ?string $status = null): void
+    {
+        static::table('sales_order_status_history')->insert([
+            'parent_id' => $order, 'is_customer_notified' => 0, 'is_visible_on_front' => 0, 'comment' => $text, 'entity_name' => $about,
+            'status' => $status ?? static::table('sales_order')->where('entity_id', $order)->value('status'), 'created_at' => gmdate('Y-m-d H:i:s'),
+        ]);
+    }
+
+    /** Only writes it; the sums and the stock are the work of cancel() and Invoices */
+    public static function setState(int $order, string $state, ?string $status = null): void
+    {
+        $status ??= static::statusOf($state);
+        $now = gmdate('Y-m-d H:i:s');
+        static::table('sales_order')->where('entity_id', $order)->update(['state' => $state, 'status' => $status, 'updated_at' => $now]);
+        static::table('sales_order_grid')->where('entity_id', $order)->update(['status' => $status, 'updated_at' => $now]);
+        if (static::db()->getSchemaBuilder()->hasTable('sales_order_status_change_history')) {
+            static::table('sales_order_status_change_history')->insert(['order_id' => $order, 'status' => $status, 'created_at' => $now]);
+        }
+    }
+
+    /** The status of a state, Stores > Order Status can have another one */
+    public static function statusOf(string $state): string
+    {
+        return static::table('sales_order_status_state')->where('state', $state)->where('is_default', 1)->value('status') ?? $state;
+    }
+
+    /** Needs a login to be seen */
+    public static function isOfCustomer(string $number): bool
+    {
+        return static::table('sales_order')->where('increment_id', $number)->whereNotNull('customer_id')->exists();
+    }
+
     // inside
+
+    /** @param array<int, float> $sold product => quantity */
+    private static function backToStock(array $sold, object $order): void
+    {
+        ksort($sold);
+        if (static::db()->getSchemaBuilder()->hasTable('inventory_reservation')) {
+            $website = static::table('store as s')->join('store_website as w', 'w.website_id', '=', 's.website_id')->where('s.store_id', $order->store_id)->value('w.code');
+            $stock = static::table('inventory_stock_sales_channel')->where('type', 'website')->where('code', $website)->value('stock_id') ?? 1;
+            $skus = static::table('catalog_product_entity')->whereIntegerInRaw('entity_id', array_keys($sold))->pluck('sku', 'entity_id');
+            foreach (array_intersect_key($sold, $skus->all()) as $product => $qty) {
+                static::table('inventory_reservation')->insert(['stock_id' => $stock, 'sku' => $skus[$product], 'quantity' => $qty, 'metadata' => json_encode([
+                    'event_type' => 'order_canceled', 'object_type' => 'order', 'object_id' => (string) $order->entity_id, 'object_increment_id' => $order->increment_id,
+                ])]);
+            }
+
+            return;
+        }
+        if (Settings::isOn('cataloginventory/options/can_back_in_stock')) {
+            foreach ($sold as $product => $qty) {
+                Stock::giveBack($product, $qty);
+            }
+        }
+    }
+
+    /** The price rules and the coupon were not used */
+    private static function forgetRules(object $order): void
+    {
+        $less = fn ($query) => $query->where('times_used', '>', 0)->decrement('times_used');
+        $rules = array_filter(array_map('intval', explode(',', (string) $order->applied_rule_ids)));
+        $less(static::table('salesrule')->whereIntegerInRaw('rule_id', $rules));
+        $coupon = $order->coupon_code ? static::table('salesrule_coupon')->where('code', $order->coupon_code)->value('coupon_id') : null;
+        $coupon && $less(static::table('salesrule_coupon')->where('coupon_id', $coupon));
+        if ($order->customer_id) {
+            $less(static::table('salesrule_customer')->whereIntegerInRaw('rule_id', $rules)->where('customer_id', $order->customer_id));
+            $coupon && $less(static::table('salesrule_coupon_usage')->where('coupon_id', $coupon)->where('customer_id', $order->customer_id));
+        }
+    }
 
     /** The size and the color, and the options that the customer has chosen or written: name => value */
     private static function choice(object $item): array
@@ -212,9 +334,10 @@ class Orders extends Module
     private static function payment(int $order): ?array
     {
         $row = static::table('sales_order_payment')->where('parent_id', $order)->orderBy('entity_id')->first();
+        $about = json_decode((string) $row?->additional_information, true) ?: [];
 
         return $row ? [
-            'method' => $row->method, 'title' => (json_decode((string) $row->additional_information, true) ?: [])['method_title'] ?? $row->method,
+            'method' => $row->method, 'title' => $about['method_title'] ?? $row->method, 'account' => $about['account'] ?? null,
             'ordered' => (float) $row->amount_ordered, 'paid' => (float) $row->amount_paid, 'refunded' => (float) $row->amount_refunded,
         ] : null;
     }

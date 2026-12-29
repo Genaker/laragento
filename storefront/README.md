@@ -32,7 +32,8 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
 - Checkout on one page: contact, address, delivery and payment, with the taxes and the total counted at once.
   For virtual products (services, tickets) there is no delivery. Two clicks on the button make one order
 - The e-mail about an order, with the template and the settings of Magento
-- Check / Money order and Bank transfer. "Credit card" is a demonstration: it is always declined, and the number never leaves the browser
+- Stripe, PayPal, Flitt and a bank account, see [Payments](#payments); Check / Money order and Bank transfer. While no payment online is on,
+  "Credit card" is a demonstration: it is always declined, and the number never leaves the browser
 - Registration, login with the passwords of Magento, orders that can be repeated, address book, wish list, newsletter, a link for a
   forgotten password
 - Languages are the store views of Magento, as always: the switcher shows the views of the website, and a product opens at its address
@@ -41,7 +42,7 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
 - For search engines: titles and descriptions of Magento, canonical addresses, links between languages, structured data, `robots.txt` and `sitemap.xml`
 - The same as JSON at `/api`, with the tokens of Magento, see [JSON API](../README.md#json-api)
 
-Simple, configurable and virtual products can be bought. The other types, card payments and other delivery services stay in Magento.
+Simple, configurable and virtual products can be bought. The other types and other delivery services stay in Magento.
 
 ## Inside
 
@@ -74,6 +75,30 @@ What Content > Widgets puts on a page is shown in the places `content.top`, `con
 ```blade
 <x-place name="my.place">this is shown when nothing is there</x-place>
 ```
+
+## Payments
+
+Stripe, PayPal, Flitt and a bank account, all in `config/payments.php` and `.env`; Magento needs no settings and no modules for them.
+
+```
+PAYMENTS=stripe,paypal,bankaccount
+STRIPE_SECRET=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+```
+
+To try it without a registration: `PAYMENTS=flitt`, `FLITT_MERCHANT=1549901`, `FLITT_SECRET=test`, and the card 4444 5555 1111 6666.
+
+| | Keys | Messages (webhook) to `https://your-store/api/payments/...` |
+| --- | --- | --- |
+| Stripe | [API keys](https://dashboard.stripe.com/test/apikeys) | `stripe/webhook`: `checkout.session.completed`, `.async_payment_succeeded`, `.async_payment_failed`, `.expired` |
+| PayPal | [Apps & Credentials](https://developer.paypal.com/dashboard/applications/sandbox); `PAYPAL_TEST=false` is for real money | `paypal/webhook`: `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `.DECLINED`, `.PENDING` |
+| Flitt | its panel | the address goes with every payment |
+
+A message is needed when the customer pays and closes the browser. Without it the order learns about the money when it is asked again: by
+the scheduler, which also cancels the orders that nobody has paid for in `PAYMENTS_MINUTES`. Put it in cron: `* * * * * php artisan schedule:run`.
+
+The e-mail about an order goes out after the payment. An order from a bank account is "Pending" at once; end it with
+`php artisan laragento:payments:confirm 000000042 ACH-1` or `laragento:payments:decline`, or in PHP, see the main README.
 
 ## E-mail
 

@@ -508,11 +508,67 @@ the rules before it, and until 2.4.7 Table Rates counted products with free deli
 versions. In our test, where eleven rules meet in one shop, 11 of 60 carts are different in 2.4.8 and 47 of 60 in 2.4.6 and 2.4.7.
 So if your shop has one of these versions and uses cart price rules, do not take orders with Laragento before you compare the totals.
 
-**What stays in Magento:** payments with cards, other delivery services,
+**What stays in Magento:** other delivery services, refunds,
 bundle, grouped and downloadable products in a cart, customizable options with a file, and several stocks (MSI has its own tables; here only the
 default stock is read, with its reservations). Gift cards are a part of Adobe Commerce, and for it, where products have
 `row_id`, the modules are not tested. Settings from `app/etc/env.php` and `config.php` are not seen. The catalog
 shows prices as they were entered: with a tax inside or without it, there is no recounting for the visitor before the checkout.
+
+## Payments
+
+Stripe, PayPal, Flitt and payments from a bank account. The keys are in your project, and nothing is taken from the payment settings or modules of
+Magento. Magento gets the result, the same as from its own modules: the order with its state, the invoice and the transaction.
+
+```php
+use Laragento\Modules\Payments;
+use Laragento\Payments\{BankAccount, Flitt, PayPal, Stripe};
+
+// in a service provider; the talk with a provider is the work of its official SDK
+Payments::using(
+    new Stripe(['secret' => env('STRIPE_SECRET'), 'webhook_secret' => env('STRIPE_WEBHOOK_SECRET')]),   // composer require stripe/stripe-php
+    new PayPal(['client_id' => '...', 'secret' => '...', 'test' => true]),                              // composer require paypal/paypal-server-sdk
+    new Flitt(['merchant' => '1549901', 'secret' => 'test']),                                           // composer require flittpayments/php-sdk
+    new BankAccount(),
+);
+
+$number = Checkout::place($cart, $email, $address, 'flatrate_flatrate', 'stripe');   // "Pending Payment", the products are reserved
+$url = Payments::start($number, $back, $cancel, $notify);                            // send the customer to this page
+Payments::sync($number);                      // when the customer is back: paid, processing, open or canceled
+Payments::notice('stripe', $request);         // a message of the provider (webhook)
+Payments::cancel($number);                    // the customer does not want to pay
+Payments::expire(60);                         // from the scheduler: nobody has paid for an hour
+```
+
+- The customer types the card on the page of the provider, so its number never comes to your server.
+- The truth is always the answer of the provider to our question. A message only says which payment to ask about.
+- Paid: the invoice, the transaction, the state "Processing" and the event `OrderPaid`. Not paid: the order is canceled, the products and the
+  coupon are free again, the cart is open again, and there is the event `OrderCanceled`.
+- Another sum or currency than in the order: "Suspected Fraud", without an invoice. Money for an order that is canceled already goes back.
+- Flitt has a public shop for tests, the keys above: the card 4444 5555 1111 6666 is paid, 4444 1111 5555 6666 is declined.
+
+**From a bank account** (USA, dollars). The customer gives the routing number and the account number, the order is "Pending", and your own
+process takes the money, in the way your bank wants it:
+
+```php
+$number = Checkout::place($cart, $email, $address, 'flatrate_flatrate', 'bankaccount',
+    details: ['holder' => 'Anna Bond', 'type' => 'checking', 'routing' => '021000021', 'account' => '000123456789']);
+
+foreach (Payments::waiting('bankaccount') as $number) {
+    $account = Payments::account($number);          // holder, type, routing, account: for the bank, never for a log
+    Payments::confirm($number, 'ACH-1');            // the money is there: the invoice and "Processing"
+    Payments::decline($number, 'No such account');  // or not: the order is canceled, and the account number is erased
+}
+```
+
+The routing number is checked with its control digit. The account number is encrypted with the key of the shop, as Magento encrypts, and
+everybody else sees only its last 4 digits. After a paid order it stays encrypted, for a refund.
+
+**Your own way to pay** is a class: extend `Laragento\Payments\Gateway` (`code`, `start`, `check`, `notice`, `refund`) for a provider with a page,
+or `Laragento\Payments\Manual` (`code`, `fields`, `read`) for one that is paid later. The orders, invoices and the stock are done already.
+
+In the API, `POST carts/{cart}/order` with `return_url` and `cancel_url` answers with `payment_url`, `GET carts/{cart}/payment` says what is with the
+payment, and the messages of providers come to `POST payments/{code}/webhook`. Refunds and credit memos are made in the panel of the provider and in
+the admin panel of Magento.
 
 ## Cache
 
@@ -578,7 +634,7 @@ Laravel puts everything from this file under `/api`: the first address below is 
 | `POST products/{id}/reviews` | a new review |
 | `POST carts`, `GET carts/{cart}`, `POST carts/{cart}/items`, `PUT` and `DELETE carts/{cart}/items/{sku}` or `carts/{cart}/lines/{line}` | a cart. `custom[7]=For Anna` are customizable options; one product with different options is several lines |
 | `PUT carts/{cart}/store` with `store` and `currency` | the cart in another language or currency |
-| `PUT carts/{cart}/coupon`, `GET carts/{cart}/totals`, `GET payments`, `GET countries`, `POST carts/{cart}/order` | the checkout |
+| `PUT carts/{cart}/coupon`, `GET carts/{cart}/totals`, `GET payments`, `GET countries`, `POST carts/{cart}/order`, `GET` and `DELETE carts/{cart}/payment` | the checkout |
 | `POST customer/token`, `DELETE customer/token`, `POST customer`, `GET customer` | login, logout, registration |
 | `PUT customer`, `customer/addresses`, `customer/orders`, `customer/orders/{number}`, `POST customer/orders/{number}/reorder` | the account |
 | `customer/wishlist`, `newsletter` | the wish list and the newsletter |

@@ -19,13 +19,19 @@ class Tokens extends Module
     private const CUSTOMER = 3;
     private const HASHES = ['HS256' => 'sha256', 'HS384' => 'sha384', 'HS512' => 'sha512'];
 
-    private static ?string $key = null;
+    /** @var string[] */
+    private static array $keys = [];
 
     /** @param string $key 'crypt' => 'key' of app/etc/env.php; after a change of the key there are several, the last one is used */
     public static function useKey(#[\SensitiveParameter] string $key): void
     {
-        $keys = preg_split('/\s+/', trim($key));
-        static::$key = end($keys) ?: null;
+        static::$keys = preg_split('/\s+/', trim($key), -1, PREG_SPLIT_NO_EMPTY);
+    }
+
+    /** @return string[] from the oldest one, for Secrets */
+    public static function keys(): array
+    {
+        return static::$keys ?: throw new ModuleException('Give the key of the shop first: Tokens::useKey()');
     }
 
     public static function issue(CustomerEntity $customer): string
@@ -86,10 +92,10 @@ class Tokens extends Module
 
     private static function sign(string $body, string $algorithm): string
     {
-        $key = static::$key ?? throw new ModuleException('Give the key of the shop first: Tokens::useKey()');
+        $keys = static::keys();
 
         // as Magento makes a short key longer
-        return hash_hmac(self::HASHES[$algorithm], $body, str_pad($key, 2048, '&', STR_PAD_BOTH), true);
+        return hash_hmac(self::HASHES[$algorithm], $body, str_pad(end($keys), 2048, '&', STR_PAD_BOTH), true);
     }
 
     private static function encode(string $data): string

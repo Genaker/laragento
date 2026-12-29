@@ -32,6 +32,12 @@ Route::put('checkout/coupon', [CartController::class, 'coupon'])->middleware('th
 Route::get('checkout', [CheckoutController::class, 'show'])->name('checkout');
 Route::post('checkout/totals', [CheckoutController::class, 'totals'])->name('checkout.totals');
 Route::post('checkout', [CheckoutController::class, 'place'])->name('checkout.place');
+// some providers send the customer back with a form, without the cookie of the session: the same address again brings it
+Route::post('checkout/paid', fn () => redirect()->route('checkout.paid', status: 303))->withoutMiddleware('web');
+Route::get('checkout/paid', [CheckoutController::class, 'paid'])->name('checkout.paid');
+Route::post('checkout/canceled', fn () => redirect()->route('checkout.canceled', status: 303))->withoutMiddleware('web');
+Route::get('checkout/canceled', [CheckoutController::class, 'canceled'])->name('checkout.canceled');
+Route::get('checkout/pay', [CheckoutController::class, 'pay'])->name('checkout.pay');
 Route::get('checkout/success', [CheckoutController::class, 'success'])->name('checkout.success');
 
 Route::prefix('customer')->controller(AccountController::class)->group(function () {

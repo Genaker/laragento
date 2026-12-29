@@ -100,8 +100,9 @@ class Emails extends Module
     public static function sendOrder(string $number, ?string $url = null): bool
     {
         $orders = fn () => static::table('sales_order')->where('increment_id', $number);
-        $order = $orders()->orderByDesc('entity_id')->first(['entity_id', 'store_id']);
-        if (! $order || ! Settings::isOn('sales_email/order/enabled', (int) $order->store_id) || Settings::isOn('sales_email/general/async_sending')) {
+        $order = $orders()->orderByDesc('entity_id')->first(['entity_id', 'store_id', 'state']);
+        // an order that is not paid yet gets it after the payment, and a canceled one never
+        if (! $order || in_array($order->state, ['pending_payment', 'canceled'], true) || ! Settings::isOn('sales_email/order/enabled', (int) $order->store_id) || Settings::isOn('sales_email/general/async_sending')) {
             return false;
         }
         // whoever has changed the row sends it
@@ -181,7 +182,7 @@ class Emails extends Module
     {
         $row = static::table('sales_order_payment')->where('parent_id', $order)->first(['method', 'additional_information']);
         $about = json_decode((string) $row?->additional_information, true) ?: [];
-        $texts = array_filter([$about['instructions'] ?? null, $about['payable_to'] ?? null, $about['mailing_address'] ?? null]);
+        $texts = array_filter([$about['account'] ?? null, $about['instructions'] ?? null, $about['payable_to'] ?? null, $about['mailing_address'] ?? null]);
 
         return '<p><strong>'.htmlspecialchars((string) ($about['method_title'] ?? $row?->method)).'</strong></p>'
             .implode('', array_map(fn ($text) => '<p>'.nl2br(htmlspecialchars((string) $text)).'</p>', $texts));

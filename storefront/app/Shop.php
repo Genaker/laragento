@@ -272,6 +272,16 @@ class Shop
         $this->cart = null;
     }
 
+    /** The order was not paid, and its cart is open again */
+    public function reopenCart(string $number): void
+    {
+        $cart = $this->customer() || $this->cart() ? null : Carts::ofOrder($number);
+        if ($cart) {
+            $this->session->put('cart', Carts::maskedId($cart));
+        }
+        $this->cart = false;
+    }
+
     /** A text of the admin panel with the pictures from the place where they really are */
     public static function html(string $html): string
     {

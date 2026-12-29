@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen($isJson);
         // "There are not enough 24-MB01": the visitor sees the reason, and nothing is broken
         $exceptions->dontReport(ModuleException::class);
+        $exceptions->dontFlash(['details']);
         // the page "404 Not Found" of the admin panel
         $exceptions->render(function (NotFoundHttpException $e, Request $request) use ($isJson) {
             if (! $request->routeIs('page') || $isJson($request)) {
@@ -31,5 +32,5 @@ return Application::configure(basePath: dirname(__DIR__))
         });
         $exceptions->render(fn (ModuleException $e, Request $request) => $isJson($request)
             ? response()->json(['message' => __($e->getMessage())], 422)
-            : back()->withInput($request->except(['password', 'current_password']))->withErrors(__($e->getMessage())));
+            : back()->withInput($request->except(['password', 'current_password', 'details']))->withErrors(__($e->getMessage())));
     })->create();

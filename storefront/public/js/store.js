@@ -157,7 +157,10 @@ document.addEventListener('alpine:init', () => {
             const number = ++this.last;
             this.isBusy = true;
             try {
-                const data = await send(totals, new FormData(this.$refs.form));
+                const body = new FormData(this.$refs.form);
+                // the number of a bank account is sent only with the order
+                [...body.keys()].filter(name => name.startsWith('details[')).forEach(name => body.delete(name));
+                const data = await send(totals, body);
                 // an older answer must not replace a newer one
                 if (number !== this.last) return;
                 if (this.$refs.methods) this.$refs.methods.innerHTML = data.methods;

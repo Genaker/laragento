@@ -30,6 +30,7 @@ class Settings extends Module
         'carriers/freeshipping/title' => 'Free Shipping',
         'carriers/freeshipping/name' => 'Free',
         'cataloginventory/options/can_subtract' => '1',
+        'cataloginventory/options/can_back_in_stock' => '1',
         'checkout/options/guest_checkout' => '1',
         'general/country/default' => 'US',
         'general/country/optional_zip_countries' => 'HK,IE,MO,PA,GB',

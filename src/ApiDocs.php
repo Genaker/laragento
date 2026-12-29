@@ -44,14 +44,15 @@ class ApiDocs
         'Cart' => 'id,items:CartItem[],qty:number?,subtotal:number?,currency?',
         'CartItem' => 'id:integer,sku,name,qty:number,price:number,total:number,own_price:number,own_total:number,product:integer,url?,image?,choice:any',
         'Totals' => 'subtotal:number,subtotal_with_tax:number,discount:number,discount_labels:any,shipping:number?,shipping_with_tax:number?,tax:number,total:number,is_tax_inside:boolean,method?,methods:any,coupon?,currency:object',
-        'Payment' => 'code,title,text?',
+        'Payment' => 'code,title,text?,fields?:object',
         'Customer' => 'id:integer,email,group:integer,first_name,last_name',
         'Login' => 'token,customer:Customer',
         'Address' => 'id:integer,'.self::ADDRESS.',is_billing:boolean,is_shipping:boolean',
         'OrderList' => 'items:object[],total:integer,page:integer,pages:integer',
         'Reorder' => 'missed:any,cart:Cart',
         'Created' => 'id:integer',
-        'OrderNumber' => 'number',
+        'OrderNumber' => 'number,payment_url?',
+        'PaymentState' => 'number,state',
         'Message' => 'message',
     ];
 
@@ -84,7 +85,7 @@ class ApiDocs
         'GET stores' => ['Shop', 'Store views: the languages', 'StoreView[]'],
         'GET currencies' => ['Shop', 'Currencies with their rates', 'object'],
         'GET countries' => ['Shop', 'Countries with their regions', 'object'],
-        'GET payments' => ['Shop', 'Ways to pay', 'Payment[]'],
+        'GET payments' => ['Shop', 'Ways to pay. "fields" are what the customer fills in: send them as "details" of the order', 'Payment[]', '', 'currency'],
         'POST newsletter' => ['Shop', 'Subscribes the e-mail, or the customer of the token', '', 'email', '204'],
         'DELETE newsletter' => ['Shop', 'Unsubscribes the customer', '', '', 'customer 204'],
         'POST carts' => ['Cart', 'A new cart. Keep its ID', 'Cart', '', '201'],
@@ -97,8 +98,11 @@ class ApiDocs
         'PUT carts/{cart}/store' => ['Cart', 'The cart in another language or currency', 'Cart', 'store,currency'],
         'PUT carts/{cart}/coupon' => ['Cart', 'A coupon; an empty code takes it off', 'Cart', 'code*'],
         'GET carts/{cart}/totals' => ['Checkout', 'Discounts, taxes, ways of delivery with their prices, and the total', 'Totals', '', 'delivery'],
-        'POST carts/{cart}/order' => ['Checkout', 'Places the order. A visitor needs "email"; with "total" the order is refused when the price has changed. Send any unique text as Idempotency-Key: a repeated request gives the same order', 'OrderNumber',
-            'email,address*:NewAddress,billing:NewAddress,method,payment*,total:number', '201'],
+        'POST carts/{cart}/order' => ['Checkout', 'Places the order. A visitor needs "email"; with "total" the order is refused when the price has changed. Send any unique text as Idempotency-Key: a repeated request gives the same order. For a payment online give return_url and cancel_url, and send the customer to payment_url of the answer', 'OrderNumber',
+            'email,address*:NewAddress,billing:NewAddress,method,payment*,total:number,details:object,return_url,cancel_url', '201'],
+        'GET carts/{cart}/payment' => ['Checkout', 'What is with the payment of the last order of this cart: paid, processing (the bank thinks, or the money comes later), open (it can still be paid) or canceled', 'PaymentState'],
+        'DELETE carts/{cart}/payment' => ['Checkout', 'The customer does not want to pay: the order is canceled, the cart is open again', 'PaymentState'],
+        'POST payments/{code}/webhook' => ['Checkout', 'For the messages of the provider (stripe, paypal, flitt), not for a frontend', 'any'],
         'POST customer/token' => ['Customer', 'Login. The products of "cart" go to the cart of the customer', 'Login', 'email*,password*,cart'],
         'DELETE customer/token' => ['Customer', 'Logout on all devices', '', '', 'customer 204'],
         'POST customer' => ['Customer', 'Registration', 'Login', 'email*,password*,first_name*,last_name*,cart', '201'],
@@ -226,6 +230,9 @@ class ApiDocs
         }
         if (isset($flags['list']) || isset($flags['page'])) {
             $parameters[] = self::parameter('page', 'integer', 'The number of the page, from 1');
+        }
+        if (isset($flags['currency'])) {
+            $parameters[] = self::parameter('currency', 'string', 'Only those that take this currency: USD');
         }
         foreach (isset($flags['delivery']) ? ['country_id' => 'US', 'region_id' => 'ID of the region', 'region' => 'or its name', 'postcode' => null,
             'method' => 'The way of delivery: flatrate_flatrate', 'payment' => 'The way to pay: checkmo'] : [] as $name => $about) {

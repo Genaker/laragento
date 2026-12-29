@@ -18,6 +18,7 @@ use Laragento\Modules\ModuleException;
 use Laragento\Modules\Newsletter;
 use Laragento\Modules\Options;
 use Laragento\Modules\Orders;
+use Laragento\Modules\Payments;
 use Laragento\Modules\Products;
 use Laragento\Modules\Reviews;
 use Laragento\Modules\Search;
@@ -25,6 +26,7 @@ use Laragento\Modules\Stores;
 use Laragento\Modules\Tokens;
 use Laragento\Modules\Urls;
 use Laragento\Modules\Wishlists;
+use Laragento\Payments\GatewayException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
@@ -155,7 +157,9 @@ class Api
     private static function checkout(array $payments): void
     {
         Route::get('countries', fn (Request $request) => self::show($request, Addresses::countries(self::store($request))));
-        Route::get('payments', fn (Request $request) => self::show($request, array_values(Checkout::payments(self::store($request), $payments))));
+        Route::get('payments', fn (Request $request) => self::show($request, array_values(Checkout::payments(
+            self::store($request), $payments, self::text($request, 'currency') ?: null
+        ))));
         // ?country_id=US&region_id=12&postcode=90001&method=flatrate_flatrate, everything can be left out
         Route::get('carts/{cart}/totals', fn (Request $request, string $cart) => self::show($request, self::safely(fn () => Checkout::totals(
             self::find($request, $cart), array_filter([
@@ -168,11 +172,19 @@ class Api
             self::safely(fn () => Checkout::coupon(self::find($request, $cart), self::text($request, 'code')))
         )));
         // email (of a visitor), address, billing when it is another one, method, payment, and total that the customer saw.
+        // "details" are for a way to pay with "fields". For one online return_url and cancel_url are the pages of your frontend, and the answer
+        // has payment_url: send the customer there, and ask GET carts/{cart}/payment when the customer is back.
         // With the header "Idempotency-Key: any-unique-text" a repeated request gives the same order and does not make a second one
         Route::post('carts/{cart}/order', function (Request $request, string $cart) use ($payments) {
             $key = self::keyOf($request);
             $repeated = fn () => Checkout::repeated($key, $cart, $cart === 'mine' ? self::customerOf($request) : null);
-            $again = fn (string $number) => self::json(['number' => $number])->header('Idempotency-Replayed', 'true');
+            $payment = self::text($request, 'payment');
+            [$back, $cancel] = [self::address($request, 'return_url'), self::address($request, 'cancel_url')];
+            if (Payments::isOnline($payment) && $back === null) {
+                self::safely(fn () => throw new ModuleException('Give return_url: where the customer comes after the payment'));
+            }
+            $about = fn (string $number) => ['number' => $number] + (Payments::isOnline($payment) ? ['payment_url' => self::open($number, $payment, $back, $cancel)] : []);
+            $again = fn (string $number) => self::json($about($number))->header('Idempotency-Replayed', 'true');
             if ($number = $repeated()) {
                 return $again($number);
             }
@@ -182,16 +194,71 @@ class Api
                 $quote = self::find($request, $cart);
                 $number = self::safely(fn () => Checkout::place(
                     $quote, $quote->customer_id ? $quote->customer_email : self::text($request, 'email'), (array) $request->input('address', []),
-                    self::text($request, 'method') ?: null, self::text($request, 'payment'),
-                    is_array($billing) ? $billing : null, is_numeric($total) ? (float) $total : null, $payments, $key
+                    self::text($request, 'method') ?: null, $payment,
+                    is_array($billing) ? $billing : null, is_numeric($total) ? (float) $total : null, $payments, $key, (array) $request->input('details', [])
                 ));
             } catch (HttpException|HttpResponseException $e) {
                 // the first of two requests at the same time has just finished
                 return ($number = $repeated()) ? $again($number) : throw $e;
             }
 
-            return self::json(['number' => $number], 201);
+            return self::json($about($number), 201);
         });
+        // what is with the payment of the last order of this cart: paid, processing, open (it can still be paid) or canceled
+        Route::get('carts/{cart}/payment', fn (Request $request, string $cart) => self::json(self::payment($request, $cart, Payments::sync(...))));
+        // the customer does not want to pay: the order is canceled and the cart is open again
+        Route::delete('carts/{cart}/payment', fn (Request $request, string $cart) => self::json(self::payment($request, $cart, Payments::cancel(...))));
+        // the messages of Stripe, PayPal and others
+        Route::post('payments/{code}/webhook', function (Request $request, string $code) {
+            Payments::isOnline($code) || abort(404);
+            try {
+                return response()->json(Payments::notice($code, $request));
+            } catch (GatewayException $e) {
+                report($e);
+                abort(response()->json(['message' => 'The message is not accepted'], 400));
+            }
+        })->name('laragento.payment');
+    }
+
+    /** The page of the provider for this order. When there is none now, the order is canceled and the cart is open again */
+    private static function open(string $number, string $payment, string $back, ?string $cancel): ?string
+    {
+        try {
+            return Payments::start($number, $back, $cancel, route('laragento.payment', $payment));
+        } catch (GatewayException $e) {
+            report($e);
+            try {
+                Payments::cancel($number, 'The payment could not be opened');
+            } catch (GatewayException) {
+                // Payments::expire() will do it later
+            }
+            abort(response()->json(['message' => 'The payment does not work now, try again or choose another way to pay'], 502));
+        }
+    }
+
+    private static function payment(Request $request, string $cart, \Closure $question): array
+    {
+        $number = Checkout::last($cart, $cart === 'mine' ? self::customerOf($request) : null) ?? abort(404);
+        if ($cart !== 'mine' && Orders::isOfCustomer($number)) {
+            abort(404);
+        }
+        try {
+            return ['number' => $number, 'state' => self::safely(fn () => $question($number))];
+        } catch (GatewayException $e) {
+            report($e);
+            abort(response()->json(['message' => 'The provider of the payment does not answer now, ask again later'], 502));
+        }
+    }
+
+    /** An address of a page, or null */
+    private static function address(Request $request, string $field): ?string
+    {
+        $url = self::text($request, $field);
+        if ($url !== '' && (! filter_var($url, FILTER_VALIDATE_URL) || ! preg_match('~^https?://~i', $url))) {
+            self::safely(fn () => throw new ModuleException("{$field} must be a whole address: https://..."));
+        }
+
+        return $url ?: null;
     }
 
     private static function customer(): void

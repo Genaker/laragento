@@ -2,6 +2,9 @@
 @section('title', __('Shopping Cart'))
 @section('content')
 <h1 class="mb-4 title">{{ __('Shopping Cart') }}</h1>
+@if ($paying = session('paying'))
+<div class="note mb-4"><p>{{ __('Order :number waits for the payment.', ['number' => $paying]) }}</p><p class="mt-2 flex gap-4"><a class="button" href="{{ route('checkout.pay') }}">{{ __('Pay') }}</a><a class="button-2" href="{{ route('checkout.canceled') }}">{{ __('Cancel the order') }}</a></p></div>
+@endif
 @if (! $items)<p>{{ __('You have no items in your shopping cart.') }}</p><p class="mt-2"><a href="{{ route('home') }}">{{ __('Continue Shopping') }}</a></p>
 @else
 <div class="gap-8 lg:flex">

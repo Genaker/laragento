@@ -160,6 +160,21 @@ class Stock extends Module
         return $isOver;
     }
 
+    /** After a canceled order, in a shop without Multi-Source Inventory */
+    public static function giveBack(int $product, float $qty): void
+    {
+        $item = static::items([$product])[$product] ?? null;
+        if (! $item?->manage_stock) {
+            return;
+        }
+        $left = $item->qty + $qty;
+        $isBack = $left > $item->min_qty;
+        static::table('cataloginventory_stock_item')->where('product_id', $product)->where('stock_id', 1)
+            ->update(['qty' => $left] + ($isBack ? ['is_in_stock' => 1, 'stock_status_changed_auto' => 1] : []));
+        static::table('cataloginventory_stock_status')->where('product_id', $product)
+            ->update(['qty' => $left] + ($isBack ? ['stock_status' => 1] : []));
+    }
+
     /** Products whose stock is not more than this. @return array SKU => quantity, the smallest first */
     public static function low(float $qty = 5, int $limit = 100): array
     {

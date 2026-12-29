@@ -102,6 +102,8 @@ class ApiDocsTest extends TestCase
         $this->check('DELETE', '/customer/wishlist/{item}', "/customer/wishlist/{$item}");
         $number = $this->check('POST', '/carts/{cart}/order', '/carts/mine/order',
             ['address' => $address, 'method' => 'flatrate_flatrate', 'payment' => 'checkmo'])['number'];
+        $this->check('GET', '/carts/{cart}/payment', '/carts/mine/payment');
+        $this->check('DELETE', '/carts/{cart}/payment', '/carts/mine/payment');
         $this->check('GET', '/customer/orders', '/customer/orders');
         $this->check('GET', '/customer/orders/{number}', "/customer/orders/{$number}");
         $this->check('POST', '/customer/orders/{number}/reorder', "/customer/orders/{$number}/reorder");
@@ -158,7 +160,7 @@ class ApiDocsTest extends TestCase
             $this->assertSame([], array_diff(array_keys($value), array_keys($schema['properties'])), "{$place} has fields without a description");
             foreach ($schema['properties'] as $name => $property) {
                 array_key_exists($name, $value) ? $this->compare($property, $value[$name], "{$place}.{$name}") : $this->assertContains(
-                    $name, ['gallery', 'configurations', 'swatches', 'attributes', 'options', 'related', 'upsell', 'crosssell', 'grouped', 'products', 'content'], "{$place} has no {$name}"
+                    $name, ['gallery', 'configurations', 'swatches', 'attributes', 'options', 'related', 'upsell', 'crosssell', 'grouped', 'products', 'content', 'fields', 'payment_url'], "{$place} has no {$name}"
                 );
             }
         }

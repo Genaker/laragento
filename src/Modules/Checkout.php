@@ -10,7 +10,7 @@ use Laragento\Models\Quote;
  * Checkout::totals($cart, $address);                                  // and the ways of delivery for this address
  * Checkout::place($cart, $email, $address, 'flatrate_flatrate', 'checkmo'); // the number of the order
  *
- * For payments that need no answer of a bank: Check / Money Order and Bank Transfer. The order is the same as Magento makes:
+ * For payments that need no answer of a bank: Check / Money Order and Bank Transfer, and for the ones online from Payments. The order is the same as Magento makes:
  * the admin panel shows it, takes the money and ships it. After it there is the event Laragento\Events\OrderPlaced; for the e-mail see Emails.
  * What cannot be counted the same way as in Magento (a fixed product tax, an unusual rule) is an exception.
  */
@@ -23,12 +23,13 @@ class Checkout extends Module
 
     /**
      * @param string[] $also ways to pay that you allow although they are off in the admin panel
-     * @return array code => ['code', 'title', 'text']
+     * @param string|null $currency only those that take this currency
+     * @return array code => ['code', 'title', 'text', 'fields' to fill in, only for some]; first the ones from your configuration, see Payments
      */
-    public static function payments(int|string|null $store = null, array $also = []): array
+    public static function payments(int|string|null $store = null, array $also = [], ?string $currency = null): array
     {
         $storeId = static::storeId($store);
-        $methods = [];
+        $methods = Payments::methods($currency);
         foreach (self::PAYMENTS as $code) {
             if (in_array($code, $also, true) || Settings::isOn("payment/{$code}/active", $storeId)) {
                 $methods[$code] = static::payment($code, $storeId);
@@ -78,19 +79,21 @@ class Checkout extends Module
      * @param string[] $payments the same as $also in payments()
      * @param string|null $key any unique text of this request. When the same request comes again, because the answer was lost on the way,
      *   the same key gives the number of the same order; without it there is an exception that the cart is ordered
+     * @param array $details what the customer has filled in for this way to pay, see 'fields' in payments()
      * @return string the number of the order
      */
     public static function place(
         Quote $cart, string $email, array $address, ?string $method, string $payment,
-        ?array $billing = null, ?float $expected = null, array $payments = [], ?string $key = null
+        ?array $billing = null, ?float $expected = null, array $payments = [], ?string $key = null, #[\SensitiveParameter] array $details = []
     ): string {
         if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new ModuleException('The e-mail is wrong');
         }
         $storeId = (int) $cart->store_id;
-        if (! isset(static::payments($storeId, $payments)[$payment])) {
+        if (! isset(static::payments($storeId, $payments, $cart->quote_currency_code)[$payment])) {
             throw new ModuleException('Choose a way to pay');
         }
+        $details = Payments::read($payment, $details);
         if (! $cart->customer_id && ! Settings::isOn('checkout/options/guest_checkout', $storeId)) {
             throw new ModuleException('Log in to place an order');
         }
@@ -99,7 +102,7 @@ class Checkout extends Module
 
         self::$soldOut = [];
         $isNew = true;
-        $order = static::db()->transaction(function () use ($cart, $email, $address, $billing, $method, $payment, $expected, $storeId, $key, &$isNew) {
+        $order = static::db()->transaction(function () use ($cart, $email, $address, $billing, $method, $payment, $expected, $storeId, $key, $details, &$isNew) {
             // two clicks on the button make one order
             $row = static::table('quote')->where('entity_id', $cart->entity_id)->lockForUpdate()->first(['is_active']);
             if (! $row?->is_active) {
@@ -134,14 +137,11 @@ class Checkout extends Module
                 throw new ModuleException("The smallest order is {$minimum}");
             }
 
-            return static::save($cart, $email, $address, $billing, $payment, $count, $sold, $key);
+            return static::save($cart, $email, $address, $billing, $payment, $count, $sold, $key, $details);
         });
         // the pages with the last one of something are old, and only now, when others see the order too
         Cache::clearTags(self::$soldOut);
-        $application = \Illuminate\Container\Container::getInstance();
-        if ($isNew && $application->bound('events')) {
-            $application->make('events')->dispatch(new \Laragento\Events\OrderPlaced($order, $storeId));
-        }
+        $isNew && static::tell(new \Laragento\Events\OrderPlaced($order, $storeId));
 
         return $order;
     }
@@ -156,10 +156,21 @@ class Checkout extends Module
         if ((string) $key === '') {
             return null;
         }
-        $carts = $customer ? static::table('quote')->where('customer_id', $customer->entity_id)->where('is_active', 0)->orderByDesc('entity_id')->limit(10)->pluck('entity_id')
-            : static::table('quote_id_mask')->where('masked_id', (string) $cart)->pluck('quote_id');
 
-        return static::orderOf($carts->all(), $key);
+        return static::orderOf(static::closed($cart, $customer), $key);
+    }
+
+    /** The last order of a cart, or of a customer, or null: for the questions about its payment */
+    public static function last(?string $cart, ?\Laragento\Models\CustomerEntity $customer = null): ?string
+    {
+        return static::table('sales_order')->whereIntegerInRaw('quote_id', static::closed($cart, $customer))->orderByDesc('entity_id')->value('increment_id');
+    }
+
+    /** @return int[] */
+    private static function closed(?string $cart, ?\Laragento\Models\CustomerEntity $customer): array
+    {
+        return ($customer ? static::table('quote')->where('customer_id', $customer->entity_id)->where('is_active', 0)->orderByDesc('entity_id')->limit(10)->pluck('entity_id')
+            : static::table('quote_id_mask')->where('masked_id', (string) $cart)->pluck('quote_id'))->all();
     }
 
     /** @param int[] $carts */
@@ -169,7 +180,8 @@ class Checkout extends Module
             return null;
         }
         $orders = static::table('sales_order as o')->join('sales_order_payment as p', 'p.parent_id', '=', 'o.entity_id')
-            ->whereIntegerInRaw('o.quote_id', $carts)->get(['o.increment_id', 'p.additional_information']);
+            // after a canceled one the customer goes on with the same cart
+            ->whereIntegerInRaw('o.quote_id', $carts)->where('o.state', '!=', 'canceled')->get(['o.increment_id', 'p.additional_information']);
 
         return $orders->first(fn ($order) => (json_decode((string) $order->additional_information, true)['request'] ?? null) === static::mark($key))->increment_id ?? null;
     }
@@ -348,18 +360,21 @@ class Checkout extends Module
     }
 
     private static function save(
-        Quote $cart, string $email, array $address, array $billing, string $payment, array $count, array $sold, ?string $key
+        Quote $cart, string $email, array $address, array $billing, string $payment, array $count, array $sold, ?string $key, array $details
     ): string {
         $storeId = (int) $cart->store_id;
         $now = gmdate('Y-m-d H:i:s');
-        $number = static::number($storeId);
+        $number = static::nextNumber('order', $storeId);
         $store = static::table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
             ->join('store_website as w', 'w.website_id', '=', 's.website_id')->where('s.store_id', $storeId)
             ->first(['s.name as store', 'g.name as group', 'w.name as website', 'w.website_id', 'w.code']);
         $storeName = "{$store->website}\n{$store->group}\n{$store->store}";
         $first = $cart->customer_firstname ?? $billing['firstname'];
         $last = $cart->customer_lastname ?? $billing['lastname'];
-        $status = Settings::get("payment/{$payment}/order_status", 'pending', $storeId);
+        // the money comes later, see Payments; a free order has nothing to wait for
+        $isWaiting = Payments::isOnline($payment) && $count['own']['total'] > 0;
+        [$state, $status] = $isWaiting ? ['pending_payment', Orders::statusOf('pending_payment')]
+            : ['new', Payments::isOnline($payment) ? 'pending' : Settings::get("payment/{$payment}/order_status", 'pending', $storeId)];
         $methodTitle = array_column($count['methods'], 'title', 'code')[$count['method']] ?? null;
         $labels = implode(', ', $count['discount_labels']);
         $main = array_filter($count['lines'], fn ($line) => ! $line['parent']);
@@ -378,7 +393,7 @@ class Checkout extends Module
         $orderId = (int) static::table('sales_order')->insertGetId($sums($own) + static::base($sums($count)) + [
             'shipping_discount_tax_compensation_amount' => $own['taxes']['shipping']['inside'],
             'base_shipping_discount_tax_compensation_amnt' => $count['taxes']['shipping']['inside'],
-            'state' => 'new', 'status' => $status, 'increment_id' => $number, 'protect_code' => bin2hex(random_bytes(16)),
+            'state' => $state, 'status' => $status, 'increment_id' => $number, 'protect_code' => bin2hex(random_bytes(16)),
             'store_id' => $storeId, 'store_name' => $storeName, 'quote_id' => $cart->entity_id, 'is_virtual' => (int) $count['is_virtual'],
             'shipping_method' => $count['method'], 'shipping_description' => $methodTitle,
             'coupon_code' => $cart->coupon_code, 'discount_description' => $labels ?: null, 'applied_rule_ids' => implode(',', $count['rules']) ?: null,
@@ -388,8 +403,8 @@ class Checkout extends Module
             'base_currency_code' => $cart->base_currency_code, 'order_currency_code' => $cart->quote_currency_code,
             'store_currency_code' => $cart->base_currency_code, 'global_currency_code' => $cart->global_currency_code,
             'base_to_global_rate' => 1, 'base_to_order_rate' => $own['rate'], 'store_to_base_rate' => 0, 'store_to_order_rate' => 0,
-            // with asynchronous sending Magento sends the e-mail
-            'send_email' => Settings::isOn('sales_email/order/enabled', $storeId) ? 1 : 0, 'created_at' => $now, 'updated_at' => $now,
+            // with asynchronous sending Magento sends the e-mail; without the money it is too early
+            'send_email' => ! $isWaiting && Settings::isOn('sales_email/order/enabled', $storeId) ? 1 : 0, 'created_at' => $now, 'updated_at' => $now,
         ], 'entity_id');
 
         $addresses = [];
@@ -401,14 +416,14 @@ class Checkout extends Module
         static::table('sales_order')->where('entity_id', $orderId)->update($addresses);
         $itemIds = Cache::batch(fn () => static::saveItems($orderId, $storeId, $count, $now));
         static::saveTaxes($orderId, $count['taxes'], $own['taxes'], $itemIds);
-        $about = static::payment($payment, $storeId);
-        $text = ['checkmo' => 'mailing_address', 'banktransfer' => 'instructions'][$payment];
-        static::table('sales_order_payment')->insert([
+        $about = Payments::methods()[$payment] ?? static::payment($payment, $storeId);
+        $text = ['checkmo' => 'mailing_address', 'banktransfer' => 'instructions'][$payment] ?? null;
+        static::table('sales_order_payment')->insert($details['row'] + [
             'parent_id' => $orderId, 'method' => $payment, 'amount_ordered' => $own['total'], 'base_amount_ordered' => $count['total'],
             'shipping_amount' => $own['shipping'], 'base_shipping_amount' => $count['shipping'],
-            'additional_information' => json_encode(['method_title' => $about['title']] + array_filter([
+            'additional_information' => json_encode(['method_title' => $about['title']] + $details['about'] + array_filter([
                 'payable_to' => $payment === 'checkmo' ? Settings::get('payment/checkmo/payable_to', null, $storeId) : null,
-                $text => Settings::get("payment/{$payment}/{$text}", null, $storeId),
+                (string) $text => $text ? Settings::get("payment/{$payment}/{$text}", null, $storeId) : null,
                 'request' => (string) $key === '' ? null : static::mark($key),
             ])),
         ]);
@@ -596,18 +611,6 @@ class Checkout extends Module
             'applied_rule_ids' => implode(',', $count['rules']) ?: null, 'trigger_recollect' => 0, 'updated_at' => $now,
         ]);
         $cart->refresh();
-    }
-
-    /** The next number, from the table that Magento takes it from */
-    private static function number(int $storeId): string
-    {
-        $sequence = static::table('sales_sequence_meta as m')->join('sales_sequence_profile as p', 'p.meta_id', '=', 'm.meta_id')
-            ->where('m.entity_type', 'order')->where('m.store_id', $storeId)->where('p.is_active', 1)->first()
-            ?? throw new ModuleException('The store has no numbers for orders');
-        $table = $sequence->sequence_table;
-        $value = (int) static::table($table)->insertGetId([], 'sequence_value');
-
-        return $sequence->prefix.sprintf("%'.09d", ($value - $sequence->start_value) * $sequence->step + $sequence->start_value).$sequence->suffix;
     }
 
     private static function payment(string $code, int $storeId): array

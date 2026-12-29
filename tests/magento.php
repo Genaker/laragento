@@ -83,6 +83,7 @@ $adapter->rollBack();
 
 require __DIR__.'/modules-in-magento.php';
 require __DIR__.'/checkout-in-magento.php';
+require __DIR__.'/payments-in-magento.php';
 
 $count = fn ($connection) => $connection->table('catalog_product_entity')->where('sku', 'laragento-magento')->count();
 $adapter->beginTransaction();

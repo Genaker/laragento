@@ -74,6 +74,26 @@ abstract class Module
         return $id === null ? throw new ModuleException("There is no product {$product}") : (int) $id;
     }
 
+    /** The next number of an order or an invoice, from the table that Magento takes it from */
+    protected static function nextNumber(string $type, int $storeId): string
+    {
+        $sequence = static::table('sales_sequence_meta as m')->join('sales_sequence_profile as p', 'p.meta_id', '=', 'm.meta_id')
+            ->where('m.entity_type', $type)->where('m.store_id', $storeId)->where('p.is_active', 1)->first()
+            ?? throw new ModuleException("The store has no numbers for {$type}s");
+        $value = (int) static::table($sequence->sequence_table)->insertGetId([], 'sequence_value');
+
+        return $sequence->prefix.sprintf("%'.09d", ($value - $sequence->start_value) * $sequence->step + $sequence->start_value).$sequence->suffix;
+    }
+
+    /** An event for the application, when there is one */
+    protected static function tell(object $event): void
+    {
+        $application = \Illuminate\Container\Container::getInstance();
+        if ($application->bound('events')) {
+            $application->make('events')->dispatch($event);
+        }
+    }
+
     /** A sum of money. PHP 8.4 makes 54.49 of a half of a cent that is a bit less than 54.495 inside of the computer; this is 54.50, as in Magento */
     protected static function cents(float $amount): float
     {

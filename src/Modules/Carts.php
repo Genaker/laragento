@@ -18,6 +18,33 @@ use Laragento\Models\Quote;
  */
 class Carts extends Module
 {
+    /** The cart of an order that was canceled at once: the customer goes on with it. A newer cart with products is not touched */
+    public static function restore(int $id): ?Quote
+    {
+        $cart = Quote::find($id);
+        if (! $cart || $cart->is_active) {
+            return $cart;
+        }
+        if ($cart->customer_id) {
+            $newer = static::table('quote')->where('customer_id', $cart->customer_id)->where('store_id', $cart->store_id)->where('is_active', 1);
+            if ((clone $newer)->where('items_count', '>', 0)->exists()) {
+                return null;
+            }
+            $newer->update(['is_active' => 0]);
+        }
+        static::table('quote')->where('entity_id', $id)->update(['is_active' => 1, 'reserved_order_id' => null, 'updated_at' => gmdate('Y-m-d H:i:s')]);
+
+        return $cart->refresh();
+    }
+
+    /** The cart that became this order, when it is open again */
+    public static function ofOrder(string $number): ?Quote
+    {
+        $cart = Quote::find((int) static::table('sales_order')->where('increment_id', $number)->value('quote_id'));
+
+        return $cart?->is_active ? $cart : null;
+    }
+
     /** A new cart; of a customer, it is the cart that the customer has now */
     public static function create(?CustomerEntity $customer = null, int|string|null $store = null): Quote
     {
