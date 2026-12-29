@@ -33,7 +33,7 @@ class ToolsProvider extends ServiceProvider
                 // several visitors write at the same time
                 'journal_mode' => 'wal', 'synchronous' => 'normal', 'busy_timeout' => 5000,
             ],
-            // QUEUE_CONNECTION=database
+            // STORE_EMAIL_QUEUE=true
             'queue.connections.database.connection' => 'tools',
             'queue.failed.database' => 'tools',
         ]);

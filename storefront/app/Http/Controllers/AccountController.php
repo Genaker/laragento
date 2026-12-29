@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendLetter;
+use App\Letters;
 use App\Shop;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Laragento\Models\CustomerEntity;
 use Laragento\Modules\Addresses;
@@ -68,8 +69,8 @@ class AccountController
             // the address of the store is from the settings: the one of the request can be made up by somebody else
             $link = rtrim(config('app.url'), '/').URL::temporarySignedRoute('reset', now()->addHours(2),
                 ['id' => $customer->entity_id, 'mark' => $this->shop->mark($customer)], absolute: false);
-            Mail::raw(__('To set a new password, open this link: :link', ['link' => $link])."\n\n".__('It works for two hours and only once. If it was not you, do nothing.'),
-                fn ($message) => $message->to($customer->email)->subject(__('Set a New Password')));
+            Letters::send(new SendLetter($customer->email, __('Set a New Password'),
+                __('To set a new password, open this link: :link', ['link' => $link])."\n\n".__('It works for two hours and only once. If it was not you, do nothing.')));
         }
 
         return redirect()->route('login')->with('message', __('If there is an account associated with :email you will receive an email with a link to reset your password.', ['email' => $email]));

@@ -1,5 +1,6 @@
 <?php
 
+use App\Letters;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Laragento\Modules\Cache;
@@ -64,7 +65,7 @@ if (app()->providerIsLoaded(PulseServiceProvider::class)) {
 if (app()->providerIsLoaded(TelescopeServiceProvider::class)) {
     Schedule::command('telescope:prune', ['--hours' => config('tools.telescope_hours')])->hourly();
 }
-if (config('queue.default') === 'database') {
+if (config('store.email_queue') && Letters::connection() === 'database') {
     // the scheduler does the work of the queue and stops
-    Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping(5);
+    Schedule::command('queue:work database --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping(5);
 }

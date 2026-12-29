@@ -6,6 +6,7 @@ use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Laragento\Modules\Customers;
 use Laravel\Pulse\Facades\Pulse;
 use Laravel\Pulse\PulseServiceProvider;
 use Laravel\Telescope\Telescope;
@@ -122,50 +123,81 @@ class ToolsTest extends TestCase
         $this->get('/pulse', $this->login())->assertOk()->assertSee('pulse.slow-requests');
     }
 
-    public function test_the_email_is_sent_at_once_and_the_queue_stays_empty(): void
+    public function test_letters_are_sent_at_once_without_the_setting(): void
     {
         Queue::fake();
+        // also when the application has a queue for something else
         config(['queue.default' => 'database']);
         $isSent = $this->order();
         $this->assertTrue($isSent());
         Queue::assertNothingPushed();
     }
 
-    public function test_without_a_queue_a_broken_mail_server_stops_nothing(): void
+    public function test_a_broken_mail_server_stops_no_order(): void
     {
         Queue::fake();
         $this->breakMail();
-        config(['queue.default' => 'sync']);
         $isSent = $this->order();
         $this->assertFalse($isSent());
         Queue::assertNothingPushed();
     }
 
-    public function test_what_the_mail_server_has_not_taken_is_sent_again_by_the_queue(): void
+    public function test_the_queue_sends_the_email_of_an_order_and_tries_again(): void
     {
         $this->turnOn('');
-        config(['queue.default' => 'database']);
-        $jobs = fn () => DB::connection('tools')->table('jobs');
-        $work = function () use ($jobs) {
-            $jobs()->update(['available_at' => 0]);
-            $this->artisan('queue:work', ['--stop-when-empty' => true])->run();
-        };
-
-        $this->breakMail();
+        config(['store.email_queue' => true]);
         $isSent = $this->order();
         $this->assertFalse($isSent());
-        $this->assertSame(1, $jobs()->count());
-        $this->assertEqualsWithDelta(time() + 60, $jobs()->value('available_at'), 5);
-        $work();
+        $this->assertSame(1, $this->jobs()->count());
+
+        $this->breakMail();
+        $this->work();
         $this->assertFalse($isSent());
-        $this->assertSame(1, $jobs()->count(), 'it waits for the next time');
+        $this->assertSame(1, $this->jobs()->count(), 'it waits for the next time');
+        $this->assertEqualsWithDelta(time() + 60, $this->jobs()->value('available_at'), 5);
 
         config(['mail.default' => 'array']);
         Mail::forgetMailers();
-        $work();
+        $this->work();
         $this->assertTrue($isSent());
-        $this->assertSame(0, $jobs()->count());
+        $this->assertSame(0, $this->jobs()->count());
         $this->assertSame(0, DB::connection('tools')->table('failed_jobs')->count());
+    }
+
+    public function test_the_queue_sends_the_link_for_a_new_password_and_keeps_it_encrypted(): void
+    {
+        $this->turnOn('');
+        config(['store.email_queue' => true]);
+        Customers::register('tools@example.com', 'Password-123', 'Anna', 'Bond', 1);
+        $sent = fn () => Mail::mailer('array')->getSymfonyTransport()->messages();
+        $before = $sent()->count();
+        $this->post('/customer/forgot', ['email' => 'tools@example.com'])->assertRedirect('/customer/login');
+        $this->assertCount($before, $sent());
+        $payload = $this->jobs()->sole()->payload;
+        $this->assertStringNotContainsString('tools@example.com', $payload);
+        $this->assertStringNotContainsString('customer/reset', stripslashes($payload));
+        $this->work();
+        $this->assertCount($before + 1, $sent());
+        $this->assertStringContainsString('/customer/reset/', $sent()->last()->getOriginalMessage()->getTextBody());
+    }
+
+    public function test_a_letter_is_sent_at_once_when_the_queue_has_no_tables(): void
+    {
+        config(['store.email_queue' => true, 'database.connections.tools.database' => sys_get_temp_dir().'/laragento-no-such-file.sqlite']);
+        $isSent = $this->order();
+        $this->assertTrue($isSent());
+    }
+
+    private function jobs(): \Illuminate\Database\Query\Builder
+    {
+        return DB::connection('tools')->table('jobs');
+    }
+
+    /** What the scheduler does every minute */
+    private function work(): void
+    {
+        $this->jobs()->update(['available_at' => 0]);
+        $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true])->run();
     }
 
     /** @return \Closure whether the e-mail about the order is sent */

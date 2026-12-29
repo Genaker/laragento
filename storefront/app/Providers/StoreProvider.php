@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Jobs\SendOrderEmail;
+use App\Letters;
 use App\Shop;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
@@ -13,7 +14,6 @@ use Laragento\Events\OrderPaid;
 use Laragento\Events\OrderPlaced;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Categories;
-use Laragento\Modules\Emails;
 use Laragento\Modules\Payments;
 use Laragento\Modules\Tokens;
 use PDO;
@@ -61,11 +61,7 @@ class StoreProvider extends ServiceProvider
         // An order that waits for the money has its e-mail when it is paid: before that sendOrder() does nothing
         $send = function (OrderPlaced|OrderPaid $order) {
             $url = url('/');
-            $this->app->terminating(fn () => rescue(
-                fn () => Emails::sendOrder($order->number, $url),
-                // the mail server has not taken it: with a queue it is sent again later
-                fn () => config('queue.default') === 'sync' ? null : rescue(fn () => SendOrderEmail::dispatch($order->number, $url)->delay(60)),
-            ));
+            $this->app->terminating(fn () => rescue(fn () => Letters::send(new SendOrderEmail($order->number, $url))));
         };
         Event::listen(OrderPlaced::class, $send);
         Event::listen(OrderPaid::class, $send);
