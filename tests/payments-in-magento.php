@@ -64,6 +64,8 @@ $rowsOf = function (int $order) use ($adapter, $tables): array {
     $read = function (string $table, string $key, int $id) use ($adapter, &$rows) {
         foreach ($adapter->fetchAll($adapter->select()->from($table)->where("{$key} = ?", $id)->order(array_key_first($adapter->describeTable($table)))) as $number => $row) {
             foreach ($row as $column => $value) {
+                // Magento before 2.4.9 does not write the country into the lists
+                $value = in_array($column, ['billing_address', 'shipping_address'], true) ? preg_replace('/,[A-Z]{2}$/', '', (string) $value) : $value;
                 $isOwn = preg_match('/(^|_)(entity|order|item|quote|parent|address|payment|transaction)_id$|_at$|increment_id|protect_code|txn_id|last_trans_id/', $column);
                 $rows["{$table}.{$number}.{$column}"] = in_array($value, [null, '', '[]'], true) ? null : ($isOwn ? 'some' : (is_numeric($value) ? round((float) $value, 4) : preg_replace('/ID: ".*"/', 'ID', (string) $value)));
             }
