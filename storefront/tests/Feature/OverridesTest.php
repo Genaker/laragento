@@ -30,21 +30,35 @@ class OverridesTest extends TestCase
         $this->assertSame(app(Shop::class), app(Shop::class));
     }
 
-    /** In a process of its own, because a class that is loaded cannot be replaced */
     public function test_a_file_in_the_folder_replaces_a_class_with_static_functions(): void
+    {
+        $this->assertSame('UAH none', $this->currencies('class Currencies extends Module { public static function base($store = null): string { return "UAH"; } }',
+            'method_exists(Laragento\Modules\Currencies::class, "format") ? "wrong" : "none"'));
+    }
+
+    public function test_the_file_extends_the_original(): void
+    {
+        $file = 'class Currencies extends CurrenciesOriginal { public static function base($store = null): string { return "UAH"; }
+            public static function cents(float $sum): float { return parent::cents($sum) + 1; } }';
+        // the original function "convert" uses the new "cents"
+        $stub = 'class_alias(get_class(new class extends Laragento\Modules\Currencies { public static function rate(string $code, $store = null): float { return 2; } }), "Two");';
+        $this->assertSame('UAH 5', $this->currencies($file, 'Two::convert(2, "UAH")', $stub));
+    }
+
+    /** In a process of its own, because a class that is loaded cannot be replaced */
+    private function currencies(string $class, string $check, string $before = ''): string
     {
         $folder = sys_get_temp_dir().'/overrides-'.bin2hex(random_bytes(6));
         File::ensureDirectoryExists("{$folder}/Laragento/Modules");
-        File::put("{$folder}/Laragento/Modules/Currencies.php", '<?php
-            namespace Laragento\Modules;
-            class Currencies extends Module { public static function base($store = null): string { return "UAH"; } }');
-        $code = 'require $argv[1]; App\Overrides::from($argv[2]); echo Laragento\Modules\Currencies::base(), " ", App\Theme::DEFAULT, " ", class_exists("App\None") ? "wrong" : "none";';
+        File::put("{$folder}/Laragento/Modules/Currencies.php", "<?php namespace Laragento\\Modules; {$class}");
+        $code = 'require $argv[1]; App\Overrides::from($argv[2], $argv[2]); '.$before.' echo Laragento\Modules\Currencies::base(), " ", '.$check.';';
         try {
             $answer = Process::run([PHP_BINARY, '-r', $code, base_path('vendor/autoload.php'), $folder]);
         } finally {
             File::deleteDirectory($folder);
         }
-        $this->assertSame('UAH laragento none', $answer->output(), $answer->errorOutput());
+
+        return $answer->output().$answer->errorOutput();
     }
 
     public function test_the_store_uses_the_folder(): void

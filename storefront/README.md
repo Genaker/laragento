@@ -152,9 +152,21 @@ public array $bindings = [
 `Shop` and `Widgets` are made once for a request, so write them in `register()`:
 `$this->app->scoped(\App\Shop::class, \App\Custom\Shop::class);`
 
-A file in `overrides/` has the namespace and the name of the original: copy
-`vendor/genaker/laragento/src/Modules/Prices.php` to `overrides/Laragento/Modules/Prices.php` and change it. It replaces the whole
-class, so after an update compare it with the new original.
+A file in `overrides/` has the namespace and the name of the original. Extend the original by its second name, `PricesOriginal`, and write
+only what is different:
+
+```php
+// overrides/Laragento/Modules/Prices.php
+namespace Laragento\Modules;
+
+class Prices extends PricesOriginal
+{
+    public static function final(...) { ... parent::final(...) ... }
+}
+```
+
+It works everywhere: on the pages, in the cart, in orders and in the API. Without `extends` the file replaces the whole class.
+Functions that are `private` in the original cannot be changed this way.
 
 ## Inside
 
