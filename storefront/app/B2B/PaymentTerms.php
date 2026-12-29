@@ -4,9 +4,11 @@ namespace App\B2B;
 
 use App\Shop;
 use Illuminate\Support\Facades\DB;
+use Laragento\Events\OrderPlaced;
 use Laragento\Events\OrderPlacing;
 use Laragento\Events\PaymentsFound;
 use Laragento\Modules\ModuleException;
+use Laragento\Modules\Orders;
 
 /**
  * Order now and pay later: a company has some days to pay, such as 30, and can have a credit limit. In Magento it is the method "Purchase
@@ -15,7 +17,7 @@ use Laragento\Modules\ModuleException;
  */
 class PaymentTerms
 {
-    public function __construct(protected Buyer $buyer, protected Companies $companies, protected Shop $shop) {}
+    public function __construct(protected Buyer $buyer, protected Companies $companies, protected Shop $shop, protected Orders $orders) {}
 
     /** How many days the company of this visitor has; nothing is no payment terms */
     public function days(): ?int
@@ -58,6 +60,14 @@ class PaymentTerms
         $limit = DB::table('laragento_company')->where('id', $company->id)->lockForUpdate()->value('credit_limit');
         if ($limit !== null && round($this->owed($company->id) + $placing->total, 2) > (float) $limit) {
             throw new ModuleException(__('The credit limit of your company is not enough for this order. Choose another way to pay.'));
+        }
+    }
+
+    /** The history of the order says it too, so Magento shows it */
+    public function placed(OrderPlaced $placed): void
+    {
+        if ($due = $this->due($placed->number)) {
+            $this->orders->comment((int) DB::table('sales_order')->where('increment_id', $placed->number)->value('entity_id'), __('Pay until').": {$due}", isVisible: true);
         }
     }
 

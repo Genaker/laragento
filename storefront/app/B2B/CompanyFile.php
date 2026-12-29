@@ -7,13 +7,13 @@ use Illuminate\Support\Facades\DB;
 /**
  * Companies and their customers, as a CSV file:
  *
- *   company,email,supervisor
- *   ACME,anna@example.com,yes
+ *   company,email,role
+ *   ACME,anna@example.com,supervisor
  *   ACME,,
  *   ,john@example.com,
  *
  * A company that is not there yet is made, also without customers. Without a company the customer is taken out of theirs.
- * The supervisor is yes or no; empty, or without this column, nothing changes.
+ * The role is supervisor, approver, buyer or viewer; empty, or without this column, nothing changes.
  */
 class CompanyFile extends CsvFile
 {
@@ -21,7 +21,7 @@ class CompanyFile extends CsvFile
 
     public function columns(): array
     {
-        return ['company', 'email', 'supervisor'];
+        return ['company', 'email', 'role'];
     }
 
     protected function required(): array
@@ -32,8 +32,8 @@ class CompanyFile extends CsvFile
     protected function rows(): \Generator
     {
         foreach (DB::table('laragento_company as c')->leftJoin('laragento_company_customer as m', 'm.company_id', '=', 'c.id')->leftJoin('customer_entity as u', 'u.entity_id', '=', 'm.customer_id')
-            ->orderBy('c.name')->orderBy('u.email')->select(['c.name', 'u.email', 'm.is_supervisor'])->cursor() as $row) {
-            yield [$row->name, $row->email, $row->is_supervisor ? 'yes' : ''];
+            ->orderBy('c.name')->orderBy('u.email')->select(['c.name', 'u.email', 'm.role'])->cursor() as $row) {
+            yield [$row->name, $row->email, $row->role];
         }
     }
 
@@ -49,16 +49,16 @@ class CompanyFile extends CsvFile
 
                 continue;
             }
-            $supervisor = strtolower($row['supervisor']);
-            if (! in_array($supervisor, ['', 'yes', 'no'], true)) {
-                $this->mistake($line, 'the supervisor is yes or no');
+            $role = Role::tryFrom(strtolower($row['role']));
+            if ($row['role'] !== '' && ! $role) {
+                $this->mistake($line, 'the role is one of '.implode(', ', array_column(Role::cases(), 'value')));
 
                 continue;
             }
             // with a mistake all of this is rolled back
             $company = $row['company'] === '' ? null : $companies[mb_strtolower($row['company'])] ??= $this->companies->create($row['company']);
             $customer && $this->companies->assign($customer, $company);
-            $customer && $supervisor !== '' && $this->companies->supervise($customer, $supervisor === 'yes');
+            $customer && $role && $this->companies->setRole($customer, $role);
             $done[$company ? 'saved' : 'removed']++;
         }
 

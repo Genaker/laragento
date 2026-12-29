@@ -20,7 +20,7 @@ class ShoppingListController
 
     public function index(): View
     {
-        return view('lists.index', ['lists' => $this->lists->ofCustomer($this->customer())]);
+        return view('lists.index', ['lists' => $this->lists->ofCustomer($this->customer()), 'shared' => $this->lists->shared($this->customer())]);
     }
 
     public function create(Request $request): RedirectResponse
@@ -30,7 +30,7 @@ class ShoppingListController
 
     public function show(int $list): View
     {
-        return view('lists.show', ['list' => $this->find($list), 'items' => $this->lists->items($list)]);
+        return view('lists.show', ['list' => $this->findSeen($list), 'canShare' => $this->lists->canShare(), 'items' => $this->lists->items($list)]);
     }
 
     /** The name and the quantities */
@@ -39,6 +39,7 @@ class ShoppingListController
         $this->find($list);
         if ($request->has('name')) {
             $this->lists->rename($list, $request->validate(self::NAME)['name']);
+            $this->lists->canShare() && $this->lists->share($list, $request->boolean('is_shared'));
         }
         foreach ($request->validate(['items' => 'array', 'items.*' => 'numeric|min:0|max:99999999'])['items'] ?? [] as $item => $qty) {
             $this->lists->setQty($list, (int) $item, (float) $qty);
@@ -57,7 +58,7 @@ class ShoppingListController
 
     public function toCart(int $list): RedirectResponse
     {
-        $this->find($list);
+        $this->findSeen($list);
         $missed = $this->lists->toCart($list, $this->shop->openCart());
         $answer = redirect()->route('cart');
 
@@ -117,6 +118,11 @@ class ShoppingListController
     protected function find(int $list): object
     {
         return $this->lists->find($this->customer(), $list) ?? abort(404);
+    }
+
+    protected function findSeen(int $list): object
+    {
+        return $this->lists->findSeen($this->customer(), $list) ?? abort(404);
     }
 
     protected function customer(): int

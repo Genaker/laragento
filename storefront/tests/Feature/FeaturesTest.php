@@ -24,11 +24,11 @@ class FeaturesTest extends TestCase
         Customers::make()->register('alone@example.com', 'Strong-pass-1', 'Anna', 'Bond');
         $this->post('/customer/login', ['email' => 'alone@example.com', 'password' => 'Strong-pass-1'])->assertSessionHasNoErrors();
         $this->add('24-MB01')->assertOk();
-        foreach (['/', '/joust-duffle-bag.html', '/gear/bags.html', '/checkout', '/customer/account', '/catalogsearch/result?q=bag'] as $page) {
+        foreach (['/', '/joust-duffle-bag.html', '/chaz-kangeroo-hoodie.html', '/gear/bags.html', '/checkout', '/customer/account', '/catalogsearch/result?q=bag'] as $page) {
             $this->get($page)->assertOk();
         }
         $this->admin();
-        foreach (['gift-cards', 'balances', 'companies', 'baskets', 'customer-prices', 'customer-catalog', 'quote-requests'] as $list) {
+        foreach (['gift-cards', 'balances', 'companies', 'baskets', 'customer-prices', 'customer-catalog', 'quote-requests', 'units'] as $list) {
             $this->get("/manage/{$list}")->assertStatus(in_array($list, $lists, true) ? 200 : 404);
         }
         $customer = DB::table('customer_entity')->where('email', 'alone@example.com')->value('entity_id');
@@ -54,7 +54,13 @@ class FeaturesTest extends TestCase
             ['payment-terms', ['companies']],
             ['order-approval', ['companies']],
             ['quote-requests', ['companies', 'baskets', 'customer-prices', 'quote-requests']],
-            ['b2b', ['companies', 'baskets', 'customer-prices', 'customer-catalog', 'quote-requests']],
+            ['matrix', []],
+            ['po-number', []],
+            ['delivery-date', []],
+            ['company-methods', ['companies']],
+            ['shared-lists', ['companies']],
+            ['units', ['units']],
+            ['b2b', ['companies', 'baskets', 'customer-prices', 'customer-catalog', 'quote-requests', 'units']],
         ];
     }
 }

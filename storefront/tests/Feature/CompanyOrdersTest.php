@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\B2B\Companies;
 use App\B2B\OrderApprovals;
 use App\B2B\PaymentTerms;
+use App\B2B\Role;
 use Illuminate\Support\Facades\DB;
 use Laragento\Models\CustomerEntity;
 use Laragento\Modules\Customers;
@@ -64,7 +65,7 @@ class CompanyOrdersTest extends TestCase
 
     public function test_addresses_of_the_company(): void
     {
-        app(Companies::class)->supervise($this->boss->entity_id, true);
+        app(Companies::class)->setRole($this->boss->entity_id, Role::Supervisor);
         $this->enter($this->boss);
         $this->post('/customer/company/addresses', ['address' => ['street' => '7 Dock Rd']])->assertSessionHasErrors();
         $this->post('/customer/company/addresses', ['address' => ['street' => '7 Dock Rd', 'city' => 'Austin', 'region' => 'TX', 'postcode' => '78701', 'country_id' => 'US', 'telephone' => '555']])->assertSessionHasNoErrors();
@@ -107,6 +108,7 @@ class CompanyOrdersTest extends TestCase
         $this->assertSame(['purchaseorder', 'PO-77', 'new'], [$payment->method, $payment->po_number, $payment->state]);
         $due = now()->addDays(30)->toDateString();
         $this->get("/customer/orders/{$number}")->assertOk()->assertSee($due);
+        $this->assertTrue(DB::table('sales_order_status_history')->where('parent_id', $payment->entity_id)->where('comment', "Pay until: {$due}")->exists());
         $this->get("/manage/orders/{$payment->entity_id}")->assertOk()->assertSee($due)->assertSee('PO-77');
         $this->get("/manage/companies/{$this->company}")->assertOk()->assertSee('$39.00');
 
@@ -125,7 +127,7 @@ class CompanyOrdersTest extends TestCase
         $this->add('24-MB01')->assertOk();
         $this->assertSame('new', $this->state($this->number($this->order()->assertOk())), 'nobody could approve it');
 
-        app(Companies::class)->supervise($this->boss->entity_id, true);
+        app(Companies::class)->setRole($this->boss->entity_id, Role::Supervisor);
         $this->add('24-MB01')->assertOk();
         $this->get('/checkout')->assertSee('A supervisor of your company must approve this order');
         $first = $this->number($this->order()->assertOk());
@@ -145,15 +147,40 @@ class CompanyOrdersTest extends TestCase
         $this->assertSame('pending', DB::table('sales_order')->where('increment_id', $first)->value('status'));
         $this->post("{$page}/{$first}/reject")->assertSessionHasErrors();
         $this->get('/customer/company')->assertDontSee('Wait for your approval');
+        // the history of the order, which Magento shows too, says who has decided
+        $this->assertTrue(DB::table('sales_order_status_history')->where('comment', 'like', 'Approved by Boss Bond (boss@example.com)%')->exists());
+        $this->assertTrue(DB::table('sales_order_status_history')->where('comment', 'like', 'Rejected by Boss Bond%Too many bags')->exists());
         $this->get("{$page}/{$second}")->assertSee('Too many bags')->assertSee('Rejected');
         // the own orders of a supervisor do not wait
         $this->add('24-MB01')->assertOk();
         $this->assertSame('new', $this->state($this->number($this->order()->assertOk())));
     }
 
+    public function test_an_approver_decides_and_a_viewer_does_not(): void
+    {
+        $viewer = Customers::make()->register('viewer@example.com', 'Strong-pass-1', 'Viewer', 'Bond', 1);
+        app(Companies::class)->assign($viewer->entity_id, $this->company);
+        app(Companies::class)->setRole($viewer->entity_id, Role::Viewer);
+        app(Companies::class)->setRole($this->boss->entity_id, Role::Approver);
+        $this->enter($this->buyer);
+        $this->add('24-MB01')->assertOk();
+        $number = $this->number($this->order()->assertOk());
+        $this->assertSame('holded', $this->state($number));
+        $page = "/customer/company/customers/{$this->buyer->entity_id}/orders/{$number}";
+        $this->enter($viewer);
+        $this->get('/customer/company')->assertOk()->assertSee($number)->assertDontSee('Wait for your approval');
+        $this->get($page)->assertOk()->assertDontSee('This order waits for your approval');
+        $this->post("{$page}/approve")->assertForbidden();
+        $this->post("{$page}/reject")->assertForbidden();
+        $this->assertSame('holded', $this->state($number));
+        $this->enter($this->boss);
+        $this->post("{$page}/approve")->assertSessionHasNoErrors();
+        $this->assertSame('new', $this->state($number));
+    }
+
     public function test_only_large_orders_wait(): void
     {
-        app(Companies::class)->supervise($this->boss->entity_id, true);
+        app(Companies::class)->setRole($this->boss->entity_id, Role::Supervisor);
         $this->rules(['approval_from' => 100]);
         $this->enter($this->buyer);
         $this->add('24-MB01')->assertOk();

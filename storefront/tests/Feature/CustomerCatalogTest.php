@@ -189,17 +189,17 @@ class CustomerCatalogTest extends TestCase
         $this->assertSame(1, DB::table('laragento_basket')->count());
 
         $send('companies', "company,email\nGlobex,".self::EMAIL."\nEmpty,\n")->assertSessionHasNoErrors();
-        $this->assertSame("company,email,supervisor\nACME,,\nEmpty,,\nGlobex,".self::EMAIL.",\n", $file('companies'));
+        $this->assertSame("company,email,role\nACME,,\nEmpty,,\nGlobex,".self::EMAIL.",buyer\n", $file('companies'));
         $send('companies', "company,email\n,".self::EMAIL."\n")->assertSessionHasNoErrors();
         $this->assertNull(app(Companies::class)->ofCustomer($this->customer));
-        $send('companies', "company,email,supervisor\nGlobex,".self::EMAIL.",yes\n")->assertSessionHasNoErrors();
-        $this->assertStringContainsString('Globex,'.self::EMAIL.",yes\n", $file('companies'));
+        $send('companies', "company,email,role\nGlobex,".self::EMAIL.",supervisor\n")->assertSessionHasNoErrors();
+        $this->assertStringContainsString('Globex,'.self::EMAIL.",supervisor\n", $file('companies'));
         // without the column nothing changes, and in another company it is over
         $send('companies', "company,email\nGlobex,".self::EMAIL."\n");
-        $this->assertStringContainsString(self::EMAIL.',yes', $file('companies'));
+        $this->assertStringContainsString(self::EMAIL.',supervisor', $file('companies'));
         $send('companies', "company,email\nACME,".self::EMAIL."\n");
-        $this->assertStringNotContainsString('yes', $file('companies'));
-        $send('companies', "company,email,supervisor\nACME,".self::EMAIL.",maybe\n")->assertSessionHasErrors('file');
+        $this->assertStringNotContainsString('supervisor', $file('companies'));
+        $send('companies', "company,email,role\nACME,".self::EMAIL.",maybe\n")->assertSessionHasErrors('file');
         $send('companies', "company,email\nNew,nobody@example.com\n")->assertSessionHasErrors('file');
         $this->assertNull(app(Companies::class)->idOf('New'));
 

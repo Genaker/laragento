@@ -8,12 +8,17 @@ use App\B2B\Admin\CompanyGrid;
 use App\B2B\Admin\CustomerCatalogGrid;
 use App\B2B\Admin\CustomerPriceGrid;
 use App\B2B\Admin\QuoteRequestGrid;
+use App\B2B\Admin\UnitGrid;
+use App\B2B\Http\CountInUnits;
+use App\ShoppingLists\SharingAsked;
 use App\Slots;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Laragento\Events\AddressesFound;
 use Laragento\Events\CatalogFound;
 use Laragento\Events\CustomerRegistering;
+use Laragento\Events\DeliveryFound;
 use Laragento\Events\OrderPlaced;
 use Laragento\Events\OrderPlacing;
 use Laragento\Events\PaymentsFound;
@@ -56,10 +61,39 @@ class B2BProvider extends ServiceProvider
             $this->grids(['companies' => CompanyGrid::class]);
             $slots->add('account.menu', 'b2b.company-menu');
             $slots->add('admin.customer', 'b2b.customer');
-            $this->commands([ImportList::class]);
+            Event::listen(OrderPlacing::class, fn (OrderPlacing $placing) => app(Companies::class)->placing($placing));
         }
         if ($this->isOn('quick-order')) {
             $slots->add('account.menu', 'b2b.quick-order-menu');
+        }
+        if ($this->isOn('units', ...Companies::FEATURES)) {
+            $this->commands([ImportList::class]);
+        }
+        if ($this->isOn('units')) {
+            $this->callAfterResolving(Kernel::class, fn (Kernel $kernel) => $kernel->appendMiddlewareToGroup('web', CountInUnits::class));
+            Event::listen(TiersFound::class, fn (TiersFound $found) => app(Units::class)->found($found));
+            Event::listen(OrderPlaced::class, fn (OrderPlaced $placed) => app(Units::class)->placed($placed));
+            $this->grids(['units' => UnitGrid::class]);
+            $slots->add('product.form', 'b2b.unit');
+            $slots->add('cart.item', 'b2b.cart-unit');
+            $slots->add('admin.product', 'b2b.units');
+        }
+        if ($this->isOn('shared-lists')) {
+            Event::listen(SharingAsked::class, fn (SharingAsked $asked) => app(Companies::class)->sharing($asked));
+        }
+        if ($this->isOn('matrix')) {
+            $slots->add('product.buttons', 'b2b.matrix');
+        }
+        if ($this->isOn('po-number', 'delivery-date')) {
+            Event::listen(OrderPlacing::class, fn (OrderPlacing $placing) => app(OrderDetails::class)->placing($placing));
+            Event::listen(OrderPlaced::class, fn (OrderPlaced $placed) => app(OrderDetails::class)->placed($placed));
+            $slots->add('checkout.payment', 'b2b.order-details-form');
+            $slots->add('account.order', 'b2b.order-details');
+            $slots->add('admin.order', 'b2b.order-details');
+        }
+        if ($this->isOn('company-methods')) {
+            Event::listen(PaymentsFound::class, fn (PaymentsFound $found) => app(CompanyMethods::class)->paymentsFound($found));
+            Event::listen(DeliveryFound::class, fn (DeliveryFound $found) => app(CompanyMethods::class)->deliveryFound($found));
         }
         if ($this->isOn('min-order')) {
             Event::listen(OrderPlacing::class, fn (OrderPlacing $placing) => app(MinimumOrder::class)->placing($placing));
@@ -71,6 +105,7 @@ class B2BProvider extends ServiceProvider
         if ($this->isOn('payment-terms')) {
             Event::listen(PaymentsFound::class, fn (PaymentsFound $found) => app(PaymentTerms::class)->found($found));
             Event::listen(OrderPlacing::class, fn (OrderPlacing $placing) => app(PaymentTerms::class)->placing($placing));
+            Event::listen(OrderPlaced::class, fn (OrderPlaced $placed) => app(PaymentTerms::class)->placed($placed));
             $slots->add('account.order', 'b2b.due');
             $slots->add('admin.order', 'b2b.admin-due');
         }

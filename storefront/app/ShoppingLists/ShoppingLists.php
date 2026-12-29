@@ -6,6 +6,7 @@ use App\Shop;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Laragento\Models\Quote;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Catalog;
@@ -28,14 +29,41 @@ class ShoppingLists
     /** @return Collection<int, object> id, name, items; the one that was changed last is first */
     public function ofCustomer(int $customer): Collection
     {
-        return DB::table('laragento_shopping_list as l')->where('l.customer_id', $customer)->orderByDesc('l.updated_at')->orderByDesc('l.id')->select(['l.id', 'l.name'])
+        return DB::table('laragento_shopping_list as l')->where('l.customer_id', $customer)->orderByDesc('l.updated_at')->orderByDesc('l.id')->select(['l.id', 'l.name', 'l.is_shared'])
             ->selectSub(DB::table('laragento_shopping_list_item as i')->whereColumn('i.list_id', 'l.id')->selectRaw('count(*)'), 'items')->get();
     }
 
     /** Only an own one */
     public function find(int $customer, int $list): ?object
     {
-        return DB::table('laragento_shopping_list')->where(['id' => $list, 'customer_id' => $customer])->first(['id', 'name']);
+        return DB::table('laragento_shopping_list')->where(['id' => $list, 'customer_id' => $customer])->first(['id', 'name', 'is_shared']);
+    }
+
+    /** @return Collection<int, object> id, name, items and owner: the shared lists of others that this customer may see */
+    public function shared(int $customer): Collection
+    {
+        $others = $this->others($customer);
+
+        return ! $others ? collect() : DB::table('laragento_shopping_list as l')->join('customer_entity as c', 'c.entity_id', '=', 'l.customer_id')->whereIn('l.customer_id', $others)
+            ->where('l.is_shared', true)->orderBy('l.name')->select(['l.id', 'l.name', 'c.firstname', 'c.lastname'])
+            ->selectSub(DB::table('laragento_shopping_list_item as i')->whereColumn('i.list_id', 'l.id')->selectRaw('count(*)'), 'items')->get()
+            ->each(fn ($list) => $list->owner = "{$list->firstname} {$list->lastname}");
+    }
+
+    /** To look at it and to buy: an own one, or a shared one with its owner in "owner" */
+    public function findSeen(int $customer, int $list): ?object
+    {
+        return $this->find($customer, $list) ?? $this->shared($customer)->firstWhere('id', $list);
+    }
+
+    public function share(int $list, bool $isShared): void
+    {
+        DB::table('laragento_shopping_list')->where('id', $list)->update(['is_shared' => $isShared]);
+    }
+
+    public function canShare(): bool
+    {
+        return Event::hasListeners(SharingAsked::class);
     }
 
     public function create(int $customer, string $name): int
@@ -153,6 +181,17 @@ class ShoppingLists
                 $this->add($list, (int) $item->product_id, (float) $item->qty, $choice, $custom);
             }
         });
+    }
+
+    /** @return int[] */
+    protected function others(int $customer): array
+    {
+        if (! $this->canShare()) {
+            return [];
+        }
+        event($asked = new SharingAsked($customer));
+
+        return array_values(array_diff($asked->customers, [$customer]));
     }
 
     protected function rows(int $list): Collection

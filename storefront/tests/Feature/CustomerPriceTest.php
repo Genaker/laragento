@@ -361,6 +361,36 @@ class CustomerPriceTest extends TestCase
     }
 
     /** @return int with the customer "vip" in it */
+    public function test_prices_of_another_company(): void
+    {
+        $prices = app(CustomerPrices::class);
+        $companies = app(Companies::class);
+        $mine = $this->company();
+        [$other, $third] = [$companies->create('Globex'), $companies->create('Third')];
+        $prices->save('company', $other, 'product', $this->id('24-MB01'), 20);
+        $prices->save('company', $other, 'product', $this->id('24-MB04'), 10);
+        $prices->save('company', $third, 'product', $this->id('24-MB05'), 1);
+        $this->admin();
+        $this->login('vip');
+        $url = "/manage/companies/{$mine}/prices-from";
+        $this->bag()->assertDontSee('$20.00');
+        $this->put($url, ['prices_from' => 'ACME'])->assertSessionHasErrors('prices_from');
+        $this->put($url, ['prices_from' => 'Nobody'])->assertSessionHasErrors('prices_from');
+        $this->put($url, ['prices_from' => 'Globex'])->assertSessionHasNoErrors();
+        $this->bag()->assertSee('$20.00');
+        // an own price is before it, also when it is higher, and the rest stays
+        $prices->save('company', $mine, 'product', $this->id('24-MB01'), 25);
+        $this->bag()->assertSee('$25.00')->assertDontSee('$20.00');
+        $this->get('/strive-shoulder-pack.html')->assertOk()->assertSee('$10.00');
+        // only one step: the prices of the third company are not taken
+        $companies->setRules($other, ['prices_from' => $third]);
+        $this->get('/wayfarer-messenger-bag.html')->assertOk()->assertDontSee('$1.00');
+        $this->get("/manage/companies/{$mine}")->assertOk()->assertSee('value="Globex"', false);
+        $companies->remove($other);
+        $this->assertNull($companies->find($mine)->prices_from);
+        $this->get('/strive-shoulder-pack.html')->assertDontSee('$10.00');
+    }
+
     private function company(): int
     {
         $id = app(Companies::class)->create('ACME');

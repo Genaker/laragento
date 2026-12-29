@@ -2,8 +2,10 @@
 
 namespace App\B2B;
 
+use App\ShoppingLists\SharingAsked;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Laragento\Events\OrderPlacing;
 use Laragento\Modules\ModuleException;
 
 /**
@@ -15,10 +17,11 @@ use Laragento\Modules\ModuleException;
 class Companies
 {
     /** Any of these in STORE_ENTERPRISE needs companies */
-    public const FEATURES = ['customer-prices', 'customer-catalog', 'min-order', 'company-addresses', 'payment-terms', 'order-approval'];
+    public const FEATURES = ['customer-prices', 'customer-catalog', 'min-order', 'company-addresses', 'payment-terms', 'order-approval', 'company-methods', 'shared-lists'];
 
     /** Columns with the rules of a company => the feature they are for */
-    public const RULES = ['min_order' => 'min-order', 'payment_days' => 'payment-terms', 'credit_limit' => 'payment-terms', 'approval_from' => 'order-approval'];
+    public const RULES = ['min_order' => 'min-order', 'payment_days' => 'payment-terms', 'credit_limit' => 'payment-terms', 'approval_from' => 'order-approval',
+        'payments' => 'company-methods', 'deliveries' => 'company-methods', 'prices_from' => 'customer-prices'];
 
     public function find(int $id): ?object
     {
@@ -43,7 +46,7 @@ class Companies
         DB::table('laragento_company')->where('id', $id)->update(['name' => trim($name)]);
     }
 
-    /** @param array<string, float|int|null> $rules as in RULES, nothing is the general value */
+    /** @param array<string, float|int|string|null> $rules as in RULES, nothing is the general value */
     public function setRules(int $id, array $rules): void
     {
         DB::table('laragento_company')->where('id', $id)->update(array_intersect_key($rules, self::RULES));
@@ -57,40 +60,57 @@ class Companies
             DB::table('laragento_catalog')->where(['owner' => CustomerCatalog::COMPANY, 'owner_id' => $id])->delete();
             DB::table('laragento_company_address')->where('company_id', $id)->delete();
             DB::table('laragento_company_customer')->where('company_id', $id)->delete();
+            DB::table('laragento_company')->where('prices_from', $id)->update(['prices_from' => null]);
             DB::table('laragento_company')->where('id', $id)->delete();
         });
     }
 
     public function assign(int $customer, ?int $company): void
     {
-        // who comes to another company is not its supervisor
+        // who comes to another company is a buyer there
         DB::table('laragento_company_customer')->where('customer_id', $customer)->when($company, fn ($query) => $query->where('company_id', '!=', $company))->delete();
         $company && DB::table('laragento_company_customer')->insertOrIgnore(['customer_id' => $customer, 'company_id' => $company]);
     }
 
-    /** A supervisor sees the orders of the company, adds and removes its customers */
-    public function supervise(int $customer, bool $isSupervisor): void
+    public function setRole(int $customer, Role $role): void
     {
-        DB::table('laragento_company_customer')->where('customer_id', $customer)->update(['is_supervisor' => $isSupervisor]);
+        DB::table('laragento_company_customer')->where('customer_id', $customer)->update(['role' => $role->value]);
     }
 
-    /** The company whose supervisor it is */
-    public function supervisedBy(int $customer): ?object
-    {
-        $company = $this->ofCustomer($customer);
-
-        return $company?->is_supervisor ? $company : null;
-    }
-
+    /** With the role of this customer in it */
     public function ofCustomer(int $customer): ?object
     {
-        return DB::table('laragento_company as c')->join('laragento_company_customer as m', 'm.company_id', '=', 'c.id')->where('m.customer_id', $customer)->first(['c.*', 'm.is_supervisor']);
+        $company = DB::table('laragento_company as c')->join('laragento_company_customer as m', 'm.company_id', '=', 'c.id')->where('m.customer_id', $customer)->first(['c.*', 'm.role']);
+
+        return $company ? $this->withRole($company) : null;
+    }
+
+    /** Who only looks makes no orders */
+    public function placing(OrderPlacing $placing): void
+    {
+        if ($placing->cart->customer_id && $this->ofCustomer((int) $placing->cart->customer_id)?->role->canOrder() === false) {
+            throw new ModuleException(__('In your company you can only look at orders, not make them.'));
+        }
     }
 
     public function customers(int $id): Collection
     {
         return DB::table('laragento_company_customer as m')->join('customer_entity as c', 'c.entity_id', '=', 'm.customer_id')->where('m.company_id', $id)
-            ->orderBy('c.email')->get(['c.entity_id', 'c.email', 'c.firstname', 'c.lastname', 'm.is_supervisor']);
+            ->orderBy('c.email')->get(['c.entity_id', 'c.email', 'c.firstname', 'c.lastname', 'm.role'])->each($this->withRole(...));
+    }
+
+    /** The colleagues see the shopping lists that are shared */
+    public function sharing(SharingAsked $asked): void
+    {
+        $company = $this->ofCustomer($asked->customer);
+        $asked->customers = [...$asked->customers, ...$company ? DB::table('laragento_company_customer')->where('company_id', $company->id)->pluck('customer_id')->map(fn ($id) => (int) $id)->all() : []];
+    }
+
+    protected function withRole(object $row): object
+    {
+        $row->role = Role::tryFrom($row->role) ?? Role::Buyer;
+
+        return $row;
     }
 
     protected function check(string $name, int $except = 0): void

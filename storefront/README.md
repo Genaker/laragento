@@ -202,7 +202,7 @@ A package adds its own from a service provider, and several can be in one slot:
 | Product | `product.title`, `product.price`, `product.form` (inside the form), `product.buttons`, `product.details`, `product.bottom` |
 | A product in a list | `card.photo`, `card.price` with `$item` |
 | Category and search | `listing.top`, `listing.filters`, `listing.bottom` |
-| Cart | `cart.items`, `cart.totals`, `cart.bottom`, `minicart.bottom` |
+| Cart | `cart.item` (in every line), `cart.items`, `cart.totals`, `cart.bottom`, `minicart.bottom` |
 | Checkout | `checkout.contact`, `checkout.delivery`, `checkout.payment`, `checkout.button` (all inside the form), `checkout.summary` |
 | After the order | `order.success` with `$number` |
 | Admin panel | `admin.customer`, `admin.product`, `admin.order`: on the page of a customer, a product or an order |
@@ -485,13 +485,20 @@ The migrations make the tables `laragento_*` in the database of Magento, next to
 | `company-addresses` | All customers of a company choose from its addresses at the checkout | On the page of a company; a supervisor changes them too |
 | `payment-terms` | "Pay later by invoice" with the number of the purchase order, and the day until which it must be paid | Days and the credit limit of a company, and how much is not paid yet |
 | `quote-requests` | "Ask for a better price" in the cart, "My Price Requests" in the account | Price requests: a price for each product and the last day, or no |
+| `matrix` | "Order several at once" on the page of a product with sizes and colors: a table with a field for each of them, and one button | |
+| `po-number` | A field in the checkout for the number of the order in the customer's own system | On the page of the order |
+| `delivery-date` | The wanted day of delivery in the checkout, from tomorrow or from `STORE_DELIVERY_DAYS` days | On the page of the order |
+| `company-methods` | Only the ways to pay and of delivery that the company has | Ticks on the page of a company |
+| `shared-lists` | "My company sees this list" on a shopping list: colleagues look at it and put it into the cart. It switches on `shopping-lists` | |
+| `units` | A choice of "Piece", "Box", "Pallet" on the page of a product, and "= 2 × Box" in the cart | On the page of a product, all together in "Units of sale" |
 | `order-approval` | Orders of a company wait until its supervisor approves them | From which sum: of a company, or the general `STORE_APPROVAL_FROM` |
 | `login-only` | A visitor sees only the login, the registration and the contact page | |
 | `approval` | A request in place of the registration | Account requests: approve, reject, or make a customer without a request |
 
 B2B is a module of its own, in `app/B2B`: the store itself has only its provider, one middleware and one line in the routes.
 
-`b2b` is one word for `customer-prices`, `customer-catalog`, `quick-order`, `min-order`, `company-addresses`, `payment-terms` and `quote-requests`.
+`b2b` is one word for `customer-prices`, `customer-catalog`, `quick-order`, `min-order`, `company-addresses`, `payment-terms`, `quote-requests`, `matrix`,
+`po-number`, `delivery-date`, `company-methods`, `shared-lists` and `units`.
 `login-only` and `approval` are always written apart, because they close the store, and `order-approval` too, because it stops orders.
 The list is read in `config/enterprise.php`.
 
@@ -508,7 +515,8 @@ basket, or for all products: "all products, 10%" makes the whole catalog cheaper
 
 1. of the customer: for the product, then for a basket with it, then for all products;
 2. of the company, in the same order;
-3. the usual price of Magento, with its groups, quantities, special prices and rules.
+3. of another company, if "Prices of another company" is chosen for this one. Only one step: that company's own "another company" is not looked at;
+4. the usual price of Magento, with its groups, quantities, special prices and rules.
 
 A basket is a group of products with a name: single ones, and whole categories with everything that is in them now.
 
@@ -536,12 +544,26 @@ the sitemap and the API, its page is not found, and it cannot be bought.
 - **A price request** is made from the cart. What the admin offers becomes a price of this customer, from the quantity that was asked for and until the last day, so it is on all
   pages, and the customer can buy at it several times in these days. It is in "Customer prices" too, and can be removed there.
 - **An approval** keeps the order in Magento "On Hold", with its prices and its products. The supervisors get a letter. Approved, the order goes on; rejected, it is
-  canceled. An admin can release it too. Orders of supervisors do not wait, and orders of a company without a supervisor neither. An order that must wait cannot be paid online.
+  canceled. An admin can release it too. Orders of those who approve do not wait, and neither do orders of a company where nobody can approve. An order that must wait cannot be paid online.
 
-### Supervisors
+- **Ways to pay and of delivery**: everything ticked is no rule, so what is added to the store later is there too. "Pay later by invoice" is not in the list, its days switch it on. A way of
+  delivery from your own listener needs a line in `deliveries` of `config/b2b.php`.
+- **Units** are for people: the cart, the stock and the order have pieces, as in Magento, so a box of 12 is 12 pieces. The price of a unit is the price of one piece from that quantity.
+  Units of a configurable product are for all its variants. In the API and in "Quick Order" quantities are pieces.
+- **The history of an order** has all of it as comments: the number and the day of delivery, until when it must be paid, the units, and who approved or rejected the order. So the admin panel of Magento
+  shows it too, without an extension.
 
-On the page of a company an admin can make any of its customers a supervisor. Then "My Company" is in the account of this customer: all orders of
-the company, a form to add a new customer, who gets a letter with a link to set the password, and a button to take one out of the company. Who is taken
+### Roles in a company
+
+| Role | Sees the orders of the company | Approves them | Orders | Adds and removes customers, chooses their roles, changes addresses |
+|---|---|---|---|---|
+| `supervisor` | yes | yes | yes | yes |
+| `approver` | yes | yes | yes | |
+| `buyer`, every new one | only the own ones | | yes | |
+| `viewer` | yes | | | |
+
+An admin chooses the role on the page of a company. All but a buyer have "My Company" in the account: the orders of the company, and for a supervisor also
+a form to add a new customer, who gets a letter with a link to set the password, and a button to take one out of the company. Who is taken
 out loses the prices of the company, and keeps the account. An admin does the rest: other supervisors, and people who have an account already.
 
 ### A closed store
@@ -553,7 +575,7 @@ the password, which works for seven days.
 
 ### CSV files
 
-Companies, baskets, prices and the catalog have "Import" and "Export" in the admin panel. The same without it:
+Companies, baskets, prices, the catalog and units have "Import" and "Export" in the admin panel. The same without it:
 
 ```
 php artisan laragento:import customer-prices prices.csv
@@ -561,7 +583,8 @@ php artisan laragento:import customer-prices prices.csv
 
 | List | Columns |
 |---|---|
-| `companies` | `company`, `email`, `supervisor` (`yes`, `no`) |
+| `companies` | `company`, `email`, `role` |
+| `units` | `sku`, `unit`, `qty`, `price` (of one piece) |
 | `baskets` | `basket`, `sku`, `category`, `remove` |
 | `customer-prices` | `name`, `sku`, `basket`, `qty`, `price`, `discount`, `website`, `from`, `to` (days, `2027-01-31`) |
 | `customer-catalog` | `name`, `sku`, `category`, `show` (`yes`, `no`), `website` |

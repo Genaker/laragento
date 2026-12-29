@@ -6,9 +6,12 @@ use App\Admin\Panel;
 use App\B2B\Admin\CompanyGrid;
 use App\B2B\Companies;
 use App\B2B\CompanyAddresses;
+use App\B2B\CompanyMethods;
+use App\B2B\Role;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /** Companies and who is in them */
@@ -63,12 +66,11 @@ class AdminCompanyController
         return back()->with('message', __('Saved'));
     }
 
-    /** A customer of the company becomes its supervisor, or is not one any more */
-    public function supervise(Request $request, int $id, int $customer): RedirectResponse
+    public function role(Request $request, int $id, int $customer): RedirectResponse
     {
         $this->allow($id);
         abort_unless($this->companies->ofCustomer($customer)?->id === $id, 404);
-        $this->companies->supervise($customer, $request->boolean('on'));
+        $this->companies->setRole($customer, Role::from($request->validate(['role' => ['required', Rule::enum(Role::class)]])['role']));
 
         return back()->with('message', __('Saved'));
     }
@@ -80,6 +82,36 @@ class AdminCompanyController
         $rules = $request->validate(['min_order' => 'nullable|numeric|min:0|max:999999999999', 'payment_days' => 'nullable|integer|min:0|max:3650',
             'credit_limit' => 'nullable|numeric|min:0|max:999999999999', 'approval_from' => 'nullable|numeric|min:0|max:999999999999']);
         $this->companies->setRules($id, array_filter($rules, fn ($name) => in_array(Companies::RULES[$name], config('enterprise.on'), true), ARRAY_FILTER_USE_KEY));
+
+        return back()->with('message', __('Saved'));
+    }
+
+    /** The ways to pay and of delivery; everything ticked is no rule, so what is added to the store later is there too */
+    public function methods(Request $request, CompanyMethods $methods, int $id): RedirectResponse
+    {
+        $this->allow($id);
+        $fields = $request->validate(['payments' => 'array', 'payments.*' => 'string', 'deliveries' => 'array', 'deliveries.*' => 'string']);
+        foreach (['payments' => $methods->payments(), 'deliveries' => $methods->deliveries()] as $kind => $all) {
+            $chosen = array_values(array_intersect(array_keys($all), $fields[$kind] ?? []));
+            $all && ! $chosen && throw ValidationException::withMessages([$kind => __('Choose one way at least')]);
+            $rules[$kind] = count($chosen) === count($all) ? null : json_encode($chosen);
+        }
+        $this->companies->setRules($id, $rules);
+
+        return back()->with('message', __('Saved'));
+    }
+
+    /** The name of the company whose prices are used where this one has none; empty is nobody's */
+    public function pricesFrom(Request $request, int $id): RedirectResponse
+    {
+        $this->allow($id);
+        abort_unless($this->panel->isAllowed('Magento_Catalog::products'), 403);
+        $name = $request->string('prices_from')->trim()->toString();
+        $from = $name === '' ? null : $this->companies->idOf($name);
+        if ($name !== '' && (! $from || (int) $from === $id)) {
+            throw ValidationException::withMessages(['prices_from' => __('There is no such company')]);
+        }
+        $this->companies->setRules($id, ['prices_from' => $from]);
 
         return back()->with('message', __('Saved'));
     }

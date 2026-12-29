@@ -26,10 +26,10 @@
         @slots('checkout.delivery')
         <section><h2 class="mb-3 text-xl font-bold">{{ __('Payment') }}</h2>
             <div class="choices">@foreach ($payments as $payment)<label class="choice"><input type="radio" name="payment" value="{{ $payment['code'] }}" x-model="payment" @checked($loop->first) required> {{ __($payment['title']) }}</label>@if ($payment['text'])<p class="whitespace-pre-line border-t border-line bg-soft p-4" x-show="payment === @js($payment['code'])">{{ __($payment['text']) }}</p>@endif
-                @isset($payment['fields'])<fieldset class="grid gap-3 border-t border-line bg-soft p-4 sm:grid-cols-2" x-show="payment === @js($payment['code'])" x-bind:disabled="payment !== @js($payment['code'])">
+                @if (! empty($payment['fields']))<fieldset class="grid gap-3 border-t border-line bg-soft p-4 sm:grid-cols-2" x-show="payment === @js($payment['code'])" x-bind:disabled="payment !== @js($payment['code'])">
                     @foreach ($payment['fields'] as $name => $field)<label>{{ __($field['label']) }}
                         @isset($field['options'])<select class="field" name="details[{{ $name }}]">@foreach ($field['options'] as $value => $label)<option value="{{ $value }}">{{ __($label) }}</option>@endforeach</select>
-                        @else<input class="field" name="details[{{ $name }}]" autocomplete="{{ $field['autocomplete'] ?? 'off' }}" @if ($field['numeric'] ?? false) inputmode="numeric" @endif required>@endisset</label>@endforeach</fieldset>@endisset @endforeach
+                        @else<input class="field" name="details[{{ $name }}]" autocomplete="{{ $field['autocomplete'] ?? 'off' }}" @if ($field['numeric'] ?? false) inputmode="numeric" @endif required>@endisset</label>@endforeach</fieldset>@endif @endforeach
                 @if ($isDemo)
                 <label class="choice"><input type="radio" name="payment" value="card" x-model="payment"> {{ __('Credit card') }} <span class="ml-auto rounded bg-line px-2 text-xs">{{ __('demo') }}</span></label>
                 {{-- these fields have no names: the browser never sends them --}}

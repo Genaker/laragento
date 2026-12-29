@@ -17,12 +17,13 @@ class PurchaseOrder extends Manual
 
     public function fields(): array
     {
-        return ['po_number' => ['label' => 'Purchase order number']];
+        // with "po-number" the checkout has this field for every way to pay
+        return app(OrderDetails::class)->isOn('po-number') ? [] : ['po_number' => ['label' => 'Purchase order number']];
     }
 
     public function read(#[\SensitiveParameter] array $details): array
     {
-        $number = is_scalar($details['po_number'] ?? null) ? trim((string) $details['po_number']) : '';
+        $number = is_scalar($details['po_number'] ?? null) ? trim((string) $details['po_number']) : app(OrderDetails::class)->poNumber();
         if ($number === '' || mb_strlen($number) > 32) {
             throw new ModuleException(__('Write the number of your purchase order, up to 32 letters'));
         }

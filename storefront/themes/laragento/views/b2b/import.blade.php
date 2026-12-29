@@ -8,5 +8,6 @@
     'customer-prices' => __('The SKU * is all products. Without a price and a discount the row is removed.'),
     'customer-catalog' => __('The category is its ID or its path: Gear / Bags. "show" is yes or no; when it is empty the row is removed.').(isset($owner) ? '' : ' '.__('The name * is everyone.')),
     'baskets' => __('The category is its ID or its path: Gear / Bags. A new basket is made. With "yes" in "remove" the row is taken out.'),
-    'companies' => __('A new company is made. Without a company the customer is taken out of theirs.').' '.__('"supervisor" is yes or no; when it is empty nothing changes.'),
+    'units' => __('The price is of one piece; when it is empty the usual one is used. Without a quantity the unit is removed.'),
+    'companies' => __('A new company is made. Without a company the customer is taken out of theirs.').' '.__('The role is supervisor, approver, buyer or viewer; when it is empty nothing changes.'),
 ][$file] }} {{ ! isset($owner) && in_array('name', $columns, true) ? __('The name is the email of a customer or a company.') : '' }} {{ __('What is not in the file stays. With one mistake nothing is saved.') }}</p>

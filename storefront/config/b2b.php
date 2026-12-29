@@ -4,6 +4,7 @@ use App\B2B\BasketFile;
 use App\B2B\CatalogFile;
 use App\B2B\CompanyFile;
 use App\B2B\PriceFile;
+use App\B2B\UnitFile;
 
 // the module app/B2B; what of it is on is in config/enterprise.php
 return [
@@ -13,11 +14,16 @@ return [
         'baskets' => BasketFile::class,
         'customer-prices' => PriceFile::class,
         'customer-catalog' => CatalogFile::class,
+        'units' => UnitFile::class,
     ],
     // for "min-order": the smallest order of a company without an own sum, in the base currency
     'min_order' => (float) env('STORE_MIN_ORDER', 0),
     // for "order-approval": from which sum an order of a company waits for its supervisor; 0 is every order. A company can have its own
     'approval_from' => (float) env('STORE_APPROVAL_FROM', 0),
+    // for "delivery-date": how many days from today the first day is that a customer can choose
+    'delivery_days' => (int) env('STORE_DELIVERY_DAYS', 1),
+    // for "company-methods": ways of delivery that your own listener adds, code => title
+    'deliveries' => [],
     // for "login-only": what a visitor sees too, such as privacy-policy,about-us
     'open_pages' => array_values(array_filter(array_map('trim', explode(',', (string) env('STORE_OPEN_PAGES', ''))))),
 ];

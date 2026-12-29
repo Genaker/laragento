@@ -14,7 +14,7 @@ use Laragento\Modules\Orders;
 use Laragento\Modules\Payments;
 
 /**
- * Orders of a company wait until a supervisor approves them: every one, or only from some sum. The order is made at once, so its products and
+ * Orders of a company wait until a supervisor or an approver of it approves them: every one, or only from some sum. The order is made at once, so its products and
  * prices are kept, and it is "On Hold" in Magento: nobody ships it. Approved, it goes on; rejected, it is canceled. An admin can always press "Unhold"
  * in Magento. The orders of supervisors do not wait, and those of a company without a supervisor neither, as nobody could approve them.
  */
@@ -33,7 +33,7 @@ class OrderApprovals
     {
         $company = $this->companies->ofCustomer($customer);
 
-        return $company && ! $company->is_supervisor && $total >= (float) ($company->approval_from ?? config('b2b.approval_from')) && $this->supervisors($company->id)->isNotEmpty() ? $company : null;
+        return $company && ! $company->role->canApprove() && $total >= (float) ($company->approval_from ?? config('b2b.approval_from')) && $this->supervisors($company->id)->isNotEmpty() ? $company : null;
     }
 
     /** Money that is taken at once would have to be given back when the order is rejected */
@@ -92,13 +92,13 @@ class OrderApprovals
 
     public function approve(string $number, int $company, int $supervisor): void
     {
-        $this->decide($number, $company, $supervisor, self::APPROVED, null, fn () => $this->orders->release($number, 'Approved by the supervisor'));
+        $this->decide($number, $company, $supervisor, self::APPROVED, null, fn () => $this->orders->release($number, 'Approved by '.$this->nameOf($supervisor)));
     }
 
     public function reject(string $number, int $company, int $supervisor, ?string $comment): void
     {
         $this->decide($number, $company, $supervisor, self::REJECTED, $comment,
-            fn () => $this->orders->release($number) && $this->orders->cancel($number, trim("Rejected by the supervisor. {$comment}")));
+            fn () => $this->orders->release($number) && $this->orders->cancel($number, trim("Rejected by {$this->nameOf($supervisor)}. {$comment}")));
     }
 
     protected function decide(string $number, int $company, int $supervisor, string $state, ?string $comment, \Closure $do): void
@@ -115,9 +115,17 @@ class OrderApprovals
         $this->tell(DB::table('sales_order')->where('increment_id', $number)->value('customer_email'), $text, trim("{$text}\n\n{$comment}"));
     }
 
+    /** For the history of the order, which Magento shows too */
+    protected function nameOf(int $customer): string
+    {
+        $who = DB::table('customer_entity')->where('entity_id', $customer)->first(['firstname', 'lastname', 'email']);
+
+        return $who ? "{$who->firstname} {$who->lastname} ({$who->email})" : 'the supervisor';
+    }
+
     protected function supervisors(int $company): Collection
     {
-        return $this->companies->customers($company)->filter(fn ($customer) => $customer->is_supervisor);
+        return $this->companies->customers($company)->filter(fn ($customer) => $customer->role->canApprove());
     }
 
     /** After the answer; a letter that cannot be sent does not stop the order */

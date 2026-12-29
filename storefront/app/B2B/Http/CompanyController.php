@@ -6,16 +6,18 @@ use App\B2B\AccountRequests;
 use App\B2B\Companies;
 use App\B2B\CompanyAddresses;
 use App\B2B\OrderApprovals;
+use App\B2B\Role;
 use App\Shop;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Laragento\Models\CustomerEntity;
 use Laragento\Modules\Orders;
 
 /**
- * "My Company" in the account of a supervisor: the customers of the company and their orders. Only the own company, and everything is checked
- * against its list. Other supervisors, and people who have an account already, are the work of an admin: otherwise a supervisor could take
+ * "My Company" in the account: the customers of the company and their orders, for every role but a buyer; what else one can do is in Role. Only
+ * the own company, and everything is checked against its list. Other supervisors, and people who have an account already, are the work of an admin: otherwise a supervisor could take
  * somebody else's customer and read the orders.
  */
 class CompanyController
@@ -36,13 +38,13 @@ class CompanyController
     {
         $order = $this->orders->get(CustomerEntity::findOrFail($this->member($customer)->entity_id), $number, array_keys(Orders::DOCUMENTS)) ?? abort(404);
 
-        return view('b2b.company-order', ['order' => $order, 'customer' => $this->member($customer)]);
+        return view('b2b.company-order', ['order' => $order, 'customer' => $this->member($customer), 'canApprove' => $this->company()->role->canApprove()]);
     }
 
     /** A new customer, who gets a letter with a link to set the password; in the same group, so with the same taxes and prices */
     public function add(Request $request, AccountRequests $accounts): RedirectResponse
     {
-        $company = $this->company();
+        $company = $this->manage();
         $fields = $request->validate(array_diff_key(AccountRequestController::RULES, ['company' => 1]));
         $accounts->create($fields + ['company' => $company->name, 'group' => (int) $this->shop->customer()->group_id], $this->shop->store());
 
@@ -52,14 +54,26 @@ class CompanyController
     /** Out of the company, with its prices; the account and the orders stay */
     public function remove(int $customer): RedirectResponse
     {
-        abort_if($this->member($customer)->is_supervisor, 403);
+        $this->manage();
+        abort_if($this->member($customer)->role->canManage(), 403);
         $this->companies->assign($customer, null);
 
         return redirect()->route('company')->with('message', __('Removed'));
     }
 
+    /** Another supervisor is chosen by an admin */
+    public function role(Request $request, int $customer): RedirectResponse
+    {
+        $this->manage();
+        abort_if($this->member($customer)->role->canManage(), 403);
+        $this->companies->setRole($customer, Role::from($request->validate(['role' => ['required', Rule::enum(Role::class)->except(Role::Supervisor)]])['role']));
+
+        return back()->with('message', __('Saved'));
+    }
+
     public function approve(int $customer, string $number): RedirectResponse
     {
+        abort_unless($this->company()->role->canApprove(), 403);
         $this->approvals->approve($this->orderOf($customer, $number), $this->company()->id, (int) $this->shop->customer()->entity_id);
 
         return redirect()->route('company')->with('message', __('Approved'));
@@ -68,6 +82,7 @@ class CompanyController
     /** The order is canceled, and the customer gets a letter with the comment */
     public function reject(Request $request, int $customer, string $number): RedirectResponse
     {
+        abort_unless($this->company()->role->canApprove(), 403);
         $comment = $request->validate(['comment' => 'nullable|string|max:2000'])['comment'] ?? null;
         $this->approvals->reject($this->orderOf($customer, $number), $this->company()->id, (int) $this->shop->customer()->entity_id, $comment);
 
@@ -76,14 +91,14 @@ class CompanyController
 
     public function addAddress(Request $request): RedirectResponse
     {
-        $this->addresses->add($this->company()->id, (array) $request->input('address'));
+        $this->addresses->add($this->manage()->id, (array) $request->input('address'));
 
         return back()->with('message', __('Saved'));
     }
 
     public function removeAddress(int $address): RedirectResponse
     {
-        $this->addresses->remove($this->company()->id, $address);
+        $this->addresses->remove($this->manage()->id, $address);
 
         return back()->with('message', __('Removed'));
     }
@@ -95,7 +110,14 @@ class CompanyController
 
     protected function company(): object
     {
-        return once(fn () => $this->companies->supervisedBy((int) $this->shop->customer()->entity_id)) ?? abort(404);
+        $company = once(fn () => $this->companies->ofCustomer((int) $this->shop->customer()->entity_id));
+
+        return $company?->role->canSee() ? $company : abort(404);
+    }
+
+    protected function manage(): object
+    {
+        return $this->company()->role->canManage() ? $this->company() : abort(403);
     }
 
     protected function member(int $customer): object

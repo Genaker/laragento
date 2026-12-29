@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\B2B\Companies;
+use App\B2B\Role;
 use Illuminate\Support\Facades\DB;
 use Laragento\Models\CustomerEntity;
 use Laragento\Modules\Carts;
@@ -33,7 +34,7 @@ class SupervisorTest extends TestCase
         $companies->assign($this->boss->entity_id, $this->company);
         $companies->assign($this->buyer->entity_id, $this->company);
         $companies->assign($this->stranger->entity_id, $companies->create('Globex'));
-        $companies->supervise($this->boss->entity_id, true);
+        $companies->setRole($this->boss->entity_id, Role::Supervisor);
     }
 
     public function test_a_supervisor_sees_the_orders_of_the_company(): void
@@ -62,7 +63,7 @@ class SupervisorTest extends TestCase
         $this->post('/customer/company/customers', ['firstname' => 'Anna', 'lastname' => 'Bond', 'email' => 'wrong'])->assertSessionHasErrors('email');
         $this->post('/customer/company/customers', ['firstname' => 'Anna', 'lastname' => 'Bond', 'email' => 'anna@example.com', 'company' => 'Globex', 'group' => 3])->assertSessionHasNoErrors();
         $anna = CustomerEntity::where('email', 'anna@example.com')->firstOrFail();
-        $this->assertSame([$this->company, false, 2], [(int) app(Companies::class)->ofCustomer($anna->entity_id)->id, (bool) app(Companies::class)->ofCustomer($anna->entity_id)->is_supervisor, (int) $anna->group_id]);
+        $this->assertSame([$this->company, Role::Buyer, 2], [(int) app(Companies::class)->ofCustomer($anna->entity_id)->id, app(Companies::class)->ofCustomer($anna->entity_id)->role, (int) $anna->group_id]);
         // nobody is taken from somewhere else
         $this->post('/customer/company/customers', ['firstname' => 'A', 'lastname' => 'B', 'email' => 'stranger@example.com']);
         $this->assertSame('There is an account with this e-mail already', session('errors')->first());
@@ -84,20 +85,50 @@ class SupervisorTest extends TestCase
         $this->delete("/customer/company/customers/{$this->boss->entity_id}")->assertNotFound();
         // in another company it is over
         app(Companies::class)->assign($this->boss->entity_id, app(Companies::class)->idOf('Globex'));
-        $this->assertNull(app(Companies::class)->supervisedBy($this->boss->entity_id));
+        $this->assertSame(Role::Buyer, app(Companies::class)->ofCustomer($this->boss->entity_id)->role);
     }
 
     public function test_an_admin_chooses_the_supervisor(): void
     {
         $url = "/manage/companies/{$this->company}/customers/";
-        $this->put($url.$this->buyer->entity_id, ['on' => 1])->assertRedirect('/manage/login');
+        $this->put($url.$this->buyer->entity_id, ['role' => 'supervisor'])->assertRedirect('/manage/login');
         $this->admin();
-        $this->get("/manage/companies/{$this->company}")->assertOk()->assertSee('Make a supervisor')->assertSee('Not a supervisor');
-        $this->put($url.$this->buyer->entity_id, ['on' => 1])->assertSessionHasNoErrors();
-        $this->assertNotNull(app(Companies::class)->supervisedBy($this->buyer->entity_id));
-        $this->put($url.$this->buyer->entity_id, ['on' => 0]);
-        $this->assertNull(app(Companies::class)->supervisedBy($this->buyer->entity_id));
-        $this->put($url.$this->stranger->entity_id, ['on' => 1])->assertNotFound();
+        $this->get("/manage/companies/{$this->company}")->assertOk()->assertSee('Approves orders')->assertSee('Only looks');
+        $this->put($url.$this->buyer->entity_id, ['role' => 'supervisor'])->assertSessionHasNoErrors();
+        $this->assertSame(Role::Supervisor, app(Companies::class)->ofCustomer($this->buyer->entity_id)->role);
+        $this->put($url.$this->buyer->entity_id, ['role' => 'buyer']);
+        $this->assertSame(Role::Buyer, app(Companies::class)->ofCustomer($this->buyer->entity_id)->role);
+        $this->put($url.$this->buyer->entity_id, ['role' => 'king'])->assertSessionHasErrors('role');
+        $this->put($url.$this->stranger->entity_id, ['role' => 'supervisor'])->assertNotFound();
+    }
+
+    public function test_other_roles(): void
+    {
+        $role = fn (Role $role) => app(Companies::class)->setRole($this->buyer->entity_id, $role);
+        // the supervisor chooses them, but not another supervisor
+        $this->enter($this->boss);
+        $url = "/customer/company/customers/{$this->buyer->entity_id}";
+        $this->put($url, ['role' => 'supervisor'])->assertSessionHasErrors('role');
+        $this->put("/customer/company/customers/{$this->boss->entity_id}", ['role' => 'buyer'])->assertForbidden();
+        $this->put("/customer/company/customers/{$this->stranger->entity_id}", ['role' => 'viewer'])->assertNotFound();
+        $this->put($url, ['role' => 'viewer'])->assertSessionHasNoErrors();
+        $this->assertSame(Role::Viewer, app(Companies::class)->ofCustomer($this->buyer->entity_id)->role);
+
+        // who looks sees the company, changes nothing and makes no orders
+        $this->post('/customer/logout');
+        $this->enter($this->buyer);
+        $this->get('/customer/company')->assertOk()->assertSee('boss@example.com', false)->assertDontSee('Add a customer');
+        $this->put("/customer/company/customers/{$this->buyer->entity_id}", ['role' => 'approver'])->assertForbidden();
+        $this->post('/customer/company/customers', ['firstname' => 'A', 'lastname' => 'B', 'email' => 'new@example.com'])->assertForbidden();
+        $this->delete("/customer/company/customers/{$this->boss->entity_id}")->assertForbidden();
+        $order = ['address' => self::ADDRESS, 'method' => 'flatrate_flatrate', 'payment' => 'checkmo'];
+        $this->add('24-MB04')->assertOk();
+        $this->postJson('/checkout', $order + ['key' => 'one'])->assertStatus(422)->assertSee('you can only look');
+        $role(Role::Approver);
+        $this->get('/customer/company')->assertOk()->assertDontSee('Add a customer');
+        $this->postJson('/checkout', $order + ['key' => 'two'])->assertOk();
+        $role(Role::Buyer);
+        $this->get('/customer/company')->assertNotFound();
     }
 
     private function enter(CustomerEntity $customer): void

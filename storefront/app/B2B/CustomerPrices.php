@@ -15,7 +15,7 @@ use Laragento\Modules\Settings;
  *
  * For a quantity the nearest row is used: of the customer before the company, and of each of them for the product, then for the basket, then
  * for all. The usual price of Magento is used when there is no row, and also when it is lower, so nobody pays more than a visitor. A row of a
- * configurable product is for all its variants. A row of one website replaces the one of all websites with the same quantity.
+ * configurable product is for all its variants. A company can use the prices of another one, "prices_from", where it has none of its own; those of a third one are not looked for. A row of one website replaces the one of all websites with the same quantity.
  * A discount is taken from the usual price, not from the special one. A row with dates replaces the same one without them on these days, it is not a discount on top of it; then the other one is back.
  *
  * $prices->save(CustomerPrices::CUSTOMER, 17, CustomerPrices::PRODUCT, 24, price: 19.9);
@@ -38,7 +38,7 @@ class CustomerPrices
     /** Without a first or a last day */
     public const ALWAYS = ['1970-01-01', '9999-12-31'];
 
-    /** @var array<int, array<string, int>> ID of the customer => the owners of prices, those without prices are not here */
+    /** @var array<int, array<int, array{string, int}>> ID of the customer => the owners of prices, those without prices are not here */
     protected array $owners = [];
 
     public function __construct(protected Buyer $buyer, protected Baskets $baskets) {}
@@ -121,13 +121,14 @@ class CustomerPrices
         return DB::query()->fromSub($prices(self::CUSTOMER, 'customer_entity', 'entity_id', 'email')->unionAll($prices(self::COMPANY, 'laragento_company', 'id', 'name')), 'prices');
     }
 
-    /** @return array<string, int> "customer" and "company" => ID, only if there are prices */
+    /** @return array<int, array{string, int}> from the nearest to the farthest, only those with prices */
     protected function owners(int $customer): array
     {
-        return $this->owners[$customer] ??= DB::table('laragento_price as p')->leftJoin('laragento_company_customer as m', 'm.customer_id', '=', DB::raw($customer))
+        return $this->owners[$customer] ??= DB::table('laragento_price as p')->leftJoin('laragento_company_customer as m', 'm.customer_id', '=', DB::raw($customer))->leftJoin('laragento_company as c', 'c.id', '=', 'm.company_id')
             ->where(fn ($query) => $query->where('p.owner', self::CUSTOMER)->where('p.owner_id', $customer))
-            ->orWhere(fn ($query) => $query->where('p.owner', self::COMPANY)->whereColumn('p.owner_id', 'm.company_id'))
-            ->distinct()->pluck('p.owner_id', 'p.owner')->map(fn ($id) => (int) $id)->all();
+            ->orWhere(fn ($query) => $query->where('p.owner', self::COMPANY)->where(fn ($one) => $one->whereColumn('p.owner_id', 'c.id')->orWhereColumn('p.owner_id', 'c.prices_from')))
+            ->distinct()->get(['p.owner', 'p.owner_id', 'c.id as company'])
+            ->sortBy(fn ($row) => $row->owner === self::CUSTOMER ? 0 : ((int) $row->owner_id === (int) $row->company ? 1 : 2))->map(fn ($row) => [$row->owner, (int) $row->owner_id])->values()->all();
     }
 
     /** @return array<int, array> ID of the product => [quantity, price, percent] */
@@ -145,10 +146,10 @@ class CustomerPrices
             $parent = $parents[$id] ?? [];
             $in = array_merge($baskets[$id] ?? [], ...array_map(fn ($one) => $baskets[$one] ?? [], $parent));
             $levels = [];
-            foreach ([self::CUSTOMER, self::COMPANY] as $owner) {
+            foreach ($this->owners($customer) as [$owner, $ownerId]) {
                 // the variant, its configurable product, the baskets of both, everything
                 foreach ([[self::PRODUCT, [$id]], [self::PRODUCT, $parent], [self::BASKET, array_unique($in)], [self::ALL, [0]]] as [$scope, $targets]) {
-                    $levels[] = array_merge([], ...array_map(fn ($target) => array_values($rows["{$owner}-{$scope}-{$target}"] ?? []), $targets));
+                    $levels[] = array_merge([], ...array_map(fn ($target) => array_values($rows["{$owner}-{$ownerId}-{$scope}-{$target}"] ?? []), $targets));
                 }
             }
             if ($tiers = $this->nearest($levels)) {
@@ -173,21 +174,21 @@ class CustomerPrices
         return $tiers;
     }
 
-    /** @return array<string, array> "company-basket-7" => quantity => [quantity, price, percent] */
+    /** @return array<string, array> "company-3-basket-7" => quantity => [quantity, price, percent] */
     protected function rows(array $owners, array $products, array $baskets, int $website): array
     {
         $found = [];
         $rows = DB::table('laragento_price')->whereIn('website_id', [0, $website])->where('from_date', '<=', $this->today())->where('to_date', '>=', $this->today())
             ->orderBy('from_date')->orderByDesc('to_date')->orderBy('website_id')->where(function ($query) use ($owners) {
-                foreach ($owners as $owner => $id) {
+                foreach ($owners as [$owner, $id]) {
                     $query->orWhere(fn ($one) => $one->where('owner', $owner)->where('owner_id', $id));
                 }
             })->where(fn ($query) => $query->where('scope', self::ALL)
-                ->orWhere(fn ($one) => $one->where('scope', self::PRODUCT)->whereIntegerInRaw('target_id', $products))
-                ->orWhere(fn ($one) => $one->where('scope', self::BASKET)->whereIntegerInRaw('target_id', $baskets)));
-        foreach ($rows->get(['owner', 'scope', 'target_id', 'qty', 'price', 'percent']) as $row) {
+            ->orWhere(fn ($one) => $one->where('scope', self::PRODUCT)->whereIntegerInRaw('target_id', $products))
+            ->orWhere(fn ($one) => $one->where('scope', self::BASKET)->whereIntegerInRaw('target_id', $baskets)));
+        foreach ($rows->get(['owner', 'owner_id', 'scope', 'target_id', 'qty', 'price', 'percent']) as $row) {
             // the last one is right: with dates after the one without them, of the website after the one of all websites
-            $found["{$row->owner}-{$row->scope}-{$row->target_id}"][(string) (float) $row->qty] = [(float) $row->qty, $row->price === null ? null : (float) $row->price, $row->percent === null ? null : (float) $row->percent];
+            $found["{$row->owner}-{$row->owner_id}-{$row->scope}-{$row->target_id}"][(string) (float) $row->qty] = [(float) $row->qty, $row->price === null ? null : (float) $row->price, $row->percent === null ? null : (float) $row->percent];
         }
 
         return $found;
