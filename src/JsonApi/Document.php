@@ -22,6 +22,7 @@ class Document
             'Card[]' => ['data' => array_map(static::product(...), $answer)],
             'ProductList' => static::products($answer),
             'Comparison' => ['data' => array_map(static::product(...), $answer['products'] ?? []), 'meta' => ['attributes' => $answer['attributes'] ?? []]],
+            'SharedWishlist' => ['data' => array_map(static::product(...), $answer['items'] ?? []), 'meta' => array_diff_key($answer, ['items' => 1])],
             'Category' => static::category($answer),
             'MenuItem[]' => ['data' => array_map(static::menu(...), $answer)],
             'Page' => static::page($answer),

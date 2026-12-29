@@ -435,6 +435,7 @@ Orders::ofCustomer($customer);
 Addresses::save($customer, $address);
 Orders::again($customer, '000000042', $cart);      // the same products once more
 Wishlists::add($customer, 'MH01');                 // also items, remove
+$code = Wishlists::share($customer);               // a list of presents: Wishlists::shared($code) is for everybody, unshare() closes it
 Comparisons::add($customer, 'MH01');               // also ofCustomer, remove, clear; Comparisons::of([$id, $other]) for a guest
 Newsletter::subscribe($customer);
 
@@ -657,6 +658,7 @@ Laravel puts everything from this file under `/api`: the first address below is 
 | `POST customer/token`, `DELETE customer/token`, `POST customer`, `GET customer` | login, logout, registration |
 | `PUT customer`, `customer/addresses`, `customer/orders`, `customer/orders/{number}`, `POST customer/orders/{number}/reorder` | the account |
 | `customer/wishlist`, `newsletter` | the wish list and the newsletter |
+| `customer/wishlist/share`, `wishlists/{code}` | opens the wish list for everybody who has the code, and shows it |
 | `compare?skus=24-MB01,24-MB04`, `customer/compare` | products side by side with the attributes that are "Comparable on Storefront"; the list of a customer is the one of Magento |
 
 A customer is the header `Authorization: Bearer <token>`. The tokens are the ones of Magento: a token from its REST is good here

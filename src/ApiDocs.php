@@ -56,6 +56,8 @@ class ApiDocs
         'Created' => 'id:integer',
         'OrderNumber' => 'number,payment_url?',
         'PaymentState' => 'number,state',
+        'SharingCode' => 'code',
+        'SharedWishlist' => 'name,items:object[]',
         'Message' => 'message',
     ];
 
@@ -127,6 +129,9 @@ class ApiDocs
         'DELETE customer/compare/{sku}' => ['Customer', 'Removes a product from the comparison', '', '', 'customer 204'],
         'GET customer/wishlist' => ['Customer', 'The wish list', 'object[]', '', 'customer'],
         'POST customer/wishlist' => ['Customer', 'Adds a product', 'object[]', 'sku*,qty:number', 'customer 201'],
+        'POST customer/wishlist/share' => ['Customer', 'Opens the wish list for everybody who has the code', 'SharingCode', '', 'customer'],
+        'DELETE customer/wishlist/share' => ['Customer', 'Closes the wish list again; the old code never works any more', '', '', 'customer 204'],
+        'GET wishlists/{code}' => ['Customer', 'The wish list that somebody has shared, with the first name of the owner', 'SharedWishlist'],
         'DELETE customer/wishlist/{item}' => ['Customer', 'Removes a product', '', '', 'customer 204'],
     ];
 

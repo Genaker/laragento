@@ -360,6 +360,14 @@ class Api
 
             return self::json(Wishlists::items($customer, self::store($request)), 201);
         });
+        // the code is for GET wishlists/{code}, which needs no token
+        Route::post('customer/wishlist/share', fn (Request $request) => self::json(['code' => Wishlists::share(self::customerOf($request))]));
+        Route::delete('customer/wishlist/share', function (Request $request) {
+            Wishlists::unshare(self::customerOf($request));
+
+            return response()->noContent();
+        });
+        Route::get('wishlists/{code}', fn (Request $request, string $code) => self::show($request, Wishlists::shared($code, self::group($request), self::store($request))));
         Route::delete('customer/wishlist/{item}', function (Request $request, int $item) {
             Wishlists::remove(self::customerOf($request), $item);
 

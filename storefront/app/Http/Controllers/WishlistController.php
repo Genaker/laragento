@@ -18,7 +18,32 @@ class WishlistController
 
     public function show(): View
     {
-        return view('account.wishlist', ['items' => Wishlists::items($this->shop->customer(), $this->shop->store())]);
+        $code = Wishlists::code($this->shop->customer());
+
+        return view('account.wishlist', [
+            'items' => Wishlists::items($this->shop->customer(), $this->shop->store()),
+            'link' => $code ? $this->shop->address("wishlist/shared/index/code/{$code}") : null,
+        ]);
+    }
+
+    /** For everybody who has the link: a list of presents */
+    public function shared(string $code): View
+    {
+        return view('wishlist', Wishlists::shared($code, $this->shop->group(), $this->shop->store()) ?? abort(404));
+    }
+
+    public function share(): RedirectResponse
+    {
+        Wishlists::share($this->shop->customer());
+
+        return redirect()->route('wishlist');
+    }
+
+    public function unshare(): RedirectResponse
+    {
+        Wishlists::unshare($this->shop->customer());
+
+        return redirect()->route('wishlist')->with('message', __('Only you see your wish list now. The old link does not work any more.'));
     }
 
     public function add(Request $request, int $product): JsonResponse|RedirectResponse

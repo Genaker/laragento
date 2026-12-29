@@ -171,6 +171,19 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // the link to a wish list
+    Alpine.data('link', title => ({
+        canSend: !!navigator.share,
+        async copy(done) {
+            const field = this.$refs.link;
+            field.select();
+            // the clipboard is only there with https
+            try { await navigator.clipboard.writeText(field.value); } catch { document.execCommand('copy'); }
+            Alpine.store('message').show(done);
+        },
+        pass() { navigator.share({title, url: this.$refs.link.value}).catch(() => {}); },
+    }));
+
     Alpine.data('search', () => ({
         found: '', last: 0,
         async ask(text) {

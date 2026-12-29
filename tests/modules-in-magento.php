@@ -297,6 +297,15 @@ try {
     $list = array_column(Laragento\Modules\Wishlists::items($customer), 'qty', 'sku');
     ksort($list);
     $check('and what it adds is seen here '.json_encode($list), $list === ['24-MB01' => 1.0, 'MH01' => 3.0]);
+    $byCode = fn ($code) => $magento->create(Magento\Wishlist\Model\Wishlist::class)->loadByCode($code);
+    $code = Laragento\Modules\Wishlists::share($customer);
+    $opens = (int) $byCode($code)->getCustomerId() === $customer->entity_id;
+    Laragento\Modules\Wishlists::unshare($customer);
+    $check('Magento opens a wish list that is shared, and not after it is closed', $opens && ! $byCode($code)->getId());
+    $byHand = $magento->create(Magento\Wishlist\Model\Wishlist::class)->loadByCustomerId($customer->entity_id);
+    $byHand->setShared(1)->save();
+    $check('a list that Magento has shared opens here', count(Laragento\Modules\Wishlists::shared($byHand->getSharingCode(), 0, 1)['items'] ?? []) === 2);
+
     // the comparison
     $adapter->delete('catalog_compare_item', ['customer_id = ?' => $customer->entity_id]);
     Laragento\Modules\Comparisons::add($customer, 'MH01');

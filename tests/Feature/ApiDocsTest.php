@@ -104,6 +104,9 @@ class ApiDocsTest extends TestCase
         $this->check('DELETE', '/customer/compare', '/customer/compare');
         $this->check('POST', '/customer/wishlist', '/customer/wishlist', ['sku' => '24-MB01']);
         $item = $this->check('GET', '/customer/wishlist', '/customer/wishlist')[0]['item'];
+        $code = $this->check('POST', '/customer/wishlist/share', '/customer/wishlist/share')['code'];
+        $this->check('GET', '/wishlists/{code}', "/wishlists/{$code}");
+        $this->check('DELETE', '/customer/wishlist/share', '/customer/wishlist/share');
         $this->check('DELETE', '/customer/wishlist/{item}', "/customer/wishlist/{$item}");
         $number = $this->check('POST', '/carts/{cart}/order', '/carts/mine/order',
             ['address' => $address, 'method' => 'flatrate_flatrate', 'payment' => 'checkmo'])['number'];

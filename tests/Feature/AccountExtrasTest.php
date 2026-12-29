@@ -35,6 +35,31 @@ class AccountExtrasTest extends TestCase
         Wishlists::add($anna, 'nothing');
     }
 
+    public function test_a_shared_wish_list(): void
+    {
+        $anna = Customers::register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
+        Wishlists::add($anna, '24-MB01', 2);
+        $this->assertNull(Wishlists::code($anna));
+        // a list has a code from the start, and it opens nothing
+        $hidden = DB::table('wishlist')->where('customer_id', $anna->entity_id)->value('sharing_code');
+        $this->assertNull(Wishlists::shared($hidden));
+
+        $code = Wishlists::share($anna);
+        $this->assertSame([$code, $code], [Wishlists::share($anna), Wishlists::code($anna)]);
+        $list = Wishlists::shared($code);
+        $this->assertSame(['Anna', ['24-MB01'], [2.0]], [$list['name'], array_column($list['items'], 'sku'), array_column($list['items'], 'qty')]);
+        $this->assertArrayNotHasKey('item', $list['items'][0]);
+        $this->assertNull(Wishlists::shared(strtoupper($code).'x'));
+        $this->assertNull(Wishlists::shared(''));
+
+        Wishlists::unshare($anna);
+        $this->assertNull(Wishlists::code($anna));
+        $this->assertNotSame($code, Wishlists::share($anna));
+        $this->assertNull(Wishlists::shared($code));
+        // an empty list can be shared before the first product
+        $this->assertSame([], Wishlists::shared(Wishlists::share(Customers::register('other-'.self::EMAIL, 'Strong-pass-1', 'Other', 'One')))['items']);
+    }
+
     public function test_a_comparison(): void
     {
         $anna = Customers::register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
@@ -108,6 +133,10 @@ class AccountExtrasTest extends TestCase
         $this->getJson('/api/compare?skus=MH01,24-MB04,nothing')->assertOk()->assertJsonPath('products.*.sku', ['MH01', '24-MB04']);
         $this->getJson('/api/compare')->assertOk()->assertJsonPath('products', []);
         $item = $this->postJson('/api/customer/wishlist', ['sku' => '24-MB01'])->assertCreated()->json('0.item');
+        $code = $this->postJson('/api/customer/wishlist/share')->assertOk()->json('code');
+        $this->getJson("/api/wishlists/{$code}")->assertOk()->assertJsonPath('name', 'Anna')->assertJsonPath('items.0.sku', '24-MB01');
+        $this->deleteJson('/api/customer/wishlist/share')->assertNoContent();
+        $this->getJson("/api/wishlists/{$code}")->assertNotFound();
         $this->deleteJson("/api/customer/wishlist/{$item}")->assertNoContent();
         $this->getJson('/api/customer/wishlist')->assertOk()->assertExactJson([]);
         $this->postJson('/api/newsletter')->assertNoContent();

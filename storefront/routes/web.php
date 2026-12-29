@@ -31,6 +31,9 @@ Route::get('img/{width}/{path}', [PictureController::class, 'resized'])->whereNu
 
 Route::controller(WishlistController::class)->group(function () {
     Route::get('wishlist', 'show')->middleware(SignedIn::class)->name('wishlist');
+    Route::get('wishlist/shared/index/code/{code}', 'shared')->name('wishlist.shared');
+    Route::post('wishlist/share', 'share')->middleware(SignedIn::class)->name('wishlist.share');
+    Route::delete('wishlist/share', 'unshare')->middleware(SignedIn::class)->name('wishlist.unshare');
     Route::post('wishlist/{product}', 'add')->whereNumber('product')->name('wishlist.add');
     Route::delete('wishlist/{item}', 'remove')->whereNumber('item')->name('wishlist.remove');
 });

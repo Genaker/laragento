@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Support\Facades\DB;
 use Laragento\Modules\Comparisons;
 use Laragento\Modules\Customers;
+use Laragento\Modules\Wishlists;
 use Tests\TestCase;
 
 /** The hearts and the comparison */
@@ -48,6 +49,25 @@ class SavedTest extends TestCase
         $this->post('/customer/logout');
         $this->get(self::PAGE)->assertSee('You have no items to compare.');
         $this->assertSame([$bag], Comparisons::ids($anna));
+    }
+
+    public function test_a_list_of_presents(): void
+    {
+        $anna = Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        Wishlists::add($anna, '24-MB04', 2);
+        $this->post('/wishlist/share')->assertRedirect('/customer/login');
+        $this->post('/customer/login', ['email' => self::EMAIL, 'password' => self::PASSWORD]);
+        $this->get('/wishlist')->assertSee('Share the list')->assertDontSee('Copy link');
+        $this->post('/wishlist/share')->assertRedirect('/wishlist');
+        $path = '/wishlist/shared/index/code/'.Wishlists::code($anna);
+        $this->get('/wishlist')->assertSee('Copy link')->assertSee($path);
+
+        // a friend without an account
+        $this->post('/customer/logout');
+        $this->get($path)->assertOk()->assertSee('Wish list: Anna')->assertSee('Strive Shoulder Pack')->assertSee('Wanted: 2')
+            ->assertSee('NOINDEX', false)->assertDontSee('Bond')->assertDontSee(self::EMAIL);
+        Wishlists::unshare($anna);
+        $this->get($path)->assertNotFound();
     }
 
     public function test_the_hearts(): void
