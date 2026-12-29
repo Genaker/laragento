@@ -99,6 +99,18 @@ class AdminTest extends TestCase
         $this->assertStringNotContainsString('Enable Product', $text);
     }
 
+    public function test_a_small_picture_of_a_product(): void
+    {
+        $this->admin();
+        $this->enter();
+        $url = '/manage/products/data?filter[sku]=MH01';
+        $row = fn () => collect($this->getJson($url)->assertOk()->json('data'))->firstWhere('sku', 'MH01');
+        $this->assertMatchesRegularExpression('~^/img/160/catalog/product/.+\.webp$~', $row()['thumbnail']);
+        DB::table('catalog_product_entity_varchar')->where('entity_id', $this->id('MH01'))
+            ->where('attribute_id', DB::table('eav_attribute')->where('attribute_code', 'thumbnail')->value('attribute_id'))->update(['value' => 'no_selection']);
+        $this->assertSame('', $row()['thumbnail']);
+    }
+
     public function test_filters(): void
     {
         $this->admin();

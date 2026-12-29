@@ -4,3 +4,4 @@ th.gridjs-th { background: rgb(var(--soft)); color: rgb(var(--ink)); padding: .7
 td.gridjs-td { padding: .6rem .9rem; border-color: rgb(var(--line)); }
 .gridjs-tr:hover td.gridjs-td { background: rgb(var(--soft)); }
 .is-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.is-picture { width: 48px; height: 60px; max-width: none; object-fit: contain; margin: -.2rem 0; }

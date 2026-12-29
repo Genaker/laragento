@@ -7,7 +7,7 @@
 @php($fields = $grid->fields())
 @php($config = [
     'dataUrl' => route('admin.data', $name), 'rowUrl' => route('admin.show', [$name, 0]), 'pageSize' => $grid::SIZES[0],
-    'columns' => array_values(array_map(fn ($key, $field) => ['id' => $key, 'name' => $field['label'], 'hidden' => $field['hidden'], 'sortable' => $field['sortable'], 'isNumber' => in_array($field['type'], ['number', 'price'], true)], array_keys($fields), $fields)),
+    'columns' => array_values(array_map(fn ($key, $field) => ['id' => $key, 'name' => $field['label'], 'hidden' => $field['hidden'], 'sortable' => $field['sortable'], 'isPicture' => $field['type'] === 'picture', 'isNumber' => in_array($field['type'], ['number', 'price'], true)], array_keys($fields), $fields)),
     'text' => ['any' => __('Any'), 'loading' => __('Loading...'), 'nothing' => __('Nothing is found'), 'error' => __('The data did not come. Reload the page'), 'previous' => __('Previous'), 'next' => __('Next'),
         'showing' => __('Showing'), 'to' => __('to'), 'of' => __('of'), 'records' => __('records'), 'moreThan' => __('more than')],
 ])

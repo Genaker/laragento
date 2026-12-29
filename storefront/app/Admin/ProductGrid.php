@@ -30,6 +30,7 @@ class ProductGrid extends Grid
     {
         return [
             'entity_id' => ['label' => 'ID', 'type' => 'number', 'filter_index' => 'e.entity_id'],
+            'thumbnail' => ['label' => __('Thumbnail'), 'type' => 'picture', 'filter' => false, 'sortable' => false],
             'sku' => ['label' => 'SKU', 'filter_index' => 'e.sku'],
             'name' => ['label' => __('Name'), 'filter_index' => 'name.value'],
             'type_id' => ['label' => __('Type'), 'element' => 'multiselect', 'filter_index' => 'e.type_id', 'options' => array_map(__(...), self::TYPES)],
@@ -46,7 +47,7 @@ class ProductGrid extends Grid
         $query = $this->db()->table('catalog_product_entity as e')
             ->leftJoin('cataloginventory_stock_item as stock', fn ($join) => $join->on('stock.product_id', '=', 'e.entity_id')->where('stock.stock_id', 1))
             ->select(['e.entity_id', 'e.sku', 'e.type_id', 'stock.qty']);
-        foreach (['name', 'price', 'status', 'visibility'] as $code) {
+        foreach (['name', 'thumbnail', 'price', 'status', 'visibility'] as $code) {
             $attribute = Attribute::find(new CatalogProductEntity, $code);
             $query->leftJoin("{$attribute->table} as {$code}", fn ($join) => $join->on("{$code}.entity_id", '=', 'e.entity_id')
                 ->where("{$code}.attribute_id", $attribute->id)->where("{$code}.store_id", 0))->addSelect("{$code}.value as {$code}");

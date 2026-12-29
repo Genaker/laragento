@@ -2,10 +2,12 @@
 
 namespace App\Admin;
 
+use App\Pictures;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Laragento\Models\Store;
 use Laragento\Modules\Currencies;
+use Laragento\Modules\Products;
 use Laragento\Modules\Settings;
 
 /**
@@ -15,7 +17,7 @@ use Laragento\Modules\Settings;
  * A field is a label, or an array:
  * - label, hidden, filter, sortable: as in Mage Grid; the last two are true without a word
  * - element: text, select or multiselect, with "options" [value => label]
- * - type: text, number, datetime, or price with the field of its currency in "currency"
+ * - type: text, number, datetime, picture (a file of a product), or price with the field of its currency in "currency"
  * - filter_index: the column in the database when it has another name: "g.customer_group_code"
  */
 abstract class Grid
@@ -129,6 +131,7 @@ abstract class Grid
             $value === null || $value === '' => '',
             isset($field['options'][$value]) => (string) $field['options'][$value],
             $field['type'] === 'price' => static::money((float) $value, isset($field['currency']) ? $row[$field['currency']] : null),
+            $field['type'] === 'picture' => (string) app(Pictures::class)->url(Products::make()->image((string) $value), width: 160),
             $field['type'] === 'number' => (string) (float) $value,
             $field['type'] === 'datetime' => static::time((string) $value),
             default => (string) $value,

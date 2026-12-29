@@ -55,7 +55,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const first = config.columns.findIndex(column => !column.hidden);
-    const cell = index => ({text, id}) => index === first
+    const picture = src => src && gridjs.h('img', {src, alt: '', width: 48, height: 60, loading: 'lazy', className: 'is-picture'});
+    const cell = index => ({text, id}) => config.columns[index].isPicture ? picture(text) : index === first
         ? gridjs.h('a', {href: config.rowUrl.replace(/0$/, id), className: 'link'}, text || id) : text;
 
     function render() {
