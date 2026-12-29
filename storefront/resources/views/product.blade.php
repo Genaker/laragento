@@ -56,7 +56,7 @@
             @endif
         </form>
         <x-saves :id="$product['id']" class="saves-big mt-4 flex flex-wrap gap-3" />
-        <p class="mt-4 flex items-center gap-2 text-sm text-muted"><span @class(['h-2 w-2 rounded-full', 'bg-[#15803d]' => $product['in_stock'], 'bg-accent' => ! $product['in_stock']])></span> {{ $product['in_stock'] ? __('In stock') : __('Out of stock') }}<span x-text="left ? ': ' + left.qty : ''" data-left></span> · SKU <span x-text="variant?.sku || @js($product['sku'])">{{ $product['sku'] }}</span></p>
+        <p class="mt-4 flex items-center gap-2 text-sm text-muted"><span @class(['h-2 w-2 rounded-full', 'bg-[#15803d]' => $product['in_stock'], 'bg-accent' => ! $product['in_stock']])></span> <span>{{ $product['in_stock'] ? __('In stock') : __('Out of stock') }}<span x-text="left ? ': ' + left.qty : ''" data-left></span></span> · SKU <span x-text="variant?.sku || @js($product['sku'])">{{ $product['sku'] }}</span></p>
         @if (config('store.quantity') === 'warehouses')
             <dl class="panel mt-4 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 p-4 text-sm" x-show="left?.sources.length" style="display:none" data-warehouses><template x-for="one in left?.sources || []" x-bind:key="one.name"><div class="contents"><dt x-text="one.name"></dt><dd class="text-right font-semibold" x-text="one.qty"></dd></div></template></dl>
         @endif
