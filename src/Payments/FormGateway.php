@@ -25,6 +25,7 @@ abstract class FormGateway extends Gateway
      * Takes the money. Result::failed() is a refusal, the customer can try another card; GatewayException when the answer is not known
      *
      * @param string $id is ours, give it to the provider as the number of the order: check() looks for the payment by it
+     * @param array $fields from page.submit, and 'ip' of the customer: without it a provider sees all payments come from one address, your server
      */
     abstract public function pay(string $id, float $amount, string $currency, #[\SensitiveParameter] array $fields): Result;
 

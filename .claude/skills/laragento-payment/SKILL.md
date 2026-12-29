@@ -162,7 +162,7 @@ The page, its address, the lock against two payments and the limit of 5 declined
 - **`form($amount, $currency)`** gives HTML: the places for the fields, and the scripts of the provider with a pinned version. The script sets
   `page.submit`, a function that gives the fields for `pay()` or throws an `Error` with a text for the customer, then calls `page.ready()`.
   When the provider does not load, call `page.error()`. Put values into the script only with `json_encode(..., JSON_HEX_TAG)`.
-- **`pay($id, $amount, $currency, $fields)`** takes the money. Give `$id` to the provider as the number of the order. A refusal is
+- **`pay($id, $amount, $currency, $fields)`** takes the money. `$fields['ip']` is the customer's address, for the fraud filters of the provider. Give `$id` to the provider as the number of the order. A refusal is
   `Result::failed()`, the customer can try another card; no answer is an exception.
 - **`check($id)`** finds the payment by this number. There can be several attempts: one that is paid wins, and with only refused ones the
   answer is `open`, not `failed`. Look how soon a new payment is found: for some seconds the list can be without it, then use the

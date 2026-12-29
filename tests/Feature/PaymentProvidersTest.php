@@ -404,10 +404,14 @@ class PaymentProvidersTest extends TestCase
         $said = fn (string $code, array $more = []) => ['transactionResponse' => ['responseCode' => $code, 'transId' => 'a1', 'accountType' => 'Visa', 'accountNumber' => 'XXXX1111'] + $more];
         $refused = ['messages' => ['resultCode' => 'Error', 'message' => [['code' => 'E00027', 'text' => 'The transaction was unsuccessful.']]]];
         $fake->answers = [$said('1')];
-        $paid = $fake->pay($id, 39.99, 'USD', ['nonce' => 'n1']);
+        $paid = $fake->pay($id, 39.99, 'USD', ['nonce' => 'n1', 'ip' => '203.0.113.9']);
         $this->assertSame(['paid', 'a1', 39.99, 'USD', ['Card' => 'Visa •••• 1111']], [$paid->state, $paid->transaction, $paid->amount, $paid->currency, $paid->details]);
         $sent = end($fake->sent)['transactionRequest'];
         $this->assertSame(['39.99', 'USD', 'n1', '000000001-0123456789', $id], [$sent['amount'], $sent['currencyCode'], $sent['payment']['opaqueData']['dataValue'], $sent['order']['invoiceNumber'], $sent['order']['description']]);
+        $this->assertSame('203.0.113.9', $sent['customerIP']);
+        $fake->answers = [$said('1')];
+        $fake->pay($id, 39.99, 'USD', ['nonce' => 'n1', 'ip' => '2001:db8::1']);
+        $this->assertArrayNotHasKey('customerIP', array_filter(end($fake->sent)['transactionRequest']), 'it knows only short addresses');
         $this->assertSame(['settingName' => 'duplicateWindow', 'settingValue' => '28800'], $sent['transactionSettings']['setting'][0] ?? $sent['transactionSettings'][0]);
         $fake->answers = [$refused + $said('2'), $said('4'), $refused + $said('3', ['errors' => [['errorCode' => '8', 'errorText' => 'The card has expired.']]])];
         $this->assertSame(['failed', 'processing', 'failed'], array_map(fn () => $fake->pay($id, 39.99, 'USD', ['nonce' => 'n1'])->state, [1, 2, 3]));

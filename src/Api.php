@@ -222,7 +222,7 @@ class Api
         Route::get('payments/{code}/page/{payment}', fn (string $code, string $payment) => self::pageOfPayment($code, $payment))->name('laragento.payment.page');
         Route::post('payments/{code}/page/{payment}', function (Request $request, string $code, string $payment) {
             try {
-                $answer = Payments::submit($code, $payment, $request->json()->all()) ?? abort(404);
+                $answer = Payments::submit($code, $payment, ['ip' => $request->ip()] + $request->json()->all()) ?? abort(404);
             } catch (GatewayException $e) {
                 report($e);
                 $answer = ['message' => 'We do not know yet if the payment has come. Look here again in a minute.'];

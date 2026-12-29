@@ -85,6 +85,10 @@ class AuthorizeNet extends FormGateway
         $request = (new Api\TransactionRequestType)->setTransactionType('authCaptureTransaction')->setAmount($this->sum($amount))->setCurrencyCode($currency)
             ->setPayment((new Api\PaymentType)->setOpaqueData($card))
             ->setOrder((new Api\OrderType)->setInvoiceNumber($this->invoice($id))->setDescription($id));
+        // its filters count the payments from one address; it knows only the short addresses
+        if (filter_var($fields['ip'] ?? null, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $request->setCustomerIP($fields['ip']);
+        }
         $request->addToTransactionSettings((new Api\SettingType)->setSettingName('duplicateWindow')->setSettingValue(self::REPEATED));
         $answer = $this->transaction($request);
         if ($answer === null) {

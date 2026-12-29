@@ -547,6 +547,8 @@ Payments::expire(60);                         // from the scheduler: nobody has 
   is one of `Laragento\Api::routes()`, and the fields for the card in it are frames of the provider, so the number does not come to you either.
 - An account of Square, Braintree and Authorize.Net has one currency, USD if you say nothing: `'currencies' => ['EUR']`. Braintree can have more:
   `'accounts' => ['USD' => '...', 'EUR' => '...']`. 3-D Secure, which banks in Europe want, is not there yet for Braintree and Authorize.Net. After 5 declined cards the order is canceled.
+- Authorize.Net gets the address (IP) of the customer for its fraud filters. Behind a proxy or a CDN tell Laravel about it with `trustProxies`, or all
+  customers have one address there and good payments are held. A held payment waits until you approve or decline it in the panel of Authorize.Net.
 - The truth is always the answer of the provider to our question. A message only says which payment to ask about.
 - Paid: the invoice, the transaction, the state "Processing" and the event `OrderPaid`. Not paid: the order is canceled, the products and the
   coupon are free again, the cart is open again, and there is the event `OrderCanceled`.

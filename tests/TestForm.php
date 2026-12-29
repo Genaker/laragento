@@ -13,6 +13,8 @@ class TestForm extends FormGateway
 
     public static int $asked = 0;
 
+    public static ?string $ip = null;
+
     public static function reset(): void
     {
         [self::$paid, self::$asked] = [[], 0];
@@ -31,6 +33,7 @@ class TestForm extends FormGateway
     public function pay(string $id, float $amount, string $currency, array $fields): Result
     {
         self::$asked++;
+        self::$ip = $fields['ip'] ?? null;
         $card = $fields['nonce'] ?? '';
         if (! in_array($card, ['good', 'lost'], true)) {
             return Result::failed('The card was declined');

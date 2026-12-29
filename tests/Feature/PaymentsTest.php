@@ -204,7 +204,8 @@ class PaymentsTest extends TestCase
         $this->postJson($url, ['nonce' => 'bad'])->assertOk()->assertExactJson(['message' => 'The card was declined']);
         $this->postJson($url, ['nonce' => 'bad'], ['Accept-Language' => 'xx'])->assertOk()->assertJsonMissingPath('url');
         $this->assertSame('open', Payments::known($number), 'another card can be tried');
-        $this->postJson($url, ['nonce' => 'good'])->assertOk()->assertExactJson(['url' => self::BACK]);
+        $this->postJson($url, ['nonce' => 'good', 'ip' => '203.0.113.9'])->assertOk()->assertExactJson(['url' => self::BACK]);
+        $this->assertSame('127.0.0.1', TestForm::$ip, 'the address is the true one, not from the form');
         $this->assertSame('paid', Payments::known($number));
         $this->postJson($url, ['nonce' => 'good'])->assertOk()->assertExactJson(['url' => self::BACK]);
         $this->get($url)->assertRedirect(self::BACK);
