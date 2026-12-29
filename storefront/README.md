@@ -111,8 +111,8 @@ Letters are written to `storage/logs` until you set `MAIL_MAILER` in `.env`, see
 settings of Magento, Stores > Configuration > Sales > Sales Emails: whether it is sent, the sender, the copies and the template. It leaves after the page is
 shown, and a mistake of the mail server never stops an order. With "Asynchronous sending" it is sent by Magento.
 
-The store needs no queue. With `QUEUE_CONNECTION=database` a letter that the mail server has not taken is sent again: in a minute, in five, in half an hour
-and in two hours. Run `php artisan laragento:tools:install` once and have the [scheduler](https://laravel.com/docs/scheduling#running-the-scheduler) in cron: it
+The store needs no queue: the letter is always sent at once. With `QUEUE_CONNECTION=database` one that the mail server has not taken goes to the queue and is
+sent again: in a minute, then after five more, half an hour and two hours. Run `php artisan laragento:tools:install` once and have the [scheduler](https://laravel.com/docs/scheduling#running-the-scheduler) in cron: it
 does the work every minute, so no `queue:work` has to run all the time. With Redis or another queue you start the worker yourself.
 
 ## Search engines

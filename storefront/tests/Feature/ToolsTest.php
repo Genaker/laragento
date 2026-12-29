@@ -2,11 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Jobs\SendOrderEmail;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
-use Laragento\Events\OrderPlaced;
 use Laravel\Pulse\Facades\Pulse;
 use Laravel\Pulse\PulseServiceProvider;
 use Laravel\Telescope\Telescope;
@@ -123,52 +122,78 @@ class ToolsTest extends TestCase
         $this->get('/pulse', $this->login())->assertOk()->assertSee('pulse.slow-requests');
     }
 
-    public function test_the_email_of_an_order_goes_to_the_queue_only_when_there_is_one(): void
+    public function test_the_email_is_sent_at_once_and_the_queue_stays_empty(): void
     {
         Queue::fake();
-        event(new OrderPlaced('000000000', 1));
-        $this->app->terminate();
-        Queue::assertNothingPushed();
-
         config(['queue.default' => 'database']);
-        event(new OrderPlaced('000000001', 1));
-        $this->app->terminate();
-        Queue::assertPushed(SendOrderEmail::class, fn ($job) => $job->number === '000000001');
+        $isSent = $this->order();
+        $this->assertTrue($isSent());
+        Queue::assertNothingPushed();
     }
 
-    public function test_the_queue_tries_again_when_the_mail_server_does_not_answer(): void
+    public function test_without_a_queue_a_broken_mail_server_stops_nothing(): void
+    {
+        Queue::fake();
+        $this->breakMail();
+        config(['queue.default' => 'sync']);
+        $isSent = $this->order();
+        $this->assertFalse($isSent());
+        Queue::assertNothingPushed();
+    }
+
+    public function test_what_the_mail_server_has_not_taken_is_sent_again_by_the_queue(): void
     {
         $this->turnOn('');
         config(['queue.default' => 'database']);
-        $this->setting('sales_email/order/enabled', 1);
-        $this->setting('sales_email/general/async_sending', 0);
-        $order = DB::table('sales_order')->whereNotIn('state', ['pending_payment', 'canceled'])->orderByDesc('entity_id')->first();
-        DB::table('sales_order')->where('entity_id', $order->entity_id)->update(['email_sent' => null]);
-        $isSent = fn () => (int) DB::table('sales_order')->where('entity_id', $order->entity_id)->value('email_sent') === 1;
         $jobs = fn () => DB::connection('tools')->table('jobs');
-        config(['mail.mailers.broken' => ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 1, 'timeout' => 1], 'mail.default' => 'broken']);
+        $work = function () use ($jobs) {
+            $jobs()->update(['available_at' => 0]);
+            $this->artisan('queue:work', ['--stop-when-empty' => true])->run();
+        };
 
-        SendOrderEmail::dispatch($order->increment_id, 'http://localhost');
+        $this->breakMail();
+        $isSent = $this->order();
+        $this->assertFalse($isSent());
         $this->assertSame(1, $jobs()->count());
-        $this->artisan('queue:work', ['--stop-when-empty' => true]);
+        $this->assertEqualsWithDelta(time() + 60, $jobs()->value('available_at'), 5);
+        $work();
         $this->assertFalse($isSent());
         $this->assertSame(1, $jobs()->count(), 'it waits for the next time');
 
         config(['mail.default' => 'array']);
         Mail::forgetMailers();
-        $jobs()->update(['available_at' => 0]);
-        $this->artisan('queue:work', ['--stop-when-empty' => true]);
+        $work();
         $this->assertTrue($isSent());
         $this->assertSame(0, $jobs()->count());
         $this->assertSame(0, DB::connection('tools')->table('failed_jobs')->count());
     }
 
+    /** @return \Closure whether the e-mail about the order is sent */
+    private function order(): \Closure
+    {
+        $this->setting('sales_email/order/enabled', 1);
+        $this->setting('sales_email/general/async_sending', 0);
+        $this->add('24-MB01')->assertOk();
+        $this->postJson('/checkout', ['email' => 'tools@example.com', 'address' => self::ADDRESS, 'method' => 'flatrate_flatrate', 'payment' => 'checkmo'])->assertOk();
+
+        return fn () => (int) DB::table('sales_order')->where('customer_email', 'tools@example.com')->sole()->email_sent === 1;
+    }
+
+    private function breakMail(): void
+    {
+        config(['mail.mailers.broken' => ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 1, 'timeout' => 1], 'mail.default' => 'broken']);
+    }
+
     private function turnOn(string $tools): void
     {
         $this->env(['STORE_TOOLS' => $tools, 'STORE_TOOLS_PASSWORD' => 'secret', 'STORE_TOOLS_DATABASE' => $this->file()]);
+        // the application before this one must not hold the rows
+        DB::rollBack();
+        DB::disconnect();
         $this->refreshApplication();
         $this->artisan('laragento:tools:install')->assertSuccessful();
         $this->beginDatabaseTransaction();
+        $this->prepareShop();
     }
 
     private function file(): string
@@ -192,5 +217,7 @@ class ToolsTest extends TestCase
                 $_ENV[$name] = $_SERVER[$name] = $value;
             }
         }
+        // a new reader: the old one puts the empty values of .env over these
+        Env::enablePutenv();
     }
 }

@@ -19,6 +19,11 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->prepareShop();
+    }
+
+    protected function prepareShop(): void
+    {
         $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
         // no discounts of the demo store, one way of delivery and enough products
         DB::table('salesrule')->update(['is_active' => 0]);

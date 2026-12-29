@@ -61,10 +61,11 @@ class StoreProvider extends ServiceProvider
         // An order that waits for the money has its e-mail when it is paid: before that sendOrder() does nothing
         $send = function (OrderPlaced|OrderPaid $order) {
             $url = url('/');
-            // without a queue nothing has to run beside the store
-            $this->app->terminating(fn () => rescue(fn () => config('queue.default') === 'sync'
-                ? Emails::sendOrder($order->number, $url)
-                : SendOrderEmail::dispatch($order->number, $url)));
+            $this->app->terminating(fn () => rescue(
+                fn () => Emails::sendOrder($order->number, $url),
+                // the mail server has not taken it: with a queue it is sent again later
+                fn () => config('queue.default') === 'sync' ? null : rescue(fn () => SendOrderEmail::dispatch($order->number, $url)->delay(60)),
+            ));
         };
         Event::listen(OrderPlaced::class, $send);
         Event::listen(OrderPaid::class, $send);
