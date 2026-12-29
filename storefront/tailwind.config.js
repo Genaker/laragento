@@ -1,8 +1,13 @@
-// npx tailwindcss@3.4 -i resources/css/store.css -o public/css/store.css --minify
+// npx tailwindcss@3.4 -i themes/laragento/css/store.css -o public/css/store.css --minify
+// For a theme with classes that the default one does not use:
+// STORE_THEME=my-shop npx tailwindcss@3.4 -i themes/laragento/css/store.css -o public/themes/my-shop/css/store.css --minify
+const color = name => `rgb(var(--${name}) / <alpha-value>)`;
+const themes = [...new Set(['laragento', process.env.STORE_THEME || 'laragento'])];
 module.exports = {
-    content: ['./resources/views/**/*.php', './public/js/store.js'],
+    content: [...themes.map(name => `./themes/${name}/views/**/*.php`), './public/js/store.js'],
     theme: { extend: {
-        colors: { ink: '#17181c', muted: '#676973', line: '#e4e2dc', soft: '#f6f5f1', accent: '#d43d12' },
+        // the colors are in themes/*/theme.css or in :root of store.css
+        colors: Object.fromEntries(['ink', 'muted', 'line', 'soft', 'accent'].map(name => [name, color(name)])),
         fontFamily: { sans: ['Onest', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
     } },
 };

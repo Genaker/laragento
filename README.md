@@ -730,7 +730,7 @@ accounts, languages and currencies. It runs by itself, only the database of Mage
 </p>
 
 ```
-cd storefront && composer install && php artisan serve
+composer create-project genaker/laragento-storefront my-shop
 ```
 
 ## Speed of the Storefront
@@ -803,7 +803,8 @@ composer require genaker/laragento
 ```
 
 Only the models and Laravel's database library are installed. The application of this repository (the import and the
-storefront) stays out of your project; to use it, clone the repository and run `composer install`.
+storefront) stays out of your project. The storefront is a package of its own, `composer create-project genaker/laragento-storefront my-shop`;
+for the import clone the repository and run `composer install`.
 
 # Versions and conflicts in Composer
 

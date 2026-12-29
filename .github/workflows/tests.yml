@@ -87,6 +87,23 @@ jobs:
           composer install --no-interaction --no-progress
           vendor/bin/pint --test app bootstrap/app.php config database routes tests
           vendor/bin/phpunit --fail-on-skipped --fail-on-risky
+      - name: The storefront as a package of its own
+        if: matrix.laravel == 13
+        env:
+          DB_CONNECTION: ${{ matrix.database }}
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ matrix.database == 'pgsql' && '5432' || '3306' }}
+          DB_DATABASE: magento
+          DB_USERNAME: magento
+          DB_PASSWORD: magento
+          MAGENTO_ROOT: ""
+        run: |
+          php bin/export-storefront /tmp/package 99.0.0
+          composer create-project genaker/laragento-storefront /tmp/my-shop 99.0.0 --no-interaction --no-progress --add-repository \
+            --repository='{"type": "path", "url": "/tmp/package", "options": {"symlink": false, "versions": {"genaker/laragento-storefront": "99.0.0"}}}' \
+            --repository='{"type": "path", "url": "'"$PWD"'", "options": {"symlink": false, "versions": {"genaker/laragento": "99.0.0"}}}'
+          cd /tmp/my-shop
+          vendor/bin/phpunit --fail-on-skipped --fail-on-risky
 
   # Laragento as a library: installed with Composer in a shop, which must compile and work with it
   magento:

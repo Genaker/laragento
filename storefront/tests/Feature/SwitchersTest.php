@@ -60,7 +60,7 @@ class SwitchersTest extends TestCase
     public function test_every_text_has_a_translation(): void
     {
         $known = json_decode(file_get_contents(lang_path('uk.json')), true, flags: JSON_THROW_ON_ERROR);
-        $files = [...glob(resource_path('views/*.php')), ...glob(resource_path('views/*/*.php')), ...glob(app_path('*.php')), ...glob(app_path('Http/*/*.php'))];
+        $files = [...glob(base_path('themes/laragento/views/*.php')), ...glob(base_path('themes/laragento/views/*/*.php')), ...glob(app_path('*.php')), ...glob(app_path('Http/*/*.php'))];
         foreach ($files as $file) {
             preg_match_all('/(?:__|trans_choice)\(\s*(?:\'([^\']+)\'|"([^"]+)")/', file_get_contents($file), $found, PREG_SET_ORDER);
             foreach ($found as $one) {

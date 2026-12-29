@@ -23,6 +23,7 @@
 <script type="application/ld+json">{!! Laragento\Modules\Seo::json($data) !!}</script>
 @endforeach
 <link rel="preload" href="/fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/store.css">
-<script defer src="/js/store.js"></script>
+<link rel="stylesheet" href="{{ App\Theme::url('css/store.css') }}">
+{{ App\Theme::css() }}
+<script defer src="{{ App\Theme::url('js/store.js') }}"></script>
 <script defer src="/js/alpine-3.17.6.min.js"></script>

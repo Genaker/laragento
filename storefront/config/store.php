@@ -1,6 +1,8 @@
 <?php
 
 return [
+    // a folder in themes/, see App\Theme
+    'theme' => env('STORE_THEME', 'laragento'),
     'root' => env('MAGENTO_ROOT'),
     'key' => env('MAGENTO_KEY'),
     // an open connection for the next request; null is the best for the database, see StoreProvider

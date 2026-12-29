@@ -1,0 +1,47 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Makes the package genaker/laragento-storefront from the folder storefront/, for "composer create-project":
+ * bin/export-storefront ../laragento-storefront 2.12.0
+ *
+ * The store is developed here together with the library, and its own repository is only a copy.
+ * Files in the target folder are replaced, its .git stays. Only files that are in git are copied.
+ */
+[, $target, $version] = $argv + [null, null, null];
+if (! $target || ! preg_match('/^(\d+\.\d+)\.\d+$/', (string) $version, $found)) {
+    exit("bin/export-storefront <folder> <version of Laragento, like 2.12.0>\n");
+}
+$root = dirname(__DIR__);
+$run = function (string $command): string {
+    exec($command, $lines, $code);
+    $code && exit("Failed: {$command}\n");
+
+    return implode("\n", $lines);
+};
+is_dir($target) || mkdir($target, 0755, true);
+$target = realpath($target);
+if (is_dir("{$target}/.git")) {
+    $run('git -C '.escapeshellarg($target).' rm -rq --ignore-unmatch .');
+} elseif (array_diff(scandir($target), ['.', '..'])) {
+    exit("The folder {$target} is not empty and is not a repository\n");
+}
+
+$files = array_filter(explode("\0", $run('git -C '.escapeshellarg($root).' ls-files -z storefront')));
+$copies = ['LICENSE.md' => 'LICENSE.md'] + array_combine($files, array_map(fn ($file) => substr($file, strlen('storefront/')), $files));
+// the tests of the store use these classes of the library's tests
+foreach (['SecondStoreView', 'CustomOptions', 'TestPay'] as $class) {
+    $copies["tests/{$class}.php"] = "tests/{$class}.php";
+}
+foreach ($copies as $from => $to) {
+    is_dir($folder = dirname("{$target}/{$to}")) || mkdir($folder, 0755, true);
+    copy("{$root}/{$from}", "{$target}/{$to}");
+}
+
+$composer = json_decode(file_get_contents("{$target}/composer.json"), true, flags: JSON_THROW_ON_ERROR);
+$composer['require']['genaker/laragento'] = "^{$found[1]}";
+unset($composer['repositories'], $composer['autoload-dev']['classmap']);
+file_put_contents("{$target}/composer.json", json_encode($composer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
+$readme = str_replace('](../README.md', '](https://github.com/Genaker/laragento/blob/main/README.md', file_get_contents("{$target}/README.md"));
+file_put_contents("{$target}/README.md", $readme);
+echo count($copies)." files, genaker/laragento ^{$found[1]}\n";

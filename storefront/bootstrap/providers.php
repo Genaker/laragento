@@ -1,3 +1,3 @@
 <?php
 
-return [App\Providers\StoreProvider::class, App\Providers\ToolsProvider::class];
+return [App\Providers\ThemeProvider::class, App\Providers\StoreProvider::class, App\Providers\ToolsProvider::class];

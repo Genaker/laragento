@@ -43,7 +43,7 @@ class Listing
 
     /**
      * @param  Closure  $products  gets the filters, the sorting, the number of the page and its size
-     * @return array what resources/views/listing.blade.php needs for the products
+     * @return array what themes/laragento/views/listing.blade.php needs for the products
      */
     public function find(Closure $products): array
     {

@@ -11,6 +11,8 @@
 @media (prefers-reduced-motion: reduce) { *, ::view-transition-group(*) { animation: none !important; transition: none !important; } }
 
 @layer base {
+    /* #17181c, #676973, #e4e2dc, #f6f5f1, #d43d12: red green blue, so that a class can make them transparent */
+    :root { --ink: 23 24 28; --muted: 103 105 115; --line: 228 226 220; --soft: 246 245 241; --accent: 212 61 18; }
     html { @apply scroll-smooth; }
     body { @apply bg-white text-[0.9375rem] leading-relaxed text-ink antialiased; }
     a { @apply underline-offset-4 hover:underline; }
@@ -69,7 +71,7 @@
     .choices { @apply divide-y divide-line overflow-hidden rounded-xl border border-line; }
     .choice { @apply flex cursor-pointer items-center gap-3 p-4 transition-colors hover:bg-soft/60; }
     .choice:has(:checked) { @apply bg-soft; }
-    [type=radio], [type=checkbox] { accent-color: #17181c; }
+    [type=radio], [type=checkbox] { accent-color: rgb(var(--ink)); }
     .fold { @apply border-b border-line; }
     .fold > summary { @apply flex items-center justify-between py-4 font-semibold; }
     .fold > summary::after { content: ''; @apply h-2 w-2 -translate-y-0.5 rotate-45 border-b-2 border-r-2 border-current transition-transform; }

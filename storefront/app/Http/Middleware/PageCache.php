@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Listing;
 use App\Shop;
+use App\Theme;
 use Closure;
 use Illuminate\Http\Request;
 use Laragento\Modules\Cache;
@@ -18,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class PageCache
 {
-    /** The views in resources/views/live */
+    /** The views in themes/laragento/views/live */
     private const LIVE = ['account', 'links', 'minicart'];
 
     private const TOKEN = '%%token%%';
@@ -71,7 +72,7 @@ class PageCache
         ksort($query);
 
         return json_encode([
-            $request->root(), $request->path(), $query, $this->shop->store(), $this->shop->currency(), $this->shop->group(), Settings::version(),
+            $request->root(), $request->path(), $query, $this->shop->store(), $this->shop->currency(), $this->shop->group(), Settings::version(), Theme::name(),
         ]);
     }
 

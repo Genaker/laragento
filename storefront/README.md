@@ -67,9 +67,8 @@ compression. How it was measured, every number and the limits are in the report:
 PHP 8.3 or newer with `intl`, and a Magento 2.4 with the database on MySQL, MariaDB or PostgreSQL ([PostGento](https://github.com/Genaker/postgento)).
 
 ```
-git clone https://github.com/Genaker/laragento
-cd laragento/storefront
-composer install
+composer create-project genaker/laragento-storefront my-shop
+cd my-shop
 # write the folder of your Magento to MAGENTO_ROOT in .env
 php artisan serve
 ```
@@ -111,6 +110,24 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
 
 Simple, configurable and virtual products can be bought. The other types and other delivery services stay in Magento.
 
+## Themes
+
+The look is a folder in `themes/`, and `STORE_THEME` in `.env` is its name. The default one is `themes/laragento`. Your own theme has only
+what is different, everything else is taken from the default one, so an update of the store does not touch your files.
+
+| In `themes/my-shop` | |
+|---|---|
+| `theme.css` | Colors and small changes: `:root { --ink: 23 53 42; --accent: 176 74 16; }`. Node.js is not needed |
+| `views` | Templates that you change, with the same names: copy `themes/laragento/views/components/logo.blade.php` to `themes/my-shop/views/components/logo.blade.php` |
+| `lang` | Your words, `en.json`: `{ "Add to Cart": "Buy" }` |
+
+- Pictures, fonts and scripts of a theme are in `public/themes/my-shop`; in a template `{{ App\Theme::url('img/banner.jpg') }}` finds them.
+  `css/store.css` and `js/store.js` there replace the ones of the store.
+- If your templates have Tailwind classes that the default theme does not use, make a CSS file of your own:
+  `STORE_THEME=my-shop npx tailwindcss@3.4 -i themes/laragento/css/store.css -o public/themes/my-shop/css/store.css --minify`
+- `themes/forest` is a small example: other colors, a logo and one text.
+- After an update compare the templates that you have copied with the new ones, as with themes of Magento.
+
 ## Inside
 
 | | |
@@ -120,8 +137,8 @@ Simple, configurable and virtual products can be bought. The other types and oth
 | `app/Pictures.php`, `app/Widgets.php`, `app/Head.php` | Smaller pictures, widgets of the admin panel, tags for search engines |
 | `app/OnlinePayment.php` | The way to the page of a payment provider and back |
 | `app/Http/Controllers` | Short classes, one for each part of the store. The logic is in `Laragento\Modules` |
-| `resources/views` | Blade templates |
-| `resources/css`, `tailwind.config.js` | Tailwind CSS. The finished file is in `public/css`, so Node.js is needed only when you change the design |
+| `themes/laragento/views` | Blade templates of the default [theme](#themes) |
+| `themes/laragento/css`, `tailwind.config.js` | Tailwind CSS. The finished file is in `public/css`, so Node.js is needed only when you change the design |
 | `public/js/store.js` | A little JavaScript with [Alpine](https://alpinejs.dev) |
 
 A page needs 7 KB of CSS and 13 KB for its font, [Onest](https://github.com/googlefonts/onest) under the Open Font License. The Cyrillic letters are another 9 KB, loaded only when a page has them.
@@ -129,7 +146,7 @@ A page needs 7 KB of CSS and 13 KB for its font, [Onest](https://github.com/goog
 After a change of the classes in the templates:
 
 ```
-npx tailwindcss@3 -i resources/css/store.css -o public/css/store.css --minify
+npx tailwindcss@3.4 -i themes/laragento/css/store.css -o public/css/store.css --minify
 ```
 
 ## Pages and blocks of the admin panel
