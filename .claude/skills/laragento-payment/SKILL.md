@@ -14,13 +14,15 @@ module and no payment settings of Magento are used, the keys are in the configur
 | How the customer pays | Extend | Write | Example to read |
 |---|---|---|---|
 | On the page of a provider | `Laragento\Payments\Gateway` | `code`, `needs`, `start`, `check`, `notice`, `refund` | `Stripe`, `PayPal`, `Flitt` |
+| In fields for the card, made by the provider, on a page of the shop | `Laragento\Payments\FormGateway` | `code`, `needs`, `form`, `pay`, `check`, `refund` | `Braintree` |
 | Later, your own process says when the money is there | `Laragento\Payments\Manual` | `code`, `fields`, `read` | `BankAccount` |
 
 Read the example in `vendor/genaker/laragento/src/Payments/` first. `Flitt` is the shortest one, `PayPal` shows a provider that
 takes the money in a separate step.
 
-Card numbers must never come to the server of the shop. When a provider offers only a form for the card on your own page, say so
-and stop: this framework is for payment pages.
+Prefer the page of the provider when it has one. Card numbers must never come to the server of the shop: with `FormGateway` the
+fields must be frames of the provider ("hosted fields", "elements"), and the server gets only a one-time token. When a provider
+wants the card number itself, say so and stop.
 
 ## 2. Read about the provider before writing
 
@@ -153,7 +155,21 @@ Optional:
 the page could not be opened (`start`), the order is canceled and the cart is back. Do not put keys
 or data of the customer into its text, it goes to the log.
 
-## 4. The class for a payment that comes later
+## 4. The class for fields on a page of the shop
+
+The page, its address, the lock against two payments and the limit of 5 declined cards are done. Read `Braintree` and write:
+
+- **`form($amount, $currency)`** gives HTML: the places for the fields, and the scripts of the provider with a pinned version. The script sets
+  `page.submit`, a function that gives the fields for `pay()` or throws an `Error` with a text for the customer, then calls `page.ready()`.
+  When the provider does not load, call `page.error()`. Put values into the script only with `json_encode(..., JSON_HEX_TAG)`.
+- **`pay($id, $amount, $currency, $fields)`** takes the money. Give `$id` to the provider as the number of the order. A refusal is
+  `Result::failed()`, the customer can try another card; no answer is an exception.
+- **`check($id)`** finds the payment by this number. There can be several attempts: one that is paid wins, and with only refused ones the
+  answer is `open`, not `failed`. It is asked before every `pay()`, so a payment with a lost answer is not taken twice.
+
+Write into the class whether 3-D Secure works: banks in Europe want it.
+
+## 5. The class for a payment that comes later
 
 ```php
 namespace App\Payments;
@@ -192,7 +208,7 @@ class CompanyInvoice extends Manual
   `Payments::decline($number, $why)`. In the store also `php artisan laragento:payments:confirm` and `laragento:payments:decline`.
 - `Payments::account()` is only for a bank account. Read your own columns yourself.
 
-## 5. Switch it on
+## 6. Switch it on
 
 In the Laravel Storefront add it to `config/payments.php`, under `methods`. The key must be the same as `code()`:
 
@@ -211,7 +227,7 @@ asks about the orders whose customers have closed the browser.
 
 Never write a key into the code, a test, a commit or your answer. Work with test keys only, and ask the person to put them into `.env`.
 
-## 6. Check it
+## 7. Check it
 
 **First without the network.** Write a test with a fake client (`client()` above) and check:
 
@@ -231,6 +247,7 @@ In Laragento itself add it to `tests/Feature/PaymentProvidersTest.php` and run `
 | Pay with the good card | Processing, with an invoice and a transaction |
 | Open the return address again | Still one invoice and one transaction |
 | Pay with the declined card | Declined at the provider, or Canceled with the products back in the cart |
+| Click "Pay" twice at the same time (`FormGateway`) | One invoice, and one payment at the provider |
 | Go back without paying | Canceled, the products are in the cart and in the stock |
 | Pay and close the browser before the return | Processing after the webhook, or after `laragento:payments:expire` when the time is over |
 

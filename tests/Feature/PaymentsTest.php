@@ -20,6 +20,7 @@ use Laragento\Payments\BankAccount;
 use Laragento\Payments\GatewayException;
 use Laragento\Payments\Result;
 use Tests\TestCase;
+use Tests\TestForm;
 use Tests\TestPay;
 
 /** That the orders are the same as from Magento is in tests/payments-in-magento.php; the SDKs of the providers are in PaymentProvidersTest */
@@ -47,7 +48,8 @@ class PaymentsTest extends TestCase
         DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => 'carriers/tablerate/active'], ['value' => 0]);
         DB::table('cataloginventory_stock_item')->where('product_id', $this->product())->update(['qty' => 10, 'is_in_stock' => 1]);
         TestPay::reset();
-        Payments::using(new TestPay(['title' => 'Test pay']), new BankAccount);
+        TestForm::reset();
+        Payments::using(new TestPay(['title' => 'Test pay']), new TestForm, new BankAccount);
     }
 
     protected function tearDown(): void
@@ -186,6 +188,45 @@ class PaymentsTest extends TestCase
         $this->postJson("/api/carts/{$cart}/order", $order)->assertCreated();
         TestPay::$says = Result::paid('T-5', 39, 'USD');
         $this->getJson("/api/carts/{$cart}/payment")->assertOk()->assertJsonPath('state', 'paid');
+    }
+
+    public function test_a_card_on_our_page(): void
+    {
+        $number = $this->order('testform');
+        $url = Payments::start($number, self::BACK, 'https://shop.example.com/cart');
+        $this->assertStringContainsString("/api/payments/testform/page/{$number}-", $url);
+        $this->get($url)->assertOk()->assertSee('<i>39 USD</i>', false)->assertSee('$39.00')->assertSee('https://shop.example.com/cart')
+            ->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->get($url.'0')->assertNotFound();
+        $this->get(str_replace('testform', 'testpay', $url))->assertNotFound();
+        $this->postJson($url.'0', ['nonce' => 'good'])->assertNotFound();
+
+        $this->postJson($url, ['nonce' => 'bad'])->assertOk()->assertExactJson(['message' => 'The card was declined']);
+        $this->postJson($url, ['nonce' => 'bad'], ['Accept-Language' => 'xx'])->assertOk()->assertJsonMissingPath('url');
+        $this->assertSame('open', Payments::known($number), 'another card can be tried');
+        $this->postJson($url, ['nonce' => 'good'])->assertOk()->assertExactJson(['url' => self::BACK]);
+        $this->assertSame('paid', Payments::known($number));
+        $this->postJson($url, ['nonce' => 'good'])->assertOk()->assertExactJson(['url' => self::BACK]);
+        $this->get($url)->assertRedirect(self::BACK);
+        $this->assertSame(3, TestForm::$asked, 'the money is taken once');
+        $this->assertSame(1, DB::table('sales_invoice')->where('order_id', $this->row($number)->entity_id)->count());
+    }
+
+    public function test_a_card_with_a_lost_answer_and_with_many_attempts(): void
+    {
+        $url = Payments::start($number = $this->order('testform'), self::BACK);
+        $this->postJson($url, ['nonce' => 'lost'])->assertOk()->assertJsonMissingPath('url');
+        $this->postJson($url, ['nonce' => 'good'])->assertOk()->assertExactJson(['url' => self::BACK]);
+        $this->assertSame(['paid', 1], [Payments::known($number), TestForm::$asked], 'the first payment is found');
+
+        $url = Payments::start($number = $this->order('testform'), self::BACK, 'https://shop.example.com/cart');
+        foreach (range(1, 4) as $try) {
+            $this->postJson($url, ['nonce' => 'bad'])->assertJsonPath('message', 'The card was declined');
+        }
+        $this->postJson($url, ['nonce' => 'bad'])->assertExactJson(['url' => 'https://shop.example.com/cart']);
+        $this->assertSame('canceled', Payments::known($number));
+        $this->postJson($url, ['nonce' => 'good'])->assertOk()->assertExactJson(['url' => self::BACK]);
+        $this->assertSame(6, TestForm::$asked, 'a canceled order takes no money');
     }
 
     public function test_a_bank_account(): void

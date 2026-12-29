@@ -218,6 +218,42 @@ class Api
                 abort(response()->json(['message' => 'The message is not accepted'], 400));
             }
         })->name('laragento.payment');
+        // our page for the card, for a provider without its own one: a page for the customer, not for a frontend
+        Route::get('payments/{code}/page/{payment}', fn (string $code, string $payment) => self::pageOfPayment($code, $payment))->name('laragento.payment.page');
+        Route::post('payments/{code}/page/{payment}', function (Request $request, string $code, string $payment) {
+            try {
+                $answer = Payments::submit($code, $payment, $request->json()->all()) ?? abort(404);
+            } catch (GatewayException $e) {
+                report($e);
+                $answer = ['message' => 'We do not know yet if the payment has come. Look here again in a minute.'];
+            }
+
+            preg_match('/^[a-z]{2}/', (string) $request->header('Accept-Language'), $language) && app()->setLocale($language[0]);
+
+            return response()->json(isset($answer['message']) ? ['message' => __($answer['message'])] : $answer);
+        });
+    }
+
+    private static function pageOfPayment(string $code, string $payment): mixed
+    {
+        try {
+            $page = Payments::page($code, $payment) ?? abort(404);
+            if (isset($page['form'])) {
+                app()->setLocale(substr($page['locale'], 0, 2));
+                $page['form'] = $page['form']();
+            }
+        } catch (GatewayException $e) {
+            report($e);
+            abort(502);
+        }
+        if (isset($page['url'])) {
+            return redirect()->away($page['url']);
+        }
+        ob_start();
+        require __DIR__.'/Payments/page.php';
+
+        // the address is a secret of the customer
+        return response(ob_get_clean())->withHeaders(['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer', 'X-Frame-Options' => 'DENY']);
     }
 
     /** The page of the provider for this order. When there is none now, the order is canceled and the cart is open again */

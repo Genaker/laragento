@@ -32,7 +32,7 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
 - Checkout on one page: contact, address, delivery and payment, with the taxes and the total counted at once.
   For virtual products (services, tickets) there is no delivery. Two clicks on the button make one order
 - The e-mail about an order, with the template and the settings of Magento
-- Stripe, PayPal, Flitt and a bank account, see [Payments](#payments); Check / Money order and Bank transfer. While no payment online is on,
+- Stripe, PayPal, Braintree, Flitt and a bank account, see [Payments](#payments); Check / Money order and Bank transfer. While no payment online is on,
   "Credit card" is a demonstration: it is always declined, and the number never leaves the browser
 - Registration, login with the passwords of Magento, orders that can be repeated, address book, wish list, newsletter, a link for a
   forgotten password
@@ -78,7 +78,7 @@ What Content > Widgets puts on a page is shown in the places `content.top`, `con
 
 ## Payments
 
-Stripe, PayPal, Flitt and a bank account, all in `config/payments.php` and `.env`; Magento needs no settings and no modules for them.
+Stripe, PayPal, Braintree, Flitt and a bank account, all in `config/payments.php` and `.env`; Magento needs no settings and no modules for them.
 
 ```
 PAYMENTS=stripe,paypal,bankaccount
@@ -92,6 +92,7 @@ To try it without a registration: `PAYMENTS=flitt`, `FLITT_MERCHANT=1549901`, `F
 | --- | --- | --- |
 | Stripe | [API keys](https://dashboard.stripe.com/test/apikeys) | `stripe/webhook`: `checkout.session.completed`, `.async_payment_succeeded`, `.async_payment_failed`, `.expired` |
 | PayPal | [Apps & Credentials](https://developer.paypal.com/dashboard/applications/sandbox); `PAYPAL_TEST=false` is for real money | `paypal/webhook`: `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `.DECLINED`, `.PENDING` |
+| Braintree | [the first page of its panel](https://sandbox.braintreegateway.com); `BRAINTREE_TEST=false` is for real money | not needed, it answers at once |
 | Flitt | its panel | the address goes with every payment |
 
 A message is needed when the customer pays and closes the browser. Without it the order learns about the money when it is asked again: by

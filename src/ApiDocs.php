@@ -103,6 +103,8 @@ class ApiDocs
         'GET carts/{cart}/payment' => ['Checkout', 'What is with the payment of the last order of this cart: paid, processing (the bank thinks, or the money comes later), open (it can still be paid) or canceled', 'PaymentState'],
         'DELETE carts/{cart}/payment' => ['Checkout', 'The customer does not want to pay: the order is canceled, the cart is open again', 'PaymentState'],
         'POST payments/{code}/webhook' => ['Checkout', 'For the messages of the provider (stripe, paypal, flitt), not for a frontend', 'any'],
+        'GET payments/{code}/page/{payment}' => ['Checkout', 'The page for the card, for a provider without its own one (braintree). payment_url leads here', 'any'],
+        'POST payments/{code}/page/{payment}' => ['Checkout', 'What the page for the card sends, not for a frontend', 'any'],
         'POST customer/token' => ['Customer', 'Login. The products of "cart" go to the cart of the customer', 'Login', 'email*,password*,cart'],
         'DELETE customer/token' => ['Customer', 'Logout on all devices', '', '', 'customer 204'],
         'POST customer' => ['Customer', 'Registration', 'Login', 'email*,password*,first_name*,last_name*,cart', '201'],

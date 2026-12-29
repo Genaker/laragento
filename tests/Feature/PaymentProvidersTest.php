@@ -2,9 +2,17 @@
 
 namespace Tests\Feature;
 
+use Braintree\ClientTokenGateway;
+use Braintree\Exception\Timeout;
+use Braintree\Gateway as BraintreeClient;
+use Braintree\Result\Error;
+use Braintree\Result\Successful;
+use Braintree\Transaction;
+use Braintree\TransactionGateway;
 use Flitt\Configuration;
 use Flitt\HttpClient\ClientInterface as FlittClient;
 use Illuminate\Http\Request;
+use Laragento\Payments\Braintree;
 use Laragento\Payments\Flitt;
 use Laragento\Payments\Gateway;
 use Laragento\Payments\GatewayException;
@@ -181,6 +189,72 @@ class PaymentProvidersTest extends TestCase
         $this->assertRefused(fn () => $flitt->start($this->payment()));
     }
 
+    public function test_braintree(): void
+    {
+        $sale = fn (string $status, array $more = []) => Transaction::factory($more + ['id' => 'b1', 'type' => 'sale', 'status' => $status, 'amount' => '39.99',
+            'currencyIsoCode' => 'USD', 'creditCard' => ['cardType' => 'Visa', 'last4' => '1111', 'bin' => '411111', 'expirationMonth' => '12', 'expirationYear' => '2030']]);
+        $sent = $found = null;
+        $answer = new Successful($sale('submitted_for_settlement'));
+        $transactions = \Mockery::mock(TransactionGateway::class);
+        $transactions->shouldReceive('sale')->andReturnUsing(function (array $fields) use (&$sent, &$answer) {
+            $sent = $fields;
+
+            return $answer;
+        });
+        $transactions->shouldReceive('search')->andReturnUsing(function () use (&$found) {
+            return $found ?? throw new Timeout;
+        });
+        $transactions->shouldReceive('find')->andReturnUsing(function () use (&$found) {
+            return $found[0];
+        });
+        $transactions->shouldReceive('void')->once()->with('b1')->andReturn(new Successful($sale('voided')));
+        $transactions->shouldReceive('refund')->once()->with('b1', '39.99')->andReturn(new Successful($sale('submitted_for_settlement', ['id' => 'b2', 'type' => 'credit'])));
+        $tokens = \Mockery::mock(ClientTokenGateway::class);
+        $tokens->shouldReceive('generate')->andReturn('token</script>1');
+        $client = \Mockery::mock(BraintreeClient::class);
+        $client->shouldReceive('transaction')->andReturn($transactions);
+        $client->shouldReceive('clientToken')->andReturn($tokens);
+        BraintreeWithoutNetwork::$fake = $client;
+        $braintree = new BraintreeWithoutNetwork(['merchant' => 'm', 'public_key' => 'a', 'private_key' => 'b', 'test' => true]);
+
+        $this->assertStringContainsString('token\u003C\/script\u003E1', $braintree->form(39.99, 'USD'));
+        $paid = $braintree->pay('000000001-key1', 39.99, 'USD', ['nonce' => 'n1']);
+        $this->assertSame(['paid', 'b1', 39.99, 'USD', ['Card' => 'Visa •••• 1111']], [$paid->state, $paid->transaction, $paid->amount, $paid->currency, $paid->details]);
+        $this->assertSame(['amount' => '39.99', 'orderId' => '000000001-key1', 'paymentMethodNonce' => 'n1', 'options' => ['submitForSettlement' => true]], $sent);
+        $answer = new Error(['errors' => [], 'params' => [], 'message' => 'Do Not Honor']);
+        $this->assertSame('failed', $braintree->pay('000000001-key1', 39.99, 'USD', ['nonce' => 'n1'])->state);
+        $sent = null;
+        $this->assertSame(['failed', null], [$braintree->pay('000000001-key1', 39.99, 'USD', ['nonce' => ['x']])->state, $sent]);
+
+        foreach (['settled' => 'paid', 'settling' => 'paid', 'settlement_pending' => 'processing', 'processor_declined' => 'open', 'voided' => 'open'] as $theirs => $ours) {
+            $found = [$sale($theirs)];
+            $this->assertSame($ours, $braintree->check('000000001-key1')->state);
+        }
+        $found = [$sale('processor_declined'), $sale('settled'), $sale('gateway_rejected')];
+        $this->assertSame('paid', $braintree->check('000000001-key1')->state, 'the second card was paid');
+        $found = [$sale('settled', ['type' => 'credit'])];
+        $this->assertSame('open', $braintree->check('000000001-key1')->state, 'a refund is not a payment');
+        $found = [$sale('something_new')];
+        $this->assertRefused(fn () => $braintree->check('000000001-key1'));
+        $found = null;
+        $this->assertRefused(fn () => $braintree->check('000000001-key1'));
+
+        $found = [$sale('submitted_for_settlement')];
+        $this->assertSame('refund-b1', $braintree->refund('b1', 39.99, 'USD', ''));
+        $found = [$sale('voided')];
+        $this->assertSame('refund-b1', $braintree->refund('b1', 39.99, 'USD', ''), 'not twice');
+        $found = [$sale('settled')];
+        $this->assertSame('b2', $braintree->refund('b1', 39.99, 'USD', ''));
+        $found = [$sale('settled', ['refundIds' => ['b2']])];
+        $this->assertSame('b2', $braintree->refund('b1', 39.99, 'USD', ''), 'not twice');
+
+        $this->assertSame([true, false], [$braintree->supports('USD'), $braintree->supports('EUR')]);
+        $two = new BraintreeWithoutNetwork(['accounts' => ['USD' => 'shop_usd', 'EUR' => 'shop_eur']]);
+        $answer = new Successful($sale('submitted_for_settlement'));
+        $two->pay('1-1', 5, 'EUR', ['nonce' => 'n1']);
+        $this->assertSame([true, 'shop_eur'], [$two->supports('EUR'), $sent['merchantAccountId']]);
+    }
+
     // inside
 
     private function payment(float $amount = 39.99, string $currency = 'USD'): Payment
@@ -233,6 +307,16 @@ class PayPalWithoutNetwork extends PayPal
     public static PaypalServerSdkClient $fake;
 
     protected function client(): PaypalServerSdkClient
+    {
+        return self::$fake;
+    }
+}
+
+class BraintreeWithoutNetwork extends Braintree
+{
+    public static BraintreeClient $fake;
+
+    protected function client(): BraintreeClient
     {
         return self::$fake;
     }

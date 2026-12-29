@@ -5,6 +5,7 @@ namespace Laragento\Modules;
 use Illuminate\Http\Request;
 use Laragento\Events\OrderPaid;
 use Laragento\Models\SalesPaymentTransaction;
+use Laragento\Payments\FormGateway;
 use Laragento\Payments\Gateway;
 use Laragento\Payments\GatewayException;
 use Laragento\Payments\Manual;
@@ -37,6 +38,9 @@ class Payments extends Module
 {
     /** how long the customer can pay, in minutes */
     private static int $minutes = 60;
+
+    /** how many cards can be tried for one order on our page */
+    private const TRIES = 5;
 
     /** @var array<string, Method> */
     private static array $all = [];
@@ -166,7 +170,8 @@ class Payments extends Module
                 (string) $store['general/locale/code'], $store['general/store_information/name'] ?: static::table('store')->where('store_id', $order->store_id)->value('name'),
                 $until, $back, $cancel ?? $back, $notify
             ));
-            static::remember($order->payment, ['gateway_payment' => $started['id'], 'gateway_url' => $started['url'], 'gateway_until' => $until] + $about);
+            static::remember($order->payment, ['gateway_payment' => $started['id'], 'gateway_url' => $started['url'], 'gateway_until' => $until]
+                + ($gateway instanceof FormGateway ? ['gateway_back' => $back, 'gateway_cancel' => $cancel ?? $back] : []) + $about);
 
             return $started['url'];
         });
@@ -216,6 +221,77 @@ class Payments extends Module
         }
 
         return $gateway->answer($request);
+    }
+
+    /**
+     * What is on our page for the card, for a provider without its own one
+     *
+     * @return array{about: string, sum: string, locale: string, form: \Closure(): string, cancel: string}|array{url: string}|null "url" when there is nothing to pay any more
+     */
+    public static function page(string $method, string $payment): ?array
+    {
+        $gateway = static::isOnline($method) ? static::gateway($method) : null;
+        $number = $gateway instanceof FormGateway ? static::numberOf($method, $payment) : null;
+        if (! $number) {
+            return null;
+        }
+        $order = static::order($number);
+        if (! static::canPay($order)) {
+            return ['url' => $order->about['gateway_back']];
+        }
+        $store = Settings::many(['general/store_information/name', 'general/locale/code'], (int) $order->store_id);
+
+        return [
+            'about' => trim("{$store['general/store_information/name']} {$number}"), 'locale' => (string) $store['general/locale/code'],
+            'sum' => Currencies::format((float) $order->grand_total, $order->order_currency_code, (string) $store['general/locale/code']),
+            'form' => fn () => $gateway->form((float) $order->grand_total, $order->order_currency_code), 'cancel' => $order->about['gateway_cancel'],
+        ];
+    }
+
+    /**
+     * The customer has filled in our page
+     *
+     * @return array{url: string}|array{message: string}|null where the customer goes now, or why the card is not taken: another one can be tried
+     */
+    public static function submit(string $method, string $payment, #[\SensitiveParameter] array $fields): ?array
+    {
+        $gateway = static::isOnline($method) ? static::gateway($method) : null;
+        $number = $gateway instanceof FormGateway ? static::numberOf($method, $payment) : null;
+        if (! $number) {
+            return null;
+        }
+        // the second click waits here for the first one, and finds its payment
+        [$result, $tries] = static::db()->transaction(function () use ($number, $gateway, $payment, $fields) {
+            static::table('sales_order_payment')->where('entity_id', static::order($number)->payment)->lockForUpdate()->first();
+            $order = static::order($number);
+            if (! static::canPay($order) || ($order->about['gateway_paid'] ?? false)) {
+                return [null, 0];
+            }
+            $tries = ($order->about['gateway_tries'] ?? 0) + 1;
+            // the answer to the last attempt could be lost
+            $result = $gateway->check($payment);
+            if ($result->state === Result::OPEN) {
+                $result = $gateway->pay($payment, (float) $order->grand_total, $order->order_currency_code, $fields);
+            }
+            static::remember($order->payment, ($result->state === Result::FAILED ? ['gateway_tries' => $tries] : ['gateway_paid' => true]) + $order->about);
+
+            return [$result, $tries];
+        });
+        $order = static::order($number);
+        if ($result?->state === Result::FAILED) {
+            if ($tries < self::TRIES) {
+                return ['message' => $result->reason];
+            }
+            // somebody is trying cards that are not their own
+            static::cancel($number, 'The card was declined too many times');
+
+            return ['url' => $order->about['gateway_cancel']];
+        }
+        if ($result) {
+            static::settle($order, $result, $gateway);
+        }
+
+        return ['url' => $order->about['gateway_back']];
     }
 
     /**
@@ -294,7 +370,7 @@ class Payments extends Module
                 'additional_information' => $result->details ? json_encode(['raw_details_info' => $result->details]) : null, 'created_at' => gmdate('Y-m-d H:i:s'),
             ]);
             static::table('sales_order_payment')->where('entity_id', $order->payment)->update(['last_trans_id' => $result->transaction]);
-            static::remember($order->payment, $result->details + array_diff_key($order->about, ['gateway_url' => 1, 'gateway_until' => 1]));
+            static::remember($order->payment, $result->details + array_diff_key($order->about, ['gateway_url' => 1, 'gateway_until' => 1, 'gateway_tries' => 1]));
             $money = Currencies::format($result->amount, $result->currency, 'en_US');
             // without a provider the order is new until now
             if (! static::isWaiting($row) && ($gateway || $row->state !== 'new')) {
@@ -352,6 +428,11 @@ class Payments extends Module
         }
 
         return static::stateOf(static::order($order->increment_id));
+    }
+
+    private static function canPay(object $order): bool
+    {
+        return static::isWaiting($order) && ($order->about['gateway_until'] ?? 0) > time();
     }
 
     private static function isWaiting(object $order): bool

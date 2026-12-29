@@ -516,17 +516,18 @@ shows prices as they were entered: with a tax inside or without it, there is no 
 
 ## Payments
 
-Stripe, PayPal, Flitt and payments from a bank account. The keys are in your project, and nothing is taken from the payment settings or modules of
+Stripe, PayPal, Braintree, Flitt and payments from a bank account. The keys are in your project, and nothing is taken from the payment settings or modules of
 Magento. Magento gets the result, the same as from its own modules: the order with its state, the invoice and the transaction.
 
 ```php
 use Laragento\Modules\Payments;
-use Laragento\Payments\{BankAccount, Flitt, PayPal, Stripe};
+use Laragento\Payments\{BankAccount, Braintree, Flitt, PayPal, Stripe};
 
 // in a service provider; the talk with a provider is the work of its official SDK
 Payments::using(
     new Stripe(['secret' => env('STRIPE_SECRET'), 'webhook_secret' => env('STRIPE_WEBHOOK_SECRET')]),   // composer require stripe/stripe-php
     new PayPal(['client_id' => '...', 'secret' => '...', 'test' => true]),                              // composer require paypal/paypal-server-sdk
+    new Braintree(['merchant' => '...', 'public_key' => '...', 'private_key' => '...', 'test' => true]),   // composer require braintree/braintree_php
     new Flitt(['merchant' => '1549901', 'secret' => 'test']),                                           // composer require flittpayments/php-sdk
     new BankAccount(),
 );
@@ -539,7 +540,10 @@ Payments::cancel($number);                    // the customer does not want to p
 Payments::expire(60);                         // from the scheduler: nobody has paid for an hour
 ```
 
-- The customer types the card on the page of the provider, so its number never comes to your server.
+- The customer types the card on the page of the provider, so its number never comes to your server. Braintree has no such page: there the page
+  is one of `Laragento\Api::routes()`, and the fields for the card in it are frames of Braintree, so the number does not come to you either.
+- An account of Braintree has one currency, USD if you say nothing: `'currencies' => ['EUR']`, or `'accounts' => ['USD' => '...', 'EUR' => '...']`.
+  3-D Secure, which banks in Europe want, is not there yet for Braintree. After 5 declined cards the order is canceled.
 - The truth is always the answer of the provider to our question. A message only says which payment to ask about.
 - Paid: the invoice, the transaction, the state "Processing" and the event `OrderPaid`. Not paid: the order is canceled, the products and the
   coupon are free again, the cart is open again, and there is the event `OrderCanceled`.
@@ -564,6 +568,7 @@ The routing number is checked with its control digit. The account number is encr
 everybody else sees only its last 4 digits. After a paid order it stays encrypted, for a refund.
 
 **Your own way to pay** is a class: extend `Laragento\Payments\Gateway` (`code`, `start`, `check`, `notice`, `refund`) for a provider with a page,
+`Laragento\Payments\FormGateway` (`code`, `form`, `pay`, `check`, `refund`) for one that gives only fields for the card,
 or `Laragento\Payments\Manual` (`code`, `fields`, `read`) for one that is paid later. The orders, invoices and the stock are done already.
 There is a skill for AI assistants, [laragento-payment](.claude/skills/laragento-payment/SKILL.md), with a whole example and a list of checks; it is a
 guide for people too. For Claude Code, copy it to your project and ask, for example, "add Mollie as a payment method":

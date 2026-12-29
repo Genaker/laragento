@@ -16,6 +16,7 @@
         "illuminate/database": "^10.0 || ^11.0 || ^12.0 || ^13.0"
     },
     "require-dev": {
+        "braintree/braintree_php": "^6.40",
         "fakerphp/faker": "^1.23",
         "flittpayments/php-sdk": "^2.1",
         "laravel/framework": "^12.0 || ^13.0",
@@ -33,7 +34,8 @@
         "ext-sodium": "For payments from a bank account: their numbers are encrypted",
         "stripe/stripe-php": "For payments with Stripe",
         "paypal/paypal-server-sdk": "For payments with PayPal",
-        "flittpayments/php-sdk": "For payments with Flitt"
+        "flittpayments/php-sdk": "For payments with Flitt",
+        "braintree/braintree_php": "For payments with Braintree"
     },
     "autoload": {
         "psr-4": {

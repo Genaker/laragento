@@ -5,6 +5,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "braintree/braintree_php": "^6.40",
         "flittpayments/php-sdk": "^2.1",
         "genaker/laragento": "@dev",
         "laravel/framework": "^13.0",
