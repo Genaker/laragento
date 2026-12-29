@@ -2,10 +2,13 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AddressController;
+use App\Http\Controllers\AlertController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CompareController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\ForgottenPasswordController;
+use App\Http\Controllers\GuestOrderController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\PageController;
@@ -26,7 +29,7 @@ Route::get('search/suggest', [SearchController::class, 'suggest'])->middleware('
 Route::post('change', StoreViewController::class)->name('change');
 Route::get('swatches', [ProductController::class, 'swatches'])->name('swatches');
 Route::get('stock/{id}', [ProductController::class, 'stock'])->whereNumber('id')->middleware('throttle:120,1')->name('stock');
-Route::post('review/{id}', [ProductController::class, 'review'])->whereNumber('id')->middleware('throttle:10,1')->name('review');
+Route::post('review/{id}', [ProductController::class, 'review'])->whereNumber('id')->middleware(['throttle:10,1', 'captcha:review'])->name('review');
 Route::get('media/{path}', [PictureController::class, 'original'])->where('path', '.*');
 Route::get('img/{width}/{path}', [PictureController::class, 'resized'])->whereNumber('width')->where('path', '.*');
 
@@ -43,6 +46,16 @@ Route::controller(CompareController::class)->group(function () {
     Route::post('compare/{product}', 'add')->whereNumber('product')->name('compare.add');
     Route::delete('compare/{product}', 'remove')->whereNumber('product')->name('compare.remove');
     Route::delete('compare', 'clear')->name('compare.clear');
+});
+Route::post('alerts/{type}/{product}', [AlertController::class, 'add'])->whereIn('type', ['stock', 'price'])->whereNumber('product')->name('alerts.add');
+Route::controller(ContactController::class)->group(function () {
+    Route::get('contact', 'show')->name('contact');
+    Route::post('contact', 'send')->middleware(['throttle:5,1', 'captcha:contact']);
+});
+Route::controller(GuestOrderController::class)->prefix('sales/guest')->group(function () {
+    Route::get('form', 'form')->name('guest.form');
+    Route::post('form', 'find')->middleware(['throttle:10,1', 'captcha:order']);
+    Route::get('view', 'show')->name('guest.order');
 });
 Route::post('newsletter', NewsletterController::class)->middleware('throttle:10,1')->name('newsletter');
 
@@ -65,14 +78,14 @@ Route::get('checkout/success', [CheckoutController::class, 'success'])->name('ch
 Route::prefix('customer')->group(function () {
     Route::controller(LoginController::class)->group(function () {
         Route::get('login', 'show')->name('login');
-        Route::post('login', 'login')->middleware('throttle:20,1');
+        Route::post('login', 'login')->middleware(['throttle:20,1', 'captcha:login']);
         Route::get('create', 'create')->name('create');
-        Route::post('create', 'register')->middleware('throttle:20,1');
+        Route::post('create', 'register')->middleware(['throttle:20,1', 'captcha:register']);
         Route::post('logout', 'logout')->name('logout');
     });
     Route::controller(ForgottenPasswordController::class)->group(function () {
         Route::get('forgot', 'show')->name('forgot');
-        Route::post('forgot', 'send')->middleware('throttle:5,1');
+        Route::post('forgot', 'send')->middleware(['throttle:5,1', 'captcha:forgot']);
         Route::get('reset/{id}/{mark}', 'edit')->whereNumber('id')->middleware('signed:relative')->name('reset');
         Route::post('reset/{id}/{mark}', 'update')->whereNumber('id')->middleware(['signed:relative', 'throttle:10,1']);
     });
@@ -85,6 +98,10 @@ Route::prefix('customer')->group(function () {
             Route::get('orders/{number}', 'order')->name('order');
             Route::post('orders/{number}/again', 'again')->name('again');
         });
+        Route::controller(AlertController::class)->group(function () {
+            Route::get('alerts', 'show')->name('alerts');
+            Route::delete('alerts/{type}/{product}', 'remove')->whereIn('type', ['stock', 'price'])->whereNumber('product')->name('alerts.remove');
+        });
         Route::controller(AddressController::class)->group(function () {
             Route::get('addresses/{id?}', 'show')->whereNumber('id')->name('addresses');
             Route::post('addresses/{id?}', 'save')->whereNumber('id')->name('addresses.save');
@@ -92,6 +109,9 @@ Route::prefix('customer')->group(function () {
         });
     });
 });
+
+// the links in the e-mails that Magento sends about a price or the stock
+Route::get('productalert/unsubscribe/{path?}', fn () => redirect()->route('alerts'))->where('path', '.*');
 
 Route::get('robots.txt', [SeoController::class, 'robots'])->name('robots');
 Route::get('sitemap.xml', [SeoController::class, 'index'])->name('sitemap');

@@ -9,12 +9,15 @@ use Laragento\JsonApi\JsonApi;
 use Laragento\Models\CustomerEntity;
 use Laragento\Models\Quote;
 use Laragento\Modules\Addresses;
+use Laragento\Modules\Agreements;
+use Laragento\Modules\Alerts;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Checkout;
 use Laragento\Modules\Comparisons;
 use Laragento\Modules\Currencies;
 use Laragento\Modules\Customers;
+use Laragento\Modules\Emails;
 use Laragento\Modules\ModuleException;
 use Laragento\Modules\Newsletter;
 use Laragento\Modules\Options;
@@ -197,6 +200,7 @@ class Api
             $total = $request->input('total');
             try {
                 $quote = self::find($request, $cart);
+                self::safely(fn () => Agreements::make()->check((array) $request->input('agreements', []), (int) $quote->store_id));
                 $number = self::safely(fn () => Checkout::make()->place(
                     $quote, $quote->customer_id ? $quote->customer_email : self::text($request, 'email'), (array) $request->input('address', []),
                     self::text($request, 'method') ?: null, $payment,
@@ -209,6 +213,12 @@ class Api
 
             return self::json($about($number), 201);
         });
+        // what a customer agrees to; the IDs of the required ones go to "agreements" of the order
+        Route::get('agreements', fn (Request $request) => self::show($request, Agreements::make()->list(self::store($request))));
+        // an order without an account: number, last_name, and proof, which is the e-mail or the postcode of the payer
+        Route::post('orders/find', fn (Request $request) => self::json(Orders::make()->ofGuest(
+            self::text($request, 'number'), self::text($request, 'last_name'), self::text($request, 'proof'), self::store($request), array_keys(Orders::DOCUMENTS)
+        )))->middleware('throttle:10,1');
         // what is with the payment of the last order of this cart: paid, processing, open (it can still be paid) or canceled
         Route::get('carts/{cart}/payment', fn (Request $request, string $cart) => self::json(self::payment($request, $cart, Payments::make()->sync(...))));
         // the customer does not want to pay: the order is canceled and the cart is open again
@@ -373,6 +383,25 @@ class Api
 
             return response()->noContent();
         })->whereNumber('item');
+        // "tell me when": type is stock or price
+        Route::get('customer/alerts', fn (Request $request) => self::show($request, Alerts::make()->list(self::customerOf($request), self::store($request))));
+        Route::post('customer/alerts', function (Request $request) {
+            $customer = self::customerOf($request);
+            self::safely(fn () => Alerts::make()->add($customer, self::text($request, 'sku'), self::text($request, 'type'), self::store($request)));
+
+            return self::json(Alerts::make()->list($customer, self::store($request)), 201);
+        });
+        Route::delete('customer/alerts/{type}/{product}', function (Request $request, string $type, int $product) {
+            Alerts::make()->remove(self::customerOf($request), $type, $product);
+
+            return response()->noContent();
+        })->whereIn('type', ['stock', 'price'])->whereNumber('product');
+        // the form "Contact us"
+        Route::post('contact', function (Request $request) {
+            self::safely(fn () => Emails::make()->sendContact(...array_map(fn ($field) => self::text($request, $field), ['name', 'email', 'text', 'phone']), store: self::store($request)));
+
+            return response()->noContent();
+        })->middleware('throttle:5,1');
         // email of a visitor, or the token of a customer
         Route::post('newsletter', function (Request $request) {
             self::safely(fn () => Newsletter::make()->subscribe(self::visitor($request) ?? self::text($request, 'email'), self::store($request)));
@@ -406,7 +435,7 @@ class Api
             Orders::make()->ofCustomer(self::customerOf($request), $request->integer('page', 1))
         ));
         Route::get('customer/orders/{number}', fn (Request $request, string $number) => self::show($request, 
-            Orders::make()->get(self::customerOf($request), $number)
+            Orders::make()->get(self::customerOf($request), $number, array_keys(Orders::DOCUMENTS))
         ));
     }
 

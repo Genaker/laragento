@@ -59,6 +59,9 @@
             @endif
         </form>
         <x-saves :id="$product['id']" class="saves-big mt-4 flex flex-wrap gap-3" />
+        @foreach (['stock' => __('Notify me when this product is in stock'), 'price' => __('Notify me when the price drops')] as $type => $label)
+            @if (($type === 'price' || ! $product['in_stock']) && Laragento\Modules\Alerts::make()->isOn($type, $shop->store()))<form method="post" action="{{ route('alerts.add', [$type, $product['id']]) }}" class="mt-3">@csrf<button class="link text-sm">{{ $label }}</button></form>@endif
+        @endforeach
         @slots('product.buttons')
         <p class="mt-4 flex items-center gap-2 text-sm text-muted"><span @class(['h-2 w-2 rounded-full', 'bg-[#15803d]' => $product['in_stock'], 'bg-accent' => ! $product['in_stock']])></span> <span>{{ $product['in_stock'] ? __('In stock') : __('Out of stock') }}<span x-text="left ? ': ' + left.qty : ''" data-left></span></span> · SKU <span x-text="variant?.sku || @js($product['sku'])">{{ $product['sku'] }}</span></p>
         @if (config('store.quantity') === 'warehouses')
@@ -85,6 +88,7 @@
                 <label class="block">{{ __('Nickname') }}<input class="field" name="nickname" maxlength="128" value="{{ old('nickname') }}" required></label>
                 <label class="block">{{ __('Summary') }}<input class="field" name="title" maxlength="255" value="{{ old('title') }}" required></label>
                 <label class="block">{{ __('Review') }}<textarea class="field" name="text" rows="3" required>{{ old('text') }}</textarea></label>
+                <x-captcha form="review" />
                 <button class="button">{{ __('Submit Review') }}</button>
             </form></details></div>
     <div class="mt-8 divide-y divide-line lg:mt-0">

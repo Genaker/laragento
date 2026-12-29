@@ -53,7 +53,7 @@
             <form method="post" action="{{ route('newsletter') }}" class="mt-6 flex max-w-sm gap-2">@csrf<input class="field bg-white" type="email" name="email" placeholder="{{ __('Enter your email address') }}" aria-label="{{ __('Sign Up for Our Newsletter:') }}" autocomplete="email" required><button class="button-2 shrink-0">{{ __('Subscribe') }}</button></form></div>
         {{-- the links are in the block that Content > Widgets puts here --}}
         <div class="footer-links"><x-place name="cms_footer_links_container"><ul><li><a href="/about-us">{{ __('About us') }}</a></li><li><a href="/customer-service">{{ __('Customer Service') }}</a></li></ul></x-place>
-            <ul><li><a href="/privacy-policy-cookie-restriction-mode">{{ __('Privacy and Cookie Policy') }}</a></li></ul></div>
+            <ul>@if (Laragento\Modules\Settings::make()->isOn('contact/contact/enabled', $shop->store()))<li><a href="{{ route('contact') }}">{{ __('Contact Us') }}</a></li>@endif<li><a href="{{ route('guest.form') }}">{{ __('Orders and Returns') }}</a></li><li><a href="/privacy-policy-cookie-restriction-mode">{{ __('Privacy and Cookie Policy') }}</a></li></ul></div>
         <ul class="space-y-2">
             @live('links')</ul>
     </div>

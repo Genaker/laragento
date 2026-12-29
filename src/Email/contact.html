@@ -1,0 +1,9 @@
+{{template config_path="design/email/header_template"}}
+<table class="message-details">
+    <tr><td><strong>{{trans "Name"}}</strong></td><td>{{var data.name}}</td></tr>
+    <tr><td><strong>{{trans "Email"}}</strong></td><td>{{var data.email}}</td></tr>
+    {{depend data.telephone}}<tr><td><strong>{{trans "Phone Number"}}</strong></td><td>{{var data.telephone}}</td></tr>{{/depend}}
+</table>
+<p><strong>{{trans "Message"}}</strong></p>
+<p>{{var data.comment|escape|nl2br}}</p>
+{{template config_path="design/email/footer_template"}}

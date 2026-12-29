@@ -2,13 +2,14 @@
 
 namespace App;
 
+use App\Jobs\SendDocumentEmail;
 use App\Jobs\SendLetter;
 use App\Jobs\SendOrderEmail;
 
 /** All letters of the store. They are sent at once, or by the queue with STORE_EMAIL_QUEUE=true */
 class Letters
 {
-    public function send(SendLetter|SendOrderEmail $letter): void
+    public function send(SendDocumentEmail|SendLetter|SendOrderEmail $letter): void
     {
         if (config('store.email_queue')) {
             try {

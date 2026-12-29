@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
 use Laragento\Modules\Cache;
+use Laragento\Modules\Emails;
 use Laragento\Modules\Payments;
 use Laravel\Pulse\PulseServiceProvider;
 use Laravel\Telescope\TelescopeServiceProvider;
@@ -53,6 +54,20 @@ Artisan::command('laragento:override {class? : Prices, ProductController or a fu
 
     return 0;
 })->purpose('Make a class of your own that extends one of the store, or list them');
+
+// for documents that your own code makes; Magento sends the e-mails for the ones from its admin panel
+Artisan::command('laragento:emails:send {type : order, invoice, shipment or creditmemo} {number}', function (string $type, string $number) {
+    $send = ['order' => 'sendOrder', 'invoice' => 'sendInvoice', 'shipment' => 'sendShipment', 'creditmemo' => 'sendCreditmemo'][$type] ?? null;
+    if (! $send) {
+        $this->error('The type is order, invoice, shipment or creditmemo');
+
+        return 1;
+    }
+    $isSent = Emails::make()->$send($number);
+    $isSent ? $this->info('Sent') : $this->warn('Not sent: there is no such number, it was sent before, or these e-mails are off in Magento');
+
+    return $isSent ? 0 : 1;
+})->purpose('Send the e-mail about an order, an invoice, a shipment or a refund, once');
 
 Artisan::command('laragento:payments:expire', function () {
     foreach (Payments::make()->expire() as $number => $state) {

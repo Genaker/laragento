@@ -46,7 +46,8 @@ class PaymentsTest extends TestCase
         $this->post('/checkout/paid', ['anything' => 1])->assertStatus(303)->assertRedirect('/checkout/paid')->assertCookieMissing(config('session.cookie'));
         $this->get('/checkout/paid')->assertRedirect('/checkout/success');
         $this->get('/checkout/success')->assertOk()->assertSee($this->order()->increment_id)->assertDontSee('pending until');
-        $this->assertSame([1, 'processing'], [$this->mails(), $this->order()->state]);
+        // the letters about the order and about the invoice
+        $this->assertSame([2, 'processing'], [$this->mails(), $this->order()->state]);
         $this->get('/checkout/cart')->assertDontSee('waits for the payment');
     }
 

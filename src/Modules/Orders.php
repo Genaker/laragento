@@ -14,6 +14,9 @@ use Laragento\Models\CustomerEntity;
 class Orders extends Module
 {
     /** What can be added to an order: the new keys */
+    /** Parts of an order that the customer may see too => the name of the table */
+    public const DOCUMENTS = ['invoices' => 'invoice', 'shipments' => 'shipment', 'creditmemos' => 'creditmemo'];
+
     public const PARTS = ['items', 'addresses', 'payment', 'invoices', 'shipments', 'creditmemos', 'history'];
 
     private const STATES = ['invoice' => [1 => 'pending', 2 => 'paid', 3 => 'canceled'], 'creditmemo' => [1 => 'pending', 2 => 'refunded', 3 => 'canceled']];
@@ -45,7 +48,7 @@ class Orders extends Module
      * @param CustomerEntity|int|string $customer the customer, or the number of the order (an integer is its ID)
      * @param string|string[] $number the number when the customer is first, otherwise the parts to add, from PARTS
      */
-    public function get(CustomerEntity|int|string $customer, string|array $number = []): ?array
+    public function get(CustomerEntity|int|string $customer, string|array $number = [], array $with = []): ?array
     {
         if (! $customer instanceof CustomerEntity) {
             return $this->find($customer, (array) $number);
@@ -55,8 +58,36 @@ class Orders extends Module
         }
 
         $row = $this->table('sales_order')->where('customer_id', $customer->entity_id)->where('increment_id', $number)->first();
-        if (! $row) {
+        return $row ? $this->show($row, $with) : null;
+    }
+
+    /**
+     * The order of somebody without an account, who knows its number, the last name of the payer and the e-mail or the postcode. Limit how
+     * often one address may ask: the numbers go one after another.
+     *
+     * @return array|null the same as get() for a customer
+     */
+    public function ofGuest(string $number, string $lastname, string $proof, int|string|null $store = null, array $with = []): ?array
+    {
+        $simple = fn (?string $text) => mb_strtolower(trim((string) $text));
+        $row = $this->table('sales_order')->where('increment_id', trim($number))->orderByDesc('entity_id')->first();
+        if (! $row || $simple($lastname) === '' || $simple($proof) === '' || $this->websiteId((int) $row->store_id) !== $this->websiteId($this->storeId($store))) {
             return null;
+        }
+        $payer = $this->table('sales_order_address')->where('parent_id', $row->entity_id)->where('address_type', 'billing')->first(['lastname', 'email', 'postcode']);
+        $isRight = $payer && $simple($payer->lastname) === $simple($lastname)
+            && in_array($simple($proof), [$simple($payer->email ?? $row->customer_email), $simple($payer->postcode)], true);
+
+        return $isRight ? $this->show($row, $with) : null;
+    }
+
+    /** What the customer sees of an order */
+    protected function show(object $row, array $with): array
+    {
+        $documents = [];
+        foreach ($with as $part) {
+            $documents[$part] = isset(self::DOCUMENTS[$part]) ? $this->documents(self::DOCUMENTS[$part], 'order_id', (int) $row->entity_id)
+                : throw new ModuleException("An order of a customer has no part \"{$part}\"");
         }
         $addresses = $this->addresses((int) $row->entity_id);
 
@@ -70,7 +101,7 @@ class Orders extends Module
         ] + $this->sums($row) + [
             'shipping_method' => $row->shipping_description,
             'shipping_address' => $addresses['shipping'], 'billing_address' => $addresses['billing'],
-        ];
+        ] + $documents;
     }
 
     /**
@@ -356,7 +387,7 @@ class Orders extends Module
         $ids = $rows->pluck('entity_id')->all();
         // what is inside of a configurable product or a bundle has a row too
         $items = $ids ? $this->table("sales_{$type}_item as i")->join('sales_order_item as o', 'o.item_id', '=', 'i.order_item_id')
-            ->whereIntegerInRaw('i.parent_id', $ids)->whereNull('o.parent_item_id')->orderBy('i.entity_id')->get(['i.*'])->groupBy('parent_id') : [];
+            ->whereIntegerInRaw('i.parent_id', $ids)->whereNull('o.parent_item_id')->orderBy('i.entity_id')->get(['i.*', 'o.product_options'])->groupBy('parent_id') : [];
         $tracks = $ids && $type === 'shipment' ? $this->table('sales_shipment_track')->whereIntegerInRaw('parent_id', $ids)->orderBy('entity_id')
             ->get()->groupBy('parent_id') : [];
 
@@ -373,7 +404,7 @@ class Orders extends Module
             'items' => ($items[$row->entity_id] ?? collect())->map(fn ($item) => [
                 'sku' => $item->sku, 'name' => $item->name, 'qty' => (float) $item->qty,
                 'price' => (float) $item->price, 'total' => (float) $item->row_total,
-            ])->all(),
+            ] + (isset($item->row_total_incl_tax) ? ['total_with_tax' => (float) $item->row_total_incl_tax] : []) + ['choice' => $this->choice($item)])->all(),
         ])->all();
     }
 

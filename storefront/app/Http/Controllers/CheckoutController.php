@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Captcha;
 use App\OnlinePayment;
 use App\Shop;
 use Illuminate\Contracts\View\View;
@@ -11,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Laragento\Models\Quote;
 use Laragento\Modules\Addresses;
+use Laragento\Modules\Agreements;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Checkout;
 use Laragento\Modules\ModuleException;
@@ -26,6 +28,8 @@ class CheckoutController
         protected Shop $shop,
         protected OnlinePayment $payment,
         protected Addresses $addresses,
+        protected Agreements $agreements,
+        protected Captcha $captcha,
         protected Carts $carts,
         protected Checkout $checkout,
         protected Payments $payments,
@@ -51,6 +55,7 @@ class CheckoutController
             'address' => $address,
             'countries' => $this->addresses->countries($this->shop->store()),
             'payments' => $this->checkout->payments($this->shop->store(), config('store.payments'), $cart->quote_currency_code),
+            'agreements' => $this->agreements->list($this->shop->store()),
             // the card that is always declined shows the form only while there is no real one
             'isDemo' => ! array_filter(config('payments.on'), $this->payments->isOnline(...)),
         ] + $this->numbers($request, $cart, $address));
@@ -81,6 +86,8 @@ class CheckoutController
             // the fields of the card have no names in the form: the number does not leave the browser
             throw new ModuleException(__('Your card was declined. This is a demonstration: no card is charged here, choose another way to pay.'));
         }
+        $this->agreements->check((array) $request->input('agreements', []), $this->shop->store());
+        $this->captcha->check('checkout', $request);
         $customer = $this->shop->customer();
         $address = $this->address($request, 'address');
         $billing = $request->boolean('same', true) ? null : $this->address($request, 'billing');

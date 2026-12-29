@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Laragento\Modules\Agreements;
+use Laragento\Modules\Alerts;
+use Laragento\Modules\Cache;
 use Laragento\Modules\Comparisons;
 use Laragento\Modules\Customers;
 use Laragento\Modules\ModuleException;
@@ -117,6 +120,58 @@ class AccountExtrasTest extends TestCase
         DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => 'newsletter/subscription/confirm'], ['value' => 1]);
         $this->expectException(ModuleException::class);
         Newsletter::make()->subscribe($anna);
+    }
+
+    public function test_terms_and_conditions(): void
+    {
+        DB::table('checkout_agreement')->update(['is_active' => 0]);
+        $ids = [];
+        foreach ([['Terms', 'a < b', 0, 1, 0], ['Privacy', '<b>Bold</b>', 1, 0, 1], ['Of another store', 'x', 0, 1, 999]] as [$name, $content, $isHtml, $mode, $store]) {
+            $ids[] = $id = DB::table('checkout_agreement')->insertGetId(['name' => $name, 'content' => $content, 'checkbox_text' => "I agree: {$name}", 'is_active' => 1, 'is_html' => $isHtml, 'mode' => $mode], 'agreement_id');
+            $store === 999 || DB::table('checkout_agreement_store')->insert(['agreement_id' => $id, 'store_id' => $store]);
+        }
+        $this->setting('checkout/options/enable_agreements', 0);
+        $this->assertSame([], Agreements::make()->list());
+        Agreements::make()->check([]);
+        $this->setting('checkout/options/enable_agreements', 1);
+        $this->assertSame([['Terms', 'a &lt; b', true], ['Privacy', '<b>Bold</b>', false]], array_map(fn ($one) => [$one['name'], $one['html'], $one['is_required']], Agreements::make()->list()));
+        $this->getJson('/api/agreements')->assertOk()->assertJsonPath('0.label', 'I agree: Terms');
+        Agreements::make()->check([(string) $ids[0]]);
+        $this->expectException(ModuleException::class);
+        Agreements::make()->check([$ids[1]]);
+    }
+
+    public function test_tell_me_when(): void
+    {
+        Tokens::make()->useKey('the-key-of-the-tests');
+        $anna = Customers::make()->register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
+        $id = (int) DB::table('catalog_product_entity')->where('sku', '24-MB01')->value('entity_id');
+        $this->withToken(Tokens::make()->issue($anna));
+        $this->postJson('/api/customer/alerts', ['sku' => '24-MB01', 'type' => 'price'])->assertStatus(422);
+        $this->setting('catalog/productalert/allow_price', 1);
+        $this->setting('catalog/productalert/allow_stock', 1);
+        $this->postJson('/api/customer/alerts', ['sku' => '24-MB01', 'type' => 'price'])->assertCreated()->assertJsonPath('0.alert', 'price')->assertJsonPath('0.sku', '24-MB01');
+        // the second time the row is the same, and it waits again
+        DB::table('product_alert_price')->where('customer_id', $anna->entity_id)->update(['status' => 1, 'price' => 1]);
+        $this->assertSame([], Alerts::make()->list($anna));
+        Alerts::make()->add($anna, '24-MB01', 'price');
+        $rows = DB::table('product_alert_price')->where('customer_id', $anna->entity_id)->get();
+        $this->assertSame([1, 34.0, 0], [$rows->count(), (float) $rows[0]->price, (int) $rows[0]->status]);
+
+        $this->postJson('/api/customer/alerts', ['sku' => '24-MB01', 'type' => 'stock'])->assertStatus(422);
+        DB::table('cataloginventory_stock_item')->where('product_id', $id)->update(['qty' => 0, 'is_in_stock' => 0]);
+        DB::table('cataloginventory_stock_status')->where('product_id', $id)->update(['qty' => 0, 'stock_status' => 0]);
+        $this->postJson('/api/customer/alerts', ['sku' => '24-MB01', 'type' => 'stock'])->assertCreated();
+        $this->assertEqualsCanonicalizing(['stock', 'price'], array_column(Alerts::make()->list($anna), 'alert'));
+        $this->deleteJson("/api/customer/alerts/stock/{$id}")->assertNoContent();
+        $this->getJson('/api/customer/alerts')->assertOk()->assertJsonCount(1);
+        $this->postJson('/api/customer/alerts', ['sku' => '24-MB01', 'type' => 'other'])->assertStatus(422);
+    }
+
+    private function setting(string $path, mixed $value): void
+    {
+        DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => $path], ['value' => $value]);
+        Cache::make()->clear();
     }
 
     public function test_api(): void

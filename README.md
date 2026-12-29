@@ -449,6 +449,10 @@ $address = ['firstname' => 'Anna', 'lastname' => 'Bond', 'street' => '1 Main St'
 Checkout::make()->totals($cart, $address);                 // discounts, delivery methods with prices, taxes, total; 'currency' has the same in EUR
 Checkout::make()->place($cart, 'anna@example.com', $address, 'flatrate_flatrate', 'checkmo');   // 000000042
 Emails::make()->sendOrder('000000042');                    // the e-mail about the order, once; Emails::make()->order() only returns it
+Emails::make()->sendInvoice('000000007');                  // also sendShipment() with the tracking numbers, sendCreditmemo(), sendContact()
+Orders::make()->ofGuest('000000042', 'Bond', '90001');     // an order without an account: the number, the last name, the e-mail or the postcode
+Agreements::make()->list();                                // terms and conditions; check($ids) before the order
+Alerts::make()->add($customer, 'MH01', 'stock');           // "tell me when it is in stock", or 'price'; Magento sends the e-mails
 Orders::make()->ofCustomer($customer);
 Addresses::make()->save($customer, $address);
 Orders::make()->again($customer, '000000042', $cart);      // the same products once more
@@ -698,6 +702,9 @@ Laravel puts everything from this file under `/api`: the first address below is 
 | `PUT carts/{cart}/coupon`, `GET carts/{cart}/totals`, `GET payments`, `GET countries`, `POST carts/{cart}/order`, `GET` and `DELETE carts/{cart}/payment` | the checkout |
 | `POST customer/token`, `DELETE customer/token`, `POST customer`, `GET customer` | login, logout, registration |
 | `PUT customer`, `customer/addresses`, `customer/orders`, `customer/orders/{number}`, `POST customer/orders/{number}/reorder` | the account |
+| `agreements`, `contact` | terms and conditions, whose IDs go to `agreements` of the order; a message to the shop |
+| `POST orders/find` | an order without an account |
+| `customer/alerts` | "tell me when": in stock, or a lower price |
 | `customer/wishlist`, `newsletter` | the wish list and the newsletter |
 | `customer/wishlist/share`, `wishlists/{code}` | opens the wish list for everybody who has the code, and shows it |
 | `compare?skus=24-MB01,24-MB04`, `customer/compare` | products side by side with the attributes that are "Comparable on Storefront"; the list of a customer is the one of Magento |

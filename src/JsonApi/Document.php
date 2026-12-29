@@ -29,6 +29,7 @@ class Document
             'StoreView[]' => ['data' => static::list('stores', $answer)],
             'Rating[]' => ['data' => static::list('ratings', $answer)],
             'Payment[]' => ['data' => static::list('payments', $answer, 'code')],
+            'Agreement[]' => ['data' => static::list('agreements', $answer)],
             'Address[]' => ['data' => static::list('addresses', $answer)],
             'Customer' => ['data' => static::one('customers', $answer)],
             'Login' => ['data' => static::one('customers', $answer['customer']), 'meta' => ['token' => $answer['token']]],
@@ -43,6 +44,8 @@ class Document
                 'pages' => [$answer['page'], $answer['pages']]],
             default => match ($path) {
                 'customer/orders/{number}' => ['data' => ['type' => 'orders', 'id' => $names['number'], 'attributes' => $answer]],
+                'orders/find' => ['data' => static::one('orders', $answer, 'number')],
+                'customer/alerts' => ['data' => array_map(static::alert(...), $answer)],
                 'customer/wishlist' => ['data' => array_map(static::wish(...), $answer)],
                 'currencies' => ['data' => array_map(fn ($code) => ['type' => 'currencies', 'id' => $code, 'attributes' => ['rate' => $answer[$code]]], array_keys($answer))],
                 'countries' => ['data' => array_map(fn ($code) => ['type' => 'countries', 'id' => $code, 'attributes' => $answer[$code]], array_keys($answer))],
@@ -114,6 +117,14 @@ class Document
         };
 
         return array_merge_recursive($found, $about);
+    }
+
+    private static function alert(array $item): array
+    {
+        $own = ['alert' => $item['alert'], 'since' => $item['since']];
+
+        return ['type' => 'alerts', 'id' => "{$item['alert']}-{$item['id']}", 'attributes' => $own,
+            'relationships' => ['product' => static::product(array_diff_key($item, $own))]];
     }
 
     private static function wish(array $item): array

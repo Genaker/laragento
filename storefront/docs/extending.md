@@ -264,6 +264,25 @@ Route::middleware('api')->prefix('api')->get('sizes', SizesApi::class);  // the 
 `App\Shop` knows who is there: `$shop->customer()`, `$shop->group()`, `$shop->store()`. The middleware `App\Http\Middleware\SignedIn` lets in only
 customers who have logged in. Commands, migrations and scheduled tasks are the ones of Laravel.
 
+## Tables of your own
+
+Laragento adds nothing to the database of Magento. For something that Magento does not have, make a usual migration of Laravel:
+
+```php
+Schema::create('my_shop_gift_cards', function (Blueprint $table) {
+    $table->id();
+    $table->string('code')->unique();
+    $table->decimal('balance', 20, 4);
+    $table->unsignedInteger('order_id')->nullable()->index();   // sales_order.entity_id
+});
+```
+
+- `php artisan migrate --path=...` runs only your files. It also makes the table `migrations` in the same database.
+- Give the names a prefix of your own. `setup:upgrade` of Magento deletes only tables that its own modules have declared.
+- In the same database a table can be joined with orders and customers and changed in one transaction with them. A separate database is
+  a second connection in `config/database.php`.
+- The admin panel does not know these tables: a page for them is yours, in Laravel or as a module of Magento.
+
 ## A way to pay
 
 An online payment is a class that extends `Laragento\Payments\Gateway` with `start()`, `check()`, `notice()` and `refund()`. A payment that comes

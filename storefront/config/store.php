@@ -17,6 +17,13 @@ return [
     'quantity' => env('STORE_QUANTITY', 'total'),
     // Multi-Source Inventory; null looks into app/etc/config.php of Magento, and without it at the tables
     'msi' => env('STORE_MSI'),
+    // where the number of a parcel leads: the code of the carrier in Magento => the address
+    'tracking' => [
+        'ups' => 'https://www.ups.com/track?tracknum={number}',
+        'usps' => 'https://tools.usps.com/go/TrackConfirmAction?tLabels={number}',
+        'fedex' => 'https://www.fedex.com/fedextrack/?trknbr={number}',
+        'dhl' => 'https://www.dhl.com/en/express/tracking.html?AWB={number}',
+    ],
     'payments' => array_values(array_filter(explode(',', (string) env('STORE_PAYMENTS', '')))),
     // requests to the API in a minute from one address, 0 is without a limit
     'api_limit' => (int) env('STORE_API_LIMIT', 300),

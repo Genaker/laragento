@@ -43,6 +43,10 @@
         {{-- the same form sent twice makes one order --}}
         <input type="hidden" name="key" value="{{ $key }}">
         <input type="hidden" name="total" value="{{ $totals['total'] }}" x-ref="total">
+        @if ($agreements)<section class="space-y-3">@foreach ($agreements as $one)
+            <div>@if ($one['is_required'])<label class="flex gap-2"><input type="checkbox" name="agreements[]" value="{{ $one['id'] }}" required> <span>{{ $one['label'] }}</span></label>@endif
+                <details class="fold"><summary>{{ $one['name'] }}</summary><div class="prose max-h-60 overflow-auto pb-4 text-sm">{!! $one['html'] !!}</div></details></div>@endforeach</section>@endif
+        <x-captcha form="checkout" />
         @slots('checkout.button')
         <button class="button h-14 w-full text-base" x-bind:disabled="isBusy">{{ __('Place Order') }}</button>
     </main>

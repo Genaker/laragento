@@ -61,7 +61,7 @@ class AccountController
 
     public function order(string $number): View
     {
-        return view('account.order', ['order' => $this->orders->get($this->shop->customer(), $number) ?? abort(404)]);
+        return view('account.order', ['order' => $this->orders->get($this->shop->customer(), $number, array_keys(Orders::DOCUMENTS)) ?? abort(404)]);
     }
 
     /** The products of an old order go to the cart */

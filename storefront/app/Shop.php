@@ -118,7 +118,7 @@ class Shop
         if ($cart) {
             $this->cart = $this->carts->moveTo($cart, $view['id'], $this->currency());
         }
-        $isOurs = $path === '' || preg_match('#^(checkout|customer|catalogsearch|catalog/product_compare|wishlist)(/|$)#', $path);
+        $isOurs = $path === '' || preg_match('#^(checkout|customer|catalogsearch|catalog/product_compare|wishlist|contact|sales)(/|$)#', $path);
 
         return $isOurs ? $path : (string) $this->stores->translate($path, $old, $view['id']);
     }

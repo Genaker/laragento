@@ -86,7 +86,14 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
 - Cart in a side panel and on a page, coupons and cart price rules
 - Checkout on one page: contact, address, delivery and payment, with the taxes and the total counted at once.
   For virtual products (services, tickets) there is no delivery. Two clicks on the button make one order
-- The e-mail about an order, with the template and the settings of Magento
+- The e-mails about an order and, after a payment online, about its invoice, with the templates and the settings of Magento. For an
+  invoice, a shipment or a refund that is made in the admin panel Magento sends the e-mail itself
+- An order shows its shipments with links to UPS, USPS, FedEx and DHL, its invoices and refunds. Without an account it opens at
+  `/sales/guest/form` with the number, the last name, and the e-mail or the postcode
+- "Contact Us" at `/contact`, to the address in Stores > Configuration > General > Contacts
+- Terms and conditions before "Place Order", from Stores > Terms and Conditions, when they are on in Magento
+- "Notify me when this product is in stock" and "when the price drops", when Product Alerts are on in Magento. Its cron sends the e-mails
+- "I am not a robot" of Google or Cloudflare, off without keys, see [below](#captcha)
 - Stripe, PayPal, Square, Braintree, Authorize.Net, Flitt, WayForPay and a bank account, see [Payments](#payments); Check / Money order and Bank transfer. While no payment online is on,
   "Credit card" is a demonstration: it is always declined, and the number never leaves the browser
 - Wish list and comparison: a heart and a scale on every product, with counters at the top of the page, without a reload. Guests compare
@@ -392,7 +399,30 @@ What nobody has cleared is counted again after an hour, `STORE_CACHE_SECONDS`.
 | `php artisan laragento:override Prices` | A file for your version of a class |
 | `php artisan laragento:payments:confirm`, `laragento:payments:decline` | A payment without a provider |
 | `php artisan laragento:payments:waiting`, `laragento:payments:expire` | Orders that wait for the money, and cancel those that waited too long |
+| `php artisan laragento:emails:send shipment 000000012` | The e-mail about an order, an invoice, a shipment or a creditmemo that your own code has made, once |
 | `php artisan laragento:tools:install` | Tables for the queue and Pulse |
+
+## CAPTCHA
+
+It is off until there are keys in `.env`. Take one of the two:
+
+```
+# Google, https://www.google.com/recaptcha/admin: version 2 with the checkbox "I'm not a robot"
+RECAPTCHA_SITE_KEY=
+RECAPTCHA_SECRET=
+# or Cloudflare, https://dash.cloudflare.com > Turnstile
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET=
+```
+
+- With the keys of both, `CAPTCHA=recaptcha` or `CAPTCHA=turnstile` chooses.
+- `CAPTCHA_FORMS` is the list of forms: `login`, `register`, `forgot`, `contact`, `review` and `order` (an order without an account).
+  `checkout` can be added, it is not there because it is one more step before a purchase.
+- The script of Google or Cloudflare is loaded only when the visitor sees such a form, so a page of a product is not slower.
+- When the service does not answer, the form is not accepted, and the visitor is asked to try again.
+- For a form of your own: `<x-captcha form="my-form" />` in the template, `->middleware('captcha:my-form')` on the route, and `my-form` in the list.
+- The keys are here and not in the admin panel. The API at `/api` has no CAPTCHA, only the limit of requests.
+- After a change of the keys run `php artisan laragento:cache:clean FPC`.
 
 ## Pulse and Telescope
 

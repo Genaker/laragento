@@ -15,6 +15,27 @@ const form = values => {
     return data;
 };
 
+// "I am not a robot": the script of Google or Cloudflare comes only when the visitor sees the form
+const captchas = {
+    ids: new Map(), scripts: {},
+    load: (name, script) => captchas.scripts[name] ??= new Promise((done, failed) => {
+        window.captchaIsReady = done;
+        document.head.append(Object.assign(document.createElement('script'), {src: script + '?render=explicit&onload=captchaIsReady', async: true, onerror: failed}));
+    }),
+    watch() {
+        const seen = new IntersectionObserver(all => all.filter(one => one.isIntersecting).forEach(async ({target}) => {
+            seen.unobserve(target);
+            const {captcha, key, script} = target.dataset;
+            await captchas.load(captcha, script);
+            captchas.ids.set(target, window[captcha].render(target, {sitekey: key}));
+        }), {rootMargin: '200px'});
+        document.querySelectorAll('[data-captcha]').forEach(one => seen.observe(one));
+    },
+    // an answer works once
+    reset: () => captchas.ids.forEach((id, element) => window[element.dataset.captcha].reset(id)),
+};
+document.addEventListener('DOMContentLoaded', captchas.watch);
+
 document.addEventListener('alpine:init', () => {
     Alpine.store('message', {
         text: '', isError: false,
@@ -240,6 +261,7 @@ document.addEventListener('alpine:init', () => {
             this.isBusy = true;
             try { location.href = (await send(element.action, new FormData(element))).url; } catch (error) {
                 this.isBusy = false;
+                captchas.reset();
                 await this.count();
                 this.error = error.message;
                 window.scrollTo({top: 0, behavior: 'smooth'});
