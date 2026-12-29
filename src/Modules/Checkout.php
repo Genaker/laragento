@@ -11,8 +11,7 @@ use Laragento\Models\Quote;
  * Checkout::place($cart, $email, $address, 'flatrate_flatrate', 'checkmo'); // the number of the order
  *
  * For payments that need no answer of a bank: Check / Money Order and Bank Transfer. The order is the same as Magento makes:
- * the admin panel shows it, takes the money and ships it. Magento sends its e-mail only with
- * "Asynchronous sending" in Stores > Configuration > Sales > Sales Emails, otherwise your application does it.
+ * the admin panel shows it, takes the money and ships it. After it there is the event Laragento\Events\OrderPlaced; for the e-mail see Emails.
  * What cannot be counted the same way as in Magento (a fixed product tax, an unusual rule) is an exception.
  */
 class Checkout extends Module
@@ -77,11 +76,13 @@ class Checkout extends Module
      * @param array|null $billing the same when it is another address
      * @param float|null $expected the total that the customer saw: with another one now there is an exception and no order
      * @param string[] $payments the same as $also in payments()
+     * @param string|null $key any unique text of this request. When the same request comes again, because the answer was lost on the way,
+     *   the same key gives the number of the same order; without it there is an exception that the cart is ordered
      * @return string the number of the order
      */
     public static function place(
         Quote $cart, string $email, array $address, ?string $method, string $payment,
-        ?array $billing = null, ?float $expected = null, array $payments = []
+        ?array $billing = null, ?float $expected = null, array $payments = [], ?string $key = null
     ): string {
         if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new ModuleException('The e-mail is wrong');
@@ -97,10 +98,16 @@ class Checkout extends Module
         $billing = $billing === null ? $address : Addresses::check($billing);
 
         self::$soldOut = [];
-        $order = static::db()->transaction(function () use ($cart, $email, $address, $billing, $method, $payment, $expected, $storeId) {
+        $isNew = true;
+        $order = static::db()->transaction(function () use ($cart, $email, $address, $billing, $method, $payment, $expected, $storeId, $key, &$isNew) {
             // two clicks on the button make one order
             $row = static::table('quote')->where('entity_id', $cart->entity_id)->lockForUpdate()->first(['is_active']);
             if (! $row?->is_active) {
+                if ($number = static::orderOf([(int) $cart->entity_id], $key)) {
+                    $isNew = false;
+
+                    return $number;
+                }
                 throw new ModuleException('This cart is ordered already');
             }
             $cart->refresh();
@@ -127,12 +134,49 @@ class Checkout extends Module
                 throw new ModuleException("The smallest order is {$minimum}");
             }
 
-            return static::save($cart, $email, $address, $billing, $payment, $count, $sold);
+            return static::save($cart, $email, $address, $billing, $payment, $count, $sold, $key);
         });
         // the pages with the last one of something are old, and only now, when others see the order too
         Cache::clearTags(self::$soldOut);
+        $application = \Illuminate\Container\Container::getInstance();
+        if ($isNew && $application->bound('events')) {
+            $application->make('events')->dispatch(new \Laragento\Events\OrderPlaced($order, $storeId));
+        }
 
         return $order;
+    }
+
+    /**
+     * The order that a request with this key has made already, or null: the first question when a request can be a repeated one
+     *
+     * @param string|null $cart the masked ID of the cart of a visitor; for a customer the last carts are looked through
+     */
+    public static function repeated(?string $key, ?string $cart, ?\Laragento\Models\CustomerEntity $customer = null): ?string
+    {
+        if ((string) $key === '') {
+            return null;
+        }
+        $carts = $customer ? static::table('quote')->where('customer_id', $customer->entity_id)->where('is_active', 0)->orderByDesc('entity_id')->limit(10)->pluck('entity_id')
+            : static::table('quote_id_mask')->where('masked_id', (string) $cart)->pluck('quote_id');
+
+        return static::orderOf($carts->all(), $key);
+    }
+
+    /** @param int[] $carts */
+    private static function orderOf(array $carts, ?string $key): ?string
+    {
+        if ((string) $key === '' || ! $carts) {
+            return null;
+        }
+        $orders = static::table('sales_order as o')->join('sales_order_payment as p', 'p.parent_id', '=', 'o.entity_id')
+            ->whereIntegerInRaw('o.quote_id', $carts)->get(['o.increment_id', 'p.additional_information']);
+
+        return $orders->first(fn ($order) => (json_decode((string) $order->additional_information, true)['request'] ?? null) === static::mark($key))->increment_id ?? null;
+    }
+
+    private static function mark(string $key): string
+    {
+        return hash('sha256', $key);
     }
 
     // the numbers
@@ -241,23 +285,19 @@ class Checkout extends Module
         // the prices and the stock of now
         $items = static::table('quote_item')->where('quote_id', $cart->entity_id)->orderBy('item_id')->get()->keyBy('item_id');
         $sold = $items->whereNotNull('parent_item_id')->pluck('product_id', 'parent_item_id');
-        $quantities = [];
-        foreach ($items->whereNull('parent_item_id') as $id => $item) {
-            $quantities[$sold[$id] ?? $item->product_id] = (float) $item->qty;
-        }
-        $prices = Prices::many(array_keys($quantities), (int) $cart->customer_group_id, $quantities, $storeId);
+        $prices = Carts::prices($items, (int) $cart->customer_group_id, $storeId);
         $classes = \Laragento\Models\CatalogProductEntity::forStore($storeId)->select('entity_id')->selectAttributes(['tax_class_id'])
             ->whereIntegerInRaw('entity_id', $items->pluck('product_id')->all())->pluck('tax_class_id', 'entity_id');
+        $chosen = Options::inCart($items->keys()->all());
         $lines = [];
         foreach ($items as $id => $item) {
             $parent = $item->parent_item_id ? (int) $item->parent_item_id : null;
-            $price = $parent ? 0.0 : $prices[$sold[$id] ?? $item->product_id] ?? throw new ModuleException("The product {$item->sku} has no price");
             $lines[(int) $id] = [
                 'id' => (int) $id, 'parent' => $parent, 'product' => (int) $item->product_id, 'sku' => $item->sku, 'type' => $item->product_type,
-                'qty' => (float) $item->qty, 'price' => $price, 'row' => round($price * $item->qty, 2), 'weight' => (float) $item->weight,
+                'qty' => (float) $item->qty, 'price' => $parent ? 0.0 : $prices[$id], 'weight' => (float) $item->weight,
                 'row_weight' => $parent || $item->is_virtual ? 0.0 : $item->weight * $item->qty, 'is_virtual' => (bool) $item->is_virtual,
                 // the tax of a configurable product is the one of what is inside
-                'tax_class' => (int) ($classes[$sold[$id] ?? $item->product_id] ?? 0), 'item' => $item,
+                'tax_class' => (int) ($classes[$sold[$id] ?? $item->product_id] ?? 0), 'item' => $item, 'chosen' => $chosen[$id] ?? [],
             ];
         }
 
@@ -284,6 +324,11 @@ class Checkout extends Module
         // always in the same order, so two orders do not wait for each other
         ksort($sold);
         static::table('cataloginventory_stock_item')->whereIntegerInRaw('product_id', array_keys($sold))->orderBy('product_id')->lockForUpdate()->get(['item_id']);
+        // with options the SKU in the cart is longer
+        $skus = static::table('catalog_product_entity')->whereIntegerInRaw('entity_id', array_keys($sold))->pluck('sku', 'entity_id');
+        foreach ($sold as $id => $line) {
+            $sold[$id]['sku'] = $skus[$id] ?? $line['sku'];
+        }
         $enabled = \Laragento\Models\CatalogProductEntity::forStore((int) $cart->store_id)->select('entity_id')
             ->whereIntegerInRaw('entity_id', $items->pluck('product_id')->all())->whereAttribute('status', 1)->pluck('entity_id')->all();
         foreach ($items as $item) {
@@ -301,7 +346,7 @@ class Checkout extends Module
     }
 
     private static function save(
-        Quote $cart, string $email, array $address, array $billing, string $payment, array $count, array $sold
+        Quote $cart, string $email, array $address, array $billing, string $payment, array $count, array $sold, ?string $key
     ): string {
         $storeId = (int) $cart->store_id;
         $now = gmdate('Y-m-d H:i:s');
@@ -352,7 +397,7 @@ class Checkout extends Module
             );
         }
         static::table('sales_order')->where('entity_id', $orderId)->update($addresses);
-        $itemIds = static::saveItems($orderId, $storeId, $count, $now);
+        $itemIds = Cache::batch(fn () => static::saveItems($orderId, $storeId, $count, $now));
         static::saveTaxes($orderId, $count['taxes'], $own['taxes'], $itemIds);
         $about = static::payment($payment, $storeId);
         $text = ['checkmo' => 'mailing_address', 'banktransfer' => 'instructions'][$payment];
@@ -362,6 +407,7 @@ class Checkout extends Module
             'additional_information' => json_encode(['method_title' => $about['title']] + array_filter([
                 'payable_to' => $payment === 'checkmo' ? Settings::get('payment/checkmo/payable_to', null, $storeId) : null,
                 $text => Settings::get("payment/{$payment}/{$text}", null, $storeId),
+                'request' => (string) $key === '' ? null : static::mark($key),
             ])),
         ]);
         if (static::db()->getSchemaBuilder()->hasTable('sales_order_status_change_history')) {
@@ -378,6 +424,8 @@ class Checkout extends Module
     /** @return array ID of the item in the cart => in the order */
     private static function saveItems(int $orderId, int $storeId, array $count, string $now): array
     {
+        $withOptions = array_filter($count['lines'], fn ($line) => $line['chosen']);
+        Options::many(array_column($withOptions, 'product'), $storeId);
         $options = static::table('quote_item_option')->whereIntegerInRaw('item_id', array_keys($count['lines']))->get()->groupBy('item_id');
         $names = array_column(array_map(fn ($line) => (array) $line['item'], array_filter($count['lines'], fn ($line) => $line['parent'])), 'name', 'parent_item_id');
         $ids = [];
@@ -394,6 +442,12 @@ class Checkout extends Module
                     'attributes_info' => static::chosen(json_decode($own['attributes'] ?? '{}', true), $storeId),
                     'simple_name' => $names[$id] ?? $line['item']->name, 'simple_sku' => $line['sku'], 'product_calculations' => 1, 'shipment_type' => 0,
                 ];
+            }
+            if ($line['chosen']) {
+                $product['options'] = array_map(fn ($one) => [
+                    'label' => $one['label'], 'value' => htmlspecialchars($one['value'], ENT_QUOTES | ENT_SUBSTITUTE), 'print_value' => htmlspecialchars($one['value'], ENT_QUOTES | ENT_SUBSTITUTE),
+                    'option_id' => (string) $one['id'], 'option_type' => $one['type'], 'option_value' => $one['raw'], 'custom_view' => false,
+                ], Options::words($line['product'], $line['chosen'], $storeId));
             }
             // what is delivered free weighs nothing for the delivery
             $free = $count['is_free'] || $of['free'] === true ? $line['qty'] : (float) $of['free'];

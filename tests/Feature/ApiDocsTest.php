@@ -61,7 +61,7 @@ class ApiDocsTest extends TestCase
     public function test_the_catalog_answers_as_described(): void
     {
         $id = DB::table('catalog_product_entity')->where('sku', 'MH01')->value('entity_id');
-        foreach (['', '/configurations', '/swatches', '/gallery', '/attributes', '/related', '/upsell', '/crosssell', '/grouped', '/reviews'] as $part) {
+        foreach (['', '/configurations', '/swatches', '/gallery', '/attributes', '/options', '/related', '/upsell', '/crosssell', '/grouped', '/reviews'] as $part) {
             $this->check('GET', "/products/{id}{$part}", "/products/{$id}{$part}".($part === '' ? '?include=all' : ''));
         }
         $this->check('GET', '/products/sku/{sku}', '/products/sku/24-MB01?include=all');
@@ -158,7 +158,7 @@ class ApiDocsTest extends TestCase
             $this->assertSame([], array_diff(array_keys($value), array_keys($schema['properties'])), "{$place} has fields without a description");
             foreach ($schema['properties'] as $name => $property) {
                 array_key_exists($name, $value) ? $this->compare($property, $value[$name], "{$place}.{$name}") : $this->assertContains(
-                    $name, ['gallery', 'configurations', 'swatches', 'attributes', 'related', 'upsell', 'crosssell', 'grouped', 'products', 'content'], "{$place} has no {$name}"
+                    $name, ['gallery', 'configurations', 'swatches', 'attributes', 'options', 'related', 'upsell', 'crosssell', 'grouped', 'products', 'content'], "{$place} has no {$name}"
                 );
             }
         }

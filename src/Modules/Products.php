@@ -16,6 +16,7 @@ use Laragento\Models\CatalogProductEntity;
  * Products::configurations('MH01')  sizes and colors with their prices, stock and pictures
  * Products::swatches('MH01')        colors and pictures of the options
  * Products::gallery('MH01')         all pictures and videos
+ * Options::of('MH01')               an engraving, a gift wrapping and other customizable options
  * Products::related('MH01')         other products, also upsell() and crosssell()
  * Products::full('MH01')            all of them together
  * Products::get('MH01', fields: ['price'])   nothing but the price
@@ -25,11 +26,11 @@ class Products extends Module
     private const LINKS = ['related' => 1, 'upsell' => 4, 'crosssell' => 5];
 
     /** What can be added to a product: the names of the methods and of the keys */
-    public const CARD = ['id', 'sku', 'type', 'name', 'url', 'image', 'second_image', 'price', 'is_from', 'old_price', 'in_stock', 'rating', 'reviews'];
+    public const CARD = ['id', 'sku', 'type', 'name', 'url', 'image', 'second_image', 'price', 'is_from', 'old_price', 'in_stock', 'must_choose', 'rating', 'reviews'];
 
     private const TEXTS = ['description', 'short_description', 'meta_title', 'meta_description'];
 
-    public const PARTS = ['gallery', 'configurations', 'swatches', 'attributes', 'related', 'upsell', 'crosssell', 'grouped'];
+    public const PARTS = ['gallery', 'configurations', 'swatches', 'attributes', 'options', 'related', 'upsell', 'crosssell', 'grouped'];
 
     /**
      * The main part of the page; null when a visitor cannot open it: switched off, hidden or of another website
@@ -191,6 +192,7 @@ class Products extends Module
                     'configurations' => array_combine($ids, array_map(fn ($id) => static::choices($id, $group, $storeId), $ids)),
                     'swatches' => array_combine($ids, array_map(fn ($id) => static::swatches($id, $storeId), $ids)),
                     'attributes' => static::attributesOf($ids, $storeId),
+                    'options' => Options::many($ids, $storeId),
                     'grouped' => static::groupedOf($ids, $group, $storeId),
                     default => $links[$part],
                 } + array_fill_keys($ids, []);
@@ -379,6 +381,12 @@ class Products extends Module
     public static function crosssell(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): array
     {
         return static::linked($product, 'crosssell', $group, $store);
+    }
+
+    /** Customizable options: an engraving, the date of a ticket. See Options::of() */
+    public static function options(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): array
+    {
+        return Options::of($product, $store);
     }
 
     /** Products inside a grouped product, with their usual quantities */
@@ -574,7 +582,7 @@ class Products extends Module
     private static function visible(array $ids, array $visibility, int $storeId)
     {
         return CatalogProductEntity::forStore($storeId)
-            ->select(['entity_id', 'sku', 'type_id'])->selectAttributes(['name', 'image', 'small_image'])
+            ->select(['entity_id', 'sku', 'type_id', 'required_options'])->selectAttributes(['name', 'image', 'small_image'])
             ->whereIntegerInRaw('entity_id', $ids)
             ->whereAttribute('status', 1)->whereAttributeIn('visibility', $visibility)
             ->whereIn('entity_id', static::table('catalog_product_website')->select('product_id')
@@ -619,6 +627,8 @@ class Products extends Module
             'is_from' => $prices[$row->entity_id]['is_from'] ?? null,
             'old_price' => $prices[$row->entity_id]['old_price'] ?? null,
             'in_stock' => isset($sellable[$row->entity_id]),
+            // a size or an engraving: it cannot be added to a cart from a list
+            'must_choose' => $row->type_id === 'configurable' || (bool) $row->required_options,
             // from 0 to 100
             'rating' => isset($ratings[$row->entity_id]) ? (int) $ratings[$row->entity_id]->rating_summary : null,
             'reviews' => (int) ($ratings[$row->entity_id]->reviews_count ?? 0),

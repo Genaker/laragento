@@ -243,7 +243,7 @@ class CustomerApiTest extends TestCase
         $this->assertArrayNotHasKey('gallery', $main);
         $gallery = $this->getJson("/api/products/{$id}/gallery")->json();
         $this->assertSame($main + ['gallery' => $gallery], $this->getJson("/api/products/{$id}?with=gallery")->json());
-        $this->assertSame(\Laragento\Modules\Products::PARTS, array_slice(array_keys($this->getJson("/api/products/{$id}?with=all")->json()), -8));
+        $this->assertSame(\Laragento\Modules\Products::PARTS, array_slice(array_keys($this->getJson("/api/products/{$id}?with=all")->json()), -count(\Laragento\Modules\Products::PARTS)));
         $this->getJson("/api/products/{$id}?with=secret")->assertStatus(422);
     }
 }

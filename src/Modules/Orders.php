@@ -85,11 +85,12 @@ class Orders extends Module
         $missed = [];
         foreach (static::table('sales_order_item')->where('order_id', $order)->whereNull('parent_item_id')->orderBy('item_id')->get() as $item) {
             $choice = [];
-            foreach (json_decode((string) $item->product_options, true)['info_buyRequest']['super_attribute'] ?? [] as $attribute => $option) {
+            $chosen = json_decode((string) $item->product_options, true) ?: [];
+            foreach ($chosen['info_buyRequest']['super_attribute'] ?? [] as $attribute => $option) {
                 $choice[$codes[$attribute] ?? $attribute] = $option;
             }
             try {
-                Carts::add($cart, (int) $item->product_id, (float) $item->qty_ordered, $choice);
+                Carts::add($cart, (int) $item->product_id, (float) $item->qty_ordered, $choice, array_column($chosen['options'] ?? [], 'option_value', 'option_id'));
             } catch (ModuleException|\Illuminate\Database\Eloquent\ModelNotFoundException) {
                 $missed[] = $item->name;
             }

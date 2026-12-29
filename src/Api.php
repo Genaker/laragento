@@ -2,6 +2,7 @@
 
 namespace Laragento;
 
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laragento\JsonApi\JsonApi;
@@ -15,6 +16,7 @@ use Laragento\Modules\Currencies;
 use Laragento\Modules\Customers;
 use Laragento\Modules\ModuleException;
 use Laragento\Modules\Newsletter;
+use Laragento\Modules\Options;
 use Laragento\Modules\Orders;
 use Laragento\Modules\Products;
 use Laragento\Modules\Reviews;
@@ -23,6 +25,7 @@ use Laragento\Modules\Stores;
 use Laragento\Modules\Tokens;
 use Laragento\Modules\Urls;
 use Laragento\Modules\Wishlists;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * JSON API of the shop for a Laravel project. One line in routes/api.php: Laragento\Api::routes();
@@ -105,6 +108,9 @@ class Api
             ))
                 ->whereNumber('id');
         }
+        Route::get('products/{id}/options', fn (Request $request, int $id) => self::show($request,
+            Products::get($id) ? Options::of($id, self::store($request)) : null
+        ))->whereNumber('id');
         Route::get('ratings', fn (Request $request) => self::show($request, Reviews::ratings(self::store($request))));
         Route::get('products/{id}/reviews', fn (Request $request, int $id) => self::show($request, 
             Products::get($id) ? Reviews::list($id, $request->integer('page', 1), store: self::store($request)) : null
@@ -126,10 +132,18 @@ class Api
 
             return Carts::moveTo($cart, self::view(self::text($request, 'store')) ?? (int) $cart->store_id, self::text($request, 'currency') ?: null);
         }))));
-        // sku, qty, options[color]=Black
+        // sku, qty, options[color]=Black for a variant, custom[Engraving]=Anna for customizable options
         Route::post('carts/{cart}/items', fn (Request $request, string $cart) => self::json(self::cart(self::safely(fn () => Carts::add(
-            self::find($request, $cart), self::text($request, 'sku'), (float) $request->input('qty', 1), (array) $request->input('options', [])
+            self::find($request, $cart), self::text($request, 'sku'), (float) $request->input('qty', 1), (array) $request->input('options', []),
+            (array) $request->input('custom', [])
         )))));
+        // by the 'id' of a line: two lines can have the same SKU and different options
+        Route::put('carts/{cart}/lines/{line}', fn (Request $request, string $cart, int $line) => self::json(self::cart(
+            self::safely(fn () => Carts::update(self::find($request, $cart), $line, (float) $request->input('qty', 1)))
+        )))->whereNumber('line');
+        Route::delete('carts/{cart}/lines/{line}', fn (Request $request, string $cart, int $line) => self::json(self::cart(
+            self::safely(fn () => Carts::remove(self::find($request, $cart), $line))
+        )))->whereNumber('line');
         Route::put('carts/{cart}/items/{sku}', fn (Request $request, string $cart, string $sku) => self::json(self::cart(
             self::safely(fn () => Carts::update(self::find($request, $cart), $sku, (float) $request->input('qty', 1)))
         )))->where('sku', '.*');
@@ -153,17 +167,30 @@ class Api
         Route::put('carts/{cart}/coupon', fn (Request $request, string $cart) => self::json(self::cart(
             self::safely(fn () => Checkout::coupon(self::find($request, $cart), self::text($request, 'code')))
         )));
-        // email (of a visitor), address, billing when it is another one, method, payment, and total that the customer saw
+        // email (of a visitor), address, billing when it is another one, method, payment, and total that the customer saw.
+        // With the header "Idempotency-Key: any-unique-text" a repeated request gives the same order and does not make a second one
         Route::post('carts/{cart}/order', function (Request $request, string $cart) use ($payments) {
-            $cart = self::find($request, $cart);
+            $key = self::keyOf($request);
+            $repeated = fn () => Checkout::repeated($key, $cart, $cart === 'mine' ? self::customerOf($request) : null);
+            $again = fn (string $number) => self::json(['number' => $number])->header('Idempotency-Replayed', 'true');
+            if ($number = $repeated()) {
+                return $again($number);
+            }
             $billing = $request->input('billing');
             $total = $request->input('total');
+            try {
+                $quote = self::find($request, $cart);
+                $number = self::safely(fn () => Checkout::place(
+                    $quote, $quote->customer_id ? $quote->customer_email : self::text($request, 'email'), (array) $request->input('address', []),
+                    self::text($request, 'method') ?: null, self::text($request, 'payment'),
+                    is_array($billing) ? $billing : null, is_numeric($total) ? (float) $total : null, $payments, $key
+                ));
+            } catch (HttpException|HttpResponseException $e) {
+                // the first of two requests at the same time has just finished
+                return ($number = $repeated()) ? $again($number) : throw $e;
+            }
 
-            return self::json(['number' => self::safely(fn () => Checkout::place(
-                $cart, $cart->customer_id ? $cart->customer_email : self::text($request, 'email'), (array) $request->input('address', []),
-                self::text($request, 'method') ?: null, self::text($request, 'payment'),
-                is_array($billing) ? $billing : null, is_numeric($total) ? (float) $total : null, $payments
-            ))], 201);
+            return self::json(['number' => $number], 201);
         });
     }
 
@@ -334,6 +361,16 @@ class Api
             'perPage' => $request->integer('per_page', 12), 'group' => self::group($request), 'store' => self::store($request),
             'fields' => self::fields($request),
         ];
+    }
+
+    private static function keyOf(Request $request): ?string
+    {
+        $key = trim((string) $request->header('Idempotency-Key'));
+        if (strlen($key) > 255) {
+            self::safely(fn () => throw new ModuleException('The Idempotency-Key is too long, 255 letters are enough'));
+        }
+
+        return $key === '' ? null : $key;
     }
 
     /** The customer of the token; null without a token, and 401 with a wrong one */

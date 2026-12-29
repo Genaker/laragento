@@ -14,7 +14,7 @@ use Laragento\Models\Quote;
  * Carts::maskedId($cart); // for the REST and GraphQL of Magento: addresses, delivery, payment and the order
  *
  * The subtotal is counted here. Taxes, delivery and coupons are counted by Checkout, or by Magento when it opens the cart.
- * For simple, virtual and configurable products without custom options.
+ * For simple, virtual and configurable products, also with customizable options, see Options.
  */
 class Carts extends Module
 {
@@ -104,10 +104,13 @@ class Carts extends Module
             ->map(fn ($json) => json_decode((string) $json, true) ?: []);
         $codes = static::table('eav_attribute')->whereIntegerInRaw('attribute_id', $choices->flatMap(fn ($choice) => array_keys($choice))->unique()->all())
             ->pluck('attribute_code', 'attribute_id');
-        foreach (static::table('quote_item')->where('quote_id', $cart->entity_id)->whereNull('parent_item_id')->orderBy('item_id')->get() as $item) {
+        $items = static::table('quote_item')->where('quote_id', $cart->entity_id)->whereNull('parent_item_id')->orderBy('item_id')->get();
+        $custom = Options::inCart($items->pluck('item_id')->all());
+        foreach ($items as $item) {
             $choice = $choices[$item->item_id] ?? [];
             try {
-                static::add($own, (int) $item->product_id, (float) $item->qty, collect($choice)->mapWithKeys(fn ($value, $id) => [$codes[$id] => $value])->all());
+                static::add($own, (int) $item->product_id, (float) $item->qty, collect($choice)->mapWithKeys(fn ($value, $id) => [$codes[$id] => $value])->all(),
+                    $custom[$item->item_id] ?? []);
             } catch (ModuleException) {
             }
         }
@@ -138,10 +141,13 @@ class Carts extends Module
         });
     }
 
-    /** @param array $choice for a configurable product, ['color' => 'Black', 'size' => 'M'] */
-    public static function add(Quote $cart, int|string $product, float $qty = 1, array $choice = []): Quote
+    /**
+     * @param array $choice for a configurable product, ['color' => 'Black', 'size' => 'M']
+     * @param array $options customizable options by their titles or IDs, ['Engraving' => 'Anna'], see Options
+     */
+    public static function add(Quote $cart, int|string $product, float $qty = 1, array $choice = [], array $options = []): Quote
     {
-        return static::change($cart, function (int $storeId) use ($cart, $product, $qty, $choice) {
+        return static::change($cart, function (int $storeId) use ($cart, $product, $qty, $choice, $options) {
             $main = static::product(static::productId($product), $storeId);
             if ($qty <= 0) {
                 throw new ModuleException('The quantity must be more than zero');
@@ -158,8 +164,12 @@ class Carts extends Module
             } elseif ($choice) {
                 throw new ModuleException("The product {$main->sku} has nothing to choose");
             }
-            $same = static::table('quote_item')->where('quote_id', $cart->entity_id)->whereNull('parent_item_id')
-                ->where('product_id', $main->entity_id)->where('sku', $sold->sku)->first(['item_id', 'qty']);
+            $chosen = Options::check($main->entity_id, $options, $storeId);
+            $sku = Options::sku($main->entity_id, $sold->sku, $chosen, $storeId);
+            if ($chosen) {
+                $request['options'] = Options::request($main->entity_id, $chosen, $storeId);
+            }
+            $same = static::same($cart, $main->entity_id, $variant ? $sold->entity_id : null, $chosen);
             static::checkStock($cart, $sold, $qty);
             if ($same) {
                 static::table('quote_item')->where('item_id', $same->item_id)->update(['qty' => $same->qty + $qty]);
@@ -168,9 +178,13 @@ class Carts extends Module
             }
             // it weighs as much as the chosen one
             $main->weight = $sold->weight;
-            $itemId = static::insertItem($cart, $main, $sold->sku, $qty, $request);
+            $itemId = static::insertItem($cart, $main, $sku, $qty, $request);
+            if ($chosen) {
+                static::options($itemId, $main->entity_id, ['option_ids' => implode(',', array_keys($chosen))]
+                    + collect($chosen)->mapWithKeys(fn ($value, $id) => ["option_{$id}" => $value])->all());
+            }
             if ($variant) {
-                $childId = static::insertItem($cart, $sold, $sold->sku, 1, $request, $itemId);
+                $childId = static::insertItem($cart, $sold, $sku, 1, $request, $itemId);
                 static::options($childId, $sold->entity_id, ['parent_product_id' => $main->entity_id]);
                 static::options($itemId, $main->entity_id, [
                     'attributes' => json_encode($request['super_attribute']),
@@ -182,35 +196,49 @@ class Carts extends Module
         });
     }
 
-    /** Changes the quantity, 0 removes the product. For a configurable product it is the SKU of the chosen one. */
-    public static function update(Quote $cart, string $sku, float $qty): Quote
+    /**
+     * Changes the quantity, 0 removes the product
+     *
+     * @param int|string $line a text is the SKU, for a configurable product the one that is chosen; a number is the 'id' from items().
+     *   Two lines can have the same SKU and another engraving: for them only the ID is exact
+     */
+    public static function update(Quote $cart, int|string $line, float $qty): Quote
     {
-        return static::change($cart, function (int $storeId) use ($cart, $sku, $qty) {
-            $item = static::table('quote_item')->where('quote_id', $cart->entity_id)->whereNull('parent_item_id')
-                ->where('sku', $sku)->first(['item_id', 'qty'])
-                ?? throw new ModuleException("There is no {$sku} in the cart");
+        return static::change($cart, function (int $storeId) use ($cart, $line, $qty) {
+            $found = static::table('quote_item')->where('quote_id', $cart->entity_id)->whereNull('parent_item_id')
+                ->where(is_int($line) ? 'item_id' : 'sku', $line)->get(['item_id', 'qty', 'product_id']);
+            $item = $found->first() ?? throw new ModuleException("There is no {$line} in the cart");
+            if ($found->count() > 1) {
+                throw new ModuleException("There are several {$line} with different options in the cart, use the ID of the line");
+            }
             if ($qty <= 0) {
                 // the child item and the options go with it
                 static::table('quote_item')->where('item_id', $item->item_id)->delete();
 
                 return;
             }
-            static::checkStock($cart, static::product(static::productId($sku), $storeId), $qty - $item->qty);
+            $sold = static::table('quote_item')->where('parent_item_id', $item->item_id)->value('product_id') ?? $item->product_id;
+            static::checkStock($cart, static::product((int) $sold, $storeId), $qty - $item->qty);
             static::table('quote_item')->where('item_id', $item->item_id)->update(['qty' => $qty]);
         });
     }
 
-    public static function remove(Quote $cart, string $sku): Quote
+    public static function remove(Quote $cart, int|string $line): Quote
     {
-        return static::update($cart, $sku, 0);
+        return static::update($cart, $line, 0);
     }
 
     /**
      * What the visitor sees
      *
-     * @return array of ['sku', 'name', 'qty', 'price', 'total', 'product' => ID, 'url', 'image', 'choice' => ['Color' => 'Black']]
+     * @return array of ['id', 'sku', 'name', 'qty', 'price', 'total', 'product' => ID, 'url', 'image', 'choice' => ['Color' => 'Black', 'Engraving' => 'Anna']]
      */
     public static function items(Quote $cart): array
+    {
+        return Cache::batch(fn () => static::lines($cart));
+    }
+
+    private static function lines(Quote $cart): array
     {
         $storeId = (int) $cart->store_id;
         $rows = static::table('quote_item')->where('quote_id', $cart->entity_id)->orderBy('item_id')->get();
@@ -222,8 +250,12 @@ class Carts extends Module
         $attributes = Products::attributeLabels($choices->flatMap(fn ($choice) => array_keys($choice))->unique()->values()->all(), $storeId);
         $options = Products::optionLabels($choices->flatMap(fn ($choice) => array_values($choice))->unique()->values()->all(), $storeId);
 
+        $custom = Options::inCart($rows->pluck('item_id')->all());
+        // all at once, Options::words() asks for each line
+        Options::many($rows->whereIn('item_id', array_keys($custom))->pluck('product_id')->all(), $storeId);
+
         return $rows->whereNull('parent_item_id')->values()->map(fn ($item) => [
-            'sku' => $item->sku, 'name' => $item->name, 'qty' => (float) $item->qty,
+            'id' => (int) $item->item_id, 'sku' => $item->sku, 'name' => $item->name, 'qty' => (float) $item->qty,
             'price' => (float) $item->base_price, 'total' => (float) $item->base_row_total,
             // in the currency of the cart
             'own_price' => round((float) $item->row_total / $item->qty, 2), 'own_total' => (float) $item->row_total,
@@ -231,7 +263,8 @@ class Carts extends Module
             // the black one has a black picture
             'image' => $images[$inside[$item->item_id] ?? 0] ?? $images[$item->product_id] ?? null,
             'choice' => collect($choices[$item->item_id] ?? [])
-                ->mapWithKeys(fn ($option, $attribute) => [$attributes[$attribute] ?? $attribute => $options[$option] ?? $option])->all(),
+                ->mapWithKeys(fn ($option, $attribute) => [$attributes[$attribute] ?? $attribute => $options[$option] ?? $option])->all()
+                + array_column(Options::words((int) $item->product_id, $custom[$item->item_id] ?? [], $storeId), 'value', 'label'),
         ])->all();
     }
 
@@ -255,15 +288,12 @@ class Carts extends Module
     private static function product(int $id, int $storeId): object
     {
         $product = \Laragento\Models\CatalogProductEntity::forStore($storeId)
-            ->select(['entity_id', 'type_id', 'sku', 'required_options'])
+            ->select(['entity_id', 'type_id', 'sku'])
             ->selectAttributes(['name', 'status', 'weight'])->findOrFail($id);
         $isHere = static::table('catalog_product_website')->where('product_id', $id)
             ->where('website_id', static::websiteId($storeId))->exists();
         if ((int) $product->status !== 1 || ! $isHere) {
             throw new ModuleException("The product {$product->sku} is not for sale");
-        }
-        if ($product->required_options && $product->type_id !== 'configurable') {
-            throw new ModuleException("The product {$product->sku} has options, it can be added only in Magento");
         }
 
         return $product;
@@ -272,8 +302,9 @@ class Carts extends Module
     /** With what is in the cart already, alone or inside a configurable product */
     private static function checkStock(Quote $cart, object $product, float $more): void
     {
-        $inCart = static::table('quote_item')->where('quote_id', $cart->entity_id)->whereNull('parent_item_id')
-            ->where('sku', $product->sku)->sum('qty');
+        $rows = static::table('quote_item')->where('quote_id', $cart->entity_id)->get(['item_id', 'parent_item_id', 'product_id', 'product_type', 'qty'])->keyBy('item_id');
+        $inCart = $rows->filter(fn ($row) => (int) $row->product_id === (int) $product->entity_id && $row->product_type !== 'configurable')
+            ->sum(fn ($row) => (float) ($rows[$row->parent_item_id] ?? $row)->qty);
         $reason = Stock::check($product->entity_id, (float) $inCart + $more, (int) $cart->customer_group_id);
         if ($reason) {
             throw new ModuleException(match ($reason) {
@@ -282,6 +313,52 @@ class Carts extends Module
                 default => "This quantity of {$product->sku} cannot be bought: {$reason}",
             });
         }
+    }
+
+    /** The line with exactly the same: the variant and what is written in the options */
+    private static function same(Quote $cart, int $product, ?int $variant, array $chosen): ?object
+    {
+        $items = static::table('quote_item as i')->leftJoin('quote_item as c', 'c.parent_item_id', '=', 'i.item_id')
+            ->where('i.quote_id', $cart->entity_id)->whereNull('i.parent_item_id')->where('i.product_id', $product)
+            ->where(fn ($inside) => $variant ? $inside->where('c.product_id', $variant) : $inside->whereNull('c.item_id'))->get(['i.item_id', 'i.qty']);
+        $options = Options::inCart($items->pluck('item_id')->all());
+
+        return $items->first(fn ($item) => ($options[$item->item_id] ?? []) == $chosen);
+    }
+
+    /**
+     * What one piece costs now in every line, with its options
+     *
+     * @param \Illuminate\Support\Collection $items rows of quote_item, the ones inside others too
+     * @return array<int, float> ID of the line => price
+     */
+    public static function prices(\Illuminate\Support\Collection $items, int $group, int $storeId): array
+    {
+        return Cache::batch(fn () => static::pricesOf($items, $group, $storeId));
+    }
+
+    private static function pricesOf(\Illuminate\Support\Collection $items, int $group, int $storeId): array
+    {
+        $inside = $items->whereNotNull('parent_item_id')->pluck('product_id', 'parent_item_id');
+        $options = Options::inCart($items->pluck('item_id')->all());
+        Options::many($items->whereIn('item_id', array_keys($options))->pluck('product_id')->all(), $storeId);
+        // the same product can be in two lines, and each has the price for its own quantity
+        $rounds = [];
+        foreach ($items->whereNull('parent_item_id') as $item) {
+            $product = (int) ($inside[$item->item_id] ?? $item->product_id);
+            for ($round = 0; isset($rounds[$round][$product]); $round++);
+            $rounds[$round][$product] = $item;
+        }
+        $result = [];
+        foreach ($rounds as $lines) {
+            $prices = Prices::many(array_keys($lines), $group, array_map(fn ($item) => (float) $item->qty, $lines), $storeId);
+            foreach ($lines as $product => $item) {
+                $price = $prices[$product] ?? throw new ModuleException("The product {$item->sku} has no price");
+                $result[(int) $item->item_id] = Options::price((int) $item->product_id, $price, $options[$item->item_id] ?? [], $storeId);
+            }
+        }
+
+        return $result;
     }
 
     private static function insertItem(
@@ -311,20 +388,13 @@ class Carts extends Module
     private static function count(Quote $cart, int $storeId): void
     {
         $items = static::table('quote_item')->where('quote_id', $cart->entity_id)->get();
-        $children = $items->whereNotNull('parent_item_id')->keyBy('parent_item_id');
         $visible = $items->whereNull('parent_item_id');
-        $sold = $visible->mapWithKeys(fn ($item) => [$item->item_id => (int) ($children[$item->item_id] ?? $item)->product_id]);
-        $quantities = [];
-        foreach ($visible as $item) {
-            $quantities[$sold[$item->item_id]] = (float) $item->qty;
-        }
-        $prices = Prices::many($sold->values()->all(), (int) $cart->customer_group_id, $quantities, $storeId);
+        $prices = static::prices($items, (int) $cart->customer_group_id, $storeId);
         $rate = Currencies::rate($cart->fresh()->quote_currency_code, $storeId);
         $subtotal = $own = 0.0;
         foreach ($visible as $item) {
-            $price = $prices[$sold[$item->item_id]]
-                ?? throw new ModuleException("The product {$item->sku} has no price");
-            $total = round($price * $item->qty, 2);
+            $price = $prices[$item->item_id];
+            $total = round(round($price, 2) * $item->qty, 2);
             $ownTotal = round(round($price * $rate, 2) * $item->qty, 2);
             $subtotal += $total;
             $own += $ownTotal;

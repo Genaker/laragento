@@ -111,7 +111,7 @@ class StoresTest extends TestCase
         $totals = Checkout::totals($cart, self::ADDRESS, 'flatrate_flatrate');
         $this->assertEquals([34, 5, 39], [$totals['subtotal'], $totals['shipping'], $totals['total']]);
         $this->assertEquals(
-            ['code' => 'EUR', 'rate' => 0.5, 'subtotal' => 17, 'discount' => 0, 'shipping' => 2.5, 'tax' => 0, 'total' => 19.5], $totals['currency']
+            ['code' => 'EUR', 'rate' => 0.5, 'subtotal' => 17, 'discount' => 0, 'shipping' => 2.5, 'tax' => 0, 'total' => 19.5, 'subtotal_with_tax' => 17, 'shipping_with_tax' => 2.5], $totals['currency']
         );
 
         $number = Checkout::place($cart, 'laragento-eur@example.com', self::ADDRESS, 'flatrate_flatrate', 'checkmo', null, 39, ['checkmo']);

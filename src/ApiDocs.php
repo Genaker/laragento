@@ -12,14 +12,14 @@ use Laragento\Modules\Products;
  */
 class ApiDocs
 {
-    private const CARD = 'id:integer,sku,type,name,url?,image?,second_image?,price:number?,is_from:boolean,old_price:number?,in_stock:boolean,rating:integer?,reviews:integer';
+    private const CARD = 'id:integer,sku,type,name,url?,image?,second_image?,price:number?,is_from:boolean,old_price:number?,in_stock:boolean,must_choose:boolean,rating:integer?,reviews:integer';
 
     private const ADDRESS = 'firstname,lastname,company?,street,city,region_id:integer?,region?,postcode?,country_id,telephone';
 
     private const SCHEMAS = [
         'Card' => self::CARD,
         'Product' => self::CARD.',description?,short_description?,meta_title?,meta_description?,tiers:Tier[]',
-        'ProductWithParts' => 'gallery:Photo[],configurations:Configurations,swatches:object,attributes:Attribute[],related:Card[],upsell:Card[],crosssell:Card[],grouped:object[]',
+        'ProductWithParts' => 'gallery:Photo[],configurations:Configurations,swatches:object,attributes:Attribute[],options:CustomOption[],related:Card[],upsell:Card[],crosssell:Card[],grouped:object[]',
         'Tier' => 'qty:number,price:number',
         'Photo' => 'image,label?,is_main:boolean,video:any',
         'Configurations' => 'attributes:Choice[],variants:Variant[]',
@@ -27,6 +27,7 @@ class ApiDocs
         'Option' => 'id:integer,label',
         'Variant' => 'id:integer,sku,options:object,price:number?,old_price:number?,in_stock:boolean,image?',
         'Attribute' => 'code,label,value',
+        'CustomOption' => 'id:integer,title,type,is_required:boolean,max:integer?,price:number?,percent:number?,sku?,values:object[]',
         'Link' => 'id:integer,name,url?',
         'MenuItem' => 'id:integer,name,url?,children:object[]',
         'Category' => 'id:integer,name,url?,description?,image?,meta_title?,meta_description?,mode,block:integer?,parents:Link[],children:Link[]',
@@ -41,8 +42,8 @@ class ApiDocs
         'Reviews' => 'items:object[],total:integer,page:integer,pages:integer,summary:object',
         'Rating' => 'id:integer,code,label',
         'Cart' => 'id,items:CartItem[],qty:number?,subtotal:number?,currency?',
-        'CartItem' => 'sku,name,qty:number,price:number,total:number,own_price:number,own_total:number,product:integer,url?,image?,choice:any',
-        'Totals' => 'subtotal:number,discount:number,discount_labels:any,shipping:number?,tax:number,total:number,method?,methods:any,coupon?,currency:object',
+        'CartItem' => 'id:integer,sku,name,qty:number,price:number,total:number,own_price:number,own_total:number,product:integer,url?,image?,choice:any',
+        'Totals' => 'subtotal:number,subtotal_with_tax:number,discount:number,discount_labels:any,shipping:number?,shipping_with_tax:number?,tax:number,total:number,is_tax_inside:boolean,method?,methods:any,coupon?,currency:object',
         'Payment' => 'code,title,text?',
         'Customer' => 'id:integer,email,group:integer,first_name,last_name',
         'Login' => 'token,customer:Customer',
@@ -75,6 +76,7 @@ class ApiDocs
         'GET products/{id}/related' => ['Products', 'Related products', 'Card[]'],
         'GET products/{id}/upsell' => ['Products', 'Products that are better', 'Card[]'],
         'GET products/{id}/crosssell' => ['Products', 'Products for the page of the cart', 'Card[]'],
+        'GET products/{id}/options' => ['Products', 'Customizable options: an engraving, the date of a ticket', 'CustomOption[]'],
         'GET products/{id}/grouped' => ['Products', 'What is inside a grouped product', 'object[]'],
         'GET products/{id}/reviews' => ['Products', 'Reviews', 'Reviews', '', 'page'],
         'POST products/{id}/reviews' => ['Products', 'A new review. It is seen after an approval in the admin panel', 'Created', 'title*,text*,nickname*,stars:object', '201'],
@@ -87,13 +89,15 @@ class ApiDocs
         'DELETE newsletter' => ['Shop', 'Unsubscribes the customer', '', '', 'customer 204'],
         'POST carts' => ['Cart', 'A new cart. Keep its ID', 'Cart', '', '201'],
         'GET carts/{cart}' => ['Cart', 'The cart', 'Cart'],
-        'POST carts/{cart}/items' => ['Cart', 'Adds a product: {"sku": "MH01", "options": {"size": "M", "color": "Black"}}', 'Cart', 'sku*,qty:number,options:object'],
+        'POST carts/{cart}/items' => ['Cart', 'Adds a product: {"sku": "MH01", "options": {"size": "M", "color": "Black"}}; "custom" is for customizable options: {"Engraving": "Anna"}', 'Cart', 'sku*,qty:number,options:object,custom:object'],
         'PUT carts/{cart}/items/{sku}' => ['Cart', 'Changes the quantity', 'Cart', 'qty*:number'],
         'DELETE carts/{cart}/items/{sku}' => ['Cart', 'Removes a product', 'Cart'],
+        'PUT carts/{cart}/lines/{line}' => ['Cart', 'Changes the quantity of a line by its "id": two lines can have the same SKU and different options', 'Cart', 'qty*:number'],
+        'DELETE carts/{cart}/lines/{line}' => ['Cart', 'Removes a line by its "id"', 'Cart'],
         'PUT carts/{cart}/store' => ['Cart', 'The cart in another language or currency', 'Cart', 'store,currency'],
         'PUT carts/{cart}/coupon' => ['Cart', 'A coupon; an empty code takes it off', 'Cart', 'code*'],
         'GET carts/{cart}/totals' => ['Checkout', 'Discounts, taxes, ways of delivery with their prices, and the total', 'Totals', '', 'delivery'],
-        'POST carts/{cart}/order' => ['Checkout', 'Places the order. A visitor needs "email"; with "total" the order is refused when the price has changed', 'OrderNumber',
+        'POST carts/{cart}/order' => ['Checkout', 'Places the order. A visitor needs "email"; with "total" the order is refused when the price has changed. Send any unique text as Idempotency-Key: a repeated request gives the same order', 'OrderNumber',
             'email,address*:NewAddress,billing:NewAddress,method,payment*,total:number', '201'],
         'POST customer/token' => ['Customer', 'Login. The products of "cart" go to the cart of the customer', 'Login', 'email*,password*,cart'],
         'DELETE customer/token' => ['Customer', 'Logout on all devices', '', '', 'customer 204'],
@@ -196,7 +200,7 @@ class ApiDocs
     {
         $flags = array_flip(explode(' ', $flags));
         preg_match_all('/\{(\w+)}/', $path, $names);
-        $parameters = array_map(fn ($name) => self::parameter($name, in_array($name, ['id', 'item'], true) ? 'integer' : 'string',
+        $parameters = array_map(fn ($name) => self::parameter($name, in_array($name, ['id', 'item', 'line'], true) ? 'integer' : 'string',
             ['cart' => 'ID of the cart, or "mine" with a token', 'path' => 'men/tops-men/jackets-men.html'][$name] ?? null, 'path'), $names[1]);
         if (isset($flags['q'])) {
             $parameters[] = self::parameter('q', 'string', 'What to find', isRequired: true);
@@ -228,6 +232,9 @@ class ApiDocs
             $parameters[] = self::parameter($name, 'string', $about);
         }
         $parameters[] = self::parameter('Store', 'string', 'The code of the store view', 'header');
+        if (str_ends_with($path, '/order')) {
+            $parameters[] = self::parameter('Idempotency-Key', 'string', 'Any unique text of this order, up to 255 letters', 'header');
+        }
         $status = current(array_filter(array_keys($flags), 'is_numeric')) ?: 200;
         $wrong = fn ($text) => ['description' => $text, 'content' => ['application/json' => ['schema' => self::type('Message')], JsonApi::TYPE => ['schema' => self::type('Document')]]];
 
