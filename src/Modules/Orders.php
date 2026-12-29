@@ -251,15 +251,9 @@ class Orders extends Module
     private static function backToStock(array $sold, object $order): void
     {
         ksort($sold);
-        if (static::db()->getSchemaBuilder()->hasTable('inventory_reservation')) {
-            $website = static::table('store as s')->join('store_website as w', 'w.website_id', '=', 's.website_id')->where('s.store_id', $order->store_id)->value('w.code');
-            $stock = static::table('inventory_stock_sales_channel')->where('type', 'website')->where('code', $website)->value('stock_id') ?? 1;
-            $skus = static::table('catalog_product_entity')->whereIntegerInRaw('entity_id', array_keys($sold))->pluck('sku', 'entity_id');
-            foreach (array_intersect_key($sold, $skus->all()) as $product => $qty) {
-                static::table('inventory_reservation')->insert(['stock_id' => $stock, 'sku' => $skus[$product], 'quantity' => $qty, 'metadata' => json_encode([
-                    'event_type' => 'order_canceled', 'object_type' => 'order', 'object_id' => (string) $order->entity_id, 'object_increment_id' => $order->increment_id,
-                ])]);
-            }
+        if (Inventory::isOn()) {
+            Inventory::reserve($sold, (int) $order->store_id, 'order_canceled', (int) $order->entity_id, (string) $order->increment_id);
+            Stock::follow(array_keys($sold), (int) $order->store_id);
 
             return;
         }

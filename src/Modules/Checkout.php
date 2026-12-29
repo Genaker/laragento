@@ -351,7 +351,7 @@ class Checkout extends Module
             }
         }
         foreach ($sold as $line) {
-            if (Stock::check($line['product'], $line['qty'], (int) $cart->customer_group_id)) {
+            if (Stock::check($line['product'], $line['qty'], (int) $cart->customer_group_id, (int) $cart->store_id)) {
                 throw new ModuleException("There are not enough {$line['sku']}");
             }
         }
@@ -367,7 +367,7 @@ class Checkout extends Module
         $number = static::nextNumber('order', $storeId);
         $store = static::table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
             ->join('store_website as w', 'w.website_id', '=', 's.website_id')->where('s.store_id', $storeId)
-            ->first(['s.name as store', 'g.name as group', 'w.name as website', 'w.website_id', 'w.code']);
+            ->first(['s.name as store', 'g.name as group', 'w.name as website', 'w.website_id']);
         $storeName = "{$store->website}\n{$store->group}\n{$store->store}";
         $first = $cart->customer_firstname ?? $billing['firstname'];
         $last = $cart->customer_lastname ?? $billing['lastname'];
@@ -431,7 +431,7 @@ class Checkout extends Module
             static::table('sales_order_status_change_history')->insert(['order_id' => $orderId, 'status' => $status, 'created_at' => $now]);
         }
         static::saveToGrid($orderId, $address, $billing, $payment, $count, $labels);
-        static::subtract($sold, $store, $number, $orderId);
+        static::subtract($sold, $storeId, $number, $orderId);
         static::useRules($cart, $count['rules']);
         static::closeCart($cart, $email, $first, $last, $number, $count, $now);
 
@@ -553,17 +553,12 @@ class Checkout extends Module
     }
 
     /** The stock: with Multi-Source Inventory a sold product is reserved until it is shipped */
-    private static function subtract(array $sold, object $store, string $number, int $orderId): void
+    private static function subtract(array $sold, int $storeId, string $number, int $orderId): void
     {
-        if (static::db()->getSchemaBuilder()->hasTable('inventory_reservation')) {
-            $stock = static::table('inventory_stock_sales_channel')->where('type', 'website')->where('code', $store->code)->value('stock_id') ?? 1;
-            foreach ($sold as $line) {
-                static::table('inventory_reservation')->insert([
-                    'stock_id' => $stock, 'sku' => $line['sku'], 'quantity' => -$line['qty'], 'metadata' => json_encode([
-                        'event_type' => 'order_placed', 'object_type' => 'order', 'object_id' => (string) $orderId, 'object_increment_id' => $number,
-                    ]),
-                ]);
-            }
+        if (Inventory::isOn()) {
+            $changes = array_map(fn ($line) => -$line['qty'], array_column($sold, null, 'product'));
+            Inventory::reserve($changes, $storeId, 'order_placed', $orderId, $number);
+            array_push(self::$soldOut, ...array_map(fn ($id) => "cat_p_{$id}", Stock::follow(array_keys($changes), $storeId)));
 
             return;
         }

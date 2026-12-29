@@ -52,7 +52,7 @@ trait HasProductParts
     /** in_stock, and qty: how many can be sold, null when nobody counts them or they are counted in the variants */
     public function stock(): Part
     {
-        return new Part($this, fn (array $ids) => array_map(fn ($one) => new Collection($one), Stock::many($ids)));
+        return new Part($this, fn (array $ids, int $group = 0, int|string|null $store = null) => array_map(fn ($one) => new Collection($one), Stock::many($ids, $store)));
     }
 
     /** Short data of the related products that a visitor can see, as in Products::cards() */

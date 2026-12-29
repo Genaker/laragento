@@ -332,7 +332,7 @@ class Carts extends Module
         $rows = static::table('quote_item')->where('quote_id', $cart->entity_id)->get(['item_id', 'parent_item_id', 'product_id', 'product_type', 'qty'])->keyBy('item_id');
         $inCart = $rows->filter(fn ($row) => (int) $row->product_id === (int) $product->entity_id && $row->product_type !== 'configurable')
             ->sum(fn ($row) => (float) ($rows[$row->parent_item_id] ?? $row)->qty);
-        $reason = Stock::check($product->entity_id, (float) $inCart + $more, (int) $cart->customer_group_id);
+        $reason = Stock::check($product->entity_id, (float) $inCart + $more, (int) $cart->customer_group_id, (int) $cart->store_id);
         if ($reason) {
             throw new ModuleException(match ($reason) {
                 'out_stock' => "The product {$product->sku} is out of stock",

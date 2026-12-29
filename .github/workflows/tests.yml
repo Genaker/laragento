@@ -236,6 +236,11 @@ jobs:
         run: |
           php bin/magento setup:di:compile
           php vendor/genaker/laragento/tests/magento.php
+      - name: Multi-Source Inventory, where Magento has it
+        working-directory: shop
+        env:
+          LARAGENTO_TEST_SHOP: 1
+        run: php vendor/genaker/laragento/tests/inventory-in-magento.php
       - name: Logs
         if: failure()
         run: tail -n 30 shop/var/log/*.log | cut -c1-600 || true

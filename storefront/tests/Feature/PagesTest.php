@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Reviews;
+use Laragento\Modules\Stock;
 use Tests\TestCase;
 
 class PagesTest extends TestCase
@@ -17,6 +18,25 @@ class PagesTest extends TestCase
         $this->get('/')->assertOk()->assertViewIs('home')->assertSee('Add to Cart');
         $this->get('/about-us')->assertOk()->assertViewIs('page')->assertSee('<h1', false);
         $this->get('/there-is-no-such-page')->assertNotFound();
+    }
+
+    public function test_how_many_are_left(): void
+    {
+        $id = $this->id('24-MB01');
+        $this->get('/joust-duffle-bag.html')->assertSee('data-left', false)->assertDontSee('data-warehouses', false);
+        $this->assertSame([['id' => $id, 'qty' => (int) Stock::available('24-MB01'), 'sources' => []]], $this->getJson("/stock/{$id}")->assertOk()->json());
+        // with every variant
+        $this->assertGreaterThan(10, count($this->getJson('/stock/'.$this->id('MH01'))->assertOk()->json()));
+        $this->getJson('/stock/999999')->assertNotFound();
+
+        // this shop has no warehouses
+        config(['store.quantity' => 'warehouses']);
+        $this->get('/joust-duffle-bag.html')->assertSee('data-warehouses', false);
+        $this->assertSame([], $this->getJson("/stock/{$id}")->json('0.sources'));
+
+        config(['store.quantity' => 'no']);
+        $this->get('/joust-duffle-bag.html')->assertDontSee("stock\/{$id}", false);
+        $this->getJson("/stock/{$id}")->assertNotFound();
     }
 
     public function test_a_category_with_filters(): void

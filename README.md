@@ -375,6 +375,8 @@ Prices::tiers('24-MB01');                          // ['5' => 30.0, '10' => 27.0
 // Stock
 Stock::check('24-MB01', 3);                        // null if it can be bought, otherwise 'out_stock', 'qty_available'...
 Stock::available('24-MB01');                       // 100.0
+Stock::available('24-MB01', store: 'de');          // of the stock of this website, with Multi-Source Inventory
+Stock::sources([$id], 'de');                       // [$id => [['code' => 'berlin', 'name' => 'Berlin', 'qty' => 7.0]]]
 
 // Configurable products
 Catalog::options('MH01');                          // ['size' => ['XS', 'S', ...], 'color' => ['Black', ...]]
@@ -510,9 +512,13 @@ the rules before it, and until 2.4.7 Table Rates counted products with free deli
 versions. In our test, where eleven rules meet in one shop, 11 of 60 carts are different in 2.4.8 and 47 of 60 in 2.4.6 and 2.4.7.
 So if your shop has one of these versions and uses cart price rules, do not take orders with Laragento before you compare the totals.
 
+**Multi-Source Inventory** works by itself when the shop has it. A website sells from its own stock: the quantities of its sources that are
+enabled, together, without the orders that are not shipped yet. An order makes a reservation, as in Magento, and Magento takes the
+products from a warehouse when it ships them. If the modules `Magento_Inventory*` are switched off, their tables are still there:
+call `Inventory::use(false)`.
+
 **What stays in Magento:** other delivery services, refunds,
-bundle, grouped and downloadable products in a cart, customizable options with a file, and several stocks (MSI has its own tables; here only the
-default stock is read, with its reservations). Gift cards are a part of Adobe Commerce, and for it, where products have
+bundle, grouped and downloadable products in a cart, and customizable options with a file. Gift cards are a part of Adobe Commerce, and for it, where products have
 `row_id`, the modules are not tested. Settings from `app/etc/env.php` and `config.php` are not seen. The catalog
 shows prices as they were entered: with a tax inside or without it, there is no recounting for the visitor before the checkout.
 

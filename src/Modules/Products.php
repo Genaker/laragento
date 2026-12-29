@@ -128,7 +128,7 @@ class Products extends Module
         $ids = array_values(array_unique([$id, ...array_merge([], ...array_values(static::linkedIds([$id])[$id] ?? []))]));
         Prices::many($ids, $group, 1, $storeId);
         Prices::regular($ids, $storeId);
-        Stock::sellable($ids);
+        Stock::sellable($ids, $storeId);
         static::different($ids, $group, $storeId);
         static::media($ids, $storeId);
         Urls::many('product', $ids, $storeId);
@@ -177,7 +177,7 @@ class Products extends Module
                 $inside = array_column($variants, 'id');
                 static::variantRows($inside, $storeId);
                 Prices::many($inside, $group, 1, $storeId);
-                Stock::sellable($inside);
+                Stock::sellable($inside, $storeId);
                 static::attributeLabels(array_column($options, 'attribute'), $storeId);
                 static::optionRows(array_column($options, 'value'), $storeId);
             }
@@ -253,7 +253,7 @@ class Products extends Module
         $rows = static::variantRows($ids, $storeId);
         $prices = Prices::many($ids, $group, 1, $storeId);
         $regular = Prices::regular($ids, $storeId);
-        $sellable = array_flip(Stock::sellable($ids));
+        $sellable = array_flip(Stock::sellable($ids, $storeId));
         $attributes = $result = [];
         foreach ($variants as ['id' => $id, 'choice' => $choice]) {
             foreach ($choice as $code => $option) {
@@ -636,7 +636,7 @@ class Products extends Module
         Cache::tag(...array_map(fn ($id) => "cat_p_{$id}", $ids));
         Cache::know('types', $rows->pluck('type_id', 'entity_id')->all());
         $prices = $fields->needs('price', 'is_from', 'old_price') ? static::prices($ids, $group, $storeId) : [];
-        $sellable = $fields->needs('in_stock') ? array_flip(Stock::sellable($ids)) : [];
+        $sellable = $fields->needs('in_stock') ? array_flip(Stock::sellable($ids, $storeId)) : [];
         Cache::know("main_file.{$storeId}", $rows->pluck('image', 'entity_id')->all());
         $media = $fields->needs('second_image') ? static::media($ids, $storeId) : [];
         // the first photo that is not on the card already

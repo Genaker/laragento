@@ -246,8 +246,7 @@ class Categories extends Module
         $query->join('catalog_product_index_price as p', fn ($join) => $join->on('p.entity_id', '=', 'e.entity_id')
             ->where('p.customer_group_id', $group)->where('p.website_id', $websiteId));
         if (! Settings::isOn('cataloginventory/options/show_out_of_stock', $storeId)) {
-            $query->whereExists(fn ($stock) => $stock->from('cataloginventory_stock_status as s')
-                ->whereColumn('s.product_id', 'e.entity_id')->where('s.stock_status', 1));
+            Inventory::onlySalable($query, 'e.entity_id', $storeId);
         }
         $rows = static::sort($query, $sort, $position, $storeId)
             // many products have the same position; without this one could be on two pages and another on none

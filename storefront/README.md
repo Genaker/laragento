@@ -93,6 +93,8 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
 - Wish list and comparison: a heart and a scale on every product, with counters at the top of the page, without a reload. Guests compare
   too, and their list goes to the account when they log in. The rows are the attributes with "Comparable on Storefront", at most
   10 products, and "Only differences" hides the rows that are the same. Both lists are the ones of Magento
+- Multi-Source Inventory: the website sells from its own stock, all warehouses together, without the orders that are not shipped yet.
+  The page of a product shows how many are left, `STORE_QUANTITY=total`; `warehouses` also lists every warehouse, `no` hides the numbers
 - A wish list can be a list of presents: "Share the list" gives a link for family and friends, without an account. They see the first name
   and the products, and can buy them. "Stop sharing" closes the link for ever. The address and the code are the ones of Magento
 - Registration, login with the passwords of Magento, orders that can be repeated, address book, newsletter, a link for a

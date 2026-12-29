@@ -11,6 +11,10 @@ return [
     // compressed pages, for a web server that does not compress
     'gzip' => env('STORE_GZIP', true),
     'website' => env('MAGENTO_WEBSITE'),
+    // how many are left, on the page of a product: total, warehouses or no
+    'quantity' => env('STORE_QUANTITY', 'total'),
+    // Multi-Source Inventory; null looks into app/etc/config.php of Magento, and without it at the tables
+    'msi' => env('STORE_MSI'),
     'payments' => array_values(array_filter(explode(',', (string) env('STORE_PAYMENTS', '')))),
     // requests to the API in a minute from one address, 0 is without a limit
     'api_limit' => (int) env('STORE_API_LIMIT', 300),

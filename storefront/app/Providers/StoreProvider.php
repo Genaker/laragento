@@ -10,6 +10,7 @@ use Illuminate\Support\ServiceProvider;
 use Laragento\DB;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Categories;
+use Laragento\Modules\Inventory;
 use Laragento\Modules\Payments;
 use Laragento\Modules\Tokens;
 use PDO;
@@ -24,6 +25,7 @@ class StoreProvider extends ServiceProvider
         if ($root) {
             $this->useDatabaseOf($root);
         }
+        $this->useInventory($root);
         $this->keepConnection();
         $key = config('store.key') ?: ($root ? (DB::getMageConfig("{$root}/app/etc/env.php")['crypt']['key'] ?? null) : null);
         if ($key) {
@@ -51,6 +53,17 @@ class StoreProvider extends ServiceProvider
             $params['charset'] = 'utf8';
         }
         config(['database.default' => 'magento', 'database.connections.magento' => $params]);
+    }
+
+    /** The tables of the modules Magento_Inventory* stay when the modules are switched off, so the tables alone do not tell */
+    private function useInventory(?string $root): void
+    {
+        $wanted = config('store.msi');
+        if ($wanted === null || $wanted === '') {
+            $config = $root ? "{$root}/app/etc/config.php" : '';
+            $wanted = ! is_file($config) || (DB::getMageConfig($config)['modules']['Magento_InventorySales'] ?? 0);
+        }
+        Inventory::use(filter_var($wanted, FILTER_VALIDATE_BOOL));
     }
 
     private function keepConnection(): void

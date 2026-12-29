@@ -25,6 +25,7 @@ Route::get('catalogsearch/result', [SearchController::class, 'show'])->name('sea
 Route::get('search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:120,1')->name('suggest');
 Route::post('change', StoreViewController::class)->name('change');
 Route::get('swatches', [ProductController::class, 'swatches'])->name('swatches');
+Route::get('stock/{id}', [ProductController::class, 'stock'])->whereNumber('id')->middleware('throttle:120,1')->name('stock');
 Route::post('review/{id}', [ProductController::class, 'review'])->whereNumber('id')->middleware('throttle:10,1')->name('review');
 Route::get('media/{path}', [PictureController::class, 'original'])->where('path', '.*');
 Route::get('img/{width}/{path}', [PictureController::class, 'resized'])->whereNumber('width')->where('path', '.*');

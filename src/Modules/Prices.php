@@ -52,7 +52,7 @@ class Prices extends Module
             $alone = array_merge(static::ofTypes($types, self::ALONE), $inside);
             static::tierRows($alone, $group, static::websiteId($storeId));
             static::rules($alone, $group, $storeId);
-            $inside && Stock::sellable([...$part, ...$inside]);
+            $inside && Stock::sellable([...$part, ...$inside], $storeId);
             $prices += static::alone(static::ofTypes($types, self::ALONE), $group, $qty, $storeId);
             foreach (['configurable', 'grouped'] as $type) {
                 $prices += static::cheapest(static::ofTypes($types, [$type]), $type, $group, $storeId);
@@ -186,7 +186,7 @@ class Prices extends Module
         }
         $children = Catalog::children($ids, $type, $storeId);
         $all = array_values(array_unique(array_merge([], ...array_values($children))));
-        $sellable = array_flip(Stock::sellable($all));
+        $sellable = array_flip(Stock::sellable($all, $storeId));
         $own = static::many($all, $group, 1, $storeId);
         $prices = [];
         foreach ($children as $parent => $list) {

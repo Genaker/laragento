@@ -49,6 +49,9 @@ document.addEventListener('alpine:init', () => {
         },
     });
 
+    // one small piece of work at a time, so the page answers to the visitor at once
+    const later = work => (window.requestIdleCallback || setTimeout)(work);
+
     // choosing of a color and a size, for the page of a product and for the lists
     const options = {
         attributes: [], variants: [], chosen: {}, isBusy: false,
@@ -83,6 +86,11 @@ document.addEventListener('alpine:init', () => {
 
     Alpine.data('product', data => mix({
         ...data, shown: data.main, isZoomed: false, isOwn: true, added: [],
+        stock: [],
+        // after the page is shown, so it does not wait for the numbers
+        init() { this.stockUrl && later(async () => { const answer = await fetch(this.stockUrl); if (answer.ok) this.stock = await answer.json(); }); },
+        // of the chosen variant; nothing when nobody counts the product
+        get left() { return this.stock.find(one => one.id === (this.variant?.id ?? this.id) && one.qty !== null); },
         get picture() { return (!this.isOwn && this.pictureOfChoice) || this.pictures[this.shown]?.image; },
         show(number) { this.shown = number; this.isOwn = true; },
         turn(step) { this.show((this.shown + step + this.pictures.length) % this.pictures.length); },
@@ -101,8 +109,6 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    // one small piece of work at a time, so the page answers to the visitor at once
-    const later = work => (window.requestIdleCallback || setTimeout)(work);
     document.addEventListener('alpine:initialized', () => document.querySelectorAll('[data-later]').forEach(one => later(() => {
         one.removeAttribute('x-ignore');
         delete one._x_ignore;
