@@ -128,6 +128,34 @@ what is different, everything else is taken from the default one, so an update o
 - `themes/forest` is a small example: other colors, a logo and one text.
 - After an update compare the templates that you have copied with the new ones, as with themes of Magento.
 
+## Your own code
+
+Four ways, from the best one to the last resort. None of them edits a file of the store.
+
+| You want to | Do |
+|---|---|
+| Change a template | Copy it into your [theme](#themes) |
+| Do something after an order | Listen to `OrderPlaced`, `OrderPaid` or `OrderCanceled` of `Laragento\Events` in `app/Providers/AppServiceProvider.php` |
+| Change a controller, `Shop`, `Widgets` or a class of `app/Pages` | Extend it and name your class in `$bindings` of `AppServiceProvider`. This is Laravel's container, like `preference` in `di.xml` of Magento |
+| Change a class with static functions: `Laragento\Modules\Prices`, `App\Pictures` | Put your file into `overrides/`, like `app/code/local` in Magento 1 |
+
+```php
+// app/Custom/ProductController.php has only the functions that are different
+class ProductController extends \App\Http\Controllers\ProductController { ... }
+
+// app/Providers/AppServiceProvider.php
+public array $bindings = [
+    \App\Http\Controllers\ProductController::class => \App\Custom\ProductController::class,
+];
+```
+
+`Shop` and `Widgets` are made once for a request, so write them in `register()`:
+`$this->app->scoped(\App\Shop::class, \App\Custom\Shop::class);`
+
+A file in `overrides/` has the namespace and the name of the original: copy
+`vendor/genaker/laragento/src/Modules/Prices.php` to `overrides/Laragento/Modules/Prices.php` and change it. It replaces the whole
+class, so after an update compare it with the new original.
+
 ## Inside
 
 | | |
