@@ -14,7 +14,7 @@
         <div aria-live="assertive">@foreach ($errors->all() as $error)<p class="note note-bad" role="alert">{{ $error }}</p>@endforeach<p class="note note-bad" x-show="error" x-text="error" style="display:none" role="alert"></p></div>
         <section><div class="mb-3 flex items-baseline justify-between"><h2 class="text-xl font-bold">{{ __('Contact') }}</h2>@if (! $shop->customer())<a href="{{ route('login', ['checkout' => 1]) }}">{{ __('Sign In') }}</a>@endif</div>
             @if ($shop->customer())<p>{{ $shop->customer()->email }}</p>@else<label>{{ __('Email Address') }}<input class="field" type="email" name="email" value="{{ old('email') }}" autocomplete="email" required></label>@endif</section>
-        <section><h2 class="mb-3 text-xl font-bold">{{ __('Delivery') }}</h2>
+        <section><h2 class="mb-3 text-xl font-bold">{{ $cart->is_virtual ? __('Address') : __('Delivery') }}</h2>
             @if ($addresses)
                 <div class="choices mb-3">@foreach ($addresses as $one)<label class="choice"><input type="radio" name="address_id" value="{{ $one['id'] }}" x-model="book" @checked($one['id'] === ($address['id'] ?? null))> <span>{{ $one['firstname'] }} {{ $one['lastname'] }}, {{ str_replace("\n", ', ', $one['street']) }}, {{ $one['city'] }}, {{ $one['region'] }} {{ $one['postcode'] }}, {{ $countries[$one['country_id']]['name'] ?? $one['country_id'] }}</span></label>@endforeach
                     <label class="choice"><input type="radio" name="address_id" value="0" x-model="book"> {{ __('New Address') }}</label></div>
@@ -29,8 +29,10 @@
                 <div class="grid grid-cols-2 gap-3 border-t border-line bg-soft p-4" x-show="payment === 'card'" style="display:none"><p class="col-span-2 text-xs">{{ __('This is a demonstration. Do not type a real card: nothing is sent or charged, and the answer is always "declined".') }}</p>
                     <input class="field col-span-2" placeholder="{{ __('Card number') }}" aria-label="{{ __('Card number') }}" autocomplete="off" inputmode="numeric"><input class="field" placeholder="{{ __('MM / YY') }}" aria-label="{{ __('MM / YY') }}" autocomplete="off"><input class="field" placeholder="CVV" aria-label="CVV" autocomplete="off"></div></div></section>
         <section><h2 class="mb-3 text-xl font-bold">{{ __('Billing address') }}</h2>
-            <div class="choices"><label class="choice"><input type="radio" name="same" value="1" x-model="same" checked> {{ __('Same as shipping address') }}</label><label class="choice"><input type="radio" name="same" value="0" x-model="same"> {{ __('Use a different billing address') }}</label></div>
+            <div class="choices"><label class="choice"><input type="radio" name="same" value="1" x-model="same" checked> {{ $cart->is_virtual ? __('The same address') : __('Same as shipping address') }}</label><label class="choice"><input type="radio" name="same" value="0" x-model="same"> {{ __('Use a different billing address') }}</label></div>
             <fieldset class="mt-3" x-show="same === '0'" x-bind:disabled="same !== '0'" style="display:none" disabled><x-address name="billing" :address="['country_id' => $address['country_id']]" :countries="$countries" /></fieldset></section>
+        {{-- the same form sent twice makes one order --}}
+        <input type="hidden" name="key" value="{{ $key }}">
         <input type="hidden" name="total" value="{{ $totals['total'] }}" x-ref="total">
         <button class="button h-14 w-full text-base" x-bind:disabled="isBusy">{{ __('Place Order') }}</button>
     </main>

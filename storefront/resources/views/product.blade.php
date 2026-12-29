@@ -8,7 +8,7 @@
 @endphp
 @section('body', 'pb-20 lg:pb-0')
 @section('content')
-<div class="lg:grid lg:grid-cols-[1fr_27rem] lg:gap-14" x-data="product(@js(['pictures' => $pictures, 'main' => $main] + ($choice ?? ['attributes' => [], 'variants' => []])))">
+<div class="lg:grid lg:grid-cols-[1fr_27rem] lg:gap-14" x-data="product(@js(['pictures' => $pictures, 'main' => $main, 'money' => $money] + ($choice ?? ['attributes' => [], 'variants' => []])))">
     <div class="flex flex-col-reverse gap-4 md:flex-row lg:self-start">
         @if (count($pictures) > 1)
             <div class="flex shrink-0 gap-3 overflow-auto p-1 md:max-h-[44rem] md:flex-col">@foreach ($pictures as $number => $one)
@@ -27,10 +27,11 @@
         <h1 class="title">{{ $product['name'] }}</h1>
         <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1"><div x-show="!variant" class="text-2xl"><x-price :product="$product" /></div>
             <div x-show="variant" style="display:none" class="text-2xl" data-price><b x-bind:class="variant?.old_price && 'text-accent'" x-text="variant?.price"></b> <s class="text-base text-muted" x-text="variant?.old_price"></s></div>
+            @if ($options)<div x-show="extra" style="display:none" class="text-base" aria-live="polite">{{ __('With your options:') }} <b x-text="withOptions" data-with-options></b></div>@endif
             <a href="#reviews" class="text-sm text-muted">@if ($product['reviews'])<x-stars :percent="$product['rating']" /> {{ trans_choice(':count Review|:count Reviews', $product['reviews']) }}@else{{ __('Be the first to review this product') }}@endif</a></div>
         @if ($product['short_description'])<div class="prose mt-4 text-muted">{!! App\Shop::html($product['short_description']) !!}</div>@endif
         @if ($product['tiers'])<ul class="panel mt-4 p-4 text-sm">@foreach ($product['tiers'] as $tier)<li>{{ __('Buy :qty for :price each', ['qty' => $tier['qty'], 'price' => app(App\Shop::class)->money($tier['price'])]) }}</li>@endforeach</ul>@endif
-        <form method="post" action="{{ route('cart.add') }}" class="mt-6" x-on:submit.prevent="add($el)" id="add-to-cart">
+        <form method="post" action="{{ route('cart.add') }}" class="mt-6" x-on:submit.prevent="add($el)" @if ($options) x-on:input="count($el)" @endif id="add-to-cart">
             @csrf<input type="hidden" name="product" value="{{ $product['id'] }}">
             @foreach ($choice['attributes'] ?? [] as $attribute)
                 <fieldset class="mb-6" data-attribute="{{ $attribute['code'] }}">
@@ -40,6 +41,7 @@
                             <x-swatch :swatch="$option['swatch']" :label="$option['label']" class="swatch-big" /></label>@endforeach</div>
                 </fieldset>
             @endforeach
+            <x-options :options="$options" :price="$product['price']" />
             @if ($grouped)
                 <table class="mb-4 w-full"><tr class="border-b border-line text-left"><th class="py-2">{{ __('Product Name') }}</th><th class="w-20">{{ __('Qty') }}</th></tr>
                     @foreach ($grouped as $one)<tr class="border-b border-line"><td class="py-2">{{ $one['name'] }}<br><b>@money($one['price'])</b></td><td>@if ($one['in_stock'])<input class="field text-center" type="number" min="0" name="products[{{ $one['id'] }}]" value="{{ (float) $one['qty'] }}" aria-label="{{ __('Qty') }} {{ $one['name'] }}">@else{{ __('Out of stock') }}@endif</td></tr>@endforeach</table>

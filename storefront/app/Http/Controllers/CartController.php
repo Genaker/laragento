@@ -22,7 +22,7 @@ class CartController
         ]);
     }
 
-    /** product, qty, options[color]=49 */
+    /** product, qty, options[color]=49, custom[ID]=text for customizable options */
     public function add(Request $request)
     {
         // a grouped product sends the quantities of what is inside it
@@ -33,18 +33,22 @@ class CartController
         }
         $cart = $this->shop->openCart();
         foreach ($quantities as $id => $qty) {
-            Carts::add($cart, (int) $id, (float) $qty, array_filter((array) $request->input('options')));
+            Carts::add($cart, (int) $id, (float) $qty, array_filter((array) $request->input('options')), (array) $request->input('custom'));
         }
 
         return $this->answer($request, __('You added it to your shopping cart.'));
     }
 
-    /** items[SKU] = quantity, 0 takes the product out */
+    /** lines[ID] = quantity, 0 takes the product out; items[SKU] is the same when no other line has this SKU */
     public function update(Request $request)
     {
         $cart = $this->shop->cart();
         foreach ($cart ? (array) $request->input('items') : [] as $sku => $qty) {
             Carts::update($cart, (string) $sku, (float) $qty);
+        }
+
+        foreach ($cart ? (array) $request->input('lines') : [] as $id => $qty) {
+            Carts::update($cart, (int) $id, (float) $qty);
         }
 
         return $this->answer($request, __('The cart is updated.'));

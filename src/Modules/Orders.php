@@ -65,6 +65,7 @@ class Orders extends Module
                 ->orderBy('item_id')->get()->map(fn ($item) => [
                     'sku' => $item->sku, 'name' => $item->name, 'qty' => (float) $item->qty_ordered,
                     'price' => (float) $item->price, 'total' => (float) $item->row_total,
+                    'price_with_tax' => (float) $item->price_incl_tax, 'total_with_tax' => (float) $item->row_total_incl_tax, 'choice' => static::choice($item),
                 ])->all(),
         ] + static::sums($row) + [
             'shipping_method' => $row->shipping_description,
@@ -161,6 +162,16 @@ class Orders extends Module
 
     // inside
 
+    /** The size and the color, and the options that the customer has chosen or written: name => value */
+    private static function choice(object $item): array
+    {
+        $options = json_decode((string) $item->product_options, true) ?: [];
+
+        // Magento keeps the values of its options ready for a page
+        return array_column($options['attributes_info'] ?? [], 'value', 'label')
+            + array_map(fn ($value) => html_entity_decode((string) $value, ENT_QUOTES), array_column($options['options'] ?? [], 'value', 'label'));
+    }
+
     private static function items(int $order): array
     {
         $rows = static::table('sales_order_item')->where('order_id', $order)->orderBy('item_id')->get();
@@ -170,13 +181,11 @@ class Orders extends Module
             'sku' => $row->sku, 'name' => $row->name, 'qty' => (float) $row->qty_ordered, 'invoiced' => (float) $row->qty_invoiced,
             'shipped' => (float) $row->qty_shipped, 'refunded' => (float) $row->qty_refunded, 'canceled' => (float) $row->qty_canceled,
             'price' => (float) $row->price, 'tax' => (float) $row->tax_amount, 'discount' => (float) $row->discount_amount, 'total' => (float) $row->row_total,
+            'price_with_tax' => (float) $row->price_incl_tax, 'total_with_tax' => (float) $row->row_total_incl_tax,
         ];
 
         return $rows->whereNull('parent_item_id')->values()->map(fn ($row) => $item($row) + [
-            // the size and the color, and the options that the customer has written
-            'choice' => array_column(array_merge(...array_map(
-                fn ($name) => (json_decode((string) $row->product_options, true) ?: [])[$name] ?? [], ['attributes_info', 'options']
-            )), 'value', 'label'),
+            'choice' => static::choice($row),
             // what is in a bundle; a configurable product has its variant here
             'inside' => ($inside[$row->item_id] ?? collect())->map($item)->values()->all(),
         ])->all();
@@ -256,6 +265,8 @@ class Orders extends Module
         return [
             'subtotal' => (float) $row->subtotal, 'shipping' => (float) $row->shipping_amount,
             'discount' => (float) $row->discount_amount, 'tax' => (float) $row->tax_amount,
+            // a shop with taxes inside of the prices shows these
+            'subtotal_with_tax' => (float) $row->subtotal_incl_tax, 'shipping_with_tax' => (float) $row->shipping_incl_tax,
         ];
     }
 

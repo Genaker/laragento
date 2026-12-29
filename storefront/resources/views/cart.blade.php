@@ -11,8 +11,8 @@
             @foreach ($items as $item)
                 <tr class="border-b border-line align-top" data-sku="{{ $item['sku'] }}"><td class="flex gap-4 py-5"><span class="photo hidden w-24 shrink-0 rounded-xl sm:block"><img src="{{ App\Shop::picture($item['image']) }}" alt="" width="100" height="125" class="aspect-[4/5] w-full object-contain"></span>
                         <div><a href="/{{ $item['url'] }}" class="font-semibold">{{ $item['name'] }}</a>@foreach ($item['choice'] as $label => $value)<div class="text-sm text-muted">{{ $label }}: {{ $value }}</div>@endforeach</div></td>
-                    <td class="py-4 text-right">{{ app(App\Shop::class)->sum($item['own_price'], $totals['currency']['code']) }}</td><td class="px-3 py-3 text-center"><input class="field w-16 text-center" type="number" min="0" name="items[{{ $item['sku'] }}]" value="{{ $item['qty'] }}" aria-label="{{ __('Qty') }} {{ $item['name'] }}"></td>
-                    <td class="py-4 text-right"><b>{{ app(App\Shop::class)->sum($item['own_total'], $totals['currency']['code']) }}</b></td><td class="py-3 pl-3"><button class="text-xl text-muted" name="items[{{ $item['sku'] }}]" value="0" aria-label="{{ __('Remove :name', ['name' => $item['name']]) }}">&times;</button></td></tr>
+                    <td class="py-4 text-right">{{ app(App\Shop::class)->sum($item['own_price'], $totals['currency']['code']) }}</td><td class="px-3 py-3 text-center"><input class="field w-16 text-center" type="number" min="0" name="lines[{{ $item['id'] }}]" value="{{ $item['qty'] }}" aria-label="{{ __('Qty') }} {{ $item['name'] }}"></td>
+                    <td class="py-4 text-right"><b>{{ app(App\Shop::class)->sum($item['own_total'], $totals['currency']['code']) }}</b></td><td class="py-3 pl-3"><button class="text-xl text-muted" name="lines[{{ $item['id'] }}]" value="0" aria-label="{{ __('Remove :name', ['name' => $item['name']]) }}">&times;</button></td></tr>
             @endforeach</table>
         <button class="button-2 float-right mt-4">{{ __('Update Shopping Cart') }}</button>
     </form>

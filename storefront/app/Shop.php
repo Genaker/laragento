@@ -151,6 +151,14 @@ class Shop
         );
     }
 
+    /** The lines under an order, in the way of this shop: field => name */
+    public static function sumsOf(array $order): array
+    {
+        return \Laragento\Modules\Taxes::isInside($order['store'] ?? null)
+            ? ['subtotal_with_tax' => __('Subtotal'), 'discount' => __('Discount'), 'shipping_with_tax' => __('Shipping'), 'grand_total' => __('Total'), 'tax' => __('Including tax')]
+            : ['subtotal' => __('Subtotal'), 'discount' => __('Discount'), 'shipping' => __('Shipping'), 'tax' => __('Tax'), 'grand_total' => __('Total')];
+    }
+
     // the customer
 
     public function customer(): ?CustomerEntity

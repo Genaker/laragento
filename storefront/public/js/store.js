@@ -59,16 +59,26 @@ document.addEventListener('alpine:init', () => {
     const mix = own => Object.defineProperties({}, {...Object.getOwnPropertyDescriptors(options), chosen: {value: {}, writable: true, enumerable: true, configurable: true}, ...Object.getOwnPropertyDescriptors(own)});
 
     Alpine.data('product', data => mix({
-        ...data, shown: data.main, isZoomed: false, isOwn: true,
+        ...data, shown: data.main, isZoomed: false, isOwn: true, added: [],
         get picture() { return (!this.isOwn && this.pictureOfChoice) || this.pictures[this.shown]?.image; },
         show(number) { this.shown = number; this.isOwn = true; },
         turn(step) { this.show((this.shown + step + this.pictures.length) % this.pictures.length); },
         choose(code, id) { this.chosen[code] = id; this.isOwn = false; },
         label(code) { return this.attributes.find(one => one.code === code).options.find(one => one.id === this.chosen[code])?.label || ''; },
         add(element) { return this.put(new FormData(element)); },
+        // what is chosen or written in the customizable options
+        count(element) {
+            this.added = [...element.querySelectorAll('[data-price]')].filter(one => one.tagName === 'OPTION' ? one.selected : (/^(radio|checkbox)$/.test(one.type) ? one.checked : one.value.trim()))
+                .map(({dataset}) => [Number(dataset.price), Number(dataset.percent)]);
+        },
+        get price() { return Number(this.variant?.amount ?? this.money.price); },
+        get extra() { return this.added.reduce((sum, [price, percent]) => sum + price + this.price * percent / 100, 0); },
+        get withOptions() {
+            return new Intl.NumberFormat(this.money.locale, {style: 'currency', currency: this.money.currency}).format((this.price + this.extra) * this.money.rate);
+        },
     }));
 
-    Alpine.data('card', (id, type) => mix({
+    Alpine.data('card', (id, type, mustChoose) => mix({
         id, type,
         get image() { return this.pictureOfChoice; },
         // the colors are first
@@ -90,7 +100,7 @@ document.addEventListener('alpine:init', () => {
         caption: ({swatch, label}) => ['color', 'image'].includes(swatch?.type) ? '' : (swatch?.value || label),
         add(element, page) {
             // nothing is chosen yet: the page of the product is the place for that
-            if (type !== 'simple' && type !== 'virtual' && !this.variant) { location.href = page; return; }
+            if (mustChoose && !this.variant || !['simple', 'virtual', 'configurable'].includes(type)) { location.href = page; return; }
             const body = new FormData(element);
             Object.entries(this.chosen).forEach(([code, option]) => body.append(`options[${code}]`, option));
             return this.put(body);
@@ -115,8 +125,8 @@ document.addEventListener('alpine:init', () => {
         isOpen: false,
         open() { this.isOpen = true; this.$nextTick(() => this.$refs.close.focus()); },
         update({count, html}) { Alpine.store('cart').count = count; this.$refs.body.innerHTML = html; },
-        async set(sku, qty) {
-            try { this.update(await send('/checkout/cart', form({[`items[${sku}]`]: qty}), 'PUT')); } catch (error) { Alpine.store('message').show(error.message, true); }
+        async set(id, qty) {
+            try { this.update(await send('/checkout/cart', form({[`lines[${id}]`]: qty}), 'PUT')); } catch (error) { Alpine.store('message').show(error.message, true); }
         },
     }));
 

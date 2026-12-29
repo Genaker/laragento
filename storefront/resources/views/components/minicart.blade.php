@@ -8,8 +8,8 @@
                 <div class="flex grow flex-col"><div class="flex justify-between gap-3"><a href="/{{ $item['url'] }}" class="font-semibold leading-snug">{{ $item['name'] }}</a><b>{{ $shop->sum($item['own_total'], $cart->quote_currency_code) }}</b></div>
                     @if ($item['choice'])<div class="text-sm text-muted">{{ implode(' / ', $item['choice']) }}</div>@endif
                     <div class="mt-auto flex items-center justify-between pt-2">
-                        <div class="flex items-center rounded-full border border-line"><button class="h-8 w-8" x-on:click="set(@js($item['sku']), {{ $item['qty'] - 1 }})" aria-label="{{ __('One less') }}">&minus;</button><span class="min-w-6 text-center font-semibold">{{ $item['qty'] }}</span><button class="h-8 w-8" x-on:click="set(@js($item['sku']), {{ $item['qty'] + 1 }})" aria-label="{{ __('One more') }}">+</button></div>
-                        <button class="text-sm text-muted underline underline-offset-4 hover:text-ink" x-on:click="set(@js($item['sku']), 0)" aria-label="{{ __('Remove :name', ['name' => $item['name']]) }}">{{ __('Remove') }}</button></div></div>
+                        <div class="flex items-center rounded-full border border-line"><button class="h-8 w-8" x-on:click="set({{ $item['id'] }}, {{ $item['qty'] - 1 }})" aria-label="{{ __('One less') }}">&minus;</button><span class="min-w-6 text-center font-semibold">{{ $item['qty'] }}</span><button class="h-8 w-8" x-on:click="set({{ $item['id'] }}, {{ $item['qty'] + 1 }})" aria-label="{{ __('One more') }}">+</button></div>
+                        <button class="text-sm text-muted underline underline-offset-4 hover:text-ink" x-on:click="set({{ $item['id'] }}, 0)" aria-label="{{ __('Remove :name', ['name' => $item['name']]) }}">{{ __('Remove') }}</button></div></div>
             </li>
         @endforeach
     </ul>

@@ -32,6 +32,7 @@ class CheckoutController
 
         return view('checkout', [
             'addresses' => $addresses,
+            'key' => (string) \Illuminate\Support\Str::uuid(),
             'address' => $address,
             'countries' => Addresses::countries($this->shop->store()),
             'payments' => Checkout::payments($this->shop->store(), config('store.payments')),
@@ -53,6 +54,11 @@ class CheckoutController
 
     public function place(Request $request)
     {
+        $key = substr($request->string('key')->toString(), 0, 100);
+        if ($key !== '' && $key === $request->session()->get('order_key')) {
+            // the second click, or "Back" and the button again
+            return $this->done($request);
+        }
         $cart = $this->cart() ?? throw new ModuleException(__('This cart is ordered already'));
         if ($request->input('payment') === 'card') {
             // the fields of the card have no names in the form: the number does not leave the browser
@@ -64,14 +70,19 @@ class CheckoutController
         $number = Checkout::place(
             $cart, $customer->email ?? $request->string('email')->trim()->toString(), $address, $request->input('method'),
             $request->string('payment')->toString(), $billing, is_numeric($request->input('total')) ? (float) $request->input('total') : null,
-            config('store.payments')
+            config('store.payments'), $key
         );
         if ($customer && $request->boolean('save_address')) {
             Addresses::save($customer, $address);
         }
         $this->shop->closeCart();
-        $request->session()->put('order', $number);
+        $request->session()->put(['order' => $number, 'order_key' => $key]);
 
+        return $this->done($request);
+    }
+
+    private function done(Request $request)
+    {
         return $request->expectsJson() ? response()->json(['url' => route('checkout.success')]) : redirect()->route('checkout.success');
     }
 

@@ -116,7 +116,7 @@ class PageController
     private function product(int $id, ?int $category)
     {
         [$group, $store] = [$this->shop->group(), $this->shop->store()];
-        $product = Products::get($id, $group, $store, ['gallery', 'configurations', 'swatches', 'attributes', 'grouped', 'related', 'upsell']) ?? abort(404);
+        $product = Products::get($id, $group, $store, ['gallery', 'configurations', 'swatches', 'attributes', 'options', 'grouped', 'related', 'upsell']) ?? abort(404);
         $this->shop->on('catalog_product_view', "catalog_product_view_type_{$product['type']}", "catalog_product_view_id_{$id}");
 
         return view('product', [
@@ -125,6 +125,9 @@ class PageController
             'choice' => $product['type'] === 'configurable' ? $this->choice($product) : null,
             'grouped' => $product['grouped'],
             'attributes' => $product['attributes'],
+            'options' => $product['options'],
+            // to count the price with the options in the browser
+            'money' => ['price' => (float) $product['price'], 'rate' => $this->shop->rate(), 'currency' => $this->shop->currency(), 'locale' => str_replace('_', '-', $this->shop->view()['locale'])],
             'reviews' => Reviews::list($id, store: $store),
             'ratings' => Reviews::ratings($store),
             'related' => $product['related'],
@@ -144,6 +147,7 @@ class PageController
         }
         foreach ($choice['variants'] as &$variant) {
             $variant['image'] = Shop::picture($variant['image']);
+            $variant['amount'] = $variant['price'];
             foreach (['price', 'old_price'] as $field) {
                 $variant[$field] = $variant[$field] === null ? null : $this->shop->money($variant[$field]);
             }

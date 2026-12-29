@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 /** The pages of the store on the real database of a Magento shop with the sample products. Nothing stays there after a test. */
 abstract class TestCase extends BaseTestCase
 {
-    use DatabaseTransactions, SecondStoreView;
+    use CustomOptions, DatabaseTransactions, SecondStoreView;
 
     protected const ADDRESS = [
         'firstname' => 'Anna', 'lastname' => 'Bond', 'street' => '1 Main St', 'city' => 'Calder', 'region_id' => 33,

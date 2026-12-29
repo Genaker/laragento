@@ -1,6 +1,6 @@
 @props(['item'])
 {{-- colors and sizes come later, see "swatches" in store.js --}}
-<li class="card group flex flex-col" x-data="card({{ $item['id'] }}, @js($item['type']))" x-on:swatches.window="fill($event.detail)" data-product="{{ $item['id'] }}">
+<li class="card group flex flex-col" x-data="card({{ $item['id'] }}, @js($item['type']), @js($item['must_choose']))" x-on:swatches.window="fill($event.detail)" data-product="{{ $item['id'] }}">
     <div class="photo relative">
         <a href="/{{ $item['url'] }}" class="block" tabindex="-1" aria-hidden="true">
             <img src="{{ App\Shop::picture($item['image']) }}" x-bind:src="image || $el.getAttribute('src')" alt="" width="400" height="500" loading="lazy" @class(['aspect-[4/5] w-full object-contain transition duration-500', 'md:group-hover:opacity-0' => $item['second_image']]) @if ($item['second_image']) x-bind:class="image && 'md:!opacity-100'" @endif>
