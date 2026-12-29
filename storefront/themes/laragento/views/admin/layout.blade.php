@@ -17,6 +17,7 @@
 </div></header>
 @endif
 <main class="px-4 py-6 md:px-8">
+    @if (session('message'))<p class="note note-good" role="status">{{ session('message') }}</p>@endif
     @foreach ($errors->all() as $error)<p class="note note-bad" role="alert">{{ $error }}</p>@endforeach
     @yield('content')
 </main>

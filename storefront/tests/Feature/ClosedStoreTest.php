@@ -69,7 +69,7 @@ class ClosedStoreTest extends TestCase
         $to = $this->post("/manage/account-requests/{$id}/approve", ['firstname' => 'Ann', 'group' => 2] + self::FORM)->assertSessionHasNoErrors()->headers->get('Location');
         $customer = CustomerEntity::findOrFail((int) basename($to));
         $this->assertSame(['Ann', 2, 'ACME'], [$customer->firstname, (int) $customer->group_id, app(Companies::class)->ofCustomer($customer->entity_id)->name]);
-        $this->get($to)->assertOk()->assertSee('new@example.com');
+        $this->get($to)->assertOk()->assertSee('new@example.com')->assertSee('The customer gets a letter with a link to set the password');
         // only once
         $this->post("/manage/account-requests/{$id}/approve", self::FORM + ['group' => 1]);
         $this->assertSame('This request is decided already', session('errors')->first());
