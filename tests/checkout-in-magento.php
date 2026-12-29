@@ -62,6 +62,8 @@ $ofMagento = function (Quote $cart, array $address, ?string $method, string $pay
         $magento->create(Magento\Directory\Model\Currency::class)->load($cart->quote_currency_code)
     );
     $quote = $magento->create(Magento\Quote\Model\Quote::class)->setStoreId(1)->load($cart->entity_id);
+    // Magento reads the products of a cart without an order: PostgreSQL may give a changed row last, and then another product gets the last cent
+    $quote->getItemsCollection()->setOrder('item_id', 'ASC');
     $quote->getBillingAddress()->addData($address + $person);
     $quote->getShippingAddress()->addData($address + $person)->setCollectShippingRates(true)->setShippingMethod($method);
     $quote->getPayment()->setMethod($payment);
