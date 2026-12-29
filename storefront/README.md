@@ -6,6 +6,19 @@ in its admin panel at once.
 
 It has ready pages and a JSON API for a frontend of your own. It is built on [Laragento](../README.md): take it as a start for your shop.
 
+<p>
+  <img src="docs/screenshots/home.jpg" width="49%" alt="Storefront: home page">
+  <img src="docs/screenshots/category.jpg" width="49%" alt="Storefront: category with filters">
+  <img src="docs/screenshots/product.jpg" width="49%" alt="Storefront: product page">
+  <img src="docs/screenshots/search.jpg" width="49%" alt="Storefront: search">
+  <img src="docs/screenshots/cart.jpg" width="49%" alt="Storefront: cart">
+  <img src="docs/screenshots/checkout.jpg" width="49%" alt="Storefront: checkout on one page">
+</p>
+<p>
+  <img src="docs/screenshots/mobile-category.jpg" width="24%" alt="Storefront on a phone: category">
+  <img src="docs/screenshots/mobile-product.jpg" width="24%" alt="Storefront on a phone: product page">
+</p>
+
 ## Start
 
 PHP 8.3 or newer with `intl`, and a Magento 2.4 with the database on MySQL, MariaDB or PostgreSQL ([PostGento](https://github.com/Genaker/postgento)).

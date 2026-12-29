@@ -705,6 +705,19 @@ Related products and the categories around are `relationships`, with their data 
 The folder [storefront](storefront) has an online store on Laravel with all of this: categories, filters, swatches, cart, checkout on one page,
 accounts, languages and currencies. It runs by itself, only the database of Magento is needed:
 
+<p>
+  <img src="storefront/docs/screenshots/home.jpg" width="49%" alt="Storefront: home page">
+  <img src="storefront/docs/screenshots/category.jpg" width="49%" alt="Storefront: category with filters">
+  <img src="storefront/docs/screenshots/product.jpg" width="49%" alt="Storefront: product page">
+  <img src="storefront/docs/screenshots/search.jpg" width="49%" alt="Storefront: search">
+  <img src="storefront/docs/screenshots/cart.jpg" width="49%" alt="Storefront: cart">
+  <img src="storefront/docs/screenshots/checkout.jpg" width="49%" alt="Storefront: checkout on one page">
+</p>
+<p>
+  <img src="storefront/docs/screenshots/mobile-category.jpg" width="24%" alt="Storefront on a phone: category">
+  <img src="storefront/docs/screenshots/mobile-product.jpg" width="24%" alt="Storefront on a phone: product page">
+</p>
+
 ```
 cd storefront && composer install && php artisan serve
 ```
