@@ -40,6 +40,8 @@
         ]" /></section>
         @if ($order['shipping_method'])<section class="rounded-2xl bg-white p-6"><h2 class="mb-3 font-semibold">{{ __('Shipping') }}</h2><x-facts :facts="[__('Method') => $order['shipping_method'], __('Price') => $sum($order['shipping'])]" /></section>@endif
     </div>
+    @include('admin.order-actions')
+    @slots('admin.order')
     <section id="products" class="overflow-x-auto rounded-2xl bg-white p-6"><h2 class="mb-3 font-semibold">{{ __('Products') }}</h2>
         <table class="w-full min-w-[56rem]"><tr class="border-b border-line text-left">@foreach ([__('Product Name'), 'SKU', __('Status')] as $label)<th class="py-2 pr-4">{{ $label }}</th>@endforeach @foreach ([__('Price'), __('Qty'), __('Subtotal'), __('Tax'), __('Discount'), __('Total')] as $label)<th class="py-2 pl-4 text-right">{{ $label }}</th>@endforeach</tr>
         @foreach ($order['items'] as $item)<tr class="border-b border-line align-top"><td class="py-2 pr-4">@if ($item['product'] && isset($grids['products']))<a class="link" href="{{ route('admin.show', ['products', $item['product']]) }}">{{ $text($item['name']) }}</a>@else{{ $text($item['name']) }}@endif

@@ -1,5 +1,6 @@
 <?php
 
+use App\B2B\Companies;
 use App\B2B\Http\AccountRequestController;
 use App\B2B\Http\AdminAccountRequestController;
 use App\B2B\Http\AdminBasketController;
@@ -7,7 +8,10 @@ use App\B2B\Http\AdminCatalogController;
 use App\B2B\Http\AdminCompanyController;
 use App\B2B\Http\AdminFileController;
 use App\B2B\Http\AdminPriceController;
+use App\B2B\Http\AdminQuoteRequestController;
 use App\B2B\Http\CompanyController;
+use App\B2B\Http\QuickOrderController;
+use App\B2B\Http\QuoteRequestController;
 use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\SignedIn;
 use Illuminate\Support\Facades\Route;
@@ -23,12 +27,36 @@ if ($isOn('approval')) {
     });
 }
 
-if ($isOn('customer-prices', 'customer-catalog')) {
+if ($isOn(...Companies::FEATURES)) {
     Route::middleware(SignedIn::class)->controller(CompanyController::class)->prefix('customer/company')->group(function () {
         Route::get('/', 'show')->name('company');
         Route::post('customers', 'add')->middleware('throttle:20,1')->name('company.add');
         Route::delete('customers/{customer}', 'remove')->whereNumber('customer')->name('company.remove');
         Route::get('customers/{customer}/orders/{number}', 'order')->whereNumber('customer')->name('company.order');
+        if (in_array('order-approval', config('enterprise.on'), true)) {
+            Route::post('customers/{customer}/orders/{number}/approve', 'approve')->whereNumber('customer')->name('company.approve');
+            Route::post('customers/{customer}/orders/{number}/reject', 'reject')->whereNumber('customer')->name('company.reject');
+        }
+        if (in_array('company-addresses', config('enterprise.on'), true)) {
+            Route::post('addresses', 'addAddress')->name('company.addresses.add');
+            Route::delete('addresses/{address}', 'removeAddress')->whereNumber('address')->name('company.addresses.remove');
+        }
+    });
+}
+
+if ($isOn('quick-order')) {
+    Route::controller(QuickOrderController::class)->group(function () {
+        Route::get('quick-order', 'show')->name('quick-order');
+        Route::post('quick-order', 'add')->middleware('throttle:30,1')->name('quick-order.add');
+    });
+}
+
+if ($isOn('quote-requests')) {
+    Route::middleware(SignedIn::class)->controller(QuoteRequestController::class)->prefix('customer/quotes')->group(function () {
+        Route::get('/', 'index')->name('quotes');
+        Route::post('/', 'ask')->middleware('throttle:10,1')->name('quotes.ask');
+        Route::get('{id}', 'show')->whereNumber('id')->name('quotes.show');
+        Route::post('{id}/cart', 'buy')->whereNumber('id')->name('quotes.buy');
     });
 }
 
@@ -63,13 +91,22 @@ Route::prefix(config('admin.path'))->group(function () use ($isOn) {
             Route::post('account-requests/{id}/reject', 'reject')->whereNumber('id')->name('admin.requests.reject');
         });
     }
-    if ($isOn('customer-prices', 'customer-catalog')) {
+    if ($isOn('quote-requests')) {
+        Route::controller(AdminQuoteRequestController::class)->middleware(AdminOnly::class)->group(function () {
+            Route::post('quote-requests/{id}/answer', 'answer')->whereNumber('id')->name('admin.quotes.answer');
+            Route::post('quote-requests/{id}/reject', 'reject')->whereNumber('id')->name('admin.quotes.reject');
+        });
+    }
+    if ($isOn(...Companies::FEATURES)) {
         Route::controller(AdminCompanyController::class)->middleware(AdminOnly::class)->group(function () {
             Route::post('companies', 'create')->name('admin.companies.create');
             Route::put('companies/{id}', 'rename')->whereNumber('id')->name('admin.companies.rename');
             Route::delete('companies/{id}', 'remove')->whereNumber('id')->name('admin.companies.remove');
             Route::post('companies/{id}/customers', 'join')->whereNumber('id')->name('admin.companies.join');
             Route::put('companies/{id}/customers/{customer}', 'supervise')->whereNumber(['id', 'customer'])->name('admin.companies.supervise');
+            Route::put('companies/{id}/rules', 'rules')->whereNumber('id')->name('admin.companies.rules');
+            Route::post('companies/{id}/addresses', 'addAddress')->whereNumber('id')->name('admin.companies.addresses.add');
+            Route::delete('companies/{id}/addresses/{address}', 'removeAddress')->whereNumber(['id', 'address'])->name('admin.companies.addresses.remove');
             Route::put('customers/{customer}/company', 'assign')->whereNumber('customer')->name('admin.companies.assign');
         });
         Route::controller(AdminFileController::class)->middleware(AdminOnly::class)->whereIn('name', array_keys(config('b2b.files')))->group(function () {

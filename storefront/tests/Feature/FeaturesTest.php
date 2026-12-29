@@ -28,7 +28,7 @@ class FeaturesTest extends TestCase
             $this->get($page)->assertOk();
         }
         $this->admin();
-        foreach (['gift-cards', 'balances', 'companies', 'baskets', 'customer-prices', 'customer-catalog'] as $list) {
+        foreach (['gift-cards', 'balances', 'companies', 'baskets', 'customer-prices', 'customer-catalog', 'quote-requests'] as $list) {
             $this->get("/manage/{$list}")->assertStatus(in_array($list, $lists, true) ? 200 : 404);
         }
         $customer = DB::table('customer_entity')->where('email', 'alone@example.com')->value('entity_id');
@@ -48,7 +48,13 @@ class FeaturesTest extends TestCase
             ['customer-catalog', ['companies', 'customer-catalog']],
             ['login-only', []],
             ['shopping-lists', []],
-            ['b2b', ['companies', 'baskets', 'customer-prices', 'customer-catalog']],
+            ['quick-order', []],
+            ['min-order', ['companies']],
+            ['company-addresses', ['companies']],
+            ['payment-terms', ['companies']],
+            ['order-approval', ['companies']],
+            ['quote-requests', ['companies', 'baskets', 'customer-prices', 'quote-requests']],
+            ['b2b', ['companies', 'baskets', 'customer-prices', 'customer-catalog', 'quote-requests']],
         ];
     }
 }

@@ -60,7 +60,7 @@ class SwitchersTest extends TestCase
     public function test_every_text_has_a_translation(): void
     {
         $known = json_decode(file_get_contents(lang_path('uk.json')), true, flags: JSON_THROW_ON_ERROR);
-        $files = [...glob(base_path('themes/laragento/views/*.php')), ...glob(base_path('themes/laragento/views/*/*.php')), ...glob(app_path('*.php')), ...glob(app_path('Http/*/*.php')), ...glob(app_path('Enterprise/*.php')), ...glob(app_path('Admin/*.php')), ...glob(base_path('themes/laragento/views/*/*/*.php'))];
+        $files = [...glob(base_path('themes/laragento/views/*.php')), ...glob(base_path('themes/laragento/views/*/*.php')), ...glob(app_path('*.php')), ...glob(app_path('Http/*/*.php')), ...glob(app_path('Enterprise/*.php')), ...glob(app_path('B2B/*.php')), ...glob(app_path('B2B/*/*.php')), ...glob(app_path('ShoppingLists/*.php')), ...glob(app_path('Admin/*.php')), ...glob(base_path('themes/laragento/views/*/*/*.php'))];
         foreach ($files as $file) {
             preg_match_all('/(?:__|trans_choice)\(\s*(?:\'([^\']+)\'|"([^"]+)")/', file_get_contents($file), $found, PREG_SET_ORDER);
             foreach ($found as $one) {

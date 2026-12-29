@@ -4,6 +4,8 @@ namespace App\B2B\Http;
 
 use App\B2B\AccountRequests;
 use App\B2B\Companies;
+use App\B2B\CompanyAddresses;
+use App\B2B\OrderApprovals;
 use App\Shop;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +20,7 @@ use Laragento\Modules\Orders;
  */
 class CompanyController
 {
-    public function __construct(protected Shop $shop, protected Companies $companies, protected Orders $orders) {}
+    public function __construct(protected Shop $shop, protected Companies $companies, protected Orders $orders, protected OrderApprovals $approvals, protected CompanyAddresses $addresses) {}
 
     public function show(Request $request): View
     {
@@ -26,7 +28,7 @@ class CompanyController
         $one = $request->integer('customer');
         abort_if($one && ! $customers->has($one), 404);
 
-        return view('b2b.company', ['company' => $this->company(), 'customers' => $customers, 'one' => $one,
+        return view('b2b.company', ['company' => $this->company(), 'customers' => $customers, 'one' => $one, 'waiting' => $this->approvals->waiting($this->company()->id),
             'orders' => $this->orders->ofCustomers($one ? [$one] : $customers->keys()->all(), max(1, $request->integer('p', 1)))]);
     }
 
@@ -54,6 +56,41 @@ class CompanyController
         $this->companies->assign($customer, null);
 
         return redirect()->route('company')->with('message', __('Removed'));
+    }
+
+    public function approve(int $customer, string $number): RedirectResponse
+    {
+        $this->approvals->approve($this->orderOf($customer, $number), $this->company()->id, (int) $this->shop->customer()->entity_id);
+
+        return redirect()->route('company')->with('message', __('Approved'));
+    }
+
+    /** The order is canceled, and the customer gets a letter with the comment */
+    public function reject(Request $request, int $customer, string $number): RedirectResponse
+    {
+        $comment = $request->validate(['comment' => 'nullable|string|max:2000'])['comment'] ?? null;
+        $this->approvals->reject($this->orderOf($customer, $number), $this->company()->id, (int) $this->shop->customer()->entity_id, $comment);
+
+        return redirect()->route('company')->with('message', __('Rejected'));
+    }
+
+    public function addAddress(Request $request): RedirectResponse
+    {
+        $this->addresses->add($this->company()->id, (array) $request->input('address'));
+
+        return back()->with('message', __('Saved'));
+    }
+
+    public function removeAddress(int $address): RedirectResponse
+    {
+        $this->addresses->remove($this->company()->id, $address);
+
+        return back()->with('message', __('Removed'));
+    }
+
+    protected function orderOf(int $customer, string $number): string
+    {
+        return $this->orders->get(CustomerEntity::findOrFail($this->member($customer)->entity_id), $number)['number'] ?? abort(404);
     }
 
     protected function company(): object

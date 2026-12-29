@@ -43,7 +43,7 @@ class CheckoutController
             return redirect()->route('cart');
         }
         $customer = $this->shop->customer();
-        $addresses = $customer ? $this->addresses->list($customer) : [];
+        $addresses = $customer ? $this->addresses->forOrder($customer) : [];
         $address = collect($addresses)->firstWhere('is_shipping') ?? $addresses[0] ?? [
             'firstname' => $customer?->firstname, 'lastname' => $customer?->lastname,
             'country_id' => $this->settings->get('general/country/default', 'US', $this->shop->store()),
@@ -143,9 +143,10 @@ class CheckoutController
     /** One from the address book by its ID, or the fields of the form */
     protected function address(Request $request, string $name): array
     {
-        $id = $request->integer("{$name}_id");
-        if ($id && $this->shop->customer()) {
-            return collect($this->addresses->list($this->shop->customer()))->firstWhere('id', $id) ?? throw new ModuleException(__('There is no such address'));
+        // a text for an address that a listener has added
+        $id = $request->string("{$name}_id")->toString();
+        if (! in_array($id, ['', '0'], true) && $this->shop->customer()) {
+            return collect($this->addresses->forOrder($this->shop->customer()))->first(fn ($one) => (string) $one['id'] === $id) ?? throw new ModuleException(__('There is no such address'));
         }
 
         return array_intersect_key((array) $request->input($name), array_flip(self::FIELDS));

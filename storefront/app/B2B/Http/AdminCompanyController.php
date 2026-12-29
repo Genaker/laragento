@@ -5,6 +5,7 @@ namespace App\B2B\Http;
 use App\Admin\Panel;
 use App\B2B\Admin\CompanyGrid;
 use App\B2B\Companies;
+use App\B2B\CompanyAddresses;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 /** Companies and who is in them */
 class AdminCompanyController
 {
-    public function __construct(protected Panel $panel, protected Companies $companies) {}
+    public function __construct(protected Panel $panel, protected Companies $companies, protected CompanyAddresses $addresses) {}
 
     public function create(Request $request): RedirectResponse
     {
@@ -70,6 +71,33 @@ class AdminCompanyController
         $this->companies->supervise($customer, $request->boolean('on'));
 
         return back()->with('message', __('Saved'));
+    }
+
+    /** The smallest order, payment terms, and from which sum orders wait for a supervisor; an empty field is the general value or nothing */
+    public function rules(Request $request, int $id): RedirectResponse
+    {
+        $this->allow($id);
+        $rules = $request->validate(['min_order' => 'nullable|numeric|min:0|max:999999999999', 'payment_days' => 'nullable|integer|min:0|max:3650',
+            'credit_limit' => 'nullable|numeric|min:0|max:999999999999', 'approval_from' => 'nullable|numeric|min:0|max:999999999999']);
+        $this->companies->setRules($id, array_filter($rules, fn ($name) => in_array(Companies::RULES[$name], config('enterprise.on'), true), ARRAY_FILTER_USE_KEY));
+
+        return back()->with('message', __('Saved'));
+    }
+
+    public function addAddress(Request $request, int $id): RedirectResponse
+    {
+        $this->allow($id);
+        $this->addresses->add($id, (array) $request->input('address'));
+
+        return back()->with('message', __('Saved'));
+    }
+
+    public function removeAddress(int $id, int $address): RedirectResponse
+    {
+        $this->allow($id);
+        $this->addresses->remove($id, $address);
+
+        return back()->with('message', __('Removed'));
     }
 
     protected function allow(?int $company = null): void

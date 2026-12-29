@@ -61,9 +61,16 @@ class OrderGrid extends Grid
 
         return $order ? [
             'title' => __('Order # :number', ['number' => $order['number']]), 'order' => $order, 'tone' => self::TONES[$order['state']] ?? 'gray',
-            'about' => $this->about($id), 'statuses' => $this->statusesOfItems($id), 'transactions' => $this->transactions($id),
+            'about' => $this->about($id), 'choices' => $this->statusesOf($order['state']), 'statuses' => $this->statusesOfItems($id), 'transactions' => $this->transactions($id),
             'invoices' => $this->db()->table('sales_invoice')->where('order_id', $id)->pluck('entity_id', 'increment_id')->all(),
         ] : null;
+    }
+
+    /** @return array<string, string> status => label, which an order in this state can have */
+    public function statusesOf(string $state): array
+    {
+        return $this->db()->table('sales_order_status_state as s')->join('sales_order_status as l', 'l.status', '=', 's.status')->where('s.state', $state)
+            ->orderByDesc('s.is_default')->pluck('l.label', 's.status')->all();
     }
 
     /** What a customer does not see in the account */
@@ -71,7 +78,7 @@ class OrderGrid extends Grid
     {
         $row = $this->db()->table('sales_order as o')->leftJoin('sales_order_payment as p', 'p.parent_id', '=', 'o.entity_id')
             ->leftJoin('customer_group as g', 'g.customer_group_id', '=', 'o.customer_group_id')->where('o.entity_id', $id)->first([
-                'o.created_at', 'o.email_sent', 'o.store_id', 'o.store_name', 'o.remote_ip', 'o.base_currency_code', 'o.order_currency_code', 'o.base_grand_total',
+                'o.status', 'o.created_at', 'o.email_sent', 'o.store_id', 'o.store_name', 'o.remote_ip', 'o.base_currency_code', 'o.order_currency_code', 'o.base_grand_total',
                 'o.base_to_order_rate', 'o.total_due', 'o.customer_note', 'o.customer_taxvat', 'o.coupon_rule_name', 'o.relation_parent_id', 'o.relation_parent_real_id',
                 'o.relation_child_id', 'o.relation_child_real_id', 'g.customer_group_code as group', 'p.last_trans_id', 'p.cc_last_4', 'p.po_number',
             ]);

@@ -205,7 +205,7 @@ A package adds its own from a service provider, and several can be in one slot:
 | Cart | `cart.items`, `cart.totals`, `cart.bottom`, `minicart.bottom` |
 | Checkout | `checkout.contact`, `checkout.delivery`, `checkout.payment`, `checkout.button` (all inside the form), `checkout.summary` |
 | After the order | `order.success` with `$number` |
-| Admin panel | `admin.customer`, `admin.product`: on the page of a customer or a product |
+| Admin panel | `admin.customer`, `admin.product`, `admin.order`: on the page of a customer, a product or an order |
 | Account | `account.menu`, `account.home`, `account.order` with `$order`, `login.form`, `register.form` |
 
 Pages of products and categories are the same for everybody in the [cache](#cache), so do not write a name or a cart into their slots.
@@ -229,7 +229,7 @@ Event::listen(function (DeliveryFound $found) {
 | | |
 |---|---|
 | Before, a `ModuleException` refuses | `ProductAdding`, `OrderPlacing`, `CustomerRegistering` |
-| Found, a listener may change it | `PricesFound`, `TiersFound`, `CatalogFound`, `TotalsCounted`, `DeliveryFound`, `PaymentsFound` |
+| Found, a listener may change it | `AddressesFound`, `PricesFound`, `TiersFound`, `CatalogFound`, `TotalsCounted`, `DeliveryFound`, `PaymentsFound` |
 | Cart | `ProductAdded`, `CartUpdated`, `CouponChanged` |
 | Order | `OrderPlaced`, `OrderPaid`, `OrderCanceled` |
 | Customer | `CustomerRegistered`, `CustomerLoggedIn`, `CustomerChanged`, `WishlistAdded`, `NewsletterChanged`, `ReviewAdded` |
@@ -427,8 +427,13 @@ TURNSTILE_SECRET=
 
 ## Admin panel
 
-A small and fast panel to look at orders, invoices, customers and products. It only shows; everything of Magento is changed in the admin panel of Magento, which sees the same data. What the store adds itself, such as
-gift cards and prices for one customer, is changed here.
+A small and fast panel for orders, invoices, customers and products. Products and customers of Magento are changed in the admin panel of Magento, which sees the
+same data. What the store adds itself, such as gift cards and prices for one customer, is changed here.
+
+On the page of an order an admin writes comments, for the shop or for the customer with a letter, chooses another status, holds and releases the order, cancels it, and presses
+"The money has come" when a check, a transfer or a purchase order is paid: the order gets its invoice. Magento sees all of it as its own work.
+Shipments and refunds are made in Magento.
+
 It is off until it has an address in `.env`; then it is at `https://your-store/manage`:
 
 ```
@@ -458,7 +463,7 @@ Magento Open Source has none of them. Here they are parts of the store, with the
 extension. All are off until you name them in `.env`:
 
 ```
-STORE_ENTERPRISE=gift-cards,store-credit,points,shopping-lists,b2b,login-only,approval
+STORE_ENTERPRISE=gift-cards,store-credit,points,shopping-lists,b2b,order-approval,login-only,approval
 ```
 
 ```
@@ -475,12 +480,19 @@ The migrations make the tables `laragento_*` in the database of Magento, next to
 | `shopping-lists` | "My Shopping Lists": several lists with names. A product goes there from its page with the color, the size and the quantity, or the whole cart does. One button puts a list into the cart, with the prices of that day | |
 | `customer-prices` | Own prices on all pages, in the cart, in the order and in the API | Companies with their customers, baskets of products; prices on the pages of a customer, a company and a product, all together in "Customer prices" |
 | `customer-catalog` | Products and categories that only some see | On the pages of a customer and a company, all together in "Customer catalog" |
+| `quick-order` | "Quick Order": a SKU and a quantity in every line, copied from Excel or in a CSV file, go to the cart at once. Wrong lines stay in the field with the reason | |
+| `min-order` | The cart says how much is missing to the smallest order, and the checkout refuses | The sum of a company, or the general `STORE_MIN_ORDER` |
+| `company-addresses` | All customers of a company choose from its addresses at the checkout | On the page of a company; a supervisor changes them too |
+| `payment-terms` | "Pay later by invoice" with the number of the purchase order, and the day until which it must be paid | Days and the credit limit of a company, and how much is not paid yet |
+| `quote-requests` | "Ask for a better price" in the cart, "My Price Requests" in the account | Price requests: a price for each product and the last day, or no |
+| `order-approval` | Orders of a company wait until its supervisor approves them | From which sum: of a company, or the general `STORE_APPROVAL_FROM` |
 | `login-only` | A visitor sees only the login, the registration and the contact page | |
 | `approval` | A request in place of the registration | Account requests: approve, reject, or make a customer without a request |
 
 B2B is a module of its own, in `app/B2B`: the store itself has only its provider, one middleware and one line in the routes.
 
-`b2b` is one word for `customer-prices` and `customer-catalog`. `login-only` and `approval` are always written apart, because they close the store.
+`b2b` is one word for `customer-prices`, `customer-catalog`, `quick-order`, `min-order`, `company-addresses`, `payment-terms` and `quote-requests`.
+`login-only` and `approval` are always written apart, because they close the store, and `order-approval` too, because it stops orders.
 The list is read in `config/enterprise.php`.
 
 Gift cards can be sold: make a virtual product in Magento and write its SKU into `STORE_GIFT_CARDS`. When the order is paid, the customer gets a card for the price of the product.
@@ -505,6 +517,8 @@ A basket is a group of products with a name: single ones, and whole categories w
 - A price is for all websites or for one, as in Magento. The one of the website replaces the one of all websites with the same quantity. With more
   than one website there is a switcher above the lists.
 - A price of a configurable product is for all its variants, and a variant can have its own.
+- A price can have a first and a last day. On these days it replaces the same price without them, it is not a discount on top of it, and then the usual one
+  is back: 10% always, 20% on 1–7 January, and 10% again on the 8th.
 - Customers who have such prices get pages that are not from the cache of whole pages.
 - Filters and sorting by price in a category use the price index of Magento, which knows only groups.
 
@@ -513,6 +527,16 @@ A basket is a group of products with a name: single ones, and whole categories w
 Products and categories can be hidden from everyone, a company or a customer, and shown to some of them again. The nearest one is used: of the
 customer, then of the company, then for everyone; for the product, then for its deepest category. What is hidden is not in the menu, lists, search,
 the sitemap and the API, its page is not found, and it cannot be bought.
+
+### Orders of a company
+
+- **The smallest order** is compared with the products, without delivery and taxes. Customers without a company have only the minimum of Magento.
+- **Paying later** is the method "Purchase Order" of Magento. Only companies with days to pay see it. The credit limit counts the orders that are made so and not paid; press
+  "The money has come" on the page of an order, or make its invoice in Magento, and its sum is free again.
+- **A price request** is made from the cart. What the admin offers becomes a price of this customer, from the quantity that was asked for and until the last day, so it is on all
+  pages, and the customer can buy at it several times in these days. It is in "Customer prices" too, and can be removed there.
+- **An approval** keeps the order in Magento "On Hold", with its prices and its products. The supervisors get a letter. Approved, the order goes on; rejected, it is
+  canceled. An admin can release it too. Orders of supervisors do not wait, and orders of a company without a supervisor neither. An order that must wait cannot be paid online.
 
 ### Supervisors
 
@@ -539,7 +563,7 @@ php artisan laragento:import customer-prices prices.csv
 |---|---|
 | `companies` | `company`, `email`, `supervisor` (`yes`, `no`) |
 | `baskets` | `basket`, `sku`, `category`, `remove` |
-| `customer-prices` | `name`, `sku`, `basket`, `qty`, `price`, `discount`, `website` |
+| `customer-prices` | `name`, `sku`, `basket`, `qty`, `price`, `discount`, `website`, `from`, `to` (days, `2027-01-31`) |
 | `customer-catalog` | `name`, `sku`, `category`, `show` (`yes`, `no`), `website` |
 
 ```

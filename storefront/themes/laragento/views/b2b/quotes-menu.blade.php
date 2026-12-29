@@ -1,0 +1,1 @@
+<a href="{{ route('quotes') }}" @class(['block border-l-2 px-4 py-2 hover:no-underline', 'border-ink font-semibold' => request()->routeIs('quotes*'), 'border-transparent' => ! request()->routeIs('quotes*')])>{{ __('My Price Requests') }}</a>

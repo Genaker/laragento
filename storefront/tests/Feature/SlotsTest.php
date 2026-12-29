@@ -49,6 +49,6 @@ class SlotsTest extends TestCase
         }
         $missed = array_filter($slots, fn ($slot) => ! str_contains($seen, "<!-- {$slot} -->"));
         // these are after an order, in the account and in the admin panel
-        $this->assertSame([], array_values(array_diff($missed, ['order.success', 'account.menu', 'account.home', 'account.order', 'admin.customer', 'admin.product'])));
+        $this->assertSame([], array_values(array_diff($missed, ['order.success', 'account.menu', 'account.home', 'account.order', 'admin.customer', 'admin.order', 'admin.product'])));
     }
 }

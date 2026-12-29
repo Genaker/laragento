@@ -14,6 +14,10 @@ return [
         'customer-prices' => PriceFile::class,
         'customer-catalog' => CatalogFile::class,
     ],
+    // for "min-order": the smallest order of a company without an own sum, in the base currency
+    'min_order' => (float) env('STORE_MIN_ORDER', 0),
+    // for "order-approval": from which sum an order of a company waits for its supervisor; 0 is every order. A company can have its own
+    'approval_from' => (float) env('STORE_APPROVAL_FROM', 0),
     // for "login-only": what a visitor sees too, such as privacy-policy,about-us
     'open_pages' => array_values(array_filter(array_map('trim', explode(',', (string) env('STORE_OPEN_PAGES', ''))))),
 ];

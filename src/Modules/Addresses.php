@@ -20,6 +20,14 @@ class Addresses extends Module
                 ])->all();
     }
 
+    /** @return array of the address book, and of what the listeners of AddressesFound add; the ID can be a text */
+    public function forOrder(CustomerEntity $customer): array
+    {
+        $this->tell($found = new \Laragento\Events\AddressesFound($this->list($customer), $customer));
+
+        return $found->addresses;
+    }
+
     /** @param int|null $id of an address of this customer to change; the first address of a customer is the default one */
     public function save(CustomerEntity $customer, array $address, ?int $id = null, bool $isDefault = false): int
     {

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Laragento\Events\AddressesFound;
 use Laragento\Events\CartUpdated;
 use Laragento\Events\CatalogFound;
 use Laragento\Events\CouponChanged;
@@ -23,6 +24,7 @@ use Laragento\Events\ReviewAdded;
 use Laragento\Events\TiersFound;
 use Laragento\Events\TotalsCounted;
 use Laragento\Events\WishlistAdded;
+use Laragento\Modules\Addresses;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Catalog;
 use Laragento\Modules\Categories;
@@ -30,6 +32,7 @@ use Laragento\Modules\Checkout;
 use Laragento\Modules\Customers;
 use Laragento\Modules\ModuleException;
 use Laragento\Modules\Newsletter;
+use Laragento\Modules\Orders;
 use Laragento\Modules\Prices;
 use Laragento\Modules\Reviews;
 use Laragento\Modules\Tokens;
@@ -70,6 +73,30 @@ class EventsTest extends TestCase
         Event::listen(fn (CustomerRegistering $event) => throw new ModuleException("No {$event->firstName} in {$event->store}"));
         $this->assertRefused('No Anna in 1', fn () => Customers::make()->register('laragento-events@example.com', 'Strong-pass-1', 'Anna', 'Bond', 1));
         $this->assertFalse(DB::table('customer_entity')->where('email', 'laragento-events@example.com')->exists());
+    }
+
+    public function test_an_address_of_a_listener(): void
+    {
+        $customer = Customers::make()->register('laragento-events@example.com', 'Strong-pass-1', 'Anna', 'Bond', 1);
+        Event::listen(function (AddressesFound $found) {
+            $found->addresses[] = ['id' => 'shop-7', 'city' => "For {$found->customer->firstname}"] + self::ADDRESS;
+        });
+        $this->assertSame(['shop-7'], array_column(Addresses::make()->forOrder($customer), 'id'));
+        $this->assertSame([], Addresses::make()->list($customer));
+    }
+
+    public function test_an_order_on_hold(): void
+    {
+        $number = $this->place(Carts::make()->add(Carts::make()->create(), '24-MB01'), 'flatrate_flatrate');
+        $row = fn () => array_values((array) DB::table('sales_order')->where('increment_id', $number)->first(['state', 'status', 'hold_before_state', 'hold_before_status']));
+        $this->assertFalse(Orders::make()->release($number));
+        $this->assertTrue(Orders::make()->hold($number, 'Look at it'));
+        $this->assertSame(['holded', 'holded', 'new', 'pending'], $row());
+        $this->assertFalse(Orders::make()->hold($number));
+        $this->assertFalse(Orders::make()->cancel($number));
+        $this->assertTrue(Orders::make()->release($number));
+        $this->assertSame(['new', 'pending', null, null], $row());
+        $this->assertFalse(Orders::make()->hold('no such order'));
     }
 
     public function test_a_listener_changes_prices(): void

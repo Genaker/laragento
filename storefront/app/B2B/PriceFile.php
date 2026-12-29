@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
  *   ACME,*,,1,,10
  *   ACME,24-MB04,,1,,
  *
+ * The columns from and to are the first and the last day of a price: 2027-01-01.
+ *
  * The name is the email of a customer or a company; on the page of one of them it is not needed. The SKU * is all products. A discount is in
  * percent. Without a price and a discount the row is removed, without a quantity it is 1. The columns basket, qty, price and discount can be
  * left out. What is not in the file stays. With one mistake nothing is saved. A file of Excel with ";" and "17,50" is fine too.
@@ -24,7 +26,7 @@ class PriceFile extends CsvFile
 
     public function columns(): array
     {
-        return ['name', 'sku', 'basket', 'qty', 'price', 'discount', 'website'];
+        return ['name', 'sku', 'basket', 'qty', 'price', 'discount', 'website', 'from', 'to'];
     }
 
     protected function required(): array
@@ -40,7 +42,8 @@ class PriceFile extends CsvFile
     protected function rows(): \Generator
     {
         foreach ($this->prices->list()->orderBy('id')->lazyById(1000) as $row) {
-            yield [$row->name, $row->scope === CustomerPrices::ALL ? '*' : $row->sku, $row->basket, (float) $row->qty, $row->price === null ? null : (float) $row->price, $row->percent === null ? null : (float) $row->percent, $row->website];
+            yield [$row->name, $row->scope === CustomerPrices::ALL ? '*' : $row->sku, $row->basket, (float) $row->qty, $row->price === null ? null : (float) $row->price, $row->percent === null ? null : (float) $row->percent, $row->website,
+                $row->from_date === CustomerPrices::ALWAYS[0] ? null : $row->from_date, $row->to_date === CustomerPrices::ALWAYS[1] ? null : $row->to_date];
         }
     }
 
@@ -66,6 +69,7 @@ class PriceFile extends CsvFile
                 ! $scope => 'only one of the SKU and the basket can be there',
                 $target === null => $scope === CustomerPrices::BASKET ? "there is no basket \"{$row['basket']}\"" : "there is no product \"{$row['sku']}\"",
                 ! $this->isNumber($row, $scope) => 'the quantity, the price or the discount is wrong',
+                ! $this->isPeriod($row) => 'the days must be like 2027-01-31, the first one before the last one',
                 ! isset($websites[$row['website']]) => "there is no website \"{$row['website']}\"",
                 default => null,
             };
@@ -74,8 +78,9 @@ class PriceFile extends CsvFile
 
                 continue;
             }
-            $key = ['owner' => $owners[$line][0], 'owner_id' => $owners[$line][1], 'website_id' => $websites[$row['website']], 'scope' => $scope, 'target_id' => $target, 'qty' => (float) $row['qty']];
-            $name = implode('-', $key);
+            $key = ['owner' => $owners[$line][0], 'owner_id' => $owners[$line][1], 'website_id' => $websites[$row['website']], 'scope' => $scope, 'target_id' => $target, 'qty' => (float) $row['qty'],
+                'from_date' => $row['from'] ?: CustomerPrices::ALWAYS[0], 'to_date' => $row['to'] ?: CustomerPrices::ALWAYS[1]];
+            $name = implode('|', $key);
             // the last one of two same rows is right
             unset($save[$name], $remove[$name]);
             $row['price'] === '' && $row['discount'] === '' ? $remove[$name] = $key : $save[$name] = $key + [
@@ -85,9 +90,20 @@ class PriceFile extends CsvFile
         if ($this->mistakes) {
             return [];
         }
-        $save && DB::table('laragento_price')->upsert(array_values($save), ['owner', 'owner_id', 'website_id', 'scope', 'target_id', 'qty'], ['price', 'percent', 'author', 'updated_at']);
+        $save && DB::table('laragento_price')->upsert(array_values($save), ['owner', 'owner_id', 'website_id', 'scope', 'target_id', 'qty', 'from_date', 'to_date'], ['price', 'percent', 'author', 'updated_at']);
 
         return ['saved' => count($save), 'removed' => array_sum(array_map(fn ($key) => DB::table('laragento_price')->where($key)->delete(), $remove))];
+    }
+
+    protected function isPeriod(array $row): bool
+    {
+        foreach ([$row['from'], $row['to']] as $day) {
+            if ($day !== '' && ! (($date = date_create_immutable_from_format('!Y-m-d', $day)) && $date->format('Y-m-d') === $day)) {
+                return false;
+            }
+        }
+
+        return $row['from'] === '' || $row['to'] === '' || $row['from'] <= $row['to'];
     }
 
     protected function isNumber(array $row, string $scope): bool

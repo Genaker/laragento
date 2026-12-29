@@ -2,9 +2,14 @@
 
 $list = fn (string $name) => array_values(array_filter(array_map('trim', explode(',', (string) env($name, '')))));
 
-$all = ['gift-cards', 'store-credit', 'points', 'shopping-lists', 'customer-prices', 'customer-catalog', 'login-only', 'approval'];
-// one word for several of them; "login-only" and "approval" close the store, so they are always written apart
-$groups = ['b2b' => ['customer-prices', 'customer-catalog']];
+$all = ['gift-cards', 'store-credit', 'points', 'shopping-lists', 'customer-prices', 'customer-catalog', 'quick-order', 'min-order', 'company-addresses',
+    'payment-terms', 'quote-requests', 'order-approval', 'login-only', 'approval'];
+// one word for several of them; "login-only" and "approval" close the store and "order-approval" stops orders, so they are always written apart
+$groups = [
+    'b2b' => ['customer-prices', 'customer-catalog', 'quick-order', 'min-order', 'company-addresses', 'payment-terms', 'quote-requests'],
+    // what is offered is a price of the customer
+    'quote-requests' => ['customer-prices', 'quote-requests'],
+];
 
 return [
     // what is on: from STORE_ENTERPRISE in .env, or write the names here instead. First "php artisan migrate"

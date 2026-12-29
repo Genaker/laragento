@@ -32,6 +32,8 @@ class CustomerPriceGrid extends Grid
             'qty' => ['label' => __('From quantity'), 'type' => 'number'],
             'price' => ['label' => __('Price'), 'type' => 'price'],
             'percent' => ['label' => __('Discount, %'), 'type' => 'number'],
+            'from_date' => ['label' => __('From day'), 'hidden' => true],
+            'to_date' => ['label' => __('To day'), 'hidden' => true],
             'website_id' => ['label' => __('Website'), 'element' => 'select', 'options' => Websites::list()],
             'author' => __('Admin'),
             'updated_at' => ['label' => __('Date'), 'type' => 'datetime'],

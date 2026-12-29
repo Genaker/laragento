@@ -14,6 +14,7 @@
             <form method="post" action="{{ route('admin.companies.assign', $one->entity_id) }}">@csrf @method('put')<button class="link">{{ __('Remove') }}</button></form></span></li>@endforeach</ul>
         <p class="mb-4 text-sm text-muted">{{ __('A supervisor sees the orders of the whole company in the account, adds new customers to it and removes them.') }}</p>
         <form method="post" action="{{ route('admin.companies.join', $company->id) }}" class="flex max-w-xl items-end gap-3">@csrf<label class="grow">{{ __('Email of the customer') }}<input class="field" name="email" type="email" value="{{ old('email') }}" required></label><button class="button">{{ __('Add') }}</button></form></section>
+    @include('b2b.rules')
     @if ($canPrice && app(App\B2B\CustomerPrices::class)->isOn())@include('b2b.prices', ['owner' => 'company', 'ownerId' => $company->id])@endif
     @if ($canPrice && app(App\B2B\CustomerCatalog::class)->isOn())@include('b2b.catalog', ['owner' => 'company', 'ownerId' => $company->id])@endif
 </div>

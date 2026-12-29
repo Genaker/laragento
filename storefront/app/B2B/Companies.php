@@ -14,6 +14,12 @@ use Laragento\Modules\ModuleException;
  */
 class Companies
 {
+    /** Any of these in STORE_ENTERPRISE needs companies */
+    public const FEATURES = ['customer-prices', 'customer-catalog', 'min-order', 'company-addresses', 'payment-terms', 'order-approval'];
+
+    /** Columns with the rules of a company => the feature they are for */
+    public const RULES = ['min_order' => 'min-order', 'payment_days' => 'payment-terms', 'credit_limit' => 'payment-terms', 'approval_from' => 'order-approval'];
+
     public function find(int $id): ?object
     {
         return DB::table('laragento_company')->find($id);
@@ -37,12 +43,19 @@ class Companies
         DB::table('laragento_company')->where('id', $id)->update(['name' => trim($name)]);
     }
 
-    /** With its prices and its catalog. The customers stay, without a company */
+    /** @param array<string, float|int|null> $rules as in RULES, nothing is the general value */
+    public function setRules(int $id, array $rules): void
+    {
+        DB::table('laragento_company')->where('id', $id)->update(array_intersect_key($rules, self::RULES));
+    }
+
+    /** With its prices, its catalog and its addresses. The customers stay, without a company */
     public function remove(int $id): void
     {
         DB::transaction(function () use ($id) {
             DB::table('laragento_price')->where(['owner' => CustomerPrices::COMPANY, 'owner_id' => $id])->delete();
             DB::table('laragento_catalog')->where(['owner' => CustomerCatalog::COMPANY, 'owner_id' => $id])->delete();
+            DB::table('laragento_company_address')->where('company_id', $id)->delete();
             DB::table('laragento_company_customer')->where('company_id', $id)->delete();
             DB::table('laragento_company')->where('id', $id)->delete();
         });

@@ -153,6 +153,7 @@ Listen in `boot()` of a provider. The classes are in `Laragento\Events`, and the
 | `TiersFound` | `rows`, with `add($product, $qty, $price)` or `add($product, $qty, percent: 10)`: a price from a quantity, the lowest one wins | `ids`, `group`, `website` |
 | `TotalsCounted` | `credits`: code => `label`, `amount`; money that the shop owes, such as a gift card, pays a part of the total | `cart`, `total` |
 | `DeliveryFound` | `methods`: code => `code`, `title`, `price` | `cart` (the sums and lines), `address`, `store` |
+| `AddressesFound` | `addresses`: what a customer chooses from at the checkout, each with an `id` and the fields | `customer` |
 | `PaymentsFound` | `methods`: code => `code`, `title`, `text`, `fields` | `store`, `currency` |
 
 **After.** It is done:

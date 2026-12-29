@@ -27,6 +27,7 @@ class AdminPriceController
             'owner' => 'required_without:for|in:customer,company', 'owner_id' => 'required_with:owner|integer', 'for' => 'nullable|string',
             'scope' => 'required|in:product,basket,all', 'target' => 'nullable|integer', 'what' => 'nullable|string',
             'qty' => 'nullable|numeric|gt:0|max:99999999', 'kind' => 'required|in:price,percent', 'value' => 'required|numeric|min:0|max:999999999999',
+            'from' => 'nullable|date_format:Y-m-d', 'to' => ['nullable', 'date_format:Y-m-d', ...$request->filled('from') ? ['after_or_equal:from'] : []],
         ]);
         $value = (float) $fields['value'];
         $qty = (float) ($fields['qty'] ?? 1);
@@ -41,7 +42,7 @@ class AdminPriceController
             CustomerPrices::BASKET => $this->find('laragento_basket', 'id', is_int($what) ? 'id' : 'name', $what, 'what'),
             default => 0,
         };
-        $this->prices->save($owner, $id, $fields['scope'], $target, $price, $percent, $qty, $this->panel->admin()->username, Websites::chosen($request));
+        $this->prices->save($owner, $id, $fields['scope'], $target, $price, $percent, $qty, $this->panel->admin()->username, Websites::chosen($request), $fields['from'] ?? null, $fields['to'] ?? null);
 
         return back()->with('message', __('Saved'));
     }

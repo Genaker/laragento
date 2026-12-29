@@ -254,11 +254,48 @@ class Orders extends Module
         return true;
     }
 
-    /** A note in the history of an order; the customer does not see it. $about is 'order', 'invoice', 'shipment' or 'creditmemo' */
-    public function comment(int $order, string $text, string $about = 'order', ?string $status = null): void
+    /** "Hold" in Magento: nobody can ship or invoice the order until release(). False when its state does not allow it */
+    public function hold(string $number, string $comment = ''): bool
+    {
+        return $this->db()->transaction(function () use ($number, $comment) {
+            $order = $this->table('sales_order')->where('increment_id', $number)->orderByDesc('entity_id')->lockForUpdate()->first(['entity_id', 'state', 'status']);
+            if (! $order || ! in_array($order->state, ['new', 'processing'], true)) {
+                return false;
+            }
+            $this->table('sales_order')->where('entity_id', $order->entity_id)->update(['hold_before_state' => $order->state, 'hold_before_status' => $order->status]);
+            $this->setState((int) $order->entity_id, 'holded');
+            $comment === '' || $this->comment((int) $order->entity_id, $comment);
+
+            return true;
+        });
+    }
+
+    /** "Unhold" in Magento: the order goes on from the state it had before. False when it is not on hold */
+    public function release(string $number, string $comment = ''): bool
+    {
+        return $this->db()->transaction(function () use ($number, $comment) {
+            $order = $this->table('sales_order')->where('increment_id', $number)->orderByDesc('entity_id')->lockForUpdate()->first(['entity_id', 'state', 'hold_before_state', 'hold_before_status']);
+            if ($order?->state !== 'holded') {
+                return false;
+            }
+            $this->setState((int) $order->entity_id, $order->hold_before_state ?: 'new', $order->hold_before_status);
+            $this->table('sales_order')->where('entity_id', $order->entity_id)->update(['hold_before_state' => null, 'hold_before_status' => null]);
+            $comment === '' || $this->comment((int) $order->entity_id, $comment);
+
+            return true;
+        });
+    }
+
+    /**
+     * A note in the history of an order. $about is 'order', 'invoice', 'shipment' or 'creditmemo'
+     *
+     * @param bool $isTold the customer has got it by e-mail, which is your work; this only marks it
+     * @param bool $isVisible the customer sees it in the account
+     */
+    public function comment(int $order, string $text, string $about = 'order', ?string $status = null, bool $isTold = false, bool $isVisible = false): void
     {
         $this->table('sales_order_status_history')->insert([
-            'parent_id' => $order, 'is_customer_notified' => 0, 'is_visible_on_front' => 0, 'comment' => $text, 'entity_name' => $about,
+            'parent_id' => $order, 'is_customer_notified' => (int) $isTold, 'is_visible_on_front' => (int) $isVisible, 'comment' => $text, 'entity_name' => $about,
             'status' => $status ?? $this->table('sales_order')->where('entity_id', $order)->value('status'), 'created_at' => gmdate('Y-m-d H:i:s'),
         ]);
     }

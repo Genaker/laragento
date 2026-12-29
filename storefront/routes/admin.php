@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminBalanceController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminLoginController;
+use App\Http\Controllers\AdminOrderController;
 use App\Http\Middleware\AdminOnly;
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +21,11 @@ Route::prefix(config('admin.path'))->group(function () {
             Route::post('customers/{customer}/{kind}', 'customer')->whereNumber('customer')->whereIn('kind', ['store-credit', 'points'])->name('admin.balances.customer');
         });
     }
+    Route::controller(AdminOrderController::class)->middleware(AdminOnly::class)->prefix('orders/{id}')->whereNumber('id')->group(function () {
+        foreach (['comment', 'hold', 'release', 'cancel', 'paid'] as $action) {
+            Route::post($action, $action)->name("admin.orders.{$action}");
+        }
+    });
     Route::controller(AdminController::class)->middleware(AdminOnly::class)->group(function () {
         Route::get('/', 'home')->name('admin');
         Route::get('{name}', 'grid')->where('name', '[a-z-]+')->name('admin.grid');

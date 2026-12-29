@@ -226,7 +226,7 @@ class CustomerPriceTest extends TestCase
 
         $send = fn (string $text) => $this->post('/manage/customer-prices/import', ['file' => UploadedFile::fake()->createWithContent('prices.csv', $text)]);
         $send("name,sku,basket,qty,price,discount\nACME,,Bags,3,,20\nACME,*,,1,,\nACME,24-MB01,,10,19.5,\n")->assertSessionHasNoErrors();
-        $this->assertStringContainsString("ACME,,Bags,3,,20,\nACME,24-MB01,,10,19.5,,\n", $this->get('/manage/customer-prices/export')->streamedContent());
+        $this->assertStringContainsString("ACME,,Bags,3,,20,,,\nACME,24-MB01,,10,19.5,,,,\n", $this->get('/manage/customer-prices/export')->streamedContent());
         $send("name,sku,basket,price,discount\nACME,,,5,\nACME,24-MB01,Bags,5,\nACME,*,,5,\nACME,24-MB01,,5,5\nACME,,Nothing,5,\n")->assertSessionHasErrors('file');
         $this->assertCount(5, session('errors')->get('file'));
         $this->put("/manage/baskets/{$id}", ['name' => 'All bags'])->assertRedirect();
@@ -301,7 +301,7 @@ class CustomerPriceTest extends TestCase
         $send("name,sku,qty,price\nVIP@example.com,24-MB01,1,20\nACME,24-MB01,,21.5\nACME,24-MB04,10,17.25\n")->assertSessionHasNoErrors();
         $this->assertSame([['customer', 1.0, 20.0], ['company', 1.0, 21.5], ['company', 10.0, 17.25]], $rows());
         $export = $this->get('/manage/customer-prices/export')->assertOk()->streamedContent();
-        $this->assertStringContainsString("vip@example.com,24-MB01,,1,20,,\nACME,24-MB01,,1,21.5,,\nACME,24-MB04,,10,17.25,,\n", $export);
+        $this->assertStringContainsString("vip@example.com,24-MB01,,1,20,,,,\nACME,24-MB01,,1,21.5,,,,\nACME,24-MB04,,10,17.25,,,,\n", $export);
         // the same file again changes nothing
         $send($export)->assertSessionHasNoErrors();
         $this->assertCount(3, $rows());

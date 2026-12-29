@@ -450,6 +450,7 @@ Checkout::make()->totals($cart, $address);                 // discounts, deliver
 Checkout::make()->place($cart, 'anna@example.com', $address, 'flatrate_flatrate', 'checkmo');   // 000000042
 Emails::make()->sendOrder('000000042');                    // the e-mail about the order, once; Emails::make()->order() only returns it
 Emails::make()->sendInvoice('000000007');                  // also sendShipment() with the tracking numbers, sendCreditmemo(), sendContact()
+Orders::make()->hold('000000042', 'Call the customer');    // and release(), cancel(); comment() writes into the history
 Orders::make()->ofGuest('000000042', 'Bond', '90001');     // an order without an account: the number, the last name, the e-mail or the postcode
 Agreements::make()->list();                                // terms and conditions; check($ids) before the order
 Alerts::make()->add($customer, 'MH01', 'stock');           // "tell me when it is in stock", or 'price'; Magento sends the e-mails
@@ -550,7 +551,7 @@ In a Laravel application the modules send events of `Laragento\Events`, so your 
 use Laragento\Events\{OrderPlacing, PricesFound, ProductAdded};
 
 Event::listen(fn (ProductAdded $event) => Log::info("{$event->qty} x {$event->product} in the cart {$event->cart->entity_id}"));
-// a listener may change what was found: PricesFound, TiersFound, CatalogFound, TotalsCounted, DeliveryFound, PaymentsFound
+// a listener may change what was found: PricesFound, TiersFound, CatalogFound, TotalsCounted, AddressesFound, DeliveryFound, PaymentsFound
 Event::listen(function (PricesFound $found) {
     $found->prices = array_map(fn ($price) => round($price * 0.9, 2), $found->prices);
 });

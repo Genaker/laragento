@@ -1,0 +1,1 @@
+<a href="{{ route('quick-order') }}" @class(['block border-l-2 px-4 py-2 hover:no-underline', 'border-ink font-semibold' => request()->routeIs('quick-order*'), 'border-transparent' => ! request()->routeIs('quick-order*')])>{{ __('Quick Order') }}</a>
