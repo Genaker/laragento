@@ -21,6 +21,7 @@ use Laragento\Payments\Payment;
 use Laragento\Payments\PayPal;
 use Laragento\Payments\Square;
 use Laragento\Payments\Stripe;
+use Laragento\Payments\WayForPay;
 use net\authorize\api\contract\v1\ANetApiRequestType;
 use net\authorize\api\contract\v1\ANetApiResponseType;
 use PaypalServerSdkLib\Controllers\OrdersController;
@@ -195,6 +196,69 @@ class PaymentProvidersTest extends TestCase
         $this->assertRefused(fn () => $flitt->notice($this->request('')));
         $http->answer = ['response_status' => 'failure', 'error_message' => 'Wrong merchant', 'error_code' => 1];
         $this->assertRefused(fn () => $flitt->start($this->payment()));
+    }
+
+    public function test_wayforpay(): void
+    {
+        $way = new WayForPayWithoutNetwork(['merchant' => 'shop', 'secret' => 'key']);
+        $id = '000000001-key1';
+        $sign = fn (array $fields) => hash_hmac('md5', implode(';', $fields), 'key');
+        $way->answers = [['url' => 'https://secure.wayforpay.com/page?vkh=1']];
+        $this->assertSame(['id' => $id, 'url' => 'https://secure.wayforpay.com/page?vkh=1'], $way->start($this->payment()));
+        [$url, $sent, $isJson] = $way->sent[0];
+        $this->assertSame(['https://secure.wayforpay.com/pay?behavior=offline', false], [$url, $isJson]);
+        $this->assertSame([39.99, 'USD', 'SALE', 'EN', 'shop.example.com', 'https://shop.example.com/back', 'https://shop.example.com/notify', 'anna@example.com'], [$sent['amount'], $sent['currency'],
+            $sent['merchantTransactionType'], $sent['language'], $sent['merchantDomainName'], $sent['returnUrl'], $sent['serviceUrl'], $sent['clientEmail']]);
+        $this->assertSame($sign(['shop', 'shop.example.com', $id, $sent['orderDate'], '39.99', 'USD', 'Our shop: 000000001', 1, '39.99']), $sent['merchantSignature']);
+        $this->assertEqualsWithDelta(3600, $sent['orderLifetime'], 5);
+        $way->answers = [['reason' => 'Invalid signature', 'reasonCode' => 1113], []];
+        $this->assertRefused(fn () => $way->start($this->payment()));
+        $this->assertRefused(fn () => $way->start($this->payment()));
+
+        $order = function (string $state, array $more = []) use ($id, $sign): array {
+            $fields = $more + ['merchantAccount' => 'shop', 'orderReference' => $id, 'amount' => 39.99, 'currency' => 'USD', 'authCode' => '541963', 'cardPan' => '41****1111',
+                'transactionStatus' => $state, 'reasonCode' => 1100, 'reason' => 'Ok', 'cardType' => 'Visa', 'createdDate' => 1798518796, 'processingDate' => 1798518807];
+            $signed = array_map(fn ($name) => $fields[$name], ['merchantAccount', 'orderReference', 'amount', 'currency', 'authCode', 'cardPan', 'transactionStatus', 'reasonCode']);
+
+            return $fields + ['merchantSignature' => $sign($signed)];
+        };
+        $states = ['Approved' => 'paid', 'Refunded' => 'paid', 'Voided' => 'paid', 'RefundInProcessing' => 'paid', 'InProcessing' => 'processing', 'Pending' => 'processing',
+            'WaitingAuthComplete' => 'processing', 'Declined' => 'failed', 'Expired' => 'failed'];
+        foreach ($states as $theirs => $ours) {
+            $way->answers = [$order($theirs)];
+            $this->assertSame($ours, $way->check($id)->state, $theirs);
+        }
+        $way->answers = [$order('Approved')];
+        $paid = $way->check($id);
+        $this->assertSame([$id, 39.99, 'USD', ['Card' => 'Visa 41****1111']], [$paid->transaction, $paid->amount, $paid->currency, $paid->details]);
+        $way->answers = [$order('InProcessing', ['cardPan' => ''])];
+        $this->assertSame('open', $way->check($id)->state, 'nobody has given a card');
+        $way->answers = [$order('Declined', ['reasonCode' => 1127, 'reason' => 'Order Not Found', 'amount' => '', 'createdDate' => '', 'processingDate' => ''])];
+        $this->assertSame('open', $way->check($id)->state, 'the page was never opened');
+        $way->answers = [['transactionStatus' => 'Approved'] + $order('Declined'), [], $order('Something')];
+        $this->assertRefused(fn () => $way->check($id));
+        $this->assertRefused(fn () => $way->check($id));
+        $this->assertRefused(fn () => $way->check($id));
+
+        $message = $this->request(json_encode($order('Approved')));
+        $this->assertSame($id, $way->notice($message));
+        $answer = $way->answer($message);
+        $this->assertSame([$id, 'accept', $sign([$id, 'accept', $answer['time']])], [$answer['orderReference'], $answer['status'], $answer['signature']]);
+        $this->assertRefused(fn () => $way->notice($this->request(json_encode(['amount' => 1] + $order('Approved')))));
+        $this->assertRefused(fn () => $way->notice($this->request('')));
+
+        $refund = fn (string $state) => ['merchantAccount' => 'shop', 'orderReference' => $id, 'transactionStatus' => $state, 'reasonCode' => 1100, 'reason' => 'Ok',
+            'merchantSignature' => $sign(['shop', $id, $state, 1100])];
+        $way->sent = [];
+        $way->answers = [$order('Approved'), $refund('refunded')];
+        $this->assertSame("refund-{$id}", $way->refund($id, 39.99, 'USD', $id));
+        $this->assertSame(['CHECK_STATUS', 'REFUND'], array_column(array_column($way->sent, 1), 'transactionType'));
+        $this->assertSame([39.99, 'USD', $sign(['shop', $id, '39.99', 'USD'])], [$way->sent[1][1]['amount'], $way->sent[1][1]['currency'], $way->sent[1][1]['merchantSignature']]);
+        $way->answers = [$order('Refunded')];
+        $this->assertSame("refund-{$id}", $way->refund($id, 39.99, 'USD', $id), 'it is given back only once');
+        $this->assertCount(3, $way->sent);
+        $way->answers = [$order('Approved'), $refund('Declined')];
+        $this->assertRefused(fn () => $way->refund($id, 39.99, 'USD', $id));
     }
 
     public function test_braintree(): void
@@ -447,6 +511,20 @@ class BraintreeWithoutNetwork extends Braintree
     protected function client(): BraintreeClient
     {
         return self::$fake;
+    }
+}
+
+class WayForPayWithoutNetwork extends WayForPay
+{
+    public array $answers = [];
+
+    public array $sent = [];
+
+    protected function send(string $url, array $fields, bool $isJson): array
+    {
+        $this->sent[] = [$url, $fields, $isJson];
+
+        return array_shift($this->answers);
     }
 }
 

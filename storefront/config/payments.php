@@ -7,6 +7,7 @@ use Laragento\Payments\Flitt;
 use Laragento\Payments\PayPal;
 use Laragento\Payments\Square;
 use Laragento\Payments\Stripe;
+use Laragento\Payments\WayForPay;
 
 /*
  * Ways to pay with their keys. Nothing of it is in Magento: it only gets the orders, the invoices and the transactions.
@@ -24,6 +25,8 @@ return [
         'square' => ['class' => Square::class, 'title' => 'Card, Apple Pay, Google Pay', 'token' => env('SQUARE_TOKEN'), 'location' => env('SQUARE_LOCATION'),
             'webhook_secret' => env('SQUARE_WEBHOOK_SECRET'), 'test' => env('SQUARE_TEST', true), 'currencies' => [env('SQUARE_CURRENCY', 'USD')]],
         'flitt' => ['class' => Flitt::class, 'title' => 'Card', 'merchant' => env('FLITT_MERCHANT'), 'secret' => env('FLITT_SECRET')],
+        // 'domain' only when the store is registered there with another one
+        'wayforpay' => ['class' => WayForPay::class, 'title' => 'Card', 'merchant' => env('WAYFORPAY_MERCHANT'), 'secret' => env('WAYFORPAY_SECRET'), 'domain' => env('WAYFORPAY_DOMAIN')],
         // the currency of your main account at Braintree, or 'accounts' => ['USD' => '...', 'EUR' => '...']
         'braintree' => ['class' => Braintree::class, 'title' => 'Card', 'merchant' => env('BRAINTREE_MERCHANT'), 'public_key' => env('BRAINTREE_PUBLIC_KEY'),
             'private_key' => env('BRAINTREE_PRIVATE_KEY'), 'test' => env('BRAINTREE_TEST', true), 'currencies' => [env('BRAINTREE_CURRENCY', 'USD')]],

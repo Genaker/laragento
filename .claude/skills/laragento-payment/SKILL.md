@@ -13,7 +13,7 @@ module and no payment settings of Magento are used, the keys are in the configur
 
 | How the customer pays | Extend | Write | Example to read |
 |---|---|---|---|
-| On the page of a provider | `Laragento\Payments\Gateway` | `code`, `needs`, `start`, `check`, `notice`, `refund` | `Stripe`, `PayPal`, `Square`, `Flitt` |
+| On the page of a provider | `Laragento\Payments\Gateway` | `code`, `needs`, `start`, `check`, `notice`, `refund` | `Stripe`, `PayPal`, `Square`, `Flitt`, `WayForPay` |
 | In fields for the card, made by the provider, on a page of the shop | `Laragento\Payments\FormGateway` | `code`, `needs`, `form`, `pay`, `check`, `refund` | `Braintree`, `AuthorizeNet` |
 | Later, your own process says when the money is there | `Laragento\Payments\Manual` | `code`, `fields`, `read` | `BankAccount` |
 

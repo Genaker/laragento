@@ -32,7 +32,7 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
 - Checkout on one page: contact, address, delivery and payment, with the taxes and the total counted at once.
   For virtual products (services, tickets) there is no delivery. Two clicks on the button make one order
 - The e-mail about an order, with the template and the settings of Magento
-- Stripe, PayPal, Square, Braintree, Authorize.Net, Flitt and a bank account, see [Payments](#payments); Check / Money order and Bank transfer. While no payment online is on,
+- Stripe, PayPal, Square, Braintree, Authorize.Net, Flitt, WayForPay and a bank account, see [Payments](#payments); Check / Money order and Bank transfer. While no payment online is on,
   "Credit card" is a demonstration: it is always declined, and the number never leaves the browser
 - Registration, login with the passwords of Magento, orders that can be repeated, address book, wish list, newsletter, a link for a
   forgotten password
@@ -78,7 +78,7 @@ What Content > Widgets puts on a page is shown in the places `content.top`, `con
 
 ## Payments
 
-Stripe, PayPal, Square, Braintree, Authorize.Net, Flitt and a bank account, all in `config/payments.php` and `.env`; Magento needs no settings and no modules for them.
+Stripe, PayPal, Square, Braintree, Authorize.Net, Flitt, WayForPay and a bank account, all in `config/payments.php` and `.env`; Magento needs no settings and no modules for them.
 
 ```
 PAYMENTS=stripe,paypal,bankaccount
@@ -96,6 +96,7 @@ To try it without a registration: `PAYMENTS=flitt`, `FLITT_MERCHANT=1549901`, `F
 | Square | [Developer Console](https://developer.squareup.com/apps): the access token; `SQUARE_TEST=false` is for real money | `square/webhook`: `payment.updated` |
 | Authorize.Net | [Account > API Credentials & Keys](https://sandbox.authorize.net); `AUTHORIZENET_TEST=false` is for real money. The store must have https | not needed, it answers at once |
 | Flitt | its panel | the address goes with every payment |
+| WayForPay | [the settings of your store](https://wayforpay.com): Merchant login and Merchant secret key | the address goes with every payment |
 
 A message is needed when the customer pays and closes the browser. Without it the order learns about the money when it is asked again: by
 the scheduler, which also cancels the orders that nobody has paid for in `PAYMENTS_MINUTES`. Put it in cron: `* * * * * php artisan schedule:run`.

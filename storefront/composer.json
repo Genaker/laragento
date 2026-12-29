@@ -12,7 +12,8 @@
         "laravel/framework": "^13.0",
         "paypal/paypal-server-sdk": "^2.4",
         "square/square": "^48.0",
-        "stripe/stripe-php": "^24.0"
+        "stripe/stripe-php": "^24.0",
+        "wayforpay/php-sdk": "^1.0"
     },
     "require-dev": {
         "phpunit/phpunit": "^12.5"

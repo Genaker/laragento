@@ -516,12 +516,12 @@ shows prices as they were entered: with a tax inside or without it, there is no 
 
 ## Payments
 
-Stripe, PayPal, Square, Braintree, Authorize.Net, Flitt and payments from a bank account. The keys are in your project, and nothing is taken from the payment settings or modules of
+Stripe, PayPal, Square, Braintree, Authorize.Net, Flitt, WayForPay and payments from a bank account. The keys are in your project, and nothing is taken from the payment settings or modules of
 Magento. Magento gets the result, the same as from its own modules: the order with its state, the invoice and the transaction.
 
 ```php
 use Laragento\Modules\Payments;
-use Laragento\Payments\{AuthorizeNet, BankAccount, Braintree, Flitt, PayPal, Square, Stripe};
+use Laragento\Payments\{AuthorizeNet, BankAccount, Braintree, Flitt, PayPal, Square, Stripe, WayForPay};
 
 // in a service provider; the talk with a provider is the work of its official SDK
 Payments::using(
@@ -531,6 +531,7 @@ Payments::using(
     new AuthorizeNet(['login' => '...', 'key' => '...', 'test' => true]),                               // composer require authorizenet/authorizenet
     new Braintree(['merchant' => '...', 'public_key' => '...', 'private_key' => '...', 'test' => true]),   // composer require braintree/braintree_php
     new Flitt(['merchant' => '1549901', 'secret' => 'test']),                                           // composer require flittpayments/php-sdk
+    new WayForPay(['merchant' => '...', 'secret' => '...']),                                            // composer require wayforpay/php-sdk
     new BankAccount(),
 );
 
@@ -551,6 +552,8 @@ Payments::expire(60);                         // from the scheduler: nobody has 
   coupon are free again, the cart is open again, and there is the event `OrderCanceled`.
 - Another sum or currency than in the order: "Suspected Fraud", without an invoice. Money for an order that is canceled already goes back.
 - Flitt has a public shop for tests, the keys above: the card 4444 5555 1111 6666 is paid, 4444 1111 5555 6666 is declined.
+- WayForPay has a public account for tests, `test_merch_n1` with the key `flk3409refn54t54t*FNJRET`. It shows the real page and declines every card, so
+  a payment that succeeds needs your own account.
 
 **From a bank account** (USA, dollars). The customer gives the routing number and the account number, the order is "Pending", and your own
 process takes the money, in the way your bank wants it:
