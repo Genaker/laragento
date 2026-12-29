@@ -97,10 +97,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { magento: 2.4.6-p13, php: "8.2" }
-          - { magento: 2.4.7-p8, php: "8.3" }
-          - { magento: 2.4.8-p3, php: "8.4" }
-          - { magento: PostGento, php: "8.4" }
+          - { magento: 2.4.6-p13, php: "8.2", mysql: "8.0" }
+          - { magento: 2.4.7-p8, php: "8.3", mysql: "8.0" }
+          - { magento: 2.4.8-p3, php: "8.4", mysql: "8.4" }
+          - { magento: PostGento, php: "8.4", mysql: "8.4" }
     services:
       postgres:
         image: postgres:18
@@ -108,7 +108,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U magento" --health-interval 5s --health-retries 20
       mysql:
-        image: mysql:8.4
+        image: mysql:${{ matrix.mysql }}
         env: { MYSQL_ROOT_PASSWORD: magento, MYSQL_DATABASE: magento, MYSQL_USER: magento, MYSQL_PASSWORD: magento }
         ports: ["3306:3306"]
         options: --health-cmd "mysqladmin ping -pmagento" --health-interval 5s --health-retries 30
