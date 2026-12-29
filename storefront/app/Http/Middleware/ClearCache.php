@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Laragento\Modules\Cache;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Magento tells Varnish which pages are old: "PURGE /" with X-Magento-Tags-Pattern: ((^|,)cat_p_12(,|$))|((^|,)cat_c_4(,|$))
@@ -12,7 +13,7 @@ use Laragento\Modules\Cache;
  */
 class ClearCache
 {
-    public function handle(Request $request, Closure $next)
+    public function handle(Request $request, Closure $next): Response
     {
         Cache::newRequest();
         if ($request->getMethod() !== 'PURGE') {

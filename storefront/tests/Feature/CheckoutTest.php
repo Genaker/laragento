@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class CheckoutTest extends TestCase
@@ -79,7 +80,7 @@ class CheckoutTest extends TestCase
     {
         config(['mail.default' => 'array']);
         $this->setting('sales_email/order/enabled', 1);
-        $sent = fn () => \Illuminate\Support\Facades\Mail::mailer('array')->getSymfonyTransport()->messages()->map(fn ($one) => $one->getOriginalMessage());
+        $sent = fn () => Mail::mailer('array')->getSymfonyTransport()->messages()->map(fn ($one) => $one->getOriginalMessage());
         $order = ['email' => self::EMAIL, 'address' => self::ADDRESS, 'method' => 'flatrate_flatrate', 'payment' => 'checkmo'];
         $this->add('24-MB01');
         $this->postJson('/checkout', $order)->assertOk();

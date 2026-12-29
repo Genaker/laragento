@@ -3,7 +3,7 @@
 <html lang="{{ app()->getLocale() }}">
 <head>
     <x-head :title="__('Checkout')" />
-    <script type="application/json" id="regions">@json(App\Shop::regions($countries))</script>
+    <x-regions :countries="$countries" />
 </head>
 <body>
 <header class="border-b border-line"><div class="wrap flex items-center justify-between py-5"><x-logo /><a href="{{ route('cart') }}">{{ __('Shopping Cart') }}</a></div></header>

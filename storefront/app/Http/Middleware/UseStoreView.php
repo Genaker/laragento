@@ -5,13 +5,14 @@ namespace App\Http\Middleware;
 use App\Shop;
 use Closure;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /** The words of the pages are in the language of the store view: lang/uk.json for uk_UA */
 class UseStoreView
 {
     public function __construct(private Shop $shop) {}
 
-    public function handle(Request $request, Closure $next)
+    public function handle(Request $request, Closure $next): Response
     {
         // a link from a search engine opens the page in its language
         $code = $request->isMethod('GET') ? $request->query('___store') : null;

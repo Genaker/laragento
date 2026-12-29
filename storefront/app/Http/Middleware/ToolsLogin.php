@@ -5,13 +5,14 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Symfony\Component\HttpFoundation\Response;
 
 /** The browser asks for STORE_TOOLS_USER and STORE_TOOLS_PASSWORD before it shows Pulse or Telescope */
 class ToolsLogin
 {
     private const TRIES = 10;
 
-    public function handle(Request $request, Closure $next)
+    public function handle(Request $request, Closure $next): Response
     {
         $key = 'tools-login:'.$request->ip();
         abort_if(RateLimiter::tooManyAttempts($key, self::TRIES), 429);

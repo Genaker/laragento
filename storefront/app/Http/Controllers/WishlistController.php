@@ -3,24 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Shop;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Laragento\Modules\ModuleException;
-use Laragento\Modules\Newsletter;
 use Laragento\Modules\Wishlists;
 
-/** The wish list and the newsletter */
 class WishlistController
 {
     public function __construct(private Shop $shop) {}
 
-    public function show()
+    public function show(): View
     {
-        $customer = $this->shop->customer() ?? null;
-
-        return $customer ? view('account.wishlist', ['items' => Wishlists::items($customer, $this->shop->store())]) : redirect()->guest(route('login'));
+        return view('account.wishlist', ['items' => Wishlists::items($this->shop->customer(), $this->shop->store())]);
     }
 
-    public function add(Request $request, int $product)
+    public function add(Request $request, int $product): RedirectResponse
     {
         if (! $this->shop->customer()) {
             // after the login the visitor is on the page of the product again
@@ -33,27 +30,12 @@ class WishlistController
         return back()->with('message', __('The product is in your wish list.'));
     }
 
-    public function remove(int $item)
+    public function remove(int $item): RedirectResponse
     {
         if ($this->shop->customer()) {
             Wishlists::remove($this->shop->customer(), $item);
         }
 
         return back()->with('message', __('The product is not in your wish list any more.'));
-    }
-
-    /** From the bottom of every page, and from the account, where it can be switched off */
-    public function newsletter(Request $request)
-    {
-        $customer = $this->shop->customer();
-        if ($request->boolean('off')) {
-            $customer ? Newsletter::unsubscribe($customer, $this->shop->store()) : throw new ModuleException(__('Log in first'));
-
-            return back()->with('message', __('We have removed your newsletter subscription.'));
-        }
-        $email = $request->string('email')->trim()->toString();
-        Newsletter::subscribe($customer && ($email === '' || strcasecmp($email, $customer->email) === 0) ? $customer : $email, $this->shop->store());
-
-        return back()->with('message', __('Thank you for your subscription.'));
     }
 }

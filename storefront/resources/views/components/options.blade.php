@@ -1,6 +1,6 @@
 @props(['options', 'price'])
 {{-- customizable options of a product; the price of the page is counted from data-price and data-percent, see "extra" in store.js --}}
-@php($shop = app(App\Shop::class))
+@inject('shop', 'App\Shop')
 @php($cost = fn ($one) => $one['percent'] ? '+'.(float) $one['percent'].'%' : ((float) $one['price'] ? ($one['price'] > 0 ? '+' : '').$shop->money($one['price']) : ''))
 @php($data = fn ($one) => new Illuminate\Support\HtmlString('data-price="'.(float) $one['price'].'" data-percent="'.(float) $one['percent'].'"'))
 @foreach ($options as $option)

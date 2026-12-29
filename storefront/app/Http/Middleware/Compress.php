@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -13,7 +14,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class Compress
 {
-    public function handle(Request $request, Closure $next)
+    public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
         $content = $response instanceof BinaryFileResponse || $response instanceof StreamedResponse ? false : $response->getContent();

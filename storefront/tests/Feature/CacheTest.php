@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Shop;
 use Illuminate\Support\Facades\DB;
 use Laragento\Models\CustomerEntity;
 use Laragento\Modules\Cache;
@@ -59,7 +60,7 @@ class CacheTest extends TestCase
 
         $customer = CustomerEntity::query()->where('email', 'roni_cost@example.com')->firstOrFail();
         DB::table('customer_entity')->where('entity_id', $customer->entity_id)->update(['group_id' => 2]);
-        $this->app->make(\App\Shop::class)->remember($customer->refresh());
+        $this->app->make(Shop::class)->remember($customer->refresh());
         $this->visit(self::BAG, 'MISS')->assertSee('$11.50')->assertSee('Veronica Costello');
         $this->visit(self::BAG, 'HIT')->assertSee('$11.50')->assertSee('Veronica Costello');
 

@@ -2,12 +2,13 @@
 
 namespace App\Http\Middleware;
 
-use App\Http\Controllers\PageController;
+use App\Listing;
 use App\Shop;
 use Closure;
 use Illuminate\Http\Request;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Settings;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Keeps ready pages: the home page, products, categories and texts. As in Magento, every customer group, store view and currency has
@@ -22,12 +23,9 @@ class PageCache
 
     private const TOKEN = '%%token%%';
 
-    /** These do not change the page, so an advertisement gets the page that is kept; the language is in the key already */
-    private const CAMPAIGN = '/^(___store|___from_store|utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|mc_cid|mc_eid|_ga|srsltid)$/';
-
     public function __construct(private Shop $shop) {}
 
-    public function handle(Request $request, Closure $next)
+    public function handle(Request $request, Closure $next): Response
     {
         $key = $this->key($request);
         if ($key === null) {
@@ -46,11 +44,6 @@ class PageCache
         Cache::put(Cache::FPC, $key, $closed, Cache::tags(), $started);
 
         return $this->mark($response, 'MISS');
-    }
-
-    public static function isCampaign(string $name): bool
-    {
-        return (bool) preg_match(self::CAMPAIGN, $name);
     }
 
     /** For the templates: @live('minicart') */
@@ -72,7 +65,7 @@ class PageCache
         // filters can be combined in millions of ways, they are counted each time
         if (array_diff_key($query, ['p' => 1, 'sort' => 1])
             || ! is_string($query['p'] ?? '1') || ! preg_match('/^[1-9]\d{0,2}$/', $query['p'] ?? '1')
-            || ! is_string($query['sort'] ?? 'position') || ! isset(PageController::SORTS[$query['sort'] ?? 'position'])) {
+            || ! is_string($query['sort'] ?? 'position') || ! isset(Listing::SORTS[$query['sort'] ?? 'position'])) {
             return null;
         }
         ksort($query);
@@ -82,9 +75,10 @@ class PageCache
         ]);
     }
 
+    /** Without the parameters of an advertisement: it gets the page that is kept */
     private function query(Request $request): array
     {
-        return array_filter($request->query->all(), fn ($name) => ! self::isCampaign((string) $name), ARRAY_FILTER_USE_KEY);
+        return array_filter($request->query->all(), fn ($name) => ! Listing::isCampaign((string) $name), ARRAY_FILTER_USE_KEY);
     }
 
     /** Takes out what belongs to this visitor */
@@ -105,7 +99,7 @@ class PageCache
         return strtr($html, $parts);
     }
 
-    private function mark($response, string $state)
+    private function mark(Response $response, string $state): Response
     {
         $response->headers->set('X-Laragento-Cache', $state);
 

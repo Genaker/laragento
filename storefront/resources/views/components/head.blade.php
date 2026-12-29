@@ -1,4 +1,5 @@
 @props(['title', 'description' => null, 'seo' => []])
+@inject('shop', 'App\Shop')
 {{-- a page that tells nothing about itself is not for search engines: the cart, the checkout, the account --}}
 @php($seo += ['robots' => 'NOINDEX,FOLLOW', 'canonical' => null, 'languages' => [], 'image' => null, 'type' => 'website', 'data' => []])
 <meta charset="utf-8">
@@ -14,7 +15,7 @@
 <meta property="og:type" content="{{ $seo['type'] }}">
 <meta property="og:title" content="{{ $title }}">
 <meta property="og:url" content="{{ $seo['canonical'] }}">
-<meta property="og:locale" content="{{ app(App\Shop::class)->view()['locale'] }}">
+<meta property="og:locale" content="{{ $shop->view()['locale'] }}">
 @if ($description)<meta property="og:description" content="{{ $description }}">@endif
 @if ($seo['image'])<meta property="og:image" content="{{ $seo['image'] }}">@endif
 @endif

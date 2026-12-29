@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Support\Facades\Http;
+use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\Format;
 use Intervention\Image\ImageManager;
 use Laragento\Modules\Urls;
@@ -17,6 +18,45 @@ class Pictures
 
     /** The best one is first: a browser takes the first that it knows */
     public const FORMATS = ['avif' => 50, 'webp' => 78];
+
+    /**
+     * /media/... of Magento, or the address from the settings. With a width it is the address of a smaller picture:
+     * Pictures::url($item['image'], width: 480), Pictures::url($item['image'], width: 480, format: 'avif')
+     */
+    public static function url(?string $url, ?int $width = null, string $format = 'webp'): ?string
+    {
+        $path = $width !== null && config('store.pictures') ? static::path($url) : null;
+        if ($path !== null) {
+            return Pictures::address($path, $width, $format);
+        }
+        $media = config('store.media');
+
+        return $url !== null && $media && str_starts_with($url, '/media/') ? rtrim($media, '/').substr($url, 6) : $url;
+    }
+
+    /**
+     * HTML of the admin panel with the addresses of its pictures. The pictures wait until they are near the screen;
+     * with $first the first one is loaded at once, as the biggest thing at the top of the page.
+     */
+    public static function html(string $html, bool $first = false): string
+    {
+        $html = preg_replace_callback('~(?<=["\'(])/media/[^"\')]+~', fn ($found) => static::url($found[0]), $html);
+        $sized = config('store.pictures') && ! str_contains($html, '<picture');
+
+        return preg_replace_callback('~<img\b[^>]*>~i', function ($found) use (&$first, $sized) {
+            $tag = $found[0];
+            if (! preg_match('~\s(loading|fetchpriority)=~i', $tag)) {
+                $tag = substr_replace($tag, $first ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"', 4, 0);
+            }
+            $first = false;
+            // a picture of a text can be as wide as the page
+            $path = $sized && preg_match('~\ssrc=(["\'])(.*?)\1~i', $tag, $source) && ! preg_match('~\ssrcset=~i', $tag) ? static::path($source[2]) : null;
+            $sources = $path === null ? '' : implode('', array_map(fn ($format) => '<source type="image/'.$format.'" srcset="'
+                .e(static::set($path, [480, 800, 1200, 1600], $format)).'" sizes="100vw">', array_keys(self::FORMATS)));
+
+            return $path === null ? $tag : "<picture>{$sources}{$tag}</picture>";
+        }, $html);
+    }
 
     /** catalog/product/a/b/ab.jpg of https://shop.example.com/media/catalog/product/a/b/ab.jpg; null is "not a picture that can be resized" */
     public static function path(?string $url): ?string
@@ -48,24 +88,35 @@ class Pictures
             return null;
         }
         // a small picture stays as it is
-        $bytes = ImageManager::usingDriver(\Intervention\Image\Drivers\Gd\Driver::class)->decodeBinary($source)->scaleDown(width: $width)
+        $bytes = ImageManager::usingDriver(Driver::class)->decodeBinary($source)->scaleDown(width: $width)
             ->encodeUsingFormat($format === 'avif' ? Format::AVIF : Format::WEBP, quality: self::FORMATS[$format])->toString();
-        $file = public_path(static::address($path, $width, $format));
-        // a folder that cannot be written is not a reason to show nothing
-        if (is_dir(dirname($file)) || @mkdir(dirname($file), 0775, true) || is_dir(dirname($file))) {
-            $part = $file.'.'.getmypid();
-            @file_put_contents($part, $bytes) !== false && @rename($part, $file);
-        }
+        static::keep(public_path(static::address($path, $width, $format)), $bytes);
 
         return $bytes;
     }
 
-    /** From the folder of Magento on this computer, or from its address */
-    private static function source(string $path): ?string
+    /** A folder that cannot be written is not a reason to show nothing */
+    private static function keep(string $file, string $bytes): void
+    {
+        if (is_dir(dirname($file)) || @mkdir(dirname($file), 0775, true) || is_dir(dirname($file))) {
+            $part = $file.'.'.getmypid();
+            @file_put_contents($part, $bytes) !== false && @rename($part, $file);
+        }
+    }
+
+    /** The original in the folder of Magento, when it is on this computer; never a file from outside of pub/media */
+    public static function file(string $path): ?string
     {
         $root = config('store.root') ? realpath(config('store.root').'/pub/media') : false;
         $file = $root ? realpath("{$root}/{$path}") : false;
-        if ($file && str_starts_with($file, $root.DIRECTORY_SEPARATOR)) {
+
+        return $file && str_starts_with($file, $root.DIRECTORY_SEPARATOR) ? $file : null;
+    }
+
+    /** From the folder of Magento, or from its address */
+    private static function source(string $path): ?string
+    {
+        if ($file = static::file($path)) {
             return file_get_contents($file);
         }
         $base = config('store.media') ?: Urls::media('');

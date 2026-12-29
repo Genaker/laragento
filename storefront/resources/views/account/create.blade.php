@@ -7,6 +7,6 @@
     <label class="block">{{ __('Last Name') }}<input class="field" name="lastname" value="{{ old('lastname') }}" autocomplete="family-name" required></label>
     <label class="block">{{ __('Email') }}<input class="field" type="email" name="email" value="{{ old('email') }}" autocomplete="email" required></label>
     <label class="block">{{ __('Password') }}<input class="field" type="password" name="password" autocomplete="new-password" required></label>
-    <label class="block">{{ __('Confirm Password') }}<input class="field" type="password" name="password_again" autocomplete="new-password" required></label>
+    <label class="block">{{ __('Confirm Password') }}<input class="field" type="password" name="password_confirmation" autocomplete="new-password" required></label>
     <button class="button">{{ __('Create an Account') }}</button></form>
 @endsection

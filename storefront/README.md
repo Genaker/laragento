@@ -95,7 +95,7 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
   in the other language. The words of the pages are in `lang/`, there is English and Ukrainian; for German add `lang/de.json`
 - Currencies from Stores > Currency, with their rates. The order is in the currency of the customer
 - Pictures in the size of their place, as AVIF and WebP in `<picture>`: `<x-picture :url="$item['image']" :widths="[240, 480]" />` or
-  `Shop::picture($url, width: 480, format: 'avif')`. A picture is made at its first request and kept in `public/img`; delete the folder to
+  `Pictures::url($url, width: 480, format: 'avif')`. A picture is made at its first request and kept in `public/img`; delete the folder to
   make them again. Pages are sent compressed. `STORE_PICTURES=false` and `STORE_GZIP=false` switch these off
 - Pulse and Telescope to see slow pages, queries and errors, see [below](#pulse-and-telescope)
 - For search engines: titles and descriptions of Magento, canonical addresses, links between languages, structured data, `robots.txt` and `sitemap.xml`
@@ -108,7 +108,10 @@ Simple, configurable and virtual products can be bought. The other types and oth
 | | |
 |---|---|
 | `app/Shop.php` | The visitor: customer, cart, language, currency |
-| `app/Http/Controllers` | Four short classes: pages, cart, checkout, account. The logic is in `Laragento\Modules` |
+| `app/Pages` | A product and a category: what the template needs. `app/Listing.php` has the filters, the sorting and the page of a list |
+| `app/Pictures.php`, `app/Widgets.php`, `app/Head.php` | Smaller pictures, widgets of the admin panel, tags for search engines |
+| `app/OnlinePayment.php` | The way to the page of a payment provider and back |
+| `app/Http/Controllers` | Short classes, one for each part of the store. The logic is in `Laragento\Modules` |
 | `resources/views` | Blade templates |
 | `resources/css`, `tailwind.config.js` | Tailwind CSS. The finished file is in `public/css`, so Node.js is needed only when you change the design |
 | `public/js/store.js` | A little JavaScript with [Alpine](https://alpinejs.dev) |

@@ -1,4 +1,5 @@
 @extends('layout')
+@inject('shop', 'App\Shop')
 @section('title', (string) ($category['meta_title'] ?? $title))
 @section('description', ($category['meta_description'] ?? '') ?: ($category['description'] ?? '') ?: ($category['name'] ?? ''))
 @section('crumbs')@foreach ($parents as $parent) <span>/</span> <a href="/{{ $parent['url'] }}">{{ $parent['name'] }}</a>@endforeach <span>/</span> <b>{{ $title }}</b>@endsection
@@ -8,7 +9,7 @@
 @endphp
 @section('content')
 <div class="mb-6 max-w-3xl"><h1 class="title">{{ $title }}</h1>
-    @if ($category['description'] ?? null)<div class="prose mt-3 text-muted">{!! App\Shop::html($category['description']) !!}</div>@endif</div>
+    @if ($category['description'] ?? null)<div class="prose mt-3 text-muted">{!! App\Pictures::html($category['description']) !!}</div>@endif</div>
 @if ($category['image'] ?? null)<x-picture :url="$category['image']" :widths="[640, 1200, 1600]" sizes="100vw" alt="" class="mb-8 max-h-96 w-full rounded-3xl object-cover" />@endif
 @if ($top ?? [])<x-content :parts="$top" />@endif
 @if ($category['children'] ?? [])<ul class="mb-8 flex flex-wrap gap-2">@foreach ($category['children'] as $child)<li><a class="button-2 px-4 py-2 text-sm" href="/{{ $child['url'] }}">{{ $child['name'] }}</a></li>@endforeach</ul>@endif
@@ -55,7 +56,7 @@
                 @foreach ($found['filters'] as $filter)@foreach ($filter['options'] as $option)@if ($option['is_chosen'])
                     <li><a class="chip" href="{{ $address([$filter['code'] => implode(',', array_diff((array) $filters[$filter['code']], [$option['id']]))]) }}" title="{{ __('Remove This Item') }}">{{ $text($filter['label']) }}: {{ $text($option['label']) }} <span aria-hidden="true">&times;</span></a></li>
                 @endif @endforeach @endforeach
-                @if (isset($filters['price']))<li><a class="chip" href="{{ $address(['price' => null]) }}" title="{{ __('Remove This Item') }}">@money($filters['price'][0] ?? 0) – {{ isset($filters['price'][1]) ? app(App\Shop::class)->money($filters['price'][1]) : '∞' }} <span aria-hidden="true">&times;</span></a></li>@endif
+                @if (isset($filters['price']))<li><a class="chip" href="{{ $address(['price' => null]) }}" title="{{ __('Remove This Item') }}">@money($filters['price'][0] ?? 0) – {{ isset($filters['price'][1]) ? $shop->money($filters['price'][1]) : '∞' }} <span aria-hidden="true">&times;</span></a></li>@endif
                 <li><a class="px-2 py-1.5 text-sm font-semibold underline" href="{{ request()->url().(request('q') ? '?q='.urlencode(request('q')) : '') }}">{{ __('Clear All') }}</a></li>
             </ul>
         @endif

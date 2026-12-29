@@ -1,9 +1,10 @@
 @extends('layout')
+@inject('shop', 'App\Shop')
 @section('title', (string) $product['meta_title'])
 @section('description', (string) ($product['meta_description'] ?: $product['short_description'] ?: $product['description'] ?: $product['name']))
 @section('crumbs')@foreach ($parents as $parent) <span>/</span> <a href="/{{ $parent['url'] }}">{{ $parent['name'] }}</a>@endforeach <span>/</span> <b>{{ $product['name'] }}</b>@endsection
 @php
-    $pictures = array_map(fn ($one) => ['image' => App\Shop::picture($one['image']), 'label' => $one['label'] ?: $product['name']], array_values(array_filter($gallery, fn ($one) => ! $one['video'])));
+    $pictures = array_map(fn ($one) => ['image' => App\Pictures::url($one['image']), 'label' => $one['label'] ?: $product['name']], array_values(array_filter($gallery, fn ($one) => ! $one['video'])));
     $main = collect($gallery)->search(fn ($one) => $one['is_main']) ?: 0;
 @endphp
 @section('body', 'pb-20 lg:pb-0')
@@ -29,8 +30,8 @@
             <div x-show="variant" style="display:none" class="text-2xl" data-price><b x-bind:class="variant?.old_price && 'text-accent'" x-text="variant?.price"></b> <s class="text-base text-muted" x-text="variant?.old_price"></s></div>
             @if ($options)<div x-show="extra" style="display:none" class="text-base" aria-live="polite">{{ __('With your options:') }} <b x-text="withOptions" data-with-options></b></div>@endif
             <a href="#reviews" class="text-sm text-muted">@if ($product['reviews'])<x-stars :percent="$product['rating']" /> {{ trans_choice(':count Review|:count Reviews', $product['reviews']) }}@else{{ __('Be the first to review this product') }}@endif</a></div>
-        @if ($product['short_description'])<div class="prose mt-4 text-muted">{!! App\Shop::html($product['short_description']) !!}</div>@endif
-        @if ($product['tiers'])<ul class="panel mt-4 p-4 text-sm">@foreach ($product['tiers'] as $tier)<li>{{ __('Buy :qty for :price each', ['qty' => $tier['qty'], 'price' => app(App\Shop::class)->money($tier['price'])]) }}</li>@endforeach</ul>@endif
+        @if ($product['short_description'])<div class="prose mt-4 text-muted">{!! App\Pictures::html($product['short_description']) !!}</div>@endif
+        @if ($product['tiers'])<ul class="panel mt-4 p-4 text-sm">@foreach ($product['tiers'] as $tier)<li>{{ __('Buy :qty for :price each', ['qty' => $tier['qty'], 'price' => $shop->money($tier['price'])]) }}</li>@endforeach</ul>@endif
         <form method="post" action="{{ route('cart.add') }}" class="mt-6" x-on:submit.prevent="add($el)" @if ($options) x-on:input="count($el)" @endif id="add-to-cart">
             @csrf<input type="hidden" name="product" value="{{ $product['id'] }}">
             @foreach ($choice['attributes'] ?? [] as $attribute)
@@ -57,7 +58,7 @@
         <form method="post" action="{{ route('wishlist.add', $product['id']) }}" class="mt-3">@csrf<button class="flex items-center gap-2 font-semibold hover:underline"><x-icon name="heart" class="h-5 w-5" /> {{ __('Add to Wish List') }}</button></form>
         <p class="mt-4 flex items-center gap-2 text-sm text-muted"><span @class(['h-2 w-2 rounded-full', 'bg-[#15803d]' => $product['in_stock'], 'bg-accent' => ! $product['in_stock']])></span> {{ $product['in_stock'] ? __('In stock') : __('Out of stock') }} · SKU <span x-text="variant?.sku || @js($product['sku'])">{{ $product['sku'] }}</span></p>
         <div class="mt-6 border-t border-line">
-            @if ($product['description'])<details class="fold" open><summary>{{ __('Details') }}</summary><div class="prose pb-4">{!! App\Shop::html($product['description']) !!}</div></details>@endif
+            @if ($product['description'])<details class="fold" open><summary>{{ __('Details') }}</summary><div class="prose pb-4">{!! App\Pictures::html($product['description']) !!}</div></details>@endif
             @if ($attributes)<details class="fold"><summary>{{ __('More Information') }}</summary><dl class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 pb-5">@foreach ($attributes as $one)<dt class="text-muted">{{ $one['label'] }}</dt><dd>{{ html_entity_decode($one['value']) }}</dd>@endforeach</dl></details>@endif
         </div>
     </div>

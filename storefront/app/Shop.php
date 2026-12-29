@@ -6,7 +6,6 @@ use Illuminate\Contracts\Session\Session;
 use Laragento\Models\CustomerEntity;
 use Laragento\Models\Quote;
 use Laragento\Modules\Carts;
-use Laragento\Modules\Content;
 use Laragento\Modules\Currencies;
 use Laragento\Modules\Stores;
 use Laragento\Modules\Urls;
@@ -26,38 +25,6 @@ class Shop
     private Quote|false|null $cart = false;
 
     public function __construct(private Session $session) {}
-
-    /** Names of simple pages in the layout of Magento, for the widgets that the admin panel puts on them */
-    private const HANDLES = [
-        'home' => 'cms_index_index', 'search' => 'catalogsearch_result_index', 'cart' => 'checkout_cart_index', 'wishlist' => 'wishlist_index_index',
-        'login' => 'customer_account_login', 'create' => 'customer_account_create', 'account' => 'customer_account_index',
-    ];
-
-    /** @var string[]|null */
-    private ?array $handles = null;
-
-    private ?array $places = null;
-
-    // what the admin panel puts on the pages
-
-    /** This page is one of these for Content > Widgets, for example catalog_product_view_id_5 */
-    public function on(string ...$handles): void
-    {
-        [$this->handles, $this->places] = [$handles, null];
-    }
-
-    /**
-     * What is placed there on this page or on all pages: place('content.top'). It is given only once, so a template can take
-     * it and show it in its own way, and the layout does not repeat it.
-     */
-    public function place(string $name): array
-    {
-        $this->places ??= Content::places(['default', ...$this->handles ?? array_filter([self::HANDLES[request()->route()?->getName()] ?? null])], $this->store(), $this->group());
-        $parts = $this->places[$name] ?? [];
-        unset($this->places[$name]);
-
-        return $parts;
-    }
 
     // the store view and the currency
 
@@ -92,7 +59,7 @@ class Shop
     /**
      * The same page in the other languages, for <link rel="alternate" hreflang="...">
      *
-     * @param string|null $type product, category or cms-page; null is the home page
+     * @param  string|null  $type  product, category or cms-page; null is the home page
      * @return array<string, string> uk-UA => the whole address; nothing when there is only one language
      */
     public function languages(?string $type = null, int $id = 0): array
@@ -168,28 +135,6 @@ class Shop
     public function sum(float|string|null $sum, string $currency): string
     {
         return $sum === null ? '' : Currencies::format((float) $sum, $currency, $this->view()['locale']);
-    }
-
-    /**
-     * For the lists of regions in the browser, where the order of an object with numbers is not kept
-     *
-     * @param array $countries see Laragento\Modules\Addresses::countries()
-     * @return array code of a country => [[ID, name], ...]
-     */
-    public static function regions(array $countries): array
-    {
-        return array_map(
-            fn ($country) => array_map(null, array_map('strval', array_keys($country['regions'])), array_values($country['regions'])),
-            array_filter($countries, fn ($country) => $country['regions'] !== [])
-        );
-    }
-
-    /** The lines under an order, in the way of this shop: field => name */
-    public static function sumsOf(array $order): array
-    {
-        return \Laragento\Modules\Taxes::isInside($order['store'] ?? null)
-            ? ['subtotal_with_tax' => __('Subtotal'), 'discount' => __('Discount'), 'shipping_with_tax' => __('Shipping'), 'grand_total' => __('Total'), 'tax' => __('Including tax')]
-            : ['subtotal' => __('Subtotal'), 'discount' => __('Discount'), 'shipping' => __('Shipping'), 'tax' => __('Tax'), 'grand_total' => __('Total')];
     }
 
     // the customer
@@ -282,46 +227,7 @@ class Shop
         $this->cart = false;
     }
 
-    /**
-     * HTML of the admin panel with the addresses of its pictures. The pictures wait until they are near the screen;
-     * with $first the first one is loaded at once, as the biggest thing at the top of the page.
-     */
-    public static function html(string $html, bool $first = false): string
-    {
-        $html = preg_replace_callback('~(?<=["\'(])/media/[^"\')]+~', fn ($found) => static::picture($found[0]), $html);
-        $sized = config('store.pictures') && ! str_contains($html, '<picture');
-
-        return preg_replace_callback('~<img\b[^>]*>~i', function ($found) use (&$first, $sized) {
-            $tag = $found[0];
-            if (! preg_match('~\s(loading|fetchpriority)=~i', $tag)) {
-                $tag = substr_replace($tag, $first ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"', 4, 0);
-            }
-            $first = false;
-            // a picture of a text can be as wide as the page
-            $path = $sized && preg_match('~\ssrc=(["\'])(.*?)\1~i', $tag, $source) && ! preg_match('~\ssrcset=~i', $tag) ? Pictures::path($source[2]) : null;
-            $sources = $path === null ? '' : implode('', array_map(fn ($format) => '<source type="image/'.$format.'" srcset="'
-                .e(Pictures::set($path, [480, 800, 1200, 1600], $format)).'" sizes="100vw">', array_keys(Pictures::FORMATS)));
-
-            return $path === null ? $tag : "<picture>{$sources}{$tag}</picture>";
-        }, $html);
-    }
-
-    /**
-     * /media/... of Magento, or the address from the settings. With a width it is the address of a smaller picture, see App\Pictures:
-     * Shop::picture($item['image'], width: 480), Shop::picture($item['image'], width: 480, format: 'avif')
-     */
-    public static function picture(?string $url, ?int $width = null, string $format = 'webp'): ?string
-    {
-        $path = $width !== null && config('store.pictures') ? Pictures::path($url) : null;
-        if ($path !== null) {
-            return Pictures::address($path, $width, $format);
-        }
-        $media = config('store.media');
-
-        return $url !== null && $media && str_starts_with($url, '/media/') ? rtrim($media, '/').substr($url, 6) : $url;
-    }
-
-    /** It changes with the password */
+    /** The proof that a session or a link is of this customer; it changes with the password */
     public function mark(CustomerEntity $customer): string
     {
         return hash_hmac('sha256', (string) $customer->password_hash, (string) config('app.key'));

@@ -19,6 +19,7 @@
         "wayforpay/php-sdk": "^1.0"
     },
     "require-dev": {
+        "laravel/pint": "^1.33",
         "phpunit/phpunit": "^12.5"
     },
     "repositories": {
@@ -33,7 +34,8 @@
         ],
         "post-install-cmd": "@env",
         "post-update-cmd": "@env",
-        "test": "phpunit"
+        "test": "phpunit",
+        "style": "pint app bootstrap/app.php config database routes tests"
     },
     "config": { "optimize-autoloader": true, "sort-packages": true },
     "minimum-stability": "stable",

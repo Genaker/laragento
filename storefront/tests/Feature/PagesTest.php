@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
-use Laragento\Modules\Cache;
+use App\Pictures;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
+use Laragento\Modules\Cache;
+use Laragento\Modules\Reviews;
 use Tests\TestCase;
 
 class PagesTest extends TestCase
@@ -76,7 +79,7 @@ class PagesTest extends TestCase
     public function test_a_review_waits_for_an_approval(): void
     {
         $this->from('/joust-duffle-bag.html')->post('/review/'.$this->id('24-MB01'), [
-            'title' => 'A test of the store', 'text' => 'Good', 'nickname' => 'Anna', 'stars' => array_fill_keys(array_column(\Laragento\Modules\Reviews::ratings(), 'code'), 5),
+            'title' => 'A test of the store', 'text' => 'Good', 'nickname' => 'Anna', 'stars' => array_fill_keys(array_column(Reviews::ratings(), 'code'), 5),
         ])->assertRedirect('/joust-duffle-bag.html')->assertSessionHas('message');
         $this->assertSame(1, DB::table('review_detail')->where('title', 'A test of the store')->count());
         $this->get('/joust-duffle-bag.html')->assertDontSee('A test of the store');
@@ -91,10 +94,10 @@ class PagesTest extends TestCase
         file_put_contents("{$media}/test-pictures/b.php", 'x');
         try {
             // the width and the format are parameters of the function
-            $this->assertSame('/img/480/test-pictures/b.jpg.webp', \App\Shop::picture('/media/test-pictures/b.jpg', width: 480));
-            $this->assertSame('/img/480/test-pictures/b.jpg.avif', \App\Shop::picture('https://shop.example.com/media/test-pictures/b.jpg', width: 480, format: 'avif'));
-            $this->assertSame('/media/test-pictures/b.jpg', \App\Shop::picture('/media/test-pictures/b.jpg'));
-            $this->assertSame('/media/test-pictures/b.gif', \App\Shop::picture('/media/test-pictures/b.gif', width: 480));
+            $this->assertSame('/img/480/test-pictures/b.jpg.webp', Pictures::url('/media/test-pictures/b.jpg', width: 480));
+            $this->assertSame('/img/480/test-pictures/b.jpg.avif', Pictures::url('https://shop.example.com/media/test-pictures/b.jpg', width: 480, format: 'avif'));
+            $this->assertSame('/media/test-pictures/b.jpg', Pictures::url('/media/test-pictures/b.jpg'));
+            $this->assertSame('/media/test-pictures/b.gif', Pictures::url('/media/test-pictures/b.gif', width: 480));
 
             foreach (['webp', 'avif'] as $format) {
                 $answer = $this->get("/img/480/test-pictures/b.jpg.{$format}")->assertOk()->assertHeader('Content-Type', "image/{$format}");
@@ -109,9 +112,9 @@ class PagesTest extends TestCase
             }
             config(['store.pictures' => false]);
             $this->get('/img/480/test-pictures/b.jpg.webp')->assertNotFound();
-            $this->assertSame('/media/test-pictures/b.jpg', \App\Shop::picture('/media/test-pictures/b.jpg', width: 480));
+            $this->assertSame('/media/test-pictures/b.jpg', Pictures::url('/media/test-pictures/b.jpg', width: 480));
         } finally {
-            $files = new \Illuminate\Filesystem\Filesystem;
+            $files = new Filesystem;
             $files->deleteDirectory(config('store.root'));
             foreach ([480, 1600] as $width) {
                 $files->deleteDirectory(public_path("img/{$width}/test-pictures"));
@@ -128,11 +131,11 @@ class PagesTest extends TestCase
         foreach (['/', '/men/tops-men.html', '/joust-duffle-bag.html', '/catalogsearch/result?q=bag'] as $address) {
             $this->assertMatchesRegularExpression('/<meta name="description" content="[^"]+">/', $this->get($address)->assertOk()->getContent(), $address);
         }
-        $this->assertStringContainsString('<picture><source type="image/avif" srcset="/img/480/a/b.jpg.avif 480w', \App\Shop::html('<p><img src="/media/a/b.jpg" alt=""></p>'));
+        $this->assertStringContainsString('<picture><source type="image/avif" srcset="/img/480/a/b.jpg.avif 480w', Pictures::html('<p><img src="/media/a/b.jpg" alt=""></p>'));
         // only the first picture of a page of the admin panel is loaded at once, the others wait
-        $this->assertSame('<img loading="lazy" decoding="async" src="/media/a/b.gif">', \App\Shop::html('<img src="/media/a/b.gif">'));
+        $this->assertSame('<img loading="lazy" decoding="async" src="/media/a/b.gif">', Pictures::html('<img src="/media/a/b.gif">'));
         $this->assertSame('<img fetchpriority="high" src="/media/a/b.gif"><img loading="lazy" decoding="async" src="/media/a/c.gif"><img loading="eager" src="/media/a/d.gif">',
-            \App\Shop::html('<img src="/media/a/b.gif"><img src="/media/a/c.gif"><img loading="eager" src="/media/a/d.gif">', first: true));
+            Pictures::html('<img src="/media/a/b.gif"><img src="/media/a/c.gif"><img loading="eager" src="/media/a/d.gif">', first: true));
         $home = $this->get('/')->assertOk()->getContent();
         $this->assertSame(1, preg_match_all('~<img\b(?![^>]*\sloading="lazy")[^>]*>~', $home), 'one picture of the home page does not wait');
 
@@ -155,7 +158,7 @@ class PagesTest extends TestCase
                 $this->get("/media/{$path}")->assertNotFound();
             }
         } finally {
-            (new \Illuminate\Filesystem\Filesystem)->deleteDirectory(config('store.root'));
+            (new Filesystem)->deleteDirectory(config('store.root'));
         }
     }
 

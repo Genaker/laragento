@@ -2,13 +2,17 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Laragento\Modules\Customers;
 use Laravel\Pulse\Facades\Pulse;
 use Laravel\Pulse\PulseServiceProvider;
+use Laravel\Pulse\Recorders\SlowRequests;
+use Laravel\Telescope\Contracts\EntriesRepository;
 use Laravel\Telescope\Telescope;
 use Laravel\Telescope\TelescopeServiceProvider;
 use Tests\TestCase;
@@ -46,6 +50,18 @@ class ToolsTest extends TestCase
         $this->refreshApplication();
         $this->get(self::PAGE)->assertOk();
         $this->get('/telescope')->assertNotFound();
+    }
+
+    /** After "php artisan config:cache" there is no .env any more, only the files of config */
+    public function test_the_limits_of_pulse_are_in_the_configuration(): void
+    {
+        $this->assertSame([500, 100, 1000], [config('tools.slow_request'), config('tools.slow_query'), config('tools.query_length')]);
+        $code = '';
+        foreach (['app', 'routes', 'bootstrap/app.php'] as $place) {
+            $files = is_file(base_path($place)) ? [base_path($place)] : array_map(strval(...), File::allFiles(base_path($place)));
+            $code .= implode('', array_map('file_get_contents', $files));
+        }
+        $this->assertDoesNotMatchRegularExpression('/(?<![\w>:$])env\(/', $code);
     }
 
     public function test_only_the_password_opens_them(): void
@@ -86,7 +102,7 @@ class ToolsTest extends TestCase
         $this->post('/customer/login?back=private-word', ['email' => 'somebody@example.com', 'password' => 'a-secret-word']);
         $this->get(self::PAGE)->assertOk();
         $this->get('/customer/reset/15/a-mark?signature=abc');
-        Telescope::store($this->app->make(\Laravel\Telescope\Contracts\EntriesRepository::class));
+        Telescope::store($this->app->make(EntriesRepository::class));
 
         $entries = DB::connection('tools')->table('telescope_entries')->get();
         $requests = $entries->where('type', 'request')->map(fn ($entry) => json_decode($entry->content, true)['uri'])->values()->all();
@@ -107,7 +123,7 @@ class ToolsTest extends TestCase
         } catch (\Throwable $e) {
             report($e);
         }
-        Telescope::store($this->app->make(\Laravel\Telescope\Contracts\EntriesRepository::class));
+        Telescope::store($this->app->make(EntriesRepository::class));
         $content = DB::connection('tools')->table('telescope_entries')->where('type', 'exception')->value('content');
         $this->assertStringContainsString('no_such_table', $content);
         $this->assertStringNotContainsString('somebody@example.com', $content);
@@ -116,7 +132,7 @@ class ToolsTest extends TestCase
     public function test_pulse_remembers_slow_pages(): void
     {
         $this->turnOn('pulse');
-        config(['pulse.recorders.'.\Laravel\Pulse\Recorders\SlowRequests::class.'.threshold' => 0]);
+        config(['pulse.recorders.'.SlowRequests::class.'.threshold' => 0]);
         $this->get(self::PAGE)->assertOk();
         Pulse::ingest();
         $this->assertGreaterThan(0, DB::connection('tools')->table('pulse_entries')->where('type', 'slow_request')->count());
@@ -188,7 +204,7 @@ class ToolsTest extends TestCase
         $this->assertTrue($isSent());
     }
 
-    private function jobs(): \Illuminate\Database\Query\Builder
+    private function jobs(): Builder
     {
         return DB::connection('tools')->table('jobs');
     }

@@ -9,14 +9,25 @@ use Tests\TestCase;
 class AccountTest extends TestCase
 {
     private const EMAIL = 'store-tests@example.com';
+
     private const PASSWORD = 'Strong-pass-1';
+
+    /** After a mistake the form is filled in again, but passwords must not stay in the session */
+    public function test_passwords_are_not_kept_in_the_session(): void
+    {
+        $form = ['email' => 'space@example.com', 'firstname' => 'Anna', 'lastname' => 'Bond', 'password' => 'Good-pass-1'];
+        foreach (['Good-pass-1' => 'other', 'short' => 'short'] as $password => $again) {
+            $this->post('/customer/create', ['password' => $password, 'password_confirmation' => $again] + $form)->assertSessionHasErrors();
+            $this->assertSame(['email', 'firstname', 'lastname'], collect(session()->getOldInput())->keys()->sort()->values()->all());
+        }
+    }
 
     public function test_registration_login_and_logout(): void
     {
         $this->get('/customer/account')->assertRedirect('/customer/login');
         $form = ['email' => self::EMAIL, 'firstname' => 'Anna', 'lastname' => 'Bond', 'password' => self::PASSWORD];
-        $this->post('/customer/create', $form + ['password_again' => 'other'])->assertSessionHasErrors();
-        $this->post('/customer/create', $form + ['password_again' => self::PASSWORD])->assertRedirect('/customer/account');
+        $this->post('/customer/create', $form + ['password_confirmation' => 'other'])->assertSessionHasErrors();
+        $this->post('/customer/create', $form + ['password_confirmation' => self::PASSWORD])->assertRedirect('/customer/account');
         $this->get('/customer/account')->assertOk()->assertSee(self::EMAIL);
         $this->post('/customer/logout')->assertRedirect('/');
         $this->get('/customer/account')->assertRedirect('/customer/login');
@@ -44,7 +55,7 @@ class AccountTest extends TestCase
     {
         $customer = Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
         $this->login();
-        $form = ['password' => 'Another-pass-2', 'password_again' => 'Another-pass-2'];
+        $form = ['password' => 'Another-pass-2', 'password_confirmation' => 'Another-pass-2'];
         $this->put('/customer/password', ['current_password' => 'wrong'] + $form)->assertSessionHasErrors();
         $this->put('/customer/password', ['current_password' => self::PASSWORD] + $form)->assertSessionHas('message');
         $this->get('/customer/account')->assertOk();
@@ -101,8 +112,8 @@ class AccountTest extends TestCase
 
         $this->get($link)->assertOk()->assertSee('Set a New Password');
         $this->get(str_replace('signature=', 'signature=0', $link))->assertForbidden();
-        $new = ['password' => 'Another-pass-2', 'password_again' => 'Another-pass-2'];
-        $this->post($link, ['password_again' => 'other'] + $new)->assertSessionHasErrors();
+        $new = ['password' => 'Another-pass-2', 'password_confirmation' => 'Another-pass-2'];
+        $this->post($link, ['password_confirmation' => 'other'] + $new)->assertSessionHasErrors();
         $this->post($link, $new)->assertRedirect('/customer/login');
         $this->post('/customer/login', ['email' => self::EMAIL, 'password' => 'Another-pass-2'])->assertRedirect('/customer/account');
         // only once, and not for ever

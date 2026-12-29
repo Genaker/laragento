@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Providers\StoreProvider;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Laragento\Modules\Payments;
+use Laragento\Modules\Tokens;
 use Laragento\Payments\BankAccount;
 use Laragento\Payments\Result;
 use Tests\TestCase;
@@ -19,7 +21,7 @@ class PaymentsTest extends TestCase
         parent::setUp();
         TestPay::reset();
         config(['payments.on' => ['testpay', 'bankaccount'], 'mail.default' => 'array']);
-        \Laragento\Modules\Tokens::useKey(str_repeat('k', 32));
+        Tokens::useKey(str_repeat('k', 32));
         Payments::using(new TestPay(['title' => 'Test pay']), new BankAccount);
         $this->setting('sales_email/order/enabled', 1);
         $this->add('24-MB01');
@@ -87,7 +89,7 @@ class PaymentsTest extends TestCase
     {
         config(['payments.on' => ['bankaccount', 'flitt', 'stripe', 'paypal'], 'payments.methods.flitt.merchant' => 1549901, 'payments.methods.flitt.secret' => 'test',
             'payments.methods.stripe.secret' => null, 'payments.methods.paypal.client_id' => null]);
-        (new \App\Providers\StoreProvider($this->app))->boot();
+        (new StoreProvider($this->app))->boot();
         $this->assertSame(['bankaccount', 'flitt'], array_keys(Payments::methods()), 'in this order, and without those that have no keys');
     }
 

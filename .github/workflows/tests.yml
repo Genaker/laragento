@@ -85,6 +85,7 @@ jobs:
           MAGENTO_ROOT: ""
         run: |
           composer install --no-interaction --no-progress
+          vendor/bin/pint --test app bootstrap/app.php config database routes tests
           vendor/bin/phpunit --fail-on-skipped --fail-on-risky
 
   # Laragento as a library: installed with Composer in a shop, which must compile and work with it

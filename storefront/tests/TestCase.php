@@ -4,6 +4,7 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 
 /** The pages of the store on the real database of a Magento shop with the sample products. Nothing stays there after a test. */
@@ -24,7 +25,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function prepareShop(): void
     {
-        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $this->withoutMiddleware(ThrottleRequests::class);
         // no discounts of the demo store, one way of delivery and enough products
         DB::table('salesrule')->update(['is_active' => 0]);
         $this->setting('carriers/tablerate/active', 0);

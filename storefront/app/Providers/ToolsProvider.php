@@ -7,6 +7,7 @@ use App\QueryWatcher;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Pulse\Http\Middleware\Authorize;
 use Laravel\Pulse\PulseServiceProvider;
 use Laravel\Pulse\Recorders;
 use Laravel\Telescope\IncomingEntry;
@@ -62,15 +63,13 @@ class ToolsProvider extends ServiceProvider
         config([
             'pulse.enabled' => true,
             'pulse.storage.database.connection' => 'tools',
-            'pulse.middleware' => [ToolsLogin::class, 'web', \Laravel\Pulse\Http\Middleware\Authorize::class],
+            'pulse.middleware' => [ToolsLogin::class, 'web', Authorize::class],
             // the customers of Magento are not users of Laravel
             'pulse.recorders.'.Recorders\UserRequests::class.'.enabled' => false,
             'pulse.recorders.'.Recorders\UserJobs::class.'.enabled' => false,
-            // a page of the store takes tens of milliseconds, a second is too late to call it slow
-            'pulse.recorders.'.Recorders\SlowRequests::class.'.threshold' => env('PULSE_SLOW_REQUESTS_THRESHOLD', 500),
-            'pulse.recorders.'.Recorders\SlowQueries::class.'.threshold' => env('PULSE_SLOW_QUERIES_THRESHOLD', 100),
-            // the queries of a category have hundreds of product IDs
-            'pulse.recorders.'.Recorders\SlowQueries::class.'.max_query_length' => env('PULSE_SLOW_QUERIES_MAX_QUERY_LENGTH', 1000),
+            'pulse.recorders.'.Recorders\SlowRequests::class.'.threshold' => config('tools.slow_request'),
+            'pulse.recorders.'.Recorders\SlowQueries::class.'.threshold' => config('tools.slow_query'),
+            'pulse.recorders.'.Recorders\SlowQueries::class.'.max_query_length' => config('tools.query_length'),
             // these keys have the addresses of the visitors
             'pulse.recorders.'.Recorders\CacheInteractions::class.'.ignore' => [
                 ...config('pulse.recorders.'.Recorders\CacheInteractions::class.'.ignore'), '/^tools-login/', '/^livewire-/', '/^[a-f0-9]{40}(:timer)?$/',

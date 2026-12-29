@@ -2,16 +2,12 @@
 
 namespace App\Providers;
 
-use App\Jobs\SendOrderEmail;
-use App\Letters;
 use App\Shop;
+use App\Widgets;
 use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Laragento\DB;
-use Laragento\Events\OrderPaid;
-use Laragento\Events\OrderPlaced;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Payments;
@@ -23,26 +19,45 @@ class StoreProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(Shop::class);
-        $root = config('store.root');
-        if ($root && $this->app->runningInConsole() && ! is_file("{$root}/app/etc/env.php")) {
-            // "php artisan key:generate" works before the folder of Magento is set
-            $root = null;
-        }
+        $this->app->scoped(Widgets::class);
+        $root = $this->magento();
         if ($root) {
-            // the same database as Magento has in app/etc/env.php
-            config(['database.default' => 'magento', 'database.connections.magento' => DB::paramsOfMagento($root)
-                + ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci']]);
-            if (config('database.connections.magento.driver') === 'pgsql') {
-                config(['database.connections.magento.charset' => 'utf8']);
-            }
+            $this->useDatabaseOf($root);
         }
-        $connection = 'database.connections.'.config('database.default');
-        if (self::isPersistent((string) config("{$connection}.driver"), config('store.persistent'))) {
-            config(["{$connection}.options" => [PDO::ATTR_PERSISTENT => true] + (config("{$connection}.options") ?? [])]);
-        }
+        $this->keepConnection();
         $key = config('store.key') ?: ($root ? (DB::getMageConfig("{$root}/app/etc/env.php")['crypt']['key'] ?? null) : null);
         if ($key) {
             Tokens::useKey($key);
+        }
+    }
+
+    /** The folder of Magento, when it is on this computer */
+    private function magento(): ?string
+    {
+        $root = config('store.root');
+        if ($root && $this->app->runningInConsole() && ! is_file("{$root}/app/etc/env.php")) {
+            // "php artisan key:generate" works before the folder of Magento is set
+            return null;
+        }
+
+        return $root ?: null;
+    }
+
+    /** The same database as Magento has in app/etc/env.php */
+    private function useDatabaseOf(string $root): void
+    {
+        $params = DB::paramsOfMagento($root) + ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'];
+        if ($params['driver'] === 'pgsql') {
+            $params['charset'] = 'utf8';
+        }
+        config(['database.default' => 'magento', 'database.connections.magento' => $params]);
+    }
+
+    private function keepConnection(): void
+    {
+        $connection = 'database.connections.'.config('database.default');
+        if (self::isPersistent((string) config("{$connection}.driver"), config('store.persistent'))) {
+            config(["{$connection}.options" => [PDO::ATTR_PERSISTENT => true] + (config("{$connection}.options") ?? [])]);
         }
     }
 
@@ -57,25 +72,25 @@ class StoreProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // after the answer, so that nobody waits for the mail server; the settings are in Stores > Configuration > Sales Emails
-        // An order that waits for the money has its e-mail when it is paid: before that sendOrder() does nothing
-        $send = function (OrderPlaced|OrderPaid $order) {
-            $url = url('/');
-            $this->app->terminating(fn () => rescue(fn () => Letters::send(new SendOrderEmail($order->number, $url))));
-        };
-        Event::listen(OrderPlaced::class, $send);
-        Event::listen(OrderPaid::class, $send);
-        Payments::waitFor(config('payments.minutes'));
-        Payments::using(...array_map(
-            fn (array $method) => new $method['class']($method),
-            // in the order of the setting
-            array_values(array_intersect_key(array_replace(array_flip(config('payments.on')), config('payments.methods')), array_flip(config('payments.on'))))
-        ));
-        $types = config('store.cache');
-        Cache::using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);
+        $this->bootPayments();
+        $this->bootCache();
         View::composer('layout', fn ($view) => $view->with(['shop' => $shop = $this->app->make(Shop::class), 'menu' => Categories::tree($shop->store())]));
         // a part of the page that is different for every visitor, see App\Http\Middleware\PageCache
         Blade::directive('live', fn ($name) => "<?php echo App\Http\Middleware\PageCache::live({$name}); ?>");
         Blade::directive('money', fn ($price) => "<?php echo e(app(App\Shop::class)->money({$price})); ?>");
+    }
+
+    private function bootPayments(): void
+    {
+        Payments::waitFor(config('payments.minutes'));
+        // in the order of the setting
+        $methods = array_filter(array_map(fn (string $code) => config("payments.methods.{$code}"), config('payments.on')));
+        Payments::using(...array_map(fn (array $method) => new $method['class']($method), array_values($methods)));
+    }
+
+    private function bootCache(): void
+    {
+        $types = config('store.cache');
+        Cache::using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);
     }
 }

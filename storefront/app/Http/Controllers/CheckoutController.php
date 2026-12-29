@@ -2,24 +2,29 @@
 
 namespace App\Http\Controllers;
 
+use App\OnlinePayment;
 use App\Shop;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Laragento\Models\Quote;
 use Laragento\Modules\Addresses;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Checkout;
 use Laragento\Modules\ModuleException;
 use Laragento\Modules\Payments;
-use Laragento\Payments\GatewayException;
+use Laragento\Modules\Settings;
 
 /** Everything on one page: contact, address, delivery, payment. The numbers are counted again after every change. */
 class CheckoutController
 {
     private const FIELDS = ['firstname', 'lastname', 'company', 'street', 'city', 'region_id', 'region', 'postcode', 'country_id', 'telephone'];
 
-    public function __construct(private Shop $shop) {}
+    public function __construct(private Shop $shop, private OnlinePayment $payment) {}
 
-    public function show(Request $request)
+    public function show(Request $request): View|RedirectResponse
     {
         $cart = $this->cart();
         if (! $cart) {
@@ -29,12 +34,12 @@ class CheckoutController
         $addresses = $customer ? Addresses::list($customer) : [];
         $address = collect($addresses)->firstWhere('is_shipping') ?? $addresses[0] ?? [
             'firstname' => $customer?->firstname, 'lastname' => $customer?->lastname,
-            'country_id' => \Laragento\Modules\Settings::get('general/country/default', 'US', $this->shop->store()),
+            'country_id' => Settings::get('general/country/default', 'US', $this->shop->store()),
         ];
 
         return view('checkout', [
             'addresses' => $addresses,
-            'key' => (string) \Illuminate\Support\Str::uuid(),
+            'key' => (string) Str::uuid(),
             'address' => $address,
             'countries' => Addresses::countries($this->shop->store()),
             'payments' => Checkout::payments($this->shop->store(), config('store.payments'), $cart->quote_currency_code),
@@ -44,7 +49,7 @@ class CheckoutController
     }
 
     /** The parts of the page that depend on the address, the delivery, the payment and the coupon */
-    public function totals(Request $request)
+    public function totals(Request $request): JsonResponse
     {
         $cart = $this->cart() ?? throw new ModuleException(__('You have no items in your shopping cart.'));
         $numbers = $this->numbers($request, $cart, $this->address($request, 'address'));
@@ -56,7 +61,7 @@ class CheckoutController
         ]);
     }
 
-    public function place(Request $request)
+    public function place(Request $request): JsonResponse|RedirectResponse
     {
         $key = substr($request->string('key')->toString(), 0, 100);
         if ($key !== '' && $key === $request->session()->get('order_key')) {
@@ -82,88 +87,21 @@ class CheckoutController
         $this->shop->closeCart();
         $request->session()->put(['order' => $number, 'order_key' => $key]);
         if (Payments::isOnline($request->string('payment')->toString())) {
-            $request->session()->put('paying', $number);
+            $this->payment->wait($number);
         }
 
         return $this->done($request);
     }
 
     /** To the page of the provider when the order waits for the money, else to "Thank you" */
-    private function done(Request $request)
+    private function done(Request $request): JsonResponse|RedirectResponse
     {
-        $url = $this->pageOfProvider($request) ?? route('checkout.success');
+        $url = $this->payment->start() ?? route('checkout.success');
 
         return $request->expectsJson() ? response()->json(['url' => $url]) : redirect()->away($url);
     }
 
-    private function pageOfProvider(Request $request): ?string
-    {
-        $number = $request->session()->get('paying');
-        if (! $number) {
-            return null;
-        }
-        try {
-            $url = Payments::start($number, route('checkout.paid'), route('checkout.canceled'), route('laragento.payment', Payments::methodOf($number)));
-        } catch (GatewayException $e) {
-            report($e);
-            rescue(fn () => $this->finish($request, Payments::cancel($number, 'The payment could not be opened')));
-            throw new ModuleException(__('The payment does not work now, try again or choose another way to pay'));
-        }
-        $url ?? $request->session()->forget('paying');
-
-        return $url;
-    }
-
-    /** The customer goes on with the payment, from the note in the cart */
-    public function pay(Request $request)
-    {
-        return $request->session()->has('paying') ? $this->done($request) : redirect()->route('cart');
-    }
-
-    /** Back from the page of the provider; the truth is what the provider says, not that the customer is here */
-    public function paid(Request $request)
-    {
-        return $this->ask($request, Payments::sync(...));
-    }
-
-    /** Back without a payment */
-    public function canceled(Request $request)
-    {
-        return $this->ask($request, Payments::cancel(...));
-    }
-
-    private function ask(Request $request, \Closure $question)
-    {
-        $number = $request->session()->get('paying');
-        if (! $number) {
-            return redirect()->route($request->session()->has('order') ? 'checkout.success' : 'cart');
-        }
-        try {
-            $state = $question($number);
-        } catch (GatewayException $e) {
-            report($e);
-
-            return redirect()->route('cart')->withErrors(__('We do not know yet if the payment has come. Look here again in a minute.'));
-        }
-        $this->finish($request, $state);
-
-        return match ($state) {
-            'canceled' => redirect()->route('cart')->withErrors(__('The payment was not made, and your products are in the cart again.')),
-            'open' => redirect()->route('cart'),
-            default => redirect()->route('checkout.success'),
-        };
-    }
-
-    private function finish(Request $request, string $state): void
-    {
-        if ($state === 'canceled') {
-            $this->shop->reopenCart($request->session()->get('paying'));
-            $request->session()->forget(['order', 'order_key']);
-        }
-        $state === 'open' || $request->session()->forget('paying');
-    }
-
-    public function success(Request $request)
+    public function success(Request $request): View|RedirectResponse
     {
         $number = $request->session()->get('order');
 

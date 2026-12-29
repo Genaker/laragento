@@ -3,15 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Shop;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Checkout;
+use Laragento\Modules\ModuleException;
 
 class CartController
 {
     public function __construct(private Shop $shop) {}
 
-    public function show()
+    public function show(): View
     {
         $cart = $this->shop->cart();
 
@@ -23,13 +27,13 @@ class CartController
     }
 
     /** product, qty, options[color]=49, custom[ID]=text for customizable options */
-    public function add(Request $request)
+    public function add(Request $request): JsonResponse|RedirectResponse
     {
         // a grouped product sends the quantities of what is inside it
         $quantities = $request->has('products') ? array_filter((array) $request->input('products'), fn ($qty) => (float) $qty > 0)
             : [$request->integer('product') => $request->input('qty', 1)];
         if (! $quantities) {
-            throw new \Laragento\Modules\ModuleException(__('Choose the quantity'));
+            throw new ModuleException(__('Choose the quantity'));
         }
         $cart = $this->shop->openCart();
         foreach ($quantities as $id => $qty) {
@@ -40,13 +44,12 @@ class CartController
     }
 
     /** lines[ID] = quantity, 0 takes the product out; items[SKU] is the same when no other line has this SKU */
-    public function update(Request $request)
+    public function update(Request $request): JsonResponse|RedirectResponse
     {
         $cart = $this->shop->cart();
         foreach ($cart ? (array) $request->input('items') : [] as $sku => $qty) {
             Carts::update($cart, (string) $sku, (float) $qty);
         }
-
         foreach ($cart ? (array) $request->input('lines') : [] as $id => $qty) {
             Carts::update($cart, (int) $id, (float) $qty);
         }
@@ -54,7 +57,7 @@ class CartController
         return $this->answer($request, __('The cart is updated.'));
     }
 
-    public function coupon(Request $request)
+    public function coupon(Request $request): JsonResponse|RedirectResponse
     {
         $code = $request->boolean('remove') ? '' : $request->string('code')->toString();
         if ($this->shop->cart()) {
@@ -64,7 +67,7 @@ class CartController
         return $this->answer($request, $code === '' ? __('The coupon is taken off.') : __('You used coupon code ":code".', ['code' => $code]));
     }
 
-    private function answer(Request $request, string $message)
+    private function answer(Request $request, string $message): JsonResponse|RedirectResponse
     {
         return $request->expectsJson()
             ? response()->json(['message' => $message, 'count' => (float) $this->shop->cart()?->items_qty, 'html' => view('components.minicart', ['shop' => $this->shop])->render()])

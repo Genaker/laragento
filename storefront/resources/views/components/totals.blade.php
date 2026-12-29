@@ -1,7 +1,8 @@
 @props(['totals', 'isFinal' => true])
+@inject('shop', 'App\Shop')
 @php($sums = $totals['currency'])
 @php($isInside = $totals['is_tax_inside'] ? '_with_tax' : '')
-@php($sum = fn ($name, $sign = 1) => app(App\Shop::class)->sum($sign * $sums[$name], $sums['code']))
+@php($sum = fn ($name, $sign = 1) => $shop->sum($sign * $sums[$name], $sums['code']))
 <table class="w-full [&_td]:py-1 [&_td:last-child]:text-right" data-totals>
     <tr><td>{{ __('Subtotal') }}</td><td data-total="subtotal">{{ $sum("subtotal{$isInside}") }}</td></tr>
     @if ($totals['discount'] > 0)<tr><td>{{ __('Discount') }}@if ($totals['discount_labels']) <span class="text-xs text-muted">({{ implode(', ', $totals['discount_labels']) }})</span>@endif</td><td data-total="discount">{{ $sum('discount', -1) }}</td></tr>@endif
