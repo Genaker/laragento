@@ -83,7 +83,7 @@ class Customers extends Module
         if (! $customer || ! $customer->is_active || $this->isLocked($customer)) {
             return null;
         }
-        if (! Passwords::make()->check($password, $customer->password_hash)) {
+        if (! MagentoPassword::make()->check($password, $customer->password_hash)) {
             $this->countMistake($customer);
 
             return null;
@@ -135,7 +135,7 @@ class Customers extends Module
             'email' => $email,
             'firstname' => $firstName,
             'lastname' => $lastName,
-            'password_hash' => Passwords::make()->hash($password),
+            'password_hash' => MagentoPassword::make()->hash($password),
             'rp_token' => null,
             'is_active' => 1,
             'disable_auto_group_change' => 0,
@@ -177,7 +177,7 @@ class Customers extends Module
     {
         $this->checkStrength($password, $customer->email);
         $this->save($customer, [
-            'password_hash' => Passwords::make()->hash($password), 'rp_token' => null, 'rp_token_created_at' => null,
+            'password_hash' => MagentoPassword::make()->hash($password), 'rp_token' => null, 'rp_token_created_at' => null,
             'failures_num' => 0, 'first_failure' => null, 'lock_expires' => null,
         ]);
     }

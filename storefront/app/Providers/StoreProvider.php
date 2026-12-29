@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Admin\Panel;
 use App\Overrides;
 use App\Shop;
 use App\Slots;
@@ -23,6 +24,7 @@ class StoreProvider extends ServiceProvider
     {
         $this->app->scoped(Shop::class);
         $this->app->scoped(Widgets::class);
+        $this->app->scoped(Panel::class);
         $this->app->singleton(Slots::class);
         (new Overrides)->bind($this->app);
         $root = $this->magento();
@@ -62,12 +64,20 @@ class StoreProvider extends ServiceProvider
     /** The tables of the modules Magento_Inventory* stay when the modules are switched off, so the tables alone do not tell */
     protected function useInventory(?string $root): void
     {
-        $wanted = config('store.msi');
-        if ($wanted === null || $wanted === '') {
-            $config = $root ? "{$root}/app/etc/config.php" : '';
-            $wanted = ! is_file($config) || (DB::getMageConfig($config)['modules']['Magento_InventorySales'] ?? 0);
-        }
-        Inventory::make()->use(filter_var($wanted, FILTER_VALIDATE_BOOL));
+        Inventory::make()->use($this->isWanted(config('store.msi')) ?? $this->hasModule($root, 'Magento_InventorySales') ?? true);
+    }
+
+    protected function isWanted(mixed $setting): ?bool
+    {
+        return $setting === null || $setting === '' ? null : filter_var($setting, FILTER_VALIDATE_BOOL);
+    }
+
+    /** Is the module of Magento on? null when nobody knows */
+    protected function hasModule(?string $root, string $name): ?bool
+    {
+        $config = $root ? "{$root}/app/etc/config.php" : '';
+
+        return is_file($config) ? (bool) (DB::getMageConfig($config)['modules'][$name] ?? false) : null;
     }
 
     protected function keepConnection(): void

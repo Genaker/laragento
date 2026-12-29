@@ -117,5 +117,9 @@ Route::get('robots.txt', [SeoController::class, 'robots'])->name('robots');
 Route::get('sitemap.xml', [SeoController::class, 'index'])->name('sitemap');
 Route::get('sitemap-{part}.xml', [SeoController::class, 'part'])->where('part', '[a-z]+(-\d+)?');
 
+if (config('admin.path') !== '') {
+    require __DIR__.'/admin.php';
+}
+
 // products, categories and pages: Magento knows what is at the address
 Route::get('{path}', [PageController::class, 'show'])->where('path', '.*')->name('page');

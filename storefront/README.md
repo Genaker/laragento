@@ -424,6 +424,32 @@ TURNSTILE_SECRET=
 - The keys are here and not in the admin panel. The API at `/api` has no CAPTCHA, only the limit of requests.
 - After a change of the keys run `php artisan laragento:cache:clean FPC`.
 
+## Admin panel
+
+A small and fast panel to look at orders, invoices, customers and products. It only shows; everything is changed in the admin panel of Magento, which sees the same data.
+It is off until it has an address in `.env`; then it is at `https://your-store/manage`:
+
+```
+STORE_ADMIN=manage
+```
+
+- **The names and passwords are the ones of Magento.** The key from `env.php` is not needed for them. Blocks after mistakes, the lifetime of passwords and of the visit
+  are as in Stores > Configuration > Advanced > Admin > Security.
+- **The roles are the ones of Magento** too (System > User Roles): who may not see customers there does not see them here.
+- Codes of two-factor authentication are not asked for, even if Magento asks. So the password alone opens the panel: choose an address that is hard to guess, use
+  `https://`, or let only your own network in.
+- The tables are [Grid.js](https://gridjs.io) (MIT), and their fields are described as in [Mage Grid](https://github.com/Genaker/magento_gridjs) for Magento. The database
+  filters, sorts and counts, so a big catalog is fine. The filters are in the address of the page: save it or send it to somebody.
+
+| In a filter | What is found |
+| --- | --- |
+| `0000`, `%@example.com` | A text that begins with this; `%` is any text |
+| `5`, `>100`, `<=20`, `10..20` | A number |
+| `2026-12`, `>2026-12-01`, `2026-12-01..2026-12-05` | A date in the time zone of the store |
+
+A table of your own is a class that extends `App\Admin\Grid` with a title, a resource of `acl.xml`, the fields and the query. Add it to `grids` in `config/admin.php`, and
+its page `admin/{name}.blade.php` to your theme. To change a table of ours, extend it and put your class there instead.
+
 ## Pulse and Telescope
 
 Two panels of Laravel for the developer. They are off, and what is off is not even loaded.

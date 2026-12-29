@@ -174,10 +174,10 @@ class Orders extends Module
         return $this->find($order, self::PARTS);
     }
 
-    /** One invoice by its number: number, date, state, the sums, items, and 'order' with the number of the order */
-    public function invoice(string $number): ?array
+    /** One invoice by its number (a text) or ID (a number): number, date, state, the sums, items, and 'order' with the number of the order */
+    public function invoice(int|string $number): ?array
     {
-        return $this->documents('invoice', 'increment_id', $number)[0] ?? null;
+        return $this->documents('invoice', is_int($number) ? 'entity_id' : 'increment_id', $number)[0] ?? null;
     }
 
     /** One shipment by its number, with 'tracks' */

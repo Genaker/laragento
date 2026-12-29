@@ -3,7 +3,7 @@
 namespace Laragento\Modules;
 
 /** Passwords as Magento keeps them, "hash:salt:version", also the old ones */
-class Passwords extends Module
+class MagentoPassword extends Module
 {
     private const MD5 = 0;
     private const SHA256 = 1;

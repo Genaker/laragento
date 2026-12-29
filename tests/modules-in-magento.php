@@ -12,7 +12,7 @@ use Laragento\Modules\Carts;
 use Laragento\Modules\Catalog;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Customers;
-use Laragento\Modules\Passwords;
+use Laragento\Modules\MagentoPassword;
 use Laragento\Modules\Prices;
 use Laragento\Modules\Products;
 use Laragento\Modules\Reports;
@@ -225,10 +225,10 @@ try {
 
     // customers
     $encryptor = $magento->get(Magento\Framework\Encryption\EncryptorInterface::class);
-    $check('Magento accepts a password from here', $encryptor->validateHash('Strong-pass-1', Passwords::make()->hash('Strong-pass-1')));
+    $check('Magento accepts a password from here', $encryptor->validateHash('Strong-pass-1', MagentoPassword::make()->hash('Strong-pass-1')));
     foreach ([0, 1, 2, 3] as $version) {
         $hash = $encryptor->getHash('Strong-pass-1', true, $version);
-        $check("a password of the version {$version}", Passwords::make()->check('Strong-pass-1', $hash) && ! Passwords::make()->check('Strong-pass-2', $hash));
+        $check("a password of the version {$version}", MagentoPassword::make()->check('Strong-pass-1', $hash) && ! MagentoPassword::make()->check('Strong-pass-2', $hash));
     }
     $customer = Customers::make()->register('laragento-module@example.com', 'Strong-pass-1', 'Anna', 'Bond');
     $accounts = $magento->get(Magento\Customer\Api\AccountManagementInterface::class);

@@ -10,6 +10,7 @@
         <env name="APP_KEY" value="base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="/>
         <env name="MAGENTO_KEY" value="the-key-of-the-tests"/>
         <env name="STORE_THEME" value="laragento"/>
+        <env name="STORE_ADMIN" value="manage"/>
         <env name="STORE_QUANTITY" value="total"/>
         <env name="STORE_PAYMENTS" value="checkmo,banktransfer"/>
         <env name="PAYMENTS" value=""/>

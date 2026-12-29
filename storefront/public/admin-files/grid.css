@@ -1,0 +1,6 @@
+.gridjs-wrapper { border-radius: .75rem; box-shadow: none; border: 1px solid rgb(var(--line)); }
+.gridjs-footer { box-shadow: none; border: 0; padding: .9rem 0 0; }
+th.gridjs-th { background: rgb(var(--soft)); color: rgb(var(--ink)); padding: .7rem .9rem; }
+td.gridjs-td { padding: .6rem .9rem; border-color: rgb(var(--line)); }
+.gridjs-tr:hover td.gridjs-td { background: rgb(var(--soft)); }
+.is-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
