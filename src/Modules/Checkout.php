@@ -13,7 +13,7 @@ use Laragento\Models\Quote;
  * For payments that need no answer of a bank: Check / Money Order and Bank Transfer. The order is the same as Magento makes:
  * the admin panel shows it, takes the money and ships it. Magento sends its e-mail only with
  * "Asynchronous sending" in Stores > Configuration > Sales > Sales Emails, otherwise your application does it.
- * What cannot be counted the same way as in Magento (prices with a tax inside, an unusual rule) is an exception.
+ * What cannot be counted the same way as in Magento (a fixed product tax, an unusual rule) is an exception.
  */
 class Checkout extends Module
 {
@@ -67,9 +67,9 @@ class Checkout extends Module
     {
         $count = static::count($cart, $address, $method, $payment, $cart->coupon_code);
 
-        return array_intersect_key($count, array_flip(['subtotal', 'discount', 'discount_labels', 'shipping', 'tax', 'total', 'method', 'methods']))
+        return array_intersect_key($count, array_flip(['subtotal', 'subtotal_with_tax', 'discount', 'discount_labels', 'shipping', 'shipping_with_tax', 'tax', 'total', 'is_tax_inside', 'method', 'methods']))
             + ['coupon' => $cart->coupon_code, 'currency' => ['code' => $cart->quote_currency_code]
-                + array_intersect_key($count['own'], array_flip(['rate', 'subtotal', 'discount', 'shipping', 'tax', 'total']))];
+                + array_intersect_key($count['own'], array_flip(['rate', 'subtotal', 'subtotal_with_tax', 'discount', 'shipping', 'shipping_with_tax', 'tax', 'total']))];
     }
 
     /**
@@ -119,7 +119,11 @@ class Checkout extends Module
                 throw new ModuleException('The prices have changed, look at the order again');
             }
             $minimum = Settings::isOn('sales/minimum_order/active', $storeId) ? (float) Settings::get('sales/minimum_order/amount', 0, $storeId) : 0;
-            if ($count['subtotal'] - $count['discount'] < $minimum) {
+            $worth = $count['subtotal'] - (Settings::isOn('sales/minimum_order/include_discount_amount', $storeId) ? $count['discount'] : 0);
+            if (Settings::isOn('sales/minimum_order/tax_including', $storeId)) {
+                $worth += $count['tax'] + array_sum(array_column(array_diff_key($count['taxes'], ['shipping' => 1]), 'inside'));
+            }
+            if (round($worth, 2) < $minimum) {
                 throw new ModuleException("The smallest order is {$minimum}");
             }
 
@@ -140,50 +144,72 @@ class Checkout extends Module
         Taxes::checkSettings($storeId);
         $rate = Currencies::rate($cart->quote_currency_code, $storeId);
         $address += ['country_id' => Settings::get('general/country/default', null, $storeId), 'region_id' => null, 'region' => null, 'postcode' => null];
-        $lines = array_map(function (array $line) use ($rate) {
-            $price = round($line['price'] * $rate, 2);
-
-            return $line + ['own_price' => $price, 'own_row' => round($price * $line['qty'], 2)];
-        }, static::lines($cart, $storeId));
+        $lines = static::lines($cart, $storeId);
         if (! $lines) {
             throw new ModuleException('The cart is empty');
         }
         $main = array_filter($lines, fn ($line) => ! $line['parent']);
         $isVirtual = ! array_filter($main, fn ($line) => ! $line['is_virtual']);
+        $isBilling = $isVirtual || Settings::get('tax/calculation/based_on', null, $storeId) === 'billing';
+        $settings = Settings::many([
+            'tax/calculation/price_includes_tax', 'tax/calculation/shipping_includes_tax', 'tax/calculation/discount_tax', 'tax/classes/shipping_tax_class',
+        ], $storeId);
+        $deliveryClass = (int) $settings['tax/classes/shipping_tax_class'];
+        $rates = Taxes::forAddress([...array_column($main, 'tax_class'), $deliveryClass], $isBilling && $billing ? $billing : $address, (int) $cart->customer_group_id, $storeId);
+        // the discounts are from the prices without a tax, or with it
+        $priceOf = $settings['tax/calculation/discount_tax'] ? 'price_with_tax' : 'price';
+        $shopPrices = array_column($lines, 'price', 'id');
+        $sumsOf = fn (float $rate) => array_map(fn ($line) => [
+            'price' => round($shopPrices[$line['id']] * $rate, 2), 'qty' => $line['qty'], 'discount' => 0.0, 'class' => $line['tax_class'],
+            'is_inside' => (bool) $settings['tax/calculation/price_includes_tax'],
+        ], $main);
+        foreach (['' => 1.0, 'own_' => $rate] as $own => $times) {
+            $before = Taxes::count($sumsOf($times), $rates, $storeId);
+            foreach ($lines as $id => $line) {
+                $lines[$id] = [
+                    "{$own}price" => $before[$id]['price'] ?? 0.0, "{$own}row" => $before[$id]['row'] ?? 0.0,
+                    "{$own}discount_price" => $before[$id][$priceOf] ?? 0.0, "{$own}row_with_tax" => $before[$id]['row_with_tax'] ?? 0.0,
+                    'shop_price' => $shopPrices[$id],
+                ] + $line;
+            }
+        }
+        $main = array_intersect_key($lines, $main);
         $subtotal = round(array_sum(array_column($main, 'row')), 2);
+        // the delivery looks at the sums as they are in the shop
+        $worth = $settings['tax/calculation/price_includes_tax'] ? round(array_sum(array_column($main, 'row_with_tax')), 2) : $subtotal;
         $physical = array_filter($main, fn ($line) => ! $line['is_virtual']);
         $rulesFor = fn (?string $chosen) => CartRules::apply($lines, [
             'base_subtotal' => $subtotal, 'total_qty' => array_sum(array_column($physical, 'qty')),
             'weight' => array_sum(array_column($physical, 'row_weight')), 'shipping_method' => $chosen, 'payment_method' => $payment,
         ] + $address, (int) $cart->customer_group_id, $cart->customer_id, $storeId, $coupon, $rate);
         $rules = $rulesFor($method);
-        $methods = $isVirtual ? [] : static::methods($main, $rules, $subtotal, $address, $storeId);
+        $methods = $isVirtual ? [] : static::methods($main, $rules, $worth, $address, $storeId);
         $chosen = $isVirtual ? null : ($method !== null && isset($methods[$method]) ? $method : array_key_first($methods));
         if ($chosen !== $method) {
             // a rule can be about the way of delivery
             $rules = $rulesFor($chosen);
-            $methods = $isVirtual ? [] : static::methods($main, $rules, $subtotal, $address, $storeId);
+            $methods = $isVirtual ? [] : static::methods($main, $rules, $worth, $address, $storeId);
             $chosen = isset($methods[$chosen]) ? $chosen : null;
         }
         $shipping = $methods[$chosen]['price'] ?? 0.0;
-        $isBilling = $isVirtual || Settings::get('tax/calculation/based_on', null, $storeId) === 'billing';
-        $sum = function (string $own, float $shipping, float $rate) use ($main, $rules, $isBilling, $billing, $address, $cart, $storeId): array {
-            $shippingDiscount = CartRules::ofDelivery($rules['delivery'], $shipping, $rate);
-            $sums = [];
-            foreach ($main as $id => $line) {
-                $sums[$id] = ['row' => $line["{$own}row"], 'discount' => $rules['lines'][$id]["{$own}discount"], 'class' => $line['tax_class']];
+        $sum = function (string $own, float $shipping, float $rate) use ($main, $rules, $rates, $sumsOf, $settings, $deliveryClass, $priceOf, $storeId): array {
+            $delivery = ['price' => $shipping, 'qty' => 1, 'discount' => 0.0, 'class' => $deliveryClass, 'is_inside' => (bool) $settings['tax/calculation/shipping_includes_tax']];
+            $delivery['discount'] = CartRules::ofDelivery($rules['delivery'], Taxes::count([$delivery], $rates, $storeId)[0][$priceOf], $rate);
+            $sums = $sumsOf($rate);
+            foreach ($sums as $id => $line) {
+                $sums[$id]['discount'] = $rules['lines'][$id]["{$own}discount"];
             }
-            $sums['shipping'] = [
-                'row' => $shipping, 'discount' => $shippingDiscount, 'class' => (int) Settings::get('tax/classes/shipping_tax_class', 0, $storeId),
-            ];
-            $taxes = Taxes::count($sums, $isBilling && $billing ? $billing : $address, (int) $cart->customer_group_id, $storeId);
-            $subtotal = round(array_sum(array_column($main, "{$own}row")), 2);
-            $discount = round(array_sum(array_column($rules['lines'], "{$own}discount")) + $shippingDiscount, 2);
+            $taxes = Taxes::count($sums + ['shipping' => $delivery], $rates, $storeId);
+            $ofProducts = array_diff_key($taxes, ['shipping' => 1]);
+            $subtotal = round(array_sum(array_column($ofProducts, 'row')), 2);
+            $discount = round(array_sum(array_column($rules['lines'], "{$own}discount")) + $delivery['discount'], 2);
             $tax = round(array_sum(array_column($taxes, 'tax')), 2);
+            $inside = round(array_sum(array_column($taxes, 'inside')), 2);
 
             return [
-                'subtotal' => $subtotal, 'discount' => $discount, 'shipping' => $shipping, 'shipping_discount' => $shippingDiscount, 'tax' => $tax,
-                'total' => round($subtotal - $discount + $shipping + $tax, 2), 'taxes' => $taxes, 'rate' => $rate,
+                'subtotal' => $subtotal, 'discount' => $discount, 'shipping' => $taxes['shipping']['row'], 'shipping_discount' => $delivery['discount'], 'tax' => $tax,
+                'subtotal_with_tax' => round(array_sum(array_column($ofProducts, 'row_with_tax')), 2), 'shipping_with_tax' => $taxes['shipping']['row_with_tax'],
+                'total' => round($subtotal - $discount + $taxes['shipping']['row'] + $tax + $inside, 2), 'taxes' => $taxes, 'rate' => $rate,
             ];
         };
         $base = $sum('', $shipping, 1.0);
@@ -192,7 +218,7 @@ class Checkout extends Module
             // the same in the currency of the customer
             'own' => $rate === 1.0 ? $base : $sum('own_', round($shipping * $rate, 2), $rate),
             'lines' => $lines, 'is_free' => $rules['is_free'], 'rules' => $rules['rules'], 'of_lines' => $rules['lines'], 'is_virtual' => $isVirtual,
-            'discount_labels' => $rules['labels'], 'method' => $chosen, 'methods' => array_values($methods), 'coupons' => $rules['coupons'],
+            'is_tax_inside' => (bool) $settings['tax/calculation/price_includes_tax'], 'discount_labels' => $rules['labels'], 'method' => $chosen, 'methods' => array_values($methods), 'coupons' => $rules['coupons'],
             'weight' => array_sum(array_column($physical, 'row_weight')),
         ] + $base;
     }
@@ -291,19 +317,20 @@ class Checkout extends Module
         $labels = implode(', ', $count['discount_labels']);
         $main = array_filter($count['lines'], fn ($line) => ! $line['parent']);
         $sums = function (array $of) use ($main): array {
-            $taxOfProducts = array_sum(array_map(fn ($id) => $of['taxes'][$id]['before'], array_keys($main)));
+            $inside = array_sum(array_map(fn ($id) => $of['taxes'][$id]['inside'], array_keys($main)));
 
             return [
                 'subtotal' => $of['subtotal'], 'discount_amount' => -$of['discount'], 'shipping_amount' => $of['shipping'],
                 'shipping_tax_amount' => $of['taxes']['shipping']['tax'], 'shipping_discount_amount' => $of['shipping_discount'],
-                'tax_amount' => $of['tax'], 'grand_total' => $of['total'], 'subtotal_incl_tax' => $of['subtotal'] + $taxOfProducts,
-                'shipping_incl_tax' => $of['shipping'] + $of['taxes']['shipping']['before'], 'total_due' => $of['total'],
-                'discount_tax_compensation_amount' => 0,
+                'tax_amount' => $of['tax'], 'grand_total' => $of['total'], 'subtotal_incl_tax' => $of['subtotal_with_tax'],
+                'shipping_incl_tax' => $of['shipping_with_tax'], 'total_due' => $of['total'],
+                'discount_tax_compensation_amount' => $inside,
             ];
         };
         $own = $count['own'];
         $orderId = (int) static::table('sales_order')->insertGetId($sums($own) + static::base($sums($count)) + [
-            'shipping_discount_tax_compensation_amount' => 0, 'base_shipping_discount_tax_compensation_amnt' => 0,
+            'shipping_discount_tax_compensation_amount' => $own['taxes']['shipping']['inside'],
+            'base_shipping_discount_tax_compensation_amnt' => $count['taxes']['shipping']['inside'],
             'state' => 'new', 'status' => $status, 'increment_id' => $number, 'protect_code' => bin2hex(random_bytes(16)),
             'store_id' => $storeId, 'store_name' => $storeName, 'quote_id' => $cart->entity_id, 'is_virtual' => (int) $count['is_virtual'],
             'shipping_method' => $count['method'], 'shipping_description' => $methodTitle,
@@ -356,7 +383,7 @@ class Checkout extends Module
         $ids = [];
         foreach ($count['lines'] as $id => $line) {
             $of = $count['of_lines'][$id];
-$none = ['tax' => 0, 'percent' => 0, 'before' => 0];
+            $none = array_fill_keys(['tax', 'percent', 'price', 'row', 'price_with_tax', 'row_with_tax', 'inside'], 0);
             $tax = $count['taxes'][$id] ?? $none;
             $ownTax = $count['own']['taxes'][$id] ?? $none;
             $own = ($options[$id] ?? collect())->pluck('value', 'code');
@@ -370,14 +397,13 @@ $none = ['tax' => 0, 'percent' => 0, 'before' => 0];
             }
             // what is delivered free weighs nothing for the delivery
             $free = $count['is_free'] || $of['free'] === true ? $line['qty'] : (float) $of['free'];
-            $sums = fn (float $price, float $row, float $discount, array $tax) => [
-                'price' => $price, 'tax_amount' => $tax['tax'], 'discount_amount' => $discount,
-                'row_total' => $row, 'price_incl_tax' => round(($row + $tax['before']) / $line['qty'], 2),
-                'row_total_incl_tax' => $row + $tax['before'], 'discount_tax_compensation_amount' => 0,
+            $sums = fn (float $discount, array $tax) => [
+                'price' => $tax['price'], 'tax_amount' => $tax['tax'], 'discount_amount' => $discount, 'row_total' => $tax['row'],
+                'price_incl_tax' => $tax['price_with_tax'], 'row_total_incl_tax' => $tax['row_with_tax'], 'discount_tax_compensation_amount' => $tax['inside'],
             ];
-            $ids[$id] = (int) static::table('sales_order_item')->insertGetId($sums($line['own_price'], $line['own_row'], $of['own_discount'], $ownTax)
-                + static::base($sums($line['price'], $line['row'], $of['discount'], $tax)) + [
-                'base_original_price' => $line['price'], 'original_price' => round($line['price'] * $count['own']['rate'], 4),
+            $ids[$id] = (int) static::table('sales_order_item')->insertGetId($sums($of['own_discount'], $ownTax)
+                + static::base($sums($of['discount'], $tax)) + [
+                'base_original_price' => $line['shop_price'], 'original_price' => round($line['shop_price'] * $count['own']['rate'], 4),
                 'order_id' => $orderId, 'parent_item_id' => $line['parent'] ? $ids[$line['parent']] : null, 'quote_item_id' => $id,
                 'store_id' => $storeId, 'product_id' => $line['product'], 'product_type' => $line['type'], 'product_options' => json_encode($product),
                 'sku' => $line['sku'], 'name' => $line['item']->name, 'weight' => $line['weight'] ?: null, 'row_weight' => $line['row_weight'] ? $line['weight'] * max(0, $line['qty'] - $free) : 0,
@@ -413,13 +439,13 @@ $none = ['tax' => 0, 'percent' => 0, 'before' => 0];
                 $rows[$key]['items'][$line] = [$applied['amount'], $own];
             }
         }
-        $process = 0;
         foreach ($rows as $row) {
             foreach ($row['rates'] as $rate) {
                 $part = $row['percent'] ? $rate['percent'] / $row['percent'] : 0;
                 $taxId = static::table('sales_order_tax')->insertGetId([
                     'order_id' => $orderId, 'code' => $rate['code'], 'title' => $rate['title'], 'percent' => $rate['percent'],
-                    'priority' => $rate['priority'], 'position' => $rate['position'], 'process' => $process, 'amount' => $row['own'],
+                    'amount' => $row['own'], // Magento has columns for the order of the rates too, and leaves zeros there
+                    'priority' => 0, 'position' => 0, 'process' => 0,
                     'base_amount' => $row['total'], 'base_real_amount' => $row['total'] * $part,
                 ], 'tax_id');
                 foreach ($row['items'] as $line => [$amount, $own]) {
@@ -430,7 +456,6 @@ $none = ['tax' => 0, 'percent' => 0, 'before' => 0];
                     ]);
                 }
             }
-            $process++;
         }
     }
 

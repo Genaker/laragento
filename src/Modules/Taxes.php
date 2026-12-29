@@ -2,64 +2,142 @@
 
 namespace Laragento\Modules;
 
-/** Stores > Taxes, for prices without a tax and the method "Total", as it is after an installation. Checkout uses it. */
+/**
+ * Stores > Taxes, for prices with a tax inside and without it, by the methods "Total" and "Row Total". Checkout uses it.
+ * The order of the roundings is the one of Magento, so the last cent is the same too.
+ */
 class Taxes extends Module
 {
     /** Throws when the settings of the shop need another way of counting */
     public static function checkSettings(int $storeId): void
     {
         $settings = Settings::many([
-            'tax/calculation/price_includes_tax', 'tax/calculation/shipping_includes_tax', 'tax/calculation/algorithm',
-            'tax/calculation/apply_after_discount', 'tax/calculation/based_on', 'tax/weee/enable',
+            'tax/calculation/algorithm', 'tax/calculation/apply_after_discount', 'tax/calculation/based_on', 'tax/weee/enable',
         ], $storeId);
-        if ($settings['tax/calculation/price_includes_tax'] || $settings['tax/calculation/shipping_includes_tax']
-            || $settings['tax/calculation/algorithm'] !== 'TOTAL_BASE_CALCULATION' || ! $settings['tax/calculation/apply_after_discount']
-            || $settings['tax/calculation/based_on'] === 'origin' || $settings['tax/weee/enable']
+        if (! in_array($settings['tax/calculation/algorithm'], ['TOTAL_BASE_CALCULATION', 'ROW_BASE_CALCULATION'], true)
+            || ! $settings['tax/calculation/apply_after_discount'] || $settings['tax/calculation/based_on'] === 'origin' || $settings['tax/weee/enable']
         ) {
             throw new ModuleException('The taxes of this shop can be counted only by Magento: see Stores > Configuration > Sales > Tax');
         }
     }
 
+    /** Are the prices of the catalog entered with a tax inside? */
+    public static function isInside(int|string|null $store = null): bool
+    {
+        return Settings::isOn('tax/calculation/price_includes_tax', static::storeId($store));
+    }
+
     /**
-     * @param array $sums key => ['row' => sum without a discount, 'qty', 'discount', 'class' => product tax class]
+     * What is needed to count the taxes for one address
+     *
+     * @param int[] $classes product tax classes
      * @param array $address country_id, region_id, postcode
-     * @return array key => ['tax', 'percent', 'before' => the tax without the discount, 'applied' => of ['rates', 'percent', 'amount']]
+     * @return array class => ['groups' => see rates(), 'percent' => all of them together, 'inside' => percent that is in the prices of the shop]
      */
-    public static function count(array $sums, array $address, int $group, int $storeId): array
+    public static function forAddress(array $classes, array $address, int $group, int $storeId): array
     {
         $customerClass = (int) static::table('customer_group')->where('customer_group_id', $group)->value('tax_class_id');
-        $groups = $rest = $result = [];
-        $round = function (float $amount, string $key) use (&$rest): float {
-            if (! $amount) {
-                return 0.0;
-            }
-            // Magento begins with a small number, so that a half of a cent always goes up
-            $amount += $rest[$key] ?? 0.000001;
-            $rounded = round($amount, 2);
-            $rest[$key] = $amount - $rounded;
-
-            return $rounded;
-        };
-        foreach ($sums as $key => $sum) {
-            $groups[$sum['class']] ??= $sum['class'] ? static::rates($customerClass, $sum['class'], $address, $storeId) : [];
-            $result[$key] = ['tax' => 0.0, 'percent' => 0.0, 'before' => 0.0, 'applied' => []];
-            foreach ($groups[$sum['class']] as $id => $group) {
-                $before = $round($sum['row'] * $group['percent'] / 100, "before {$id}");
-                $amount = $round(max($sum['row'] - $sum['discount'], 0) * $group['percent'] / 100, "after {$id}");
-                $result[$key]['applied'][$id] = $group + ['amount' => $amount];
-                $result[$key]['tax'] = round($result[$key]['tax'] + $amount, 2);
-                $result[$key]['before'] = round($result[$key]['before'] + $before, 2);
-                $result[$key]['percent'] += $group['percent'];
-            }
+        $settings = Settings::many([
+            'tax/calculation/price_includes_tax', 'tax/calculation/shipping_includes_tax', 'tax/calculation/cross_border_trade_enabled',
+            'tax/classes/default_customer_tax_class', 'shipping/origin/country_id', 'shipping/origin/region_id', 'shipping/origin/postcode',
+        ], $storeId);
+        // the price has the tax of the place of the shop, and a customer from another place pays another one
+        $isOther = ($settings['tax/calculation/price_includes_tax'] || $settings['tax/calculation/shipping_includes_tax'])
+            && ! $settings['tax/calculation/cross_border_trade_enabled'];
+        $origin = [
+            'country_id' => $settings['shipping/origin/country_id'], 'region_id' => $settings['shipping/origin/region_id'],
+            'postcode' => $settings['shipping/origin/postcode'],
+        ];
+        $result = [];
+        foreach (array_unique($classes) as $class) {
+            $groups = $class ? static::rates($customerClass, $class, $address, $storeId) : [];
+            $percent = array_sum(array_column($groups, 'percent'));
+            $result[$class] = ['groups' => $groups, 'percent' => $percent, 'inside' => $class && $isOther
+                ? array_sum(array_column(static::rates((int) $settings['tax/classes/default_customer_tax_class'], $class, $origin, $storeId), 'percent')) : ($isOther ? 0 : $percent)];
         }
 
         return $result;
     }
 
     /**
+     * @param array $sums key => ['price' => as it is in the shop, 'qty', 'discount', 'class' => product tax class, 'is_inside' => the price has a tax]
+     * @param array $rates of forAddress()
+     * @return array key => ['tax', 'percent', 'before' => the tax without the discount, 'inside' => a part of the discount that is a tax,
+     *   'price' and 'row' without a tax, 'price_with_tax', 'row_with_tax', 'applied' => of ['rates', 'percent', 'amount']]
+     */
+    public static function count(array $sums, array $rates, int $storeId): array
+    {
+        $isTotal = Settings::get('tax/calculation/algorithm', null, $storeId) !== 'ROW_BASE_CALCULATION';
+        $rest = $result = [];
+        // Magento begins with a small number, so that a half of a cent always goes up
+        $withRest = function (float $amount, string $key) use (&$rest): float {
+            if (! $amount) {
+                return 0.0;
+            }
+            $amount += $rest[$key] ?? 0.000001;
+            $rounded = round($amount, 2);
+            $rest[$key] = $amount - $rounded;
+
+            return $rounded;
+        };
+        $round = fn (float $amount, string $key) => $isTotal ? $withRest($amount, $key) : round($amount, 2);
+        foreach ($sums as $key => $sum) {
+            $result[$key] = $sum['is_inside'] ? static::inside($sum, $rates[$sum['class']], $round, $withRest) : static::outside($sum, $rates[$sum['class']], $round);
+        }
+
+        return $result;
+    }
+
+    private static function outside(array $sum, array $rates, \Closure $round): array
+    {
+        $row = round($sum['price'] * $sum['qty'], 2);
+        $line = ['tax' => 0.0, 'percent' => 0.0, 'before' => 0.0, 'inside' => 0.0, 'price' => $sum['price'], 'row' => $row, 'applied' => []];
+        foreach ($rates['groups'] as $id => $group) {
+            $before = $round($row * $group['percent'] / 100, "before {$id}");
+            $amount = $round(max($row - $sum['discount'], 0) * $group['percent'] / 100, "after {$id}");
+            $line['applied'][$id] = $group + ['amount' => $amount];
+            $line['tax'] = round($line['tax'] + $amount, 2);
+            $line['before'] = round($line['before'] + $before, 2);
+            $line['percent'] += $group['percent'];
+        }
+        $line['row_with_tax'] = round($row + $line['before'], 2);
+        $line['price_with_tax'] = round($line['row_with_tax'] / $sum['qty'], 2);
+
+        return $line;
+    }
+
+    private static function inside(array $sum, array $rates, \Closure $round, \Closure $withRest): array
+    {
+        $percent = $rates['percent'];
+        $price = round($sum['price'], 2);
+        if (abs($percent - $rates['inside']) >= 0.00001) {
+            $price = round($price / (1 + $rates['inside'] / 100) * (1 + $percent / 100), 2);
+        }
+        $row = round($price * $sum['qty'], 2);
+        $part = 1 - 1 / (1 + $percent / 100);
+        $before = $round($row * $part, "before {$percent} inside");
+        $tax = $round(max($row - $sum['discount'], 0) * $part, "after {$percent} inside");
+        $line = [
+            'tax' => $tax, 'percent' => $percent, 'before' => $before, 'inside' => round($before - $tax, 2),
+            'price' => round(($row - $before) / $sum['qty'], 2), 'row' => round($row - $before, 2), 'price_with_tax' => $price, 'row_with_tax' => $row,
+            'applied' => [],
+        ];
+        $applied = 0.0;
+        foreach ($rates['groups'] as $id => $group) {
+            if ($group['percent']) {
+                $amount = min($withRest($tax / $percent * $group['percent'], "applied {$id}"), round($tax - $applied, 2));
+                $applied += $amount;
+                $line['applied'][$id] = $group + ['amount' => $amount];
+            }
+        }
+
+        return $line;
+    }
+
+    /**
      * Rates of one priority are added up, the ones of the next priority are taken from the sum with the tax
      *
-     * @return array codes => ['percent', 'rates' => of ['code', 'title', 'percent', 'priority', 'position']]
+     * @return array codes => ['percent', 'rates' => of ['code', 'title', 'percent']]
      */
     private static function rates(int $customerClass, int $productClass, array $address, int $storeId): array
     {
@@ -84,7 +162,7 @@ class Taxes extends Module
                     ->where('r.zip_from', '<=', (int) $short)->where('r.zip_to', '>=', (int) $short))))
             ->orderBy('l.priority')->orderBy('l.tax_calculation_rule_id')
             ->orderByDesc('r.tax_region_id')->orderByDesc('r.tax_postcode')->orderByDesc('r.rate')
-            ->get(['l.tax_calculation_rule_id as rule', 'l.priority', 'l.position', 'l.calculate_subtotal', 'r.code', 'r.rate', 't.value as title']);
+            ->get(['l.tax_calculation_rule_id as rule', 'l.priority', 'l.calculate_subtotal', 'r.code', 'r.rate', 't.value as title']);
         $groups = [];
         $total = 0;
         // one rate of a rule, the most exact one
@@ -96,7 +174,6 @@ class Taxes extends Module
             $total += $percent;
             $groups[$rates->pluck('code')->implode('')] = ['percent' => $percent, 'rates' => $rates->map(fn ($rate) => [
                 'code' => $rate->code, 'title' => $rate->title ?? $rate->code, 'percent' => (float) $rate->rate,
-                'priority' => (int) $rate->priority, 'position' => (int) $rate->position,
             ])->values()->all()];
         }
 

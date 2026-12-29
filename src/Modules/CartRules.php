@@ -37,7 +37,7 @@ class CartRules extends Module
     /** @param array $lines every line of the cart, the products inside others too */
     private function __construct(private array $lines, private array $address, private int $storeId)
     {
-        $this->prices = array_map(fn ($line) => $line['price'], $lines);
+        $this->prices = array_map(fn ($line) => $line['discount_price'], $lines);
         foreach ($lines as $line) {
             if ($line['parent']) {
                 $this->children[$line['parent']][] = $line;
@@ -48,7 +48,7 @@ class CartRules extends Module
     /**
      * @param array $lines ID => line
      * @param array $address with base_subtotal, total_qty, weight, shipping_method, payment_method and the fields of the address
-     * @param float $rate of the currency of the customer; a line has 'own_price' in it
+     * @param float $rate of the currency of the customer; a line has 'own_discount_price' in it
      * @return array{lines: array, rules: int[], labels: string[], is_free: bool, delivery: array} a line has 'discount', 'own_discount' (in the
      *   currency of the customer), 'percent', 'rules' and 'free' (true, or how many of them are delivered free); 'delivery' is for ofDelivery()
      */
@@ -62,7 +62,7 @@ class CartRules extends Module
         if ($rate !== 1.0) {
             // the same rules again: the cents are rounded in each currency on their own, as in Magento
             $cart->rate = $rate;
-            $cart->prices = array_map(fn ($line) => $line['own_price'], $lines);
+            $cart->prices = array_map(fn ($line) => $line['own_discount_price'], $lines);
             $own = $cart->run($rules);
         }
         foreach ($own['lines'] as $id => $line) {
@@ -122,7 +122,7 @@ class CartRules extends Module
             }
             $mine = array_filter($order, fn ($id) => ! $this->lines[$id]['parent'] && $this->matches($rule->actions, $this->lines[$id]));
             if ($isFixed) {
-                $shares = $this->shares($rule, $mine, $result);
+                $shares = $this->shares($rule, $mine, $result, $isStopped);
             }
             foreach ($mine as $id) {
                 $line = $this->lines[$id];
@@ -159,21 +159,28 @@ class CartRules extends Module
     }
 
     /** A sum for the whole cart is divided between the products by what they cost after the discounts before it */
-    private function shares(object $rule, array $ids, array $result): array
+    private function shares(object $rule, array $ids, array $result, array $isStopped): array
     {
         if ($this->rate !== 1.0) {
+            $ids = array_filter($ids, fn ($id) => ! isset($isStopped[$id]));
+
             return array_map(fn ($id) => min(round($this->shares[$rule->rule_id][$id] * $this->rate, 2), $this->prices[$id] * $this->qty($rule, $this->lines[$id])),
                 array_combine($ids, $ids));
         }
         $sums = [];
         foreach ($ids as $id) {
-            $sums[$id] = $this->qty($rule, $this->lines[$id]) * $this->lines[$id]['price'];
+            $sums[$id] = $this->qty($rule, $this->lines[$id]) * $this->prices[$id];
         }
         $total = array_sum($sums) - array_sum(array_map(fn ($id) => $result[$id]['discount'], $ids));
         $left = (float) $rule->discount_amount;
         $rest = 0.000001;
         $shares = [];
-        foreach ($ids as $place => $id) {
+        $number = count($ids);
+        foreach ($ids as $id) {
+            if (isset($isStopped[$id])) {
+                // it is counted in the sum, but its part is given to nobody
+                continue;
+            }
             $share = $total != 0 ? $rule->discount_amount * min(1, ($sums[$id] - $result[$id]['discount']) / $total) : 0;
             if ($share) {
                 $share += $rest;
@@ -182,7 +189,7 @@ class CartRules extends Module
             $share = round($share, 2);
             $this->shares[$rule->rule_id][$id] = $share;
             $share = min($share, $sums[$id]);
-            if ($place === array_key_last($ids)) {
+            if ($number-- <= 1) {
                 $share = min($share, $left);
             }
             $left = round($left - $share, 2);

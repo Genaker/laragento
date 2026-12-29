@@ -73,9 +73,41 @@ $ofMagento = function (Quote $cart, array $address, ?string $method, string $pay
 // Magento before 2.4.9 counts carts with price rules in another way, see the README, and Laragento counts as the newest one.
 // So the newest must agree about every cart. An older one must agree about the carts without rules; with rules the number is only shown.
 $isNewest = method_exists(Magento\OfflineShipping\Model\SalesRule\Calculator::class, 'applyFreeShippingRule');
+// the settings of the taxes too: with a tax inside the prices of a shop in California, with a tax for the delivery, with a discount from the sum with a tax
+$inside = ['tax/calculation/price_includes_tax' => 1, 'tax/classes/shipping_tax_class' => 2];
+$taxes = [
+    'without a tax inside' => [],
+    'with a tax inside' => $inside,
+    'with a tax inside, also in the delivery and in the discounts' => $inside + ['tax/calculation/shipping_includes_tax' => 1, 'tax/calculation/discount_tax' => 1],
+    'with a tax inside, counted by rows, the same price everywhere' => $inside
+        + ['tax/calculation/algorithm' => 'ROW_BASE_CALCULATION', 'tax/calculation/cross_border_trade_enabled' => 1],
+    'without a tax inside, with discounts from the sum with a tax' => ['tax/classes/shipping_tax_class' => 2, 'tax/calculation/discount_tax' => 1],
+];
+$setTaxes = function (array $settings) use ($magento, $adapter) {
+    foreach ($settings as $path => $value) {
+        $adapter->insertOnDuplicate('core_config_data', ['scope' => 'default', 'scope_id' => 0, 'path' => $path, 'value' => $value], ['value']);
+    }
+    if ($settings) {
+        // Berlin and New York have two rates one after another
+        $class = $adapter->fetchRow('SELECT * FROM tax_calculation LIMIT 1');
+        foreach ([['DE', 82, 19], ['DE', 0, 7.5]] as $number => [$country, $region, $percent]) {
+            $adapter->insert('tax_calculation_rate', ['tax_country_id' => $country, 'tax_region_id' => $region, 'tax_postcode' => '*', 'code' => "Laragento {$number}", 'rate' => $percent]);
+            $rate = $adapter->lastInsertId('tax_calculation_rate');
+            $adapter->insert('tax_calculation_rule', ['code' => "Laragento {$number}", 'priority' => $number + 1, 'position' => 0, 'calculate_subtotal' => 0]);
+            $adapter->insert('tax_calculation', ['tax_calculation_rate_id' => $rate, 'tax_calculation_rule_id' => $adapter->lastInsertId('tax_calculation_rule'),
+                'customer_tax_class_id' => $class['customer_tax_class_id'], 'product_tax_class_id' => $class['product_tax_class_id']]);
+        }
+    }
+};
+// nothing of these settings may stay in the cache of the shop
+$magento->get(Magento\Framework\App\Cache\StateInterface::class)->setEnabled('config', false);
+$readSettings = fn () => $magento->get(Magento\Framework\App\Config\ReinitableConfigInterface::class)->reinit();
+foreach ($taxes as $taxName => $taxSettings) {
 foreach ($isNewest ? [true] : [true, false] as $withRules) {
 $adapter->beginTransaction();
 try {
+    $setTaxes($taxSettings);
+    $readSettings();
     $withRules ? $makeRules() : $adapter->update('salesrule', ['is_active' => 0]);
     mt_srand(5);
     $simple = $adapter->fetchCol("SELECT sku FROM catalog_product_entity e JOIN catalog_product_index_price p ON p.entity_id = e.entity_id
@@ -169,19 +201,23 @@ try {
     }
     if ($isShown) {
         $needed = $withRules ? $seen : array_diff_key($seen, ['discount' => 1, 'coupon' => 1, 'free' => 1]);
-        $check("{$count} carts ".($withRules ? '' : 'without price rules ').'are counted as in Magento '.json_encode($seen), ! $different && min($needed) > 0);
+        $check("{$count} carts {$taxName} ".($withRules ? '' : 'without price rules ').'are counted as in Magento '.json_encode($seen), ! $different && min($needed) > 0);
     } else {
         echo 'note  with eleven price rules this older Magento counts ', count($carts), " of {$count} carts in another way\n";
     }
 } finally {
     $adapter->rollBack();
+    $readSettings();
+}
 }
 }
 
 // one cart, two orders: every row of both
-foreach (['USD', 'EUR'] as $currency) {
+foreach ([['USD', 'without a tax inside'], ['EUR', 'without a tax inside'], ['EUR', 'with a tax inside, also in the delivery and in the discounts']] as [$currency, $taxName]) {
 $adapter->beginTransaction();
 try {
+    $setTaxes($taxes[$taxName]);
+    $readSettings();
     $tables = ['sales_order' => 'entity_id', 'sales_order_item' => 'order_id', 'sales_order_address' => 'parent_id', 'sales_order_payment' => 'parent_id',
         'sales_order_grid' => 'entity_id', 'sales_order_tax' => 'order_id'];
     // the demo database is newer than some of the versions: 2.4.7 has this table there and does not write to it
@@ -209,7 +245,7 @@ try {
         WHERE p.sku IN ('24-MB01', 'MH01-M-Black')");
     $customer = Customers::register('laragento-checkout@example.com', 'Strong-pass-1', 'Anna', 'Bond');
     $orders = $left = [];
-    $address = $addresses[1] + $person;
+    $address = $addresses[$taxes[$taxName] ? 4 : 1] + $person;
     foreach (['ours', 'theirs'] as $who) {
         $cart = Carts::moveTo(Carts::create($customer, 1), 1, $currency);
         Carts::add($cart, '24-MB01', 3);
@@ -238,7 +274,7 @@ try {
     foreach ($different as $line) {
         echo "      {$line}\n";
     }
-    $check("an order in {$currency} from here has the same ".count($orders['theirs']).' values as an order of Magento', count($orders['theirs']) > 300 && ! $different);
+    $check("an order in {$currency} {$taxName} from here has the same ".count($orders['theirs']).' values as an order of Magento', count($orders['theirs']) > 300 && ! $different);
     $check('and takes the same from the stock '.json_encode($left), $left['ours'] == $left['theirs'] && array_filter($left['ours']));
 
     // Magento goes on with an order from here
@@ -250,5 +286,6 @@ try {
     $check('Magento takes the money for it '.json_encode([$invoice->getGrandTotal(), $order->getGrandTotal(), $order->getState(), $order->getTotalPaid()]), abs($invoice->getGrandTotal() - $order->getGrandTotal()) < 0.001 && $order->getState() === 'processing');
 } finally {
     $adapter->rollBack();
+    $readSettings();
 }
 }
