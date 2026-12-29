@@ -282,18 +282,27 @@ class Shop
         $this->cart = false;
     }
 
-    /** A text of the admin panel with the pictures from the place where they really are */
-    public static function html(string $html): string
+    /**
+     * HTML of the admin panel with the addresses of its pictures. The pictures wait until they are near the screen;
+     * with $first the first one is loaded at once, as the biggest thing at the top of the page.
+     */
+    public static function html(string $html, bool $first = false): string
     {
         $html = preg_replace_callback('~(?<=["\'(])/media/[^"\')]+~', fn ($found) => static::picture($found[0]), $html);
+        $sized = config('store.pictures') && ! str_contains($html, '<picture');
 
-        // a picture of a text can be as wide as the page
-        return ! config('store.pictures') || str_contains($html, '<picture') ? $html : preg_replace_callback('~<img\b[^>]*>~i', function ($found) {
-            $path = preg_match('~\ssrc=(["\'])(.*?)\1~i', $found[0], $source) && ! preg_match('~\ssrcset=~i', $found[0]) ? Pictures::path($source[2]) : null;
+        return preg_replace_callback('~<img\b[^>]*>~i', function ($found) use (&$first, $sized) {
+            $tag = $found[0];
+            if (! preg_match('~\s(loading|fetchpriority)=~i', $tag)) {
+                $tag = substr_replace($tag, $first ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"', 4, 0);
+            }
+            $first = false;
+            // a picture of a text can be as wide as the page
+            $path = $sized && preg_match('~\ssrc=(["\'])(.*?)\1~i', $tag, $source) && ! preg_match('~\ssrcset=~i', $tag) ? Pictures::path($source[2]) : null;
             $sources = $path === null ? '' : implode('', array_map(fn ($format) => '<source type="image/'.$format.'" srcset="'
                 .e(Pictures::set($path, [480, 800, 1200, 1600], $format)).'" sizes="100vw">', array_keys(Pictures::FORMATS)));
 
-            return $path === null ? $found[0] : "<picture>{$sources}{$found[0]}</picture>";
+            return $path === null ? $tag : "<picture>{$sources}{$tag}</picture>";
         }, $html);
     }
 

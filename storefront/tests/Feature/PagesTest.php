@@ -129,7 +129,12 @@ class PagesTest extends TestCase
             $this->assertMatchesRegularExpression('/<meta name="description" content="[^"]+">/', $this->get($address)->assertOk()->getContent(), $address);
         }
         $this->assertStringContainsString('<picture><source type="image/avif" srcset="/img/480/a/b.jpg.avif 480w', \App\Shop::html('<p><img src="/media/a/b.jpg" alt=""></p>'));
-        $this->assertSame('<img src="/media/a/b.gif">', \App\Shop::html('<img src="/media/a/b.gif">'));
+        // only the first picture of a page of the admin panel is loaded at once, the others wait
+        $this->assertSame('<img loading="lazy" decoding="async" src="/media/a/b.gif">', \App\Shop::html('<img src="/media/a/b.gif">'));
+        $this->assertSame('<img fetchpriority="high" src="/media/a/b.gif"><img loading="lazy" decoding="async" src="/media/a/c.gif"><img loading="eager" src="/media/a/d.gif">',
+            \App\Shop::html('<img src="/media/a/b.gif"><img src="/media/a/c.gif"><img loading="eager" src="/media/a/d.gif">', first: true));
+        $home = $this->get('/')->assertOk()->getContent();
+        $this->assertSame(1, preg_match_all('~<img\b(?![^>]*\sloading="lazy")[^>]*>~', $home), 'one picture of the home page does not wait');
 
         $packed = $this->get('/men/tops-men.html', ['Accept-Encoding' => 'gzip, br'])->assertOk()->assertHeader('Content-Encoding', 'gzip');
         $this->assertStringContainsString('</html>', gzdecode($packed->getContent()));

@@ -19,6 +19,40 @@ It has ready pages and a JSON API for a frontend of your own. It is built on [La
   <img src="docs/screenshots/mobile-product.jpg" width="24%" alt="Storefront on a phone: product page">
 </p>
 
+## Speed
+
+Measured against the Luma theme of Magento on the same computer and the same catalog, with the full page cache off on both sides:
+the pages that have to be built.
+
+<p>
+  <img src="docs/performance/server-time.png" width="100%" alt="Server response time: Laragento Storefront and Magento Luma on MySQL and PostgreSQL">
+</p>
+
+| | Magento Luma | Laragento Storefront |
+|---|---|---|
+| Category page, server time (MySQL / PostgreSQL) | 237 ms / 283 ms | 66 ms / 57 ms |
+| Product page, server time (MySQL / PostgreSQL) | 138 ms / 213 ms | 46 ms / 43 ms |
+| Database queries for a category page | 158 | 31 |
+| Category pages per second, 6 PHP workers (MySQL / PostgreSQL) | 13.5 / 9.3 | 58.6 / 60.6 |
+| Requests and weight of a category page in the browser | 236 requests, 3.33 MB | 30 requests, 0.32 MB |
+| JavaScript | 2.5–2.9 MB | 67 KB |
+
+Lighthouse, the test behind Google PageSpeed (performance / accessibility / best practices / SEO):
+
+| Page | Luma, phone | Storefront, phone | Luma, desktop | Storefront, desktop |
+|---|---|---|---|---|
+| Home | 79 / 97 / 92 / 91 | **100 / 100 / 100 / 100** | 97 / 97 / 96 / 91 | **100 / 100 / 100 / 100** |
+| Category | 59 / 97 / 96 / 91 | **100 / 100 / 100 / 100** | 83 / 97 / 96 / 91 | **100 / 100 / 100 / 100** |
+| Product | 70 / 90 / 96 / 91 | **100 / 100 / 100 / 100** | 97 / 90 / 96 / 91 | **100 / 100 / 100 / 100** |
+
+<p>
+  <img src="docs/performance/pages-per-second.png" width="100%" alt="Pages per second: Laragento Storefront and Magento Luma">
+</p>
+
+It is one laptop, the built-in PHP server and a catalog of 2,000 products; Luma was measured as installed, without minification and
+compression. How it was measured, every number and the limits are in the report:
+[Magento Luma and Laragento Storefront: performance and functions (PDF)](docs/performance/laragento-storefront-vs-luma-performance.pdf).
+
 ## Start
 
 PHP 8.3 or newer with `intl`, and a Magento 2.4 with the database on MySQL, MariaDB or PostgreSQL ([PostGento](https://github.com/Genaker/postgento)).
