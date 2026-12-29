@@ -41,9 +41,17 @@ Lighthouse, the test behind Google PageSpeed (performance / accessibility / best
 
 | Page | Luma, phone | Storefront, phone | Luma, desktop | Storefront, desktop |
 |---|---|---|---|---|
-| Home | 79 / 97 / 92 / 91 | **100 / 100 / 100 / 100** | 97 / 97 / 96 / 91 | **100 / 100 / 100 / 100** |
-| Category | 59 / 97 / 96 / 91 | **100 / 100 / 100 / 100** | 83 / 97 / 96 / 91 | **100 / 100 / 100 / 100** |
-| Product | 70 / 90 / 96 / 91 | **100 / 100 / 100 / 100** | 97 / 90 / 96 / 91 | **100 / 100 / 100 / 100** |
+| Home | 74 / 97 / 92 / 91 | **100 / 100 / 100 / 100** | 97 / 97 / 96 / 91 | **100 / 100 / 100 / 100** |
+| Category | 63 / 97 / 96 / 91 | **100 / 100 / 100 / 100** | 86 / 97 / 96 / 91 | **100 / 100 / 100 / 100** |
+| Product | 72 / 90 / 96 / 91 | **100 / 100 / 100 / 100** | 96 / 90 / 96 / 91 | **100 / 100 / 100 / 100** |
+
+Web Vitals on a phone, Luma → Storefront (medians of three Lighthouse runs):
+
+| Page | TTFB | FCP | LCP | Speed Index | TBT | CLS |
+|---|---|---|---|---|---|---|
+| Home | 111 → 81 ms | 3.9 → 0.9 s | 4.0 → 1.1 s | 7.0 → 1.3 s | 9 → 14 ms | 0 → 0 |
+| Category | 332 → 78 ms | 4.4 → 0.9 s | 10.0 → 1.1 s | 5.2 → 0.9 s | 7 → 0 ms | 0 → 0.001 |
+| Product | 173 → 49 ms | 4.1 → 0.9 s | 4.1 → 1.2 s | 7.0 → 0.9 s | 34 → 2 ms | 0.015 → 0 |
 
 <p>
   <img src="docs/performance/pages-per-second.png" width="100%" alt="Pages per second: Laragento Storefront and Magento Luma">
