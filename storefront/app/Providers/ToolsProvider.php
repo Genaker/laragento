@@ -51,12 +51,12 @@ class ToolsProvider extends ServiceProvider
         $this->isOn('pulse') && $this->app->booted(fn () => Gate::define('viewPulse', fn ($user = null) => ToolsLogin::isAllowed(request())));
     }
 
-    private function isOn(string $tool): bool
+    protected function isOn(string $tool): bool
     {
         return in_array($tool, config('tools.on'), true);
     }
 
-    private function registerPulse(): void
+    protected function registerPulse(): void
     {
         $this->app->register(LivewireServiceProvider::class);
         $this->app->register(PulseServiceProvider::class);
@@ -77,7 +77,7 @@ class ToolsProvider extends ServiceProvider
         ]);
     }
 
-    private function registerTelescope(): void
+    protected function registerTelescope(): void
     {
         $this->app->register(TelescopeServiceProvider::class);
         $isLocal = $this->app->environment('local');

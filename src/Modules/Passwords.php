@@ -53,7 +53,7 @@ class Passwords extends Module
         return hash_equals($expected, $password);
     }
 
-    private function argon(string $password, string $salt, int $length, int $operations, int $memory): string
+    protected function argon(string $password, string $salt, int $length, int $operations, int $memory): string
     {
         $this->needSodium();
         $salt = substr(str_pad($salt, SODIUM_CRYPTO_PWHASH_SALTBYTES, $salt), 0, SODIUM_CRYPTO_PWHASH_SALTBYTES);
@@ -63,7 +63,7 @@ class Passwords extends Module
         ));
     }
 
-    private function needSodium(): void
+    protected function needSodium(): void
     {
         if (! function_exists('sodium_crypto_pwhash')) {
             throw new ModuleException('Passwords of Magento need the PHP extension sodium');

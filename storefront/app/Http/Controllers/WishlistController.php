@@ -14,7 +14,7 @@ class WishlistController
 {
     use AnswersWithSaved;
 
-    public function __construct(private Shop $shop, private Saved $saved, private Wishlists $wishlists) {}
+    public function __construct(protected Shop $shop, protected Saved $saved, protected Wishlists $wishlists) {}
 
     public function show(): View
     {

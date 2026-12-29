@@ -18,14 +18,14 @@ class ProductPage
     private const PARTS = ['gallery', 'configurations', 'swatches', 'attributes', 'options', 'grouped', 'related', 'upsell'];
 
     public function __construct(
-        private Shop $shop,
-        private Widgets $widgets,
-        private Head $head,
-        private Choices $choices,
-        private Categories $categories,
-        private Products $products,
-        private Reviews $reviews,
-        private Seo $seo,
+        protected Shop $shop,
+        protected Widgets $widgets,
+        protected Head $head,
+        protected Choices $choices,
+        protected Categories $categories,
+        protected Products $products,
+        protected Reviews $reviews,
+        protected Seo $seo,
     ) {}
 
     /** @param  int|null  $category  the page can be opened through its categories */
@@ -54,7 +54,7 @@ class ProductPage
         ]);
     }
 
-    private function seo(array $product, array $parents): array
+    protected function seo(array $product, array $parents): array
     {
         $path = (string) $product['url'];
         $picture = fn (string $image) => url(app(Pictures::class)->url($image));

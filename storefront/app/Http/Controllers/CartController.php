@@ -13,7 +13,7 @@ use Laragento\Modules\ModuleException;
 
 class CartController
 {
-    public function __construct(private Shop $shop, private Carts $carts, private Checkout $checkout) {}
+    public function __construct(protected Shop $shop, protected Carts $carts, protected Checkout $checkout) {}
 
     public function show(): View
     {
@@ -67,7 +67,7 @@ class CartController
         return $this->answer($request, $code === '' ? __('The coupon is taken off.') : __('You used coupon code ":code".', ['code' => $code]));
     }
 
-    private function answer(Request $request, string $message): JsonResponse|RedirectResponse
+    protected function answer(Request $request, string $message): JsonResponse|RedirectResponse
     {
         return $request->expectsJson()
             ? response()->json(['message' => $message, 'count' => (float) $this->shop->cart()?->items_qty, 'html' => view('components.minicart', ['shop' => $this->shop])->render()])

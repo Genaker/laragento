@@ -15,11 +15,11 @@ class Widgets
     ];
 
     /** @var string[]|null */
-    private ?array $handles = null;
+    protected ?array $handles = null;
 
-    private ?array $places = null;
+    protected ?array $places = null;
 
-    public function __construct(private Shop $shop, private Content $content) {}
+    public function __construct(protected Shop $shop, protected Content $content) {}
 
     /** This page is one of these in the layout, for example catalog_product_view_id_5 */
     public function on(string ...$handles): void
@@ -41,7 +41,7 @@ class Widgets
     }
 
     /** @return string[] */
-    private function ofRoute(): array
+    protected function ofRoute(): array
     {
         return array_filter([self::HANDLES[app(Request::class)->route()?->getName()] ?? null]);
     }

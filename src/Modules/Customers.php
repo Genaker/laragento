@@ -183,7 +183,7 @@ class Customers extends Module
     }
 
     /** The rules of the shop: the length and how many kinds of characters */
-    private function checkStrength(string $password, string $email): void
+    protected function checkStrength(string $password, string $email): void
     {
         $length = (int) Settings::make()->get('customer/password/minimum_password_length');
         $kinds = (int) Settings::make()->get('customer/password/required_character_classes_number');
@@ -200,7 +200,7 @@ class Customers extends Module
         }
     }
 
-    private function countMistake(CustomerEntity $customer): void
+    protected function countMistake(CustomerEntity $customer): void
     {
         $limit = (int) Settings::make()->get('customer/password/lockout_failures');
         $minutes = (int) Settings::make()->get('customer/password/lockout_threshold');
@@ -223,13 +223,13 @@ class Customers extends Module
         });
     }
 
-    private function save(CustomerEntity $customer, array $changes): void
+    protected function save(CustomerEntity $customer, array $changes): void
     {
         $this->table('customer_entity')->where('entity_id', $customer->entity_id)->update($changes);
         $customer->refresh();
     }
 
-    private function isPerWebsite(): bool
+    protected function isPerWebsite(): bool
     {
         return Settings::make()->isOn('customer/account_share/scope');
     }

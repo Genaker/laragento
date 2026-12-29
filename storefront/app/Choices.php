@@ -5,7 +5,7 @@ namespace App;
 /** The colors and sizes of a configurable product, ready to be shown: with swatches, pictures and prices in the currency of the visitor */
 class Choices
 {
-    public function __construct(private Shop $shop) {}
+    public function __construct(protected Shop $shop) {}
 
     /**
      * @param  array  $product  with 'configurations' and 'swatches', see Laragento\Modules\Products

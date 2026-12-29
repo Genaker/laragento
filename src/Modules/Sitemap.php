@@ -40,7 +40,7 @@ class Sitemap extends Module
 
     // inside
 
-    private function ofPages(int $storeId): array
+    protected function ofPages(int $storeId): array
     {
         $about = $this->about('page', $storeId);
         // the home page has the address of the shop, and the others are for the shop itself
@@ -57,7 +57,7 @@ class Sitemap extends Module
         ];
     }
 
-    private function ofCategories(int $storeId): array
+    protected function ofCategories(int $storeId): array
     {
         $about = $this->about('category', $storeId);
         $root = $this->table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')->where('s.store_id', $storeId)->value('g.root_category_id');
@@ -69,7 +69,7 @@ class Sitemap extends Module
             ->map(fn ($row) => ['url' => $urls[$row->entity_id], 'changed' => $this->day($row->updated_at)] + $about + ['images' => []])->values()->all();
     }
 
-    private function ofProducts(int $storeId, int $page): array
+    protected function ofProducts(int $storeId, int $page): array
     {
         $about = $this->about('product', $storeId);
         $images = (string) Settings::make()->get('sitemap/product/image_include', 'all', $storeId);
@@ -88,20 +88,20 @@ class Sitemap extends Module
     }
 
     /** The products that have their own page */
-    private function products(int $storeId)
+    protected function products(int $storeId)
     {
         return CatalogProductEntity::forStore($storeId)->whereAttribute('status', 1)->whereAttributeIn('visibility', [2, 3, 4])
             ->whereIn('entity_id', $this->table('catalog_product_website')->select('product_id')->where('website_id', $this->websiteId($storeId)));
     }
 
-    private function about(string $type, int $storeId): array
+    protected function about(string $type, int $storeId): array
     {
         $priority = ['page' => '0.25', 'category' => '0.5', 'product' => '1', 'store' => '1'][$type];
 
         return ['often' => Settings::make()->get("sitemap/{$type}/changefreq", 'daily', $storeId), 'priority' => Settings::make()->get("sitemap/{$type}/priority", $priority, $storeId)];
     }
 
-    private function day(mixed $time): ?string
+    protected function day(mixed $time): ?string
     {
         return $time ? substr((string) $time, 0, 10) : null;
     }

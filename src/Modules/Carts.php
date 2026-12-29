@@ -278,7 +278,7 @@ class Carts extends Module
         return Cache::make()->batch(fn () => $this->lines($cart));
     }
 
-    private function lines(Quote $cart): array
+    protected function lines(Quote $cart): array
     {
         $storeId = (int) $cart->store_id;
         $rows = $this->table('quote_item')->where('quote_id', $cart->entity_id)->orderBy('item_id')->get();
@@ -311,7 +311,7 @@ class Carts extends Module
     // inside
 
     /** One change of a cart at a time, and the numbers after it */
-    private function change(Quote $cart, \Closure $change): Quote
+    protected function change(Quote $cart, \Closure $change): Quote
     {
         $this->db()->transaction(function () use ($cart, $change) {
             $row = $this->table('quote')->where('entity_id', $cart->entity_id)->lockForUpdate()->first(['is_active', 'store_id']);
@@ -325,7 +325,7 @@ class Carts extends Module
         return $cart->refresh();
     }
 
-    private function product(int $id, int $storeId): object
+    protected function product(int $id, int $storeId): object
     {
         $product = \Laragento\Models\CatalogProductEntity::forStore($storeId)
             ->select(['entity_id', 'type_id', 'sku'])
@@ -340,7 +340,7 @@ class Carts extends Module
     }
 
     /** With what is in the cart already, alone or inside a configurable product */
-    private function checkStock(Quote $cart, object $product, float $more): void
+    protected function checkStock(Quote $cart, object $product, float $more): void
     {
         $rows = $this->table('quote_item')->where('quote_id', $cart->entity_id)->get(['item_id', 'parent_item_id', 'product_id', 'product_type', 'qty'])->keyBy('item_id');
         $inCart = $rows->filter(fn ($row) => (int) $row->product_id === (int) $product->entity_id && $row->product_type !== 'configurable')
@@ -356,7 +356,7 @@ class Carts extends Module
     }
 
     /** The line with exactly the same: the variant and what is written in the options */
-    private function same(Quote $cart, int $product, ?int $variant, array $chosen): ?object
+    protected function same(Quote $cart, int $product, ?int $variant, array $chosen): ?object
     {
         $items = $this->table('quote_item as i')->leftJoin('quote_item as c', 'c.parent_item_id', '=', 'i.item_id')
             ->where('i.quote_id', $cart->entity_id)->whereNull('i.parent_item_id')->where('i.product_id', $product)
@@ -377,7 +377,7 @@ class Carts extends Module
         return Cache::make()->batch(fn () => $this->pricesOf($items, $group, $storeId));
     }
 
-    private function pricesOf(\Illuminate\Support\Collection $items, int $group, int $storeId): array
+    protected function pricesOf(\Illuminate\Support\Collection $items, int $group, int $storeId): array
     {
         $inside = $items->whereNotNull('parent_item_id')->pluck('product_id', 'parent_item_id');
         $options = Options::make()->inCart($items->pluck('item_id')->all());
@@ -401,7 +401,7 @@ class Carts extends Module
         return $result;
     }
 
-    private function insertItem(
+    protected function insertItem(
         Quote $cart, object $product, string $sku, float $qty, array $request, ?int $parentId = null
     ): int {
         $id = $this->table('quote_item')->insertGetId([
@@ -415,7 +415,7 @@ class Carts extends Module
         return $id;
     }
 
-    private function options(int $itemId, int $productId, array $options): void
+    protected function options(int $itemId, int $productId, array $options): void
     {
         foreach ($options as $code => $value) {
             $this->table('quote_item_option')->insert([
@@ -425,7 +425,7 @@ class Carts extends Module
     }
 
     /** The prices of now for the quantities and the group of now, and the sum */
-    private function count(Quote $cart, int $storeId): void
+    protected function count(Quote $cart, int $storeId): void
     {
         $items = $this->table('quote_item')->where('quote_id', $cart->entity_id)->get();
         $visible = $items->whereNull('parent_item_id');

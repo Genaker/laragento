@@ -42,7 +42,7 @@ class Prices extends Module
         return Cache::make()->batch(fn () => $this->count($ids, $group, $qty, $this->storeId($store)));
     }
 
-    private function count(array $ids, int $group, float|array $qty, int $storeId): array
+    protected function count(array $ids, int $group, float|array $qty, int $storeId): array
     {
         $prices = [];
         foreach (array_chunk(array_values(array_unique($ids)), 1000) as $part) {
@@ -83,7 +83,7 @@ class Prices extends Module
         return Cache::make()->batch(fn () => $this->usual($ids, $this->storeId($store)));
     }
 
-    private function usual(array $ids, int $storeId): array
+    protected function usual(array $ids, int $storeId): array
     {
         $children = Catalog::make()->children($ids, 'configurable', $storeId) + Catalog::make()->children($ids, 'grouped', $storeId);
         $own = (new Collection($this->values(array_merge($ids, ...array_values($children)), $storeId)))->map(fn ($row) => $row->price);
@@ -126,12 +126,12 @@ class Prices extends Module
 
     // inside
 
-    private function ofTypes(Collection $types, array $wanted): array
+    protected function ofTypes(Collection $types, array $wanted): array
     {
         return $types->filter(fn ($type) => in_array($type, $wanted, true))->keys()->all();
     }
 
-    private function alone(array $ids, int $group, float|array $qty, int $storeId): array
+    protected function alone(array $ids, int $group, float|array $qty, int $storeId): array
     {
         if (! $ids) {
             return [];
@@ -164,7 +164,7 @@ class Prices extends Module
     }
 
     /** @return array<int, float|string> ID => the price of the catalog price rules for today */
-    private function rules(array $ids, int $group, int $storeId): array
+    protected function rules(array $ids, int $group, int $storeId): array
     {
         $today = Settings::make()->now($storeId)->format('Y-m-d');
         $websiteId = $this->websiteId($storeId);
@@ -176,13 +176,13 @@ class Prices extends Module
     }
 
     /** @return array<int, object> ID => the price, the special price and the dates of it */
-    private function values(array $ids, int $storeId): array
+    protected function values(array $ids, int $storeId): array
     {
         return Cache::make()->each("prices.{$storeId}", $ids, fn ($missing) => array_map(fn ($row) => (object) $row,
             Values::read(new CatalogProductEntity(), $missing, ['price', 'special_price', 'special_from_date', 'special_to_date'], $storeId)), isLive: true);
     }
 
-    private function cheapest(array $ids, string $type, int $group, int $storeId): array
+    protected function cheapest(array $ids, string $type, int $group, int $storeId): array
     {
         if (! $ids) {
             return [];
@@ -205,12 +205,12 @@ class Prices extends Module
     }
 
     /** Rows for this group and for all groups; a price of the website replaces the same one of all websites */
-    private function tierRows(array $ids, int $group, int $websiteId): array
+    protected function tierRows(array $ids, int $group, int $websiteId): array
     {
         return Cache::make()->each("tiers.{$websiteId}.{$group}", $ids, fn ($missing) => $this->readTiers($missing, $group, $websiteId), isLive: true);
     }
 
-    private function readTiers(array $ids, int $group, int $websiteId): array
+    protected function readTiers(array $ids, int $group, int $websiteId): array
     {
         $rows = $this->table('catalog_product_entity_tier_price')->whereIntegerInRaw('entity_id', $ids)
             ->whereIn('website_id', [0, $websiteId])
@@ -225,7 +225,7 @@ class Prices extends Module
         return $result;
     }
 
-    private function tier(array $rows, float $price, float $qty): float
+    protected function tier(array $rows, float $price, float $qty): float
     {
         $best = $price;
         $bestQty = 0.0;

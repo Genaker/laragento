@@ -38,7 +38,7 @@ class StoreProvider extends ServiceProvider
     }
 
     /** The folder of Magento, when it is on this computer */
-    private function magento(): ?string
+    protected function magento(): ?string
     {
         $root = config('store.root');
         if ($root && $this->app->runningInConsole() && ! is_file("{$root}/app/etc/env.php")) {
@@ -50,7 +50,7 @@ class StoreProvider extends ServiceProvider
     }
 
     /** The same database as Magento has in app/etc/env.php */
-    private function useDatabaseOf(string $root): void
+    protected function useDatabaseOf(string $root): void
     {
         $params = DB::paramsOfMagento($root) + ['charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci'];
         if ($params['driver'] === 'pgsql') {
@@ -60,7 +60,7 @@ class StoreProvider extends ServiceProvider
     }
 
     /** The tables of the modules Magento_Inventory* stay when the modules are switched off, so the tables alone do not tell */
-    private function useInventory(?string $root): void
+    protected function useInventory(?string $root): void
     {
         $wanted = config('store.msi');
         if ($wanted === null || $wanted === '') {
@@ -70,7 +70,7 @@ class StoreProvider extends ServiceProvider
         Inventory::make()->use(filter_var($wanted, FILTER_VALIDATE_BOOL));
     }
 
-    private function keepConnection(): void
+    protected function keepConnection(): void
     {
         $connection = 'database.connections.'.config('database.default');
         if (self::isPersistent((string) config("{$connection}.driver"), config('store.persistent'))) {
@@ -99,7 +99,7 @@ class StoreProvider extends ServiceProvider
         Blade::directive('money', fn ($price) => "<?php echo e(app(App\Shop::class)->money({$price})); ?>");
     }
 
-    private function bootPayments(): void
+    protected function bootPayments(): void
     {
         Payments::make()->waitFor(config('payments.minutes'));
         // in the order of the setting
@@ -107,7 +107,7 @@ class StoreProvider extends ServiceProvider
         Payments::make()->using(...array_map(fn (array $method) => new $method['class']($method), array_values($methods)));
     }
 
-    private function bootCache(): void
+    protected function bootCache(): void
     {
         $types = config('store.cache');
         Cache::make()->using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);

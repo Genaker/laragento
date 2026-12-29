@@ -130,7 +130,7 @@ class Inventory extends Module
             ->where('l.stock_id', $stock)->where('s.enabled', 1)->where('i.status', 1);
     }
 
-    private function sums(Builder $query): array
+    protected function sums(Builder $query): array
     {
         return $query->groupBy('p.entity_id')->selectRaw('p.entity_id, SUM(i.quantity) AS total')->pluck('total', 'entity_id')->map(fn ($qty) => (float) $qty)->all();
     }

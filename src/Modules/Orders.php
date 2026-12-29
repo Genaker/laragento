@@ -248,7 +248,7 @@ class Orders extends Module
     // inside
 
     /** @param array<int, float> $sold product => quantity */
-    private function backToStock(array $sold, object $order): void
+    protected function backToStock(array $sold, object $order): void
     {
         ksort($sold);
         if (Inventory::make()->isOn()) {
@@ -265,7 +265,7 @@ class Orders extends Module
     }
 
     /** The price rules and the coupon were not used */
-    private function forgetRules(object $order): void
+    protected function forgetRules(object $order): void
     {
         $less = fn ($query) => $query->where('times_used', '>', 0)->decrement('times_used');
         $rules = array_filter(array_map('intval', explode(',', (string) $order->applied_rule_ids)));
@@ -279,7 +279,7 @@ class Orders extends Module
     }
 
     /** The size and the color, and the options that the customer has chosen or written: name => value */
-    private function choice(object $item): array
+    protected function choice(object $item): array
     {
         $options = json_decode((string) $item->product_options, true) ?: [];
 
@@ -288,7 +288,7 @@ class Orders extends Module
             + array_map(fn ($value) => html_entity_decode((string) $value, ENT_QUOTES), array_column($options['options'] ?? [], 'value', 'label'));
     }
 
-    private function items(int $order): array
+    protected function items(int $order): array
     {
         $rows = $this->table('sales_order_item')->where('order_id', $order)->orderBy('item_id')->get();
         $inside = $rows->whereNotNull('parent_item_id')->groupBy('parent_item_id');
@@ -308,14 +308,14 @@ class Orders extends Module
     }
 
     /** @return array{shipping: ?array, billing: ?array} */
-    private function addresses(int $order): array
+    protected function addresses(int $order): array
     {
         $rows = $this->table('sales_order_address')->where('parent_id', $order)->get()->keyBy('address_type');
 
         return ['shipping' => $this->address($rows['shipping'] ?? null), 'billing' => $this->address($rows['billing'] ?? null)];
     }
 
-    private function address(?object $row): ?array
+    protected function address(?object $row): ?array
     {
         return $row ? [
             'name' => trim("{$row->firstname} {$row->lastname}"),
@@ -325,7 +325,7 @@ class Orders extends Module
     }
 
     /** Only the method and the sums: the other fields can have data of cards */
-    private function payment(int $order): ?array
+    protected function payment(int $order): ?array
     {
         $row = $this->table('sales_order_payment')->where('parent_id', $order)->orderBy('entity_id')->first();
         $about = json_decode((string) $row?->additional_information, true) ?: [];
@@ -336,7 +336,7 @@ class Orders extends Module
         ] : null;
     }
 
-    private function history(int $order): array
+    protected function history(int $order): array
     {
         $rows = $this->table('sales_order_status_history')->where('parent_id', $order)->orderBy('created_at')->orderBy('entity_id')->get();
         $statuses = $this->statuses($rows->pluck('status')->filter()->unique()->values()->all());
@@ -349,7 +349,7 @@ class Orders extends Module
     }
 
     /** @param string $type invoice, shipment or creditmemo */
-    private function documents(string $type, string $column, int|string $value): array
+    protected function documents(string $type, string $column, int|string $value): array
     {
         $rows = $this->table("sales_{$type} as d")->join('sales_order as o', 'o.entity_id', '=', 'd.order_id')
             ->where("d.{$column}", $value)->orderBy('d.entity_id')->get(['d.*', 'o.increment_id as order_number']);
@@ -377,7 +377,7 @@ class Orders extends Module
         ])->all();
     }
 
-    private function sums(object $row): array
+    protected function sums(object $row): array
     {
         return [
             'subtotal' => (float) $row->subtotal, 'shipping' => (float) $row->shipping_amount,
@@ -387,7 +387,7 @@ class Orders extends Module
         ];
     }
 
-    private function short(object $row, array $statuses): array
+    protected function short(object $row, array $statuses): array
     {
         return [
             'number' => $row->increment_id, 'date' => substr($row->created_at, 0, 10),
@@ -396,7 +396,7 @@ class Orders extends Module
         ];
     }
 
-    private function statuses(array $codes): array
+    protected function statuses(array $codes): array
     {
         return $this->table('sales_order_status')->whereIn('status', $codes)->pluck('label', 'status')->all();
     }

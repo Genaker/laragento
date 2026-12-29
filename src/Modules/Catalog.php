@@ -26,7 +26,7 @@ class Catalog extends Module
         return $children;
     }
 
-    private function enabled(array $ids, string $type, int $storeId): array
+    protected function enabled(array $ids, string $type, int $storeId): array
     {
         [$link, $parent, $child] = $type === 'configurable'
             ? ['catalog_product_super_link', 'l.parent_id', 'l.product_id'] : ['catalog_product_link', 'l.product_id', 'l.linked_product_id'];
@@ -117,7 +117,7 @@ class Catalog extends Module
         return Cache::make()->each("variants.{$storeId}", $ids, fn ($missing) => $this->readVariants($missing, $storeId));
     }
 
-    private function readVariants(array $ids, int $storeId): array
+    protected function readVariants(array $ids, int $storeId): array
     {
         $attributes = [];
         foreach ($this->table('catalog_product_super_attribute as s')

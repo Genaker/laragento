@@ -81,7 +81,7 @@ class Comparisons extends Module
     }
 
     /** Only those that the customer does not have yet */
-    private function insert(CustomerEntity $customer, array $ids, int|string|null $store): void
+    protected function insert(CustomerEntity $customer, array $ids, int|string|null $store): void
     {
         $new = array_diff($ids, $this->ids($customer));
         if (! $new) {

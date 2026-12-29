@@ -23,13 +23,13 @@ class CheckoutController
     private const FIELDS = ['firstname', 'lastname', 'company', 'street', 'city', 'region_id', 'region', 'postcode', 'country_id', 'telephone'];
 
     public function __construct(
-        private Shop $shop,
-        private OnlinePayment $payment,
-        private Addresses $addresses,
-        private Carts $carts,
-        private Checkout $checkout,
-        private Payments $payments,
-        private Settings $settings,
+        protected Shop $shop,
+        protected OnlinePayment $payment,
+        protected Addresses $addresses,
+        protected Carts $carts,
+        protected Checkout $checkout,
+        protected Payments $payments,
+        protected Settings $settings,
     ) {}
 
     public function show(Request $request): View|RedirectResponse
@@ -102,7 +102,7 @@ class CheckoutController
     }
 
     /** To the page of the provider when the order waits for the money, else to "Thank you" */
-    private function done(Request $request): JsonResponse|RedirectResponse
+    protected function done(Request $request): JsonResponse|RedirectResponse
     {
         $url = $this->payment->start() ?? route('checkout.success');
 
@@ -116,14 +116,14 @@ class CheckoutController
         return $number ? view('success', ['number' => $number, 'isPaid' => $this->payments->known($number) === 'paid']) : redirect()->route('home');
     }
 
-    private function cart(): ?Quote
+    protected function cart(): ?Quote
     {
         $cart = $this->shop->cart();
 
         return $cart && $cart->items_count ? $cart : null;
     }
 
-    private function numbers(Request $request, Quote $cart, array $address): array
+    protected function numbers(Request $request, Quote $cart, array $address): array
     {
         $known = array_filter(array_intersect_key($address, array_flip(['country_id', 'region_id', 'region', 'postcode'])));
 
@@ -134,7 +134,7 @@ class CheckoutController
     }
 
     /** One from the address book by its ID, or the fields of the form */
-    private function address(Request $request, string $name): array
+    protected function address(Request $request, string $name): array
     {
         $id = $request->integer("{$name}_id");
         if ($id && $this->shop->customer()) {

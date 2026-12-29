@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** The words of the pages are in the language of the store view: lang/uk.json for uk_UA */
 class UseStoreView
 {
-    public function __construct(private Shop $shop) {}
+    public function __construct(protected Shop $shop) {}
 
     public function handle(Request $request, Closure $next): Response
     {

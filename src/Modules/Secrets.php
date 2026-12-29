@@ -33,7 +33,7 @@ class Secrets extends Module
         return $text === false ? null : $text;
     }
 
-    private function key(#[\SensitiveParameter] string $key): string
+    protected function key(#[\SensitiveParameter] string $key): string
     {
         $key = str_starts_with($key, 'base64') ? (string) base64_decode(substr($key, 6)) : $key;
 

@@ -1,0 +1,7 @@
+{
+    "name": "my-shop/pickup",
+    "description": "An example of a module for Laravel Storefront: pick up in the shop",
+    "require": { "genaker/laragento": "^2.12" },
+    "autoload": { "psr-4": { "MyShop\\Pickup\\": "src/" } },
+    "extra": { "laravel": { "providers": ["MyShop\\Pickup\\PickupProvider"] } }
+}

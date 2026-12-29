@@ -137,20 +137,20 @@ class Emails extends Module
     // inside
 
     /** A template that is made in the admin panel; the usual ones have a name in the place of an ID */
-    private function template(string $id): ?array
+    protected function template(string $id): ?array
     {
         $row = ctype_digit($id) ? $this->table('email_template')->where('template_id', $id)->first() : null;
 
         return $row ? ['text' => (string) $row->template_text, 'subject' => (string) $row->template_subject, 'styles' => (string) $row->template_styles] : null;
     }
 
-    private function file(string $name): string
+    protected function file(string $name): string
     {
         return (string) file_get_contents(dirname(__DIR__)."/Email/{$name}.html");
     }
 
     /** A text can be translated in lang/ of the application */
-    private function translate(string $text, string $locale): string
+    protected function translate(string $text, string $locale): string
     {
         $application = Container::getInstance();
         $words = $application->bound('translator') ? $application->make('translator')->get($text, [], substr($locale, 0, 2)) : $text;
@@ -158,7 +158,7 @@ class Emails extends Module
         return is_string($words) ? $words : $text;
     }
 
-    private function moment(string $time, string $zone, string $locale): string
+    protected function moment(string $time, string $zone, string $locale): string
     {
         $moment = new \DateTimeImmutable($time, new \DateTimeZone('UTC'));
 
@@ -167,7 +167,7 @@ class Emails extends Module
             : $moment->setTimezone(new \DateTimeZone($zone))->format('Y-m-d H:i');
     }
 
-    private function address(?array $address): string
+    protected function address(?array $address): string
     {
         if (! $address) {
             return '';
@@ -178,7 +178,7 @@ class Emails extends Module
         return nl2br(htmlspecialchars(implode("\n", array_filter(array_map('strval', $lines), fn ($line) => $line !== ''))));
     }
 
-    private function payment(int $order): string
+    protected function payment(int $order): string
     {
         $row = $this->table('sales_order_payment')->where('parent_id', $order)->first(['method', 'additional_information']);
         $about = json_decode((string) $row?->additional_information, true) ?: [];
@@ -188,7 +188,7 @@ class Emails extends Module
             .implode('', array_map(fn ($text) => '<p>'.nl2br(htmlspecialchars((string) $text)).'</p>', $texts));
     }
 
-    private function items(array $order, string $locale, \Closure $translate): string
+    protected function items(array $order, string $locale, \Closure $translate): string
     {
         $words = fn (string $text) => htmlspecialchars($translate($text));
         $sum = fn (float $value) => htmlspecialchars(Currencies::make()->format($value, (string) $order['currency'], $locale));

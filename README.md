@@ -374,6 +374,8 @@ Your version extends the module and is used everywhere after one line in a servi
 $this->app->singleton(Prices::class, MyPrices::class);     // class MyPrices extends Prices
 ```
 
+For a shop on the Storefront see [Extending the store](storefront/docs/extending.md).
+
 In 2.11 and before these functions were static: `Prices::final()` is `Prices::make()->final()` now.
 
 ```

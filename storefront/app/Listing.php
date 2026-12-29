@@ -16,7 +16,7 @@ class Listing
     /** These do not change the page; the language is known already */
     private const CAMPAIGN = '/^(___store|___from_store|utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|mc_cid|mc_eid|_ga|srsltid)$/';
 
-    public function __construct(private Request $request, private Shop $shop) {}
+    public function __construct(protected Request $request, protected Shop $shop) {}
 
     /** Is it a parameter of an advertisement? */
     public function isCampaign(string $name): bool
@@ -60,7 +60,7 @@ class Listing
     }
 
     /** @return array<string, array> code of the attribute => IDs of the options; for the price it is from and to */
-    private function filters(): array
+    protected function filters(): array
     {
         $filters = [];
         foreach ($this->request->except(['q', 'sort', 'p', 'price']) as $code => $value) {
@@ -74,7 +74,7 @@ class Listing
     }
 
     /** The visitor thinks in the chosen currency, the catalog is in the base one */
-    private function price(array|string|null $price): ?array
+    protected function price(array|string|null $price): ?array
     {
         $limits = is_array($price) ? [$price['from'] ?? null, $price['to'] ?? null] : array_pad(explode('-', (string) $price, 2), 2, null);
 

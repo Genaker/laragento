@@ -7,7 +7,7 @@ use Laragento\Modules\Seo;
 /** What the head of a page tells to search engines, see components/head.blade.php */
 class Head
 {
-    public function __construct(private Shop $shop) {}
+    public function __construct(protected Shop $shop) {}
 
     /**
      * @param  string|null  $type  product, category or cms-page; null is the home page

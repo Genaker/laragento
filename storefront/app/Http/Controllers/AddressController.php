@@ -11,7 +11,7 @@ use Laragento\Modules\Addresses;
 /** The address book, see App\Http\Middleware\SignedIn */
 class AddressController
 {
-    public function __construct(private Shop $shop, private Addresses $addresses) {}
+    public function __construct(protected Shop $shop, protected Addresses $addresses) {}
 
     public function show(?int $id = null): View
     {

@@ -11,7 +11,7 @@ use Laragento\Models\Store;
 /**
  * What the modules share. They use the connection of the models, so they work in Laravel, in Magento and in a plain script.
  *
- * Laravel gives a module to a constructor: __construct(private Prices $prices). In all other places it is Prices::make()->final(...).
+ * Laravel gives a module to a constructor: __construct(protected Prices $prices). In all other places it is Prices::make()->final(...).
  * Both are from the container, so a class of your own can be there instead: $this->app->singleton(Prices::class, MyPrices::class);
  */
 abstract class Module

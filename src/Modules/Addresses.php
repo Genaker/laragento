@@ -124,7 +124,7 @@ class Addresses extends Module
         return $countries;
     }
 
-    private function isAllowed(string $country): bool
+    protected function isAllowed(string $country): bool
     {
         // without a setting all countries are allowed
         $allowed = Settings::make()->get('general/country/allow');

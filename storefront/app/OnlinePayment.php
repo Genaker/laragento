@@ -11,7 +11,7 @@ use Laragento\Payments\GatewayException;
 /** The order of this visitor that waits for the money on the page of a provider */
 class OnlinePayment
 {
-    public function __construct(private Session $session, private Shop $shop, private Payments $payments) {}
+    public function __construct(protected Session $session, protected Shop $shop, protected Payments $payments) {}
 
     public function wait(string $number): void
     {

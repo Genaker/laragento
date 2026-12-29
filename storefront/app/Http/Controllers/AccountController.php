@@ -17,11 +17,11 @@ use Laragento\Modules\Orders;
 class AccountController
 {
     public function __construct(
-        private Shop $shop,
-        private Addresses $addresses,
-        private Customers $customers,
-        private Newsletter $newsletter,
-        private Orders $orders,
+        protected Shop $shop,
+        protected Addresses $addresses,
+        protected Customers $customers,
+        protected Newsletter $newsletter,
+        protected Orders $orders,
     ) {}
 
     public function show(): View
@@ -73,7 +73,7 @@ class AccountController
         return $missed ? $answer->withErrors(__('These products cannot be bought now: :names', ['names' => implode(', ', $missed)])) : $answer;
     }
 
-    private function checkPassword(Request $request): void
+    protected function checkPassword(Request $request): void
     {
         $this->customers->checkPassword($this->shop->customer()->email, $request->string('current_password')->toString(), $this->shop->store())
             ?? throw new ModuleException(__("The password doesn't match this account. Verify the password and try again."));

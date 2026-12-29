@@ -21,7 +21,7 @@ class Stores extends Module
         return $websiteId === null ? $views : array_filter($views, fn ($view) => $this->websiteId($view['id']) === $websiteId);
     }
 
-    private function list(): array
+    protected function list(): array
     {
         $rows = $this->table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
             ->join('store_website as w', 'w.website_id', '=', 's.website_id')

@@ -14,7 +14,7 @@ class Wishlists extends Module
         return $this->itemsOf((int) $customer->entity_id, (int) $customer->group_id, $store);
     }
 
-    private function itemsOf(int $customer, int $group, int|string|null $store): array
+    protected function itemsOf(int $customer, int $group, int|string|null $store): array
     {
         $rows = $this->table('wishlist_item as i')->join('wishlist as w', 'w.wishlist_id', '=', 'i.wishlist_id')
             ->where('w.customer_id', $customer)->orderByDesc('i.added_at')->orderByDesc('i.wishlist_item_id')
@@ -118,7 +118,7 @@ class Wishlists extends Module
     }
 
     /** The list of a customer, locked until the end of the transaction. There is one, also when two requests come at the same time */
-    private function open(CustomerEntity $customer): object
+    protected function open(CustomerEntity $customer): object
     {
         $this->table('wishlist')->insertOrIgnore([
             'customer_id' => $customer->entity_id, 'shared' => 0, 'sharing_code' => $this->newCode(), 'updated_at' => gmdate('Y-m-d H:i:s'),
@@ -127,7 +127,7 @@ class Wishlists extends Module
         return $this->table('wishlist')->where('customer_id', $customer->entity_id)->lockForUpdate()->first();
     }
 
-    private function newCode(): string
+    protected function newCode(): string
     {
         return bin2hex(random_bytes(16));
     }

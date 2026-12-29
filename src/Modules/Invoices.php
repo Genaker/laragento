@@ -77,7 +77,7 @@ class Invoices extends Module
     }
 
     /** The list of invoices in the admin panel */
-    private function saveToGrid(int $id, array $invoice, object $order): void
+    protected function saveToGrid(int $id, array $invoice, object $order): void
     {
         $known = $this->table('sales_order_grid')->where('entity_id', $order->entity_id)
             ->first(['customer_name', 'payment_method', 'billing_name', 'billing_address', 'shipping_address', 'shipping_information']);

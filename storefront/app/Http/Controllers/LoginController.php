@@ -13,7 +13,7 @@ use Laragento\Modules\ModuleException;
 /** Login, registration and logout */
 class LoginController
 {
-    public function __construct(private Shop $shop, private Customers $customers) {}
+    public function __construct(protected Shop $shop, protected Customers $customers) {}
 
     public function show(Request $request): View|RedirectResponse
     {

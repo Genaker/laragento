@@ -17,21 +17,21 @@ use Laragento\Modules\Urls;
  */
 class Shop
 {
-    private ?array $views = null;
+    protected ?array $views = null;
 
-    private ?array $allowed = null;
+    protected ?array $allowed = null;
 
-    private CustomerEntity|false|null $customer = false;
+    protected CustomerEntity|false|null $customer = false;
 
-    private Quote|false|null $cart = false;
+    protected Quote|false|null $cart = false;
 
     public function __construct(
-        private Session $session,
-        private Carts $carts,
-        private Comparisons $comparisons,
-        private Currencies $currencies,
-        private Stores $stores,
-        private Urls $urls,
+        protected Session $session,
+        protected Carts $carts,
+        protected Comparisons $comparisons,
+        protected Currencies $currencies,
+        protected Stores $stores,
+        protected Urls $urls,
     ) {}
 
     // the store view and the currency

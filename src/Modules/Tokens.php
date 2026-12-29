@@ -82,7 +82,7 @@ class Tokens extends Module
         );
     }
 
-    private function algorithm(): string
+    protected function algorithm(): string
     {
         $algorithm = (string) Settings::make()->get('webapi/jwtauth/jwt_alg');
 
@@ -90,7 +90,7 @@ class Tokens extends Module
             : throw new ModuleException("Tokens with the algorithm {$algorithm} are only for Magento");
     }
 
-    private function sign(string $body, string $algorithm): string
+    protected function sign(string $body, string $algorithm): string
     {
         $keys = $this->keys();
 
@@ -98,12 +98,12 @@ class Tokens extends Module
         return hash_hmac(self::HASHES[$algorithm], $body, str_pad(end($keys), 2048, '&', STR_PAD_BOTH), true);
     }
 
-    private function encode(string $data): string
+    protected function encode(string $data): string
     {
         return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
     }
 
-    private function decode(string $data): array
+    protected function decode(string $data): array
     {
         $values = json_decode((string) base64_decode(strtr($data, '-_', '+/')), true);
 

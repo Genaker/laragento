@@ -175,7 +175,7 @@ class Options extends Module
     // inside
 
     /** @return array of [option, value, the chosen ones from its list], in the order of the options; what is not in the shop any more is left out */
-    private function parts(int $product, array $chosen, int|string|null $store): array
+    protected function parts(int $product, array $chosen, int|string|null $store): array
     {
         $parts = [];
         foreach ($chosen ? $this->of($product, $store) : [] as $option) {
@@ -192,7 +192,7 @@ class Options extends Module
         return $parts;
     }
 
-    private function choose(array $option, mixed $value): string
+    protected function choose(array $option, mixed $value): string
     {
         if (! is_array($value)) {
             // "12,13" is how Magento writes several values
@@ -208,7 +208,7 @@ class Options extends Module
         return implode(',', array_unique($ids));
     }
 
-    private function text(array $option, string $value): string
+    protected function text(array $option, string $value): string
     {
         $value = str_replace(["\r\n", "\n\r", "\r"], "\n", $value);
         if ($option['max'] && mb_strlen($value) > $option['max']) {
@@ -218,7 +218,7 @@ class Options extends Module
         return $value;
     }
 
-    private function date(array $option, string $value): string
+    protected function date(array $option, string $value): string
     {
         $date = '(\d{4})-(\d{1,2})-(\d{1,2})';
         $time = '(\d{1,2}):(\d{2})(?::\d{2})?';
@@ -237,7 +237,7 @@ class Options extends Module
         return sprintf('%04d-%02d-%02d %02d:%02d:00', $year, $month, $day, $hour, $minute);
     }
 
-    private function dateInWords(string $type, string $value, string $locale): string
+    protected function dateInWords(string $type, string $value, string $locale): string
     {
         $time = new \DateTimeImmutable($value, new \DateTimeZone('UTC'));
         if (! class_exists(\IntlDateFormatter::class)) {
@@ -251,7 +251,7 @@ class Options extends Module
         return str_replace("\u{202F}", ' ', (string) (new \IntlDateFormatter($locale, $date, $clock, 'UTC'))->format($time));
     }
 
-    private function read(array $ids, int $storeId): array
+    protected function read(array $ids, int $storeId): array
     {
         $options = $this->table('catalog_product_option as o')->join('catalog_product_entity as p', 'p.entity_id', '=', 'o.product_id')
             ->whereIntegerInRaw('o.product_id', $ids)->where('p.has_options', 1)->get(['o.*'])->all();
@@ -284,7 +284,7 @@ class Options extends Module
     }
 
     /** @return array ID => ['title', 'price', 'price_type'], of this store or the common ones */
-    private function texts(string $table, string $key, array $ids, int $storeId): array
+    protected function texts(string $table, string $key, array $ids, int $storeId): array
     {
         $result = [];
         foreach (['title' => ['title'], 'price' => ['price', 'price_type']] as $kind => $fields) {
@@ -299,7 +299,7 @@ class Options extends Module
         return $result;
     }
 
-    private function sorted(array $rows, string $key, array $texts): array
+    protected function sorted(array $rows, string $key, array $texts): array
     {
         usort($rows, fn ($a, $b) => [(int) $a->sort_order, mb_strtolower($texts[$a->$key]['title'] ?? ''), (int) $a->$key]
             <=> [(int) $b->sort_order, mb_strtolower($texts[$b->$key]['title'] ?? ''), (int) $b->$key]);

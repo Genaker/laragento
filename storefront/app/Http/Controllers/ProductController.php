@@ -17,11 +17,11 @@ class ProductController
     private const MOST = 36;
 
     public function __construct(
-        private Shop $shop,
-        private Catalog $catalog,
-        private Products $products,
-        private Reviews $reviews,
-        private Stock $stock,
+        protected Shop $shop,
+        protected Catalog $catalog,
+        protected Products $products,
+        protected Reviews $reviews,
+        protected Stock $stock,
     ) {}
 
     /** Colors and sizes for the products of a list; the page asks for them after it is shown */

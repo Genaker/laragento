@@ -61,7 +61,7 @@ class Content extends Module
         return $this->chosen('web/default/cms_no_route', $store, $group);
     }
 
-    private function chosen(string $setting, int|string|null $store, int $group): ?array
+    protected function chosen(string $setting, int|string|null $store, int $group): ?array
     {
         // when several pages have the same address, the setting is "home|2", where 2 is the ID
         $chosen = explode('|', (string) Settings::make()->get($setting, '', $store), 2);
@@ -127,7 +127,7 @@ class Content extends Module
         return str_contains((string) $text, '{{') ? implode('', array_column($this->parts($text, $store), 'html')) : (string) $text;
     }
 
-    private function read(string $text, int $storeId, int $group, int $depth): array
+    protected function read(string $text, int $storeId, int $group, int $depth): array
     {
         $parts = [];
         $add = function (array $part) use (&$parts) {
@@ -147,7 +147,7 @@ class Content extends Module
         return $parts;
     }
 
-    private function directive(string $text, int $storeId, int $group, int $depth): array
+    protected function directive(string $text, int $storeId, int $group, int $depth): array
     {
         [$name, $rest] = array_pad(preg_split('/\s+/', trim($text), 2), 2, '');
         $rest = str_replace('&quot;', '"', $rest);
@@ -172,7 +172,7 @@ class Content extends Module
         };
     }
 
-    private function widget(string $type, array $values, int $storeId, int $group, int $depth): array
+    protected function widget(string $type, array $values, int $storeId, int $group, int $depth): array
     {
         $type = ltrim($type, '\\');
         if (in_array($type, [self::BLOCK, 'Magento\Cms\Block\Block'], true) && ($values['block_id'] ?? '') !== '' && $depth < 6) {
@@ -201,7 +201,7 @@ class Content extends Module
     }
 
     /** A link to what the widget has chosen, with its own name when there is no other text */
-    private function link(string $type, array $values, int $storeId): string
+    protected function link(string $type, array $values, int $storeId): string
     {
         // a page has only the ID, the others "category/12", and a product can have a category after it: "product/5/12"
         $id = (int) ($type === 'cms-page' ? $values['page_id'] ?? 0 : explode('/', $values['id_path'] ?? '')[1] ?? 0);
@@ -221,7 +221,7 @@ class Content extends Module
         return str_contains($values['template'] ?? '', 'link_block') ? "<div>{$link}</div>" : $link;
     }
 
-    private function setting(string $path, int $storeId): string
+    protected function setting(string $path, int $storeId): string
     {
         if (! preg_match(self::PUBLIC, $path)) {
             return '';
@@ -239,7 +239,7 @@ class Content extends Module
     }
 
     /** System > Custom Variables. The plain text is used when there is no HTML. */
-    private function variable(string $code, int $storeId): string
+    protected function variable(string $code, int $storeId): string
     {
         $rows = $this->table('variable as v')->join('variable_value as t', 't.variable_id', '=', 'v.variable_id')
             ->where('v.code', $code)->whereIn('t.store_id', [0, $storeId])->orderByDesc('t.store_id')->get(['t.html_value', 't.plain_value']);
@@ -253,7 +253,7 @@ class Content extends Module
      * IDs of the products of a widget. Only the usual conditions are known, "SKU is" and "category is", and all of them must be
      * true; with any other nothing is shown, because wrong products are worse than none.
      */
-    private function found(string $conditions, int $storeId): array
+    protected function found(string $conditions, int $storeId): array
     {
         // as in Magento\Widget\Helper\Conditions
         $all = json_decode(str_replace(['^[', '^]', '`', '|'], ['{', '}', '"', '\\\\'], $conditions), true);
@@ -282,7 +282,7 @@ class Content extends Module
     }
 
     /** A page or a block of this store view, or the one of all store views */
-    private function row(string $type, int|string $id, int $storeId): ?object
+    protected function row(string $type, int|string $id, int $storeId): ?object
     {
         $row = Cache::make()->once("cms.{$type}.".(is_int($id) ? '#' : '')."{$id}.{$storeId}", fn () => $this->table("cms_{$type} as c")->join("cms_{$type}_store as s", "s.{$type}_id", '=', "c.{$type}_id")
             ->whereIn('s.store_id', [0, $storeId])->where('c.is_active', 1)

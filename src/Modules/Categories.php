@@ -69,7 +69,7 @@ class Categories extends Module
         return Cache::make()->remember(Cache::DATA, "menu.{$storeId}.{$from}", fn () => $this->branch($from ?? $this->root($storeId), $storeId), ['menu']);
     }
 
-    private function branch(int $root, int $storeId): array
+    protected function branch(int $root, int $storeId): array
     {
         $rows = CatalogCategoryEntity::forStore($storeId)->select(['entity_id', 'parent_id', 'position'])
             ->selectAttributes(['name'])
@@ -121,7 +121,7 @@ class Categories extends Module
     }
 
     /** @param array<int, int[]> $lists */
-    private function withNames(array $lists, int $storeId): array
+    protected function withNames(array $lists, int $storeId): array
     {
         $names = array_column($this->names(array_values(array_unique(array_merge([], ...array_values($lists)))), $storeId), null, 'id');
 
@@ -146,7 +146,7 @@ class Categories extends Module
         return $this->childrenOf([$id], $store)[$id];
     }
 
-    private function under(int $id): array
+    protected function under(int $id): array
     {
         return $this->table('catalog_category_entity')->where('parent_id', $id)->orderBy('position')->orderBy('entity_id')
             ->pluck('entity_id')->map(fn ($child) => (int) $child)->all();
@@ -171,7 +171,7 @@ class Categories extends Module
         return Cache::make()->batch(fn () => $this->page($this->inCategory($categoryId, $storeId), $filters, $sort, $page, $perPage, $group, $storeId, 'c.position', $fields));
     }
 
-    private function inCategory(int $categoryId, int $storeId): Builder
+    protected function inCategory(int $categoryId, int $storeId): Builder
     {
         $index = "catalog_category_product_index_store{$storeId}";
         $hasOwn = Cache::make()->remember(Cache::CONFIG, "table.{$index}", fn () => $this->db()->getSchemaBuilder()->hasTable($index), ['stores']);
@@ -225,14 +225,14 @@ class Categories extends Module
 
     // inside
 
-    private function checkSize(int $perPage): void
+    protected function checkSize(int $perPage): void
     {
         if ($perPage < 1 || $perPage > 200) {
             throw new ModuleException('A page has from 1 to 200 products');
         }
     }
 
-    private function page(
+    protected function page(
         Builder $query, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, string $position,
         string|array|Fields|null $fields = null
     ): array {
@@ -290,7 +290,7 @@ class Categories extends Module
     }
 
     /** @return array code => ['id', 'table' => int, varchar or text, 'is_yes_no'], attributes with "Use in Layered Navigation" */
-    private function filterable(): array
+    protected function filterable(): array
     {
         return Cache::make()->remember(Cache::DATA, 'filters', fn () => $this->table('catalog_eav_attribute as c')
             ->join('eav_attribute as a', 'a.attribute_id', '=', 'c.attribute_id')
@@ -303,7 +303,7 @@ class Categories extends Module
     }
 
     /** @return array<int, float> ID => price, in the order of the rows */
-    private function prices(\Illuminate\Support\Collection $rows, int $group, int $websiteId): array
+    protected function prices(\Illuminate\Support\Collection $rows, int $group, int $websiteId): array
     {
         // "min_price" of a configurable product can be old after a change of a price rule; the prices of its products are right
         $cheapest = [];
@@ -327,7 +327,7 @@ class Categories extends Module
      *
      * @return array code => [ID of the product => [ID of the option => true]]
      */
-    private function values(\Illuminate\Support\Collection $rows, array $attributes, int $storeId): array
+    protected function values(\Illuminate\Support\Collection $rows, array $attributes, int $storeId): array
     {
         $parents = [];
         foreach ($rows->where('type_id', 'configurable')->pluck('entity_id')->chunk(5000) as $ids) {
@@ -361,7 +361,7 @@ class Categories extends Module
      *
      * @return array of ['code', 'label', 'options' => ['id', 'label', 'count', 'is_chosen', 'swatch']]
      */
-    private function facets(
+    protected function facets(
         array $attributes, array $values, array $filters, array $found, \Closure $without, int $storeId
     ): array {
         $counts = [];
@@ -399,7 +399,7 @@ class Categories extends Module
         return $facets;
     }
 
-    private function sort(Builder $query, string $sort, string $position, int $storeId): Builder
+    protected function sort(Builder $query, string $sort, string $position, int $storeId): Builder
     {
         $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
         $sort = ltrim($sort, '-');
@@ -422,13 +422,13 @@ class Categories extends Module
             ->whereIn('v.store_id', [0, $storeId])->orderByDesc('v.store_id')->limit(1)->select('v.value'), $direction);
     }
 
-    private function root(int $storeId): int
+    protected function root(int $storeId): int
     {
         return (int) Cache::make()->once("root.{$storeId}", fn () => $this->table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
             ->where('s.store_id', $storeId)->value('g.root_category_id'));
     }
 
-    private function names(array $ids, int $storeId): array
+    protected function names(array $ids, int $storeId): array
     {
         $names = CatalogCategoryEntity::forStore($storeId)->select('entity_id')->selectAttributes(['name'])
             ->whereIntegerInRaw('entity_id', $ids)->whereAttribute('is_active', 1)->pluck('name', 'entity_id');

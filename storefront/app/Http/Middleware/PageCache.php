@@ -24,7 +24,7 @@ class PageCache
 
     private const TOKEN = '%%token%%';
 
-    public function __construct(private Shop $shop) {}
+    public function __construct(protected Shop $shop) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -54,7 +54,7 @@ class PageCache
     }
 
     /** @return string|null null when this page is not for everybody */
-    private function key(Request $request): ?string
+    protected function key(Request $request): ?string
     {
         $session = $request->session();
         if (! Cache::make()->isOn(Cache::FPC) || ! $request->isMethod('GET') || ! $request->routeIs('home', 'page')
@@ -77,20 +77,20 @@ class PageCache
     }
 
     /** Without the parameters of an advertisement: it gets the page that is kept */
-    private function query(Request $request): array
+    protected function query(Request $request): array
     {
         return array_filter($request->query->all(), fn ($name) => ! app(Listing::class)->isCampaign((string) $name), ARRAY_FILTER_USE_KEY);
     }
 
     /** Takes out what belongs to this visitor */
-    private function close(string $html): ?string
+    protected function close(string $html): ?string
     {
         $html = preg_replace('~<!--live:(\w+)-->.*?<!--/live:\1-->~s', '<!--live:$1-->', $html);
 
         return $html === null ? null : str_replace(csrf_token(), self::TOKEN, $html);
     }
 
-    private function open(string $html): string
+    protected function open(string $html): string
     {
         $parts = [self::TOKEN => csrf_token()];
         foreach (self::LIVE as $name) {
@@ -100,7 +100,7 @@ class PageCache
         return strtr($html, $parts);
     }
 
-    private function mark(Response $response, string $state): Response
+    protected function mark(Response $response, string $state): Response
     {
         $response->headers->set('X-Laragento-Cache', $state);
 

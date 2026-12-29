@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** Only for customers; a visitor comes back here after the login */
 class SignedIn
 {
-    public function __construct(private Shop $shop) {}
+    public function __construct(protected Shop $shop) {}
 
     public function handle(Request $request, Closure $next): Response
     {

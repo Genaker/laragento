@@ -173,14 +173,14 @@ class Checkout extends Module
     }
 
     /** @return int[] */
-    private function closed(?string $cart, ?\Laragento\Models\CustomerEntity $customer): array
+    protected function closed(?string $cart, ?\Laragento\Models\CustomerEntity $customer): array
     {
         return ($customer ? $this->table('quote')->where('customer_id', $customer->entity_id)->where('is_active', 0)->orderByDesc('entity_id')->limit(10)->pluck('entity_id')
             : $this->table('quote_id_mask')->where('masked_id', (string) $cart)->pluck('quote_id'))->all();
     }
 
     /** @param int[] $carts */
-    private function orderOf(array $carts, ?string $key): ?string
+    protected function orderOf(array $carts, ?string $key): ?string
     {
         if ((string) $key === '' || ! $carts) {
             return null;
@@ -192,14 +192,14 @@ class Checkout extends Module
         return $orders->first(fn ($order) => (json_decode((string) $order->additional_information, true)['request'] ?? null) === $this->mark($key))->increment_id ?? null;
     }
 
-    private function mark(string $key): string
+    protected function mark(string $key): string
     {
         return hash('sha256', $key);
     }
 
     // the numbers
 
-    private function count(
+    protected function count(
         Quote $cart, array $address, ?string $method, ?string $payment, ?string $coupon, ?array $billing = null
     ): array {
         $storeId = (int) $cart->store_id;
@@ -284,7 +284,7 @@ class Checkout extends Module
         ] + $base;
     }
 
-    private function methods(array $lines, array $rules, float $subtotal, array $address, int $storeId): array
+    protected function methods(array $lines, array $rules, float $subtotal, array $address, int $storeId): array
     {
         foreach ($lines as $id => $line) {
             $lines[$id]['free'] = $rules['lines'][$id]['free'];
@@ -297,7 +297,7 @@ class Checkout extends Module
     }
 
     /** @return array ID of the item => what the rules, the taxes and the delivery need to know */
-    private function lines(Quote $cart, int $storeId): array
+    protected function lines(Quote $cart, int $storeId): array
     {
         // the prices and the stock of now
         $items = $this->table('quote_item')->where('quote_id', $cart->entity_id)->orderBy('item_id')->get()->keyBy('item_id');
@@ -327,7 +327,7 @@ class Checkout extends Module
     // the order
 
     /** Takes the products from the stock. @return array of ['product', 'sku', 'qty'] */
-    private function reserve(Quote $cart): array
+    protected function reserve(Quote $cart): array
     {
         // MySQL shows a transaction the data as it was at the first usual SELECT, so until the products are locked every SELECT locks too.
         // Otherwise an order that has waited for another one sees the old quantity, and the last product is sold twice
@@ -368,7 +368,7 @@ class Checkout extends Module
         return array_values($sold);
     }
 
-    private function save(
+    protected function save(
         Quote $cart, string $email, array $address, array $billing, string $payment, array $count, array $sold, ?string $key, array $details
     ): string {
         $storeId = (int) $cart->store_id;
@@ -448,7 +448,7 @@ class Checkout extends Module
     }
 
     /** @return array ID of the item in the cart => in the order */
-    private function saveItems(int $orderId, int $storeId, array $count, string $now): array
+    protected function saveItems(int $orderId, int $storeId, array $count, string $now): array
     {
         $withOptions = array_filter($count['lines'], fn ($line) => $line['chosen']);
         Options::make()->many(array_column($withOptions, 'product'), $storeId);
@@ -500,7 +500,7 @@ class Checkout extends Module
     }
 
     /** What the customer has chosen in a configurable product, in words */
-    private function chosen(array $options, int $storeId): array
+    protected function chosen(array $options, int $storeId): array
     {
         $attributes = Products::make()->attributeLabels(array_keys($options), $storeId);
         $labels = Products::make()->optionLabels(array_values($options), $storeId);
@@ -510,7 +510,7 @@ class Checkout extends Module
         ], array_keys($options), $options);
     }
 
-    private function saveTaxes(int $orderId, array $taxes, array $ownTaxes, array $itemIds): void
+    protected function saveTaxes(int $orderId, array $taxes, array $ownTaxes, array $itemIds): void
     {
         $rows = [];
         foreach ($taxes as $line => $tax) {
@@ -543,7 +543,7 @@ class Checkout extends Module
     }
 
     /** The list of orders in the admin panel */
-    private function saveToGrid(int $orderId, array $address, array $billing, string $payment, array $count, string $labels): void
+    protected function saveToGrid(int $orderId, array $address, array $billing, string $payment, array $count, string $labels): void
     {
         $order = $this->table('sales_order')->where('entity_id', $orderId)->first();
         $line = fn (array $fields) => implode(',', array_filter(array_map(fn ($field) => $fields[$field] ?? null, ['street', 'city', 'region', 'postcode', 'country_id'])));
@@ -562,7 +562,7 @@ class Checkout extends Module
     }
 
     /** The stock: with Multi-Source Inventory a sold product is reserved until it is shipped */
-    private function subtract(array $sold, int $storeId, string $number, int $orderId): void
+    protected function subtract(array $sold, int $storeId, string $number, int $orderId): void
     {
         if (Inventory::make()->isOn()) {
             $changes = array_map(fn ($line) => -$line['qty'], array_column($sold, null, 'product'));
@@ -582,7 +582,7 @@ class Checkout extends Module
         }
     }
 
-    private function useRules(Quote $cart, array $rules): void
+    protected function useRules(Quote $cart, array $rules): void
     {
         $this->table('salesrule')->whereIntegerInRaw('rule_id', $rules)->increment('times_used');
         $coupon = $cart->coupon_code ? $this->table('salesrule_coupon')->where('code', $cart->coupon_code)->first() : null;
@@ -605,7 +605,7 @@ class Checkout extends Module
         }
     }
 
-    private function closeCart(Quote $cart, string $email, string $first, string $last, string $number, array $count, string $now): void
+    protected function closeCart(Quote $cart, string $email, string $first, string $last, string $number, array $count, string $now): void
     {
         $own = $count['own'];
         $this->table('quote')->where('entity_id', $cart->entity_id)->update([
@@ -617,7 +617,7 @@ class Checkout extends Module
         $cart->refresh();
     }
 
-    private function payment(string $code, int $storeId): array
+    protected function payment(string $code, int $storeId): array
     {
         $texts = $code === 'checkmo' ? ['payable_to' => 'Make Check payable to: ', 'mailing_address' => 'Send Check to: '] : ['instructions' => ''];
         $lines = [];
@@ -630,7 +630,7 @@ class Checkout extends Module
     }
 
     /** The same sums in the main currency of the shop */
-    private function base(array $sums): array
+    protected function base(array $sums): array
     {
         return array_combine(array_map(fn ($key) => "base_{$key}", array_keys($sums)), $sums);
     }

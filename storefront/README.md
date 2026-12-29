@@ -131,6 +131,7 @@ what is different, everything else is taken from the default one, so an update o
 ## Your own code
 
 None of these ways edits a file of the store. Take the first one that is enough.
+**[Extending the store](docs/extending.md)** is the document for developers: a whole module step by step, all events, and what to do when something does not work.
 
 | You want to | Do |
 |---|---|

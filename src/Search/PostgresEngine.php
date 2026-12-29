@@ -36,7 +36,7 @@ class PostgresEngine extends Engine
         return $found || count($words) < 2 ? $found : $this->find($index, implode(' | ', $words));
     }
 
-    private function index(int $storeId): ?object
+    protected function index(int $storeId): ?object
     {
         if ($this->db()->getDriverName() !== 'pgsql' || Settings::make()->get('catalog/search/engine') !== 'postgres'
             || ! $this->db()->getSchemaBuilder()->hasTable('pgsearch_index')
@@ -51,7 +51,7 @@ class PostgresEngine extends Engine
     }
 
     /** The name that the search module gives to the table with the texts */
-    private function textTable(string $index): string
+    protected function textTable(string $index): string
     {
         $name = preg_replace('/[^a-z0-9_]/', '_', strtolower($index));
         if (strlen($name) > 40) {
@@ -62,7 +62,7 @@ class PostgresEngine extends Engine
     }
 
     /** @return string[] split as the search module does it: only letters and digits, "crème" is "creme" */
-    private function words(string $text): array
+    protected function words(string $text): array
     {
         $text = mb_scrub($text, 'UTF-8');
         if (preg_match('/[\x{C0}-\x{24F}\x{1E00}-\x{1EFF}\x{300}-\x{36F}]/u', $text) && class_exists(\Transliterator::class)) {
@@ -73,7 +73,7 @@ class PostgresEngine extends Engine
     }
 
     /** @return int[] */
-    private function find(object $index, string $words): array
+    protected function find(object $index, string $words): array
     {
         $weights = ($index->meta['weights'] ?? []) + ['A' => 1.0, 'B' => 0.4, 'C' => 0.2, 'D' => 0.1];
         $weights = sprintf('{%F,%F,%F,%F}', $weights['D'], $weights['C'], $weights['B'], $weights['A']);

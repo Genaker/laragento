@@ -103,7 +103,7 @@ class Stock extends Module
         return Inventory::make()->bySource($ids, Inventory::make()->stockOf($this->storeId($store)));
     }
 
-    private function rest(?object $item): ?float
+    protected function rest(?object $item): ?float
     {
         if ($item === null || ($item->manage_stock && ! $item->is_in_stock)) {
             return 0.0;
@@ -123,7 +123,7 @@ class Stock extends Module
         return Cache::make()->batch(fn () => $this->inStock($ids, $this->storeId($store)));
     }
 
-    private function inStock(array $ids, int $storeId): array
+    protected function inStock(array $ids, int $storeId): array
     {
         $result = [];
         foreach (array_chunk($ids, 1000) as $part) {
@@ -234,7 +234,7 @@ class Stock extends Module
     }
 
     /** The rows of the stock with the settings of the shop in place of "Use Config Settings" */
-    private function items(array $ids, int $storeId, int $group = 0): array
+    protected function items(array $ids, int $storeId, int $group = 0): array
     {
         $stock = Inventory::make()->stockOf($storeId);
 
@@ -242,7 +242,7 @@ class Stock extends Module
     }
 
     /** @param bool $isLocked the newest quantity, and nobody changes it until the end of the transaction */
-    private function readItems(array $ids, int $stock, int $group, bool $isLocked = false): array
+    protected function readItems(array $ids, int $stock, int $group, bool $isLocked = false): array
     {
         $paths = array_map(fn ($field) => "cataloginventory/item_options/{$field}", array_keys(self::FIELDS));
         $settings = Settings::make()->many($paths);
@@ -271,7 +271,7 @@ class Stock extends Module
     }
 
     /** The smallest quantity can be different for groups: {"0":1,"2":10}, where 32000 is all groups */
-    private function ofGroup(mixed $value, int $group): float
+    protected function ofGroup(mixed $value, int $group): float
     {
         $groups = is_string($value) && str_starts_with($value, '{') ? json_decode($value, true) : null;
 

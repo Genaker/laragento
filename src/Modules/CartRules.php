@@ -20,29 +20,29 @@ class CartRules extends Module
     ];
 
     /** @var array<int, array> every line of the cart, the products inside others too */
-    private array $lines = [];
+    protected array $lines = [];
 
-    private array $address = [];
+    protected array $address = [];
 
-    private int $storeId = 0;
+    protected int $storeId = 0;
 
     /** @var array<int, array> */
-    private array $children = [];
+    protected array $children = [];
 
     /** @var array<string, array{0: string, 1: mixed}> type of the field and the value, by "product/attribute" */
-    private array $values = [];
+    protected array $values = [];
 
     /** @var array<int, float> ID of the line => its price in the currency that is counted now */
-    private array $prices = [];
+    protected array $prices = [];
 
     /** Rate of this currency; the sums of the rules are in the base one */
-    private float $rate = 1.0;
+    protected float $rate = 1.0;
 
     /** @var array<int, array<int, float>> rule => line => its part of a discount for the whole cart, in the base currency */
-    private array $shares = [];
+    protected array $shares = [];
 
     /** The rules for one cart: an object of its own, so another cart does not see it */
-    private function ofCart(array $lines, array $address, int $storeId): static
+    protected function ofCart(array $lines, array $address, int $storeId): static
     {
         $cart = clone $this;
         [$cart->lines, $cart->address, $cart->storeId] = [$lines, $address, $storeId];
@@ -110,7 +110,7 @@ class CartRules extends Module
         return null;
     }
 
-    private function run(array $rules): array
+    protected function run(array $rules): array
     {
         // the products that the rules are about go first: it decides which of them gets the last cent
         $order = [];
@@ -170,7 +170,7 @@ class CartRules extends Module
     }
 
     /** A sum for the whole cart is divided between the products by what they cost after the discounts before it */
-    private function shares(object $rule, array $ids, array $result, array $isStopped): array
+    protected function shares(object $rule, array $ids, array $result, array $isStopped): array
     {
         if ($this->rate !== 1.0) {
             $ids = array_filter($ids, fn ($id) => ! isset($isStopped[$id]));
@@ -210,12 +210,12 @@ class CartRules extends Module
         return $shares;
     }
 
-    private function qty(object $rule, array $line): float
+    protected function qty(object $rule, array $line): float
     {
         return $rule->discount_qty > 0 ? min($line['qty'], (float) $rule->discount_qty) : $line['qty'];
     }
 
-    private function discount(object $rule, array $line, array &$result): float
+    protected function discount(object $rule, array $line, array &$result): float
     {
         $qty = $this->qty($rule, $line);
         $amount = (float) $rule->discount_amount;
@@ -245,7 +245,7 @@ class CartRules extends Module
     }
 
     /** Free delivery is for some products, or for the whole cart when one product matches */
-    private function freeDelivery(array $rules, array $result): array
+    protected function freeDelivery(array $rules, array $result): array
     {
         $isAll = true;
         foreach ($this->lines as $id => $line) {
@@ -274,7 +274,7 @@ class CartRules extends Module
         return ['is_free' => $isAll && $this->lines !== []] + ['lines' => $result];
     }
 
-    private function isFor(object $rule): bool
+    protected function isFor(object $rule): bool
     {
         $address = $this->address;
         // a rule about some products has its conditions about the sum of these products, as in the newest Magento
@@ -291,7 +291,7 @@ class CartRules extends Module
     }
 
     /** One condition about the whole cart */
-    private function check(array $condition, array $address): bool
+    protected function check(array $condition, array $address): bool
     {
         switch (substr($condition['type'], strlen(self::CONDITION))) {
             case 'Combine':
@@ -328,7 +328,7 @@ class CartRules extends Module
         throw new \DomainException;
     }
 
-    private function isTrue(array $combine, \Closure $check): bool
+    protected function isTrue(array $combine, \Closure $check): bool
     {
         $isAll = $combine['aggregator'] === 'all';
         $isWanted = (bool) $combine['value'];
@@ -343,7 +343,7 @@ class CartRules extends Module
     }
 
     /** The conditions about products: a configurable product matches also by what is inside it */
-    private function matches(array $combine, array $line): bool
+    protected function matches(array $combine, array $line): bool
     {
         $isAll = $combine['aggregator'] === 'all';
         $isWanted = (bool) $combine['value'];
@@ -366,7 +366,7 @@ class CartRules extends Module
         return $isAll || empty($combine['conditions']);
     }
 
-    private function product(array $condition, array $line): bool
+    protected function product(array $condition, array $line): bool
     {
         $holder = $line['parent'] ? $this->lines[$line['parent']] : $line;
         $code = $condition['attribute'];
@@ -392,7 +392,7 @@ class CartRules extends Module
     }
 
     /** The categories of a product with the ones above them */
-    private function categories(int $product): array
+    protected function categories(int $product): array
     {
         return ($this->values["{$product}/category_ids"] ??= ['category', (function () use ($product) {
             $tables = ['catalog_category_product'];
@@ -406,7 +406,7 @@ class CartRules extends Module
         })()])[1];
     }
 
-    private function value(int $product, string $code): array
+    protected function value(int $product, string $code): array
     {
         return $this->values["{$product}/{$code}"] ??= (function () use ($product, $code) {
             if (in_array($code, ['sku', 'attribute_set_id', 'type_id'], true)) {
@@ -429,7 +429,7 @@ class CartRules extends Module
     }
 
     /** @param bool $isList the field has several values: categories, multiselect */
-    private function compare(mixed $value, array $condition, bool $isList): bool
+    protected function compare(mixed $value, array $condition, bool $isList): bool
     {
         $operator = $condition['operator'];
         $wanted = $condition['value'];
@@ -455,7 +455,7 @@ class CartRules extends Module
         return $is !== null && in_array($operator, ['!=', '>', '<', '!{}', '!()'], true) ? ! $is : (bool) $is;
     }
 
-    private function isSame(mixed $value, mixed $wanted): bool
+    protected function isSame(mixed $value, mixed $wanted): bool
     {
         if (is_numeric($value) && is_numeric($wanted)) {
             // "01234" is a postcode, not a number
@@ -467,7 +467,7 @@ class CartRules extends Module
     }
 
     /** The rules of now for this group, in their order */
-    private function rules(int $group, ?int $customerId, int $storeId, ?string $code): array
+    protected function rules(int $group, ?int $customerId, int $storeId, ?string $code): array
     {
         $websiteId = $this->websiteId($storeId);
         $today = Settings::make()->now($storeId)->format('Y-m-d');
@@ -507,7 +507,7 @@ class CartRules extends Module
     }
 
     /** What the customer sees near the discount: the label of the store, or the coupon */
-    private function labels(array $rules, array $applied): array
+    protected function labels(array $rules, array $applied): array
     {
         $labels = $this->table('salesrule_label')->whereIntegerInRaw('rule_id', $applied)->whereIn('store_id', [0, $this->storeId])
             ->orderBy('store_id')->pluck('label', 'rule_id');
@@ -522,7 +522,7 @@ class CartRules extends Module
     }
 
     /** Conditions that this class does not know are an error with the name of the rule */
-    private function known(object $rule, \Closure $callback): mixed
+    protected function known(object $rule, \Closure $callback): mixed
     {
         try {
             return $callback();
@@ -531,7 +531,7 @@ class CartRules extends Module
         }
     }
 
-    private function unknown(object $rule): ModuleException
+    protected function unknown(object $rule): ModuleException
     {
         return new ModuleException("The cart price rule \"{$rule->name}\" can be counted only by Magento");
     }

@@ -127,7 +127,7 @@ class Reports extends Module
 
     // inside
 
-    private function orders(
+    protected function orders(
         string|DateTimeInterface|null $from,
         string|DateTimeInterface|null $to,
         int|string|null $store,
@@ -151,7 +151,7 @@ class Reports extends Module
     /**
      * "2026-12-28 10", "2026-12-28 10:3" or a whole time in UTC
      */
-    private function shopTime(string $time): CarbonImmutable
+    protected function shopTime(string $time): CarbonImmutable
     {
         $time = substr($time, 0, 19);
         $time .= substr('0000-00-00 00:00:00', strlen($time));

@@ -160,7 +160,7 @@ class Reviews extends Module
         return $review;
     }
 
-    private function options(array $stars, int $storeId): array
+    protected function options(array $stars, int $storeId): array
     {
         $ratings = array_column($this->ratings($storeId), 'id', 'code');
         $votes = [];
@@ -173,7 +173,7 @@ class Reviews extends Module
         return $votes;
     }
 
-    private function typeId(): int
+    protected function typeId(): int
     {
         return (int) $this->table('review_entity')->where('entity_code', 'product')->value('entity_id');
     }

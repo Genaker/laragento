@@ -10,7 +10,7 @@ use Laragento\Modules\Search;
 
 class SearchController
 {
-    public function __construct(private Shop $shop, private Search $search) {}
+    public function __construct(protected Shop $shop, protected Search $search) {}
 
     public function show(Request $request, Listing $listing): View
     {
@@ -30,7 +30,7 @@ class SearchController
         return view('components.found', ['items' => $found['items'], 'total' => $found['total'], 'text' => $text]);
     }
 
-    private function search(string $text, array $filters, string $sort, int $page, int $size): array
+    protected function search(string $text, array $filters, string $sort, int $page, int $size): array
     {
         return $this->search->products($text, $filters, $sort, $page, $size, $this->shop->group(), $this->shop->store());
     }

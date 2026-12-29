@@ -10,7 +10,7 @@ use Laragento\Modules\Newsletter;
 
 class NewsletterController
 {
-    public function __construct(private Shop $shop, private Newsletter $newsletter) {}
+    public function __construct(protected Shop $shop, protected Newsletter $newsletter) {}
 
     /** From the bottom of every page, and from the account, where it can be switched off */
     public function __invoke(Request $request): RedirectResponse

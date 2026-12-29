@@ -13,7 +13,7 @@ class CompareController
 {
     use AnswersWithSaved;
 
-    public function __construct(private Shop $shop, private Saved $saved, private Comparisons $comparisons) {}
+    public function __construct(protected Shop $shop, protected Saved $saved, protected Comparisons $comparisons) {}
 
     public function show(): View
     {

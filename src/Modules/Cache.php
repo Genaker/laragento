@@ -224,7 +224,7 @@ class Cache extends Module
     }
 
     /** @return array{mixed, string[]} the answer and its tags: those of what is inside belong to it too */
-    private function made(\Closure $make, array $tags): array
+    protected function made(\Closure $make, array $tags): array
     {
         [$before, self::$tags] = [self::$tags, []];
         $this->tag(...$tags);
@@ -306,17 +306,17 @@ class Cache extends Module
     }
 
     /** The menu has all categories in it */
-    private function withMenu(array $tags): array
+    protected function withMenu(array $tags): array
     {
         return preg_grep('/^cat_c(_\d+)?$/', $tags) ? [...$tags, 'menu'] : $tags;
     }
 
-    private function forget(array $tags): void
+    protected function forget(array $tags): void
     {
         $tags && $this->change(fn (array $cleared, float $now) => ['tags' => array_fill_keys($tags, $now) + $cleared['tags']] + $cleared);
     }
 
-    private function change(\Closure $change): void
+    protected function change(\Closure $change): void
     {
         self::$batch = [];
         if (! self::$types) {
@@ -340,7 +340,7 @@ class Cache extends Module
         $provider instanceof LockProvider ? $provider->lock($this->key('lock'), 10)->block(5, $save) : $save();
     }
 
-    private function cleared(): array
+    protected function cleared(): array
     {
         if (self::$cleared === null) {
             $cleared = self::$store->get($this->key('cleared'));
@@ -356,7 +356,7 @@ class Cache extends Module
     }
 
     /** "fpc" is FPC too */
-    private function type(string $type): string
+    protected function type(string $type): string
     {
         foreach (self::TYPES as $one) {
             if (strcasecmp($one, $type) === 0) {
@@ -366,7 +366,7 @@ class Cache extends Module
         throw new ModuleException("There is no cache type \"{$type}\", only ".implode(', ', self::TYPES));
     }
 
-    private function key(string $key): string
+    protected function key(string $key): string
     {
         // PSR-16 does not allow some signs in a key
         return self::PREFIX.(preg_match('/^[\w.]{1,40}$/', $key) ? $key : sha1($key));

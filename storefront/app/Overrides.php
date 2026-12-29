@@ -51,7 +51,7 @@ class Overrides
         return null;
     }
 
-    private function ofFolder(): array
+    protected function ofFolder(): array
     {
         $found = [];
         if (is_dir($folder = base_path(self::FOLDER))) {

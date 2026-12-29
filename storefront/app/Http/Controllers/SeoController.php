@@ -13,7 +13,7 @@ class SeoController
 {
     private const RULES = "User-agent: *\nDisallow: /checkout\nDisallow: /customer/\nDisallow: /wishlist\nDisallow: /catalog/product_compare\nDisallow: /search/suggest\nDisallow: /swatches\nDisallow: /stock/\nDisallow: /api/";
 
-    public function __construct(private Shop $shop, private Cache $cache, private Seo $seo, private Sitemap $sitemap) {}
+    public function __construct(protected Shop $shop, protected Cache $cache, protected Seo $seo, protected Sitemap $sitemap) {}
 
     public function robots(): Response
     {
@@ -36,7 +36,7 @@ class SeoController
         return $this->xml('sitemap.part', ['urls' => $urls]);
     }
 
-    private function xml(string $view, array $data): Response
+    protected function xml(string $view, array $data): Response
     {
         return response('<?xml version="1.0" encoding="UTF-8"?>'."\n".view($view, $data)->render())->header('Content-Type', 'application/xml; charset=utf-8');
     }

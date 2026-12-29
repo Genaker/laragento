@@ -44,7 +44,7 @@ class DatabaseEngine extends Engine
     }
 
     /** @return array<int, int> ID => points: a word in the name is worth more than in the description */
-    private function find(string $word, \Illuminate\Support\Collection $attributes, int $storeId): array
+    protected function find(string $word, \Illuminate\Support\Collection $attributes, int $storeId): array
     {
         // "jackets" finds a jacket
         $stem = mb_strlen($word) > 3 && str_ends_with($word, 's') && ! str_ends_with($word, 'ss') ? mb_substr($word, 0, -1) : $word;
@@ -70,7 +70,7 @@ class DatabaseEngine extends Engine
     }
 
     /** A product inside a configurable one has no page, its parent is shown */
-    private function withParents(array $points): array
+    protected function withParents(array $points): array
     {
         foreach (array_chunk(array_keys($points), 5000) as $ids) {
             foreach ($this->table('catalog_product_super_link')->whereIntegerInRaw('product_id', $ids)->get(['product_id', 'parent_id']) as $link) {

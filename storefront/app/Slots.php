@@ -16,10 +16,10 @@ use Illuminate\Support\HtmlString;
 class Slots
 {
     /** @var array<string, array<string|Closure>> */
-    private array $added = [];
+    protected array $added = [];
 
     /** @var array<string, string[]> the file of the theme, when there is one: it is looked for once, a list of products has the same slots many times */
-    private array $files = [];
+    protected array $files = [];
 
     public function add(string $slot, string|Closure $content): void
     {

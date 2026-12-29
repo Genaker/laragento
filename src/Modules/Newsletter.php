@@ -46,7 +46,7 @@ class Newsletter extends Module
         return (int) $this->find($customer->email, $this->storeId($store))?->subscriber_status === self::SUBSCRIBED;
     }
 
-    private function save(string $email, int $status, int $customerId, int $storeId): void
+    protected function save(string $email, int $status, int $customerId, int $storeId): void
     {
         $row = $this->find($email, $storeId);
         // a visitor who writes the e-mail of a customer does not take the subscription from the account
@@ -56,7 +56,7 @@ class Newsletter extends Module
             : $this->table('newsletter_subscriber')->insert($values + ['subscriber_email' => $email, 'subscriber_confirm_code' => bin2hex(random_bytes(16))]);
     }
 
-    private function find(string $email, int $storeId): ?object
+    protected function find(string $email, int $storeId): ?object
     {
         $stores = $this->table('store')->where('website_id', $this->websiteId($storeId))->pluck('store_id')->all();
 

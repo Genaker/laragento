@@ -131,7 +131,7 @@ class Settings extends Module
     }
 
     /** Everything that is set in the shop; one short query tells if something has changed since the last time */
-    private function all(): array
+    protected function all(): array
     {
         return Cache::make()->remember(Cache::CONFIG, 'settings', fn () => $this->rows(), ['config'], fn () => $this->version());
     }
@@ -150,7 +150,7 @@ class Settings extends Module
     }
 
     /** @return array<string, array<string, ?string>> "stores 1" => [path => value] */
-    private function rows(?array $paths = null): array
+    protected function rows(?array $paths = null): array
     {
         $rows = [];
         foreach ($this->table('core_config_data')->when($paths !== null, fn ($some) => $some->whereIn('path', $paths))

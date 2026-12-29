@@ -46,7 +46,7 @@ class Delivery extends Module
         return $found->methods;
     }
 
-    private function flatRate(array $settings, array $lines, array $cart): ?float
+    protected function flatRate(array $settings, array $lines, array $cart): ?float
     {
         $free = 0;
         foreach ($lines as $line) {
@@ -63,7 +63,7 @@ class Delivery extends Module
         };
     }
 
-    private function freeShipping(array $settings, array $lines, array $cart): ?float
+    protected function freeShipping(array $settings, array $lines, array $cart): ?float
     {
         if ($settings['tax_including']) {
             throw new ModuleException('Free delivery from a sum with the tax can be counted only by Magento');
@@ -72,7 +72,7 @@ class Delivery extends Module
         return $cart['is_free'] || $cart['with_discount'] >= (float) $settings['free_shipping_subtotal'] ? 0.0 : null;
     }
 
-    private function tableRate(array $settings, array $lines, array $cart, array $address, int $storeId): ?float
+    protected function tableRate(array $settings, array $lines, array $cart, array $address, int $storeId): ?float
     {
         $condition = $settings['condition_name'] ?: 'package_weight';
         $virtual = $settings['include_virtual_price'] ? 0
@@ -102,7 +102,7 @@ class Delivery extends Module
         return $freeQty == $cart['qty'] && $this->rate($condition, $value($freeRow, $freeRow, $freeQty), $address, $storeId) !== null ? 0 : null;
     }
 
-    private function rate(string $condition, float $value, array $address, int $storeId): ?float
+    protected function rate(string $condition, float $value, array $address, int $storeId): ?float
     {
         $region = (int) ($address['region_id'] ?? 0);
         $postcode = (string) ($address['postcode'] ?? '');
@@ -119,7 +119,7 @@ class Delivery extends Module
         return $price === null || $price < 0 ? null : (float) $price;
     }
 
-    private function withFee(float $price, array $settings): float
+    protected function withFee(float $price, array $settings): float
     {
         $fee = (float) $settings['handling_fee'];
 

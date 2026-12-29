@@ -88,7 +88,7 @@ class Taxes extends Module
         return $result;
     }
 
-    private function outside(array $sum, array $rates, \Closure $round): array
+    protected function outside(array $sum, array $rates, \Closure $round): array
     {
         $row = $this->cents($sum['price'] * $sum['qty']);
         $line = ['tax' => 0.0, 'percent' => 0.0, 'before' => 0.0, 'inside' => 0.0, 'price' => $sum['price'], 'row' => $row, 'applied' => []];
@@ -106,7 +106,7 @@ class Taxes extends Module
         return $line;
     }
 
-    private function inside(array $sum, array $rates, \Closure $round, \Closure $withRest): array
+    protected function inside(array $sum, array $rates, \Closure $round, \Closure $withRest): array
     {
         $percent = $rates['percent'];
         $price = $this->cents($sum['price']);
@@ -139,7 +139,7 @@ class Taxes extends Module
      *
      * @return array codes => ['percent', 'rates' => of ['code', 'title', 'percent']]
      */
-    private function rates(int $customerClass, int $productClass, array $address, int $storeId): array
+    protected function rates(int $customerClass, int $productClass, array $address, int $storeId): array
     {
         $postcode = (string) ($address['postcode'] ?? '');
         // 90001-1234 is in the range of 90001

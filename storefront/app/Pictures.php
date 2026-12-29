@@ -96,7 +96,7 @@ class Pictures
     }
 
     /** A folder that cannot be written is not a reason to show nothing */
-    private function keep(string $file, string $bytes): void
+    protected function keep(string $file, string $bytes): void
     {
         if (is_dir(dirname($file)) || @mkdir(dirname($file), 0775, true) || is_dir(dirname($file))) {
             $part = $file.'.'.getmypid();
@@ -114,7 +114,7 @@ class Pictures
     }
 
     /** From the folder of Magento, or from its address */
-    private function source(string $path): ?string
+    protected function source(string $path): ?string
     {
         if ($file = $this->file($path)) {
             return file_get_contents($file);

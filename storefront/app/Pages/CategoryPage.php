@@ -14,12 +14,12 @@ use Laragento\Modules\Content;
 class CategoryPage
 {
     public function __construct(
-        private Shop $shop,
-        private Widgets $widgets,
-        private Head $head,
-        private Listing $listing,
-        private Categories $categories,
-        private Content $content,
+        protected Shop $shop,
+        protected Widgets $widgets,
+        protected Head $head,
+        protected Listing $listing,
+        protected Categories $categories,
+        protected Content $content,
     ) {}
 
     public function show(int $id): View
@@ -39,14 +39,14 @@ class CategoryPage
     }
 
     /** What the admin panel puts above the products: the widgets and the block of the category */
-    private function top(array $category): array
+    protected function top(array $category): array
     {
         $block = $category['block'] && $category['mode'] !== 'PRODUCTS' ? $this->content->block($category['block'], $this->shop->store(), $this->shop->group()) : null;
 
         return [...$this->widgets->take('content.top'), ...$block ?? []];
     }
 
-    private function seo(array $category): array
+    protected function seo(array $category): array
     {
         $more = [
             'image' => $category['image'] ? url(app(Pictures::class)->url($category['image'])) : null,

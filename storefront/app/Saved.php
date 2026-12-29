@@ -12,10 +12,10 @@ class Saved
     private const KEY = 'compare';
 
     public function __construct(
-        private Shop $shop,
-        private Session $session,
-        private Comparisons $comparisons,
-        private Wishlists $wishlists,
+        protected Shop $shop,
+        protected Session $session,
+        protected Comparisons $comparisons,
+        protected Wishlists $wishlists,
     ) {}
 
     /** @return array{wishes: object|null, compared: int[]} for the hearts and the counters; wishes is ID of the product => ID of the item, null for a guest */

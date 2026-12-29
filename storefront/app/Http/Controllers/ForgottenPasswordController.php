@@ -16,7 +16,7 @@ use Laragento\Modules\Customers;
 /** A letter with a link, and a new password at that link */
 class ForgottenPasswordController
 {
-    public function __construct(private Shop $shop, private Customers $customers) {}
+    public function __construct(protected Shop $shop, protected Customers $customers) {}
 
     public function show(): View
     {
@@ -51,14 +51,14 @@ class ForgottenPasswordController
     }
 
     /** The address of the store is from the settings: the one of the request can be made up by somebody else */
-    private function link(CustomerEntity $customer): string
+    protected function link(CustomerEntity $customer): string
     {
         return rtrim(config('app.url'), '/').URL::temporarySignedRoute('reset', now()->addHours(2),
             ['id' => $customer->entity_id, 'mark' => $this->shop->mark($customer)], absolute: false);
     }
 
     /** The link of a customer; after a change of the password it is not good any more */
-    private function owner(int $id, string $mark): CustomerEntity
+    protected function owner(int $id, string $mark): CustomerEntity
     {
         $customer = CustomerEntity::find($id);
 

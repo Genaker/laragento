@@ -347,7 +347,7 @@ class Payments extends Module
 
     // inside
 
-    private function settle(object $order, Result $result, Gateway $gateway): string
+    protected function settle(object $order, Result $result, Gateway $gateway): string
     {
         return match ($result->state) {
             Result::PAID => $this->take($order, $result, $gateway),
@@ -357,7 +357,7 @@ class Payments extends Module
     }
 
     /** The money is there */
-    private function take(object $order, Result $result, ?Gateway $gateway = null): string
+    protected function take(object $order, Result $result, ?Gateway $gateway = null): string
     {
         [$state, $isPaid, $isLate] = $this->db()->transaction(function () use ($order, $result, $gateway) {
             $row = $this->table('sales_order')->where('entity_id', $order->entity_id)->lockForUpdate()->first();
@@ -403,7 +403,7 @@ class Payments extends Module
     }
 
     /** The order was canceled while the customer was paying: there is nothing to sell for this money */
-    private function giveBack(object $order, Result $result, Gateway $gateway): void
+    protected function giveBack(object $order, Result $result, Gateway $gateway): void
     {
         $money = Currencies::make()->format($result->amount, $result->currency, 'en_US');
         try {
@@ -421,7 +421,7 @@ class Payments extends Module
         Orders::make()->comment((int) $order->entity_id, "{$money} went back to the customer. Transaction ID: \"{$refund}\"");
     }
 
-    private function fail(object $order, string $why): string
+    protected function fail(object $order, string $why): string
     {
         if (Orders::make()->cancel($order->increment_id, $why)) {
             Carts::make()->restore((int) $order->quote_id);
@@ -430,17 +430,17 @@ class Payments extends Module
         return $this->stateOf($this->order($order->increment_id));
     }
 
-    private function canPay(object $order): bool
+    protected function canPay(object $order): bool
     {
         return $this->isWaiting($order) && ($order->about['gateway_until'] ?? 0) > time();
     }
 
-    private function isWaiting(object $order): bool
+    protected function isWaiting(object $order): bool
     {
         return $order->state === 'pending_payment';
     }
 
-    private function stateOf(object $order): string
+    protected function stateOf(object $order): string
     {
         return match ($order->state) {
             'canceled' => 'canceled',
@@ -450,13 +450,13 @@ class Payments extends Module
         };
     }
 
-    private function gateway(string $method): Gateway
+    protected function gateway(string $method): Gateway
     {
         return $this->isOnline($method) ? self::$all[$method] : throw new ModuleException("The payment \"{$method}\" is not set up");
     }
 
     /** The order with 'payment' (ID of its row), 'method' and 'about' */
-    private function order(string $number): object
+    protected function order(string $number): object
     {
         $order = $this->table('sales_order as o')->join('sales_order_payment as p', 'p.parent_id', '=', 'o.entity_id')->where('o.increment_id', $number)
             ->orderByDesc('o.entity_id')->first(['o.*', 'p.entity_id as payment', 'p.method', 'p.additional_information as about'])
@@ -467,7 +467,7 @@ class Payments extends Module
     }
 
     /** Our IDs begin with the number of the order; for the others the last orders that wait are looked through */
-    private function numberOf(string $method, string $payment): ?string
+    protected function numberOf(string $method, string $payment): ?string
     {
         $orders = $this->table('sales_order_payment as p')->join('sales_order as o', 'o.entity_id', '=', 'p.parent_id')->where('p.method', $method);
         $isThis = fn ($query) => $query->get(['o.increment_id', 'p.additional_information'])
@@ -479,12 +479,12 @@ class Payments extends Module
             ?? $isThis($orders->where('p.additional_information', 'like', '%'.addcslashes($payment, '%_\\').'%')->where('o.created_at', '>', gmdate('Y-m-d H:i:s', time() - 40 * 86400)));
     }
 
-    private function about(string $json): array
+    protected function about(string $json): array
     {
         return json_decode($json, true) ?: [];
     }
 
-    private function remember(int $payment, array $about): void
+    protected function remember(int $payment, array $about): void
     {
         $this->table('sales_order_payment')->where('entity_id', $payment)->update(['additional_information' => json_encode($about)]);
     }

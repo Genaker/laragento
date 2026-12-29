@@ -12,7 +12,7 @@ use Laragento\Payments\GatewayException;
 /** To the page of the payment provider and back */
 class PaymentController
 {
-    public function __construct(private OnlinePayment $payment, private Payments $payments) {}
+    public function __construct(protected OnlinePayment $payment, protected Payments $payments) {}
 
     /** The customer goes on with the payment, from the note in the cart */
     public function pay(): RedirectResponse
@@ -31,7 +31,7 @@ class PaymentController
         return $this->back($request, $this->payments->cancel(...));
     }
 
-    private function back(Request $request, Closure $question): RedirectResponse
+    protected function back(Request $request, Closure $question): RedirectResponse
     {
         if ($this->payment->number() === null) {
             return redirect()->route($request->session()->has('order') ? 'checkout.success' : 'cart');

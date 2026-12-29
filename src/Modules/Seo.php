@@ -107,7 +107,7 @@ class Seo extends Module
         return (string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
-    private function plain(string $html, int $limit): string
+    protected function plain(string $html, int $limit): string
     {
         $text = html_entity_decode(strip_tags(preg_replace('~<(style|script)\b.*?</\1>|<(br|/p|/li|/div|/h\d)\b[^>]*>~is', ' ', $html)), ENT_QUOTES);
         $text = trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
