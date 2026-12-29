@@ -27,17 +27,21 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
 - Home page, text pages, blocks and product widgets from the admin panel
 - Menu, categories with filters, sorting and pages; search with suggestions
 - Products with a gallery, color and size swatches, related products and reviews
+- Customizable options: texts, lists, checkboxes and dates, each with its price
 - Cart in a side panel and on a page, coupons and cart price rules
-- Checkout on one page: contact, address, delivery and payment, with the taxes and the total counted at once
+- Checkout on one page: contact, address, delivery and payment, with the taxes and the total counted at once.
+  For virtual products (services, tickets) there is no delivery. Two clicks on the button make one order
+- The e-mail about an order, with the template and the settings of Magento
 - Check / Money order and Bank transfer. "Credit card" is a demonstration: it is always declined, and the number never leaves the browser
 - Registration, login with the passwords of Magento, orders that can be repeated, address book, wish list, newsletter, a link for a
   forgotten password
 - Languages are the store views of Magento, as always: the switcher shows the views of the website, and a product opens at its address
   in the other language. The words of the pages are in `lang/`, there is English and Ukrainian; for German add `lang/de.json`
 - Currencies from Stores > Currency, with their rates. The order is in the currency of the customer
+- For search engines: titles and descriptions of Magento, canonical addresses, links between languages, structured data, `robots.txt` and `sitemap.xml`
 - The same as JSON at `/api`, with the tokens of Magento, see [JSON API](../README.md#json-api)
 
-Configurable and simple products can be bought. The other types, card payments and other delivery services stay in Magento.
+Simple, configurable and virtual products can be bought. The other types, card payments and other delivery services stay in Magento.
 
 ## Inside
 
@@ -70,6 +74,17 @@ What Content > Widgets puts on a page is shown in the places `content.top`, `con
 ```blade
 <x-place name="my.place">this is shown when nothing is there</x-place>
 ```
+
+## E-mail
+
+Letters are written to `storage/logs` until you set `MAIL_MAILER` in `.env`, see [Laravel](https://laravel.com/docs/mail). The e-mail about an order has the
+settings of Magento, Stores > Configuration > Sales > Sales Emails: whether it is sent, the sender, the copies and the template. It leaves after the page is
+shown, and a mistake of the mail server never stops an order. With "Asynchronous sending" it is sent by Magento.
+
+## Search engines
+
+`/sitemap.xml` has the pages, categories and products of the language with the frequency and priority from Catalog > XML Sitemap; a big catalog is in several files.
+`/robots.txt` is the text from Content > Design > Configuration. Every language has its own address for robots, for example `/?___store=de`.
 
 ## API for a headless frontend
 

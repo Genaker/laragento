@@ -363,8 +363,8 @@ Models read the tables. The modules in `Laragento\Modules` know the rules of Mag
 quantity be bought, who may log in. They need only the database, so they work in Laravel, in any PHP script and inside Magento.
 
 ```
-use Laragento\Modules\{Addresses, Carts, Catalog, Categories, Checkout, Content, Currencies, Customers, Newsletter, Orders, Prices, Products, Reports,
-    Reviews, Search, Settings, Stock, Stores, Urls, Wishlists};
+use Laragento\Modules\{Addresses, Carts, Catalog, Categories, Checkout, Content, Currencies, Customers, Emails, Newsletter, Options, Orders, Prices,
+    Products, Reports, Reviews, Search, Seo, Settings, Sitemap, Stock, Stores, Urls, Wishlists};
 
 // Prices: special price, prices for quantities and groups, catalog price rules
 Prices::final('24-MB01');                          // 34.0
@@ -386,6 +386,7 @@ Products::gallery('MH01');                         // pictures and videos
 Products::configurations('MH01');                  // attributes, and the price, stock and picture of every variant
 Products::swatches('MH01');                        // colors of the squares
 Products::related('MH01');                         // also upsell, crosssell, grouped, attributes
+Products::options('24-MB01');                      // customizable options: a text on the product, a date, a gift box with its price
 Reviews::list('MH01');
 Reviews::add('MH01', 'Great', 'Very warm', 'Anna', ['Rating' => 5]);   // waits for an approval, as always
 
@@ -420,6 +421,7 @@ $customer = Customers::login('anna@example.com', 'Strong-pass-1');   // null if 
 $cart = Carts::create($customer);                  // or Carts::create() for a guest
 Carts::add($cart, '24-MB01', 2);
 Carts::add($cart, 'MH01', 1, ['size' => 'M', 'color' => 'Black']);
+Carts::add($cart, '24-MB01', 1, options: [7 => 'For Anna', 8 => 21]);   // customizable options: ID of the option => text or ID of the value
 $cart->subtotal;
 Carts::maskedId($cart);                            // for a cookie, or to continue with the REST or GraphQL of Magento
 Carts::moveTo($cart, 'de', 'EUR');                 // the visitor has changed the language or the currency
@@ -428,11 +430,19 @@ $address = ['firstname' => 'Anna', 'lastname' => 'Bond', 'street' => '1 Main St'
     'postcode' => '49628', 'country_id' => 'US', 'telephone' => '555-1234'];
 Checkout::totals($cart, $address);                 // discounts, delivery methods with prices, taxes, total; 'currency' has the same in EUR
 Checkout::place($cart, 'anna@example.com', $address, 'flatrate_flatrate', 'checkmo');   // 000000042
+Emails::sendOrder('000000042');                    // the e-mail about the order, once; Emails::order() only returns it
 Orders::ofCustomer($customer);
 Addresses::save($customer, $address);
 Orders::again($customer, '000000042', $cart);      // the same products once more
 Wishlists::add($customer, 'MH01');                 // also items, remove
 Newsletter::subscribe($customer);
+
+// For search engines
+Seo::title('Chaz Kangeroo Hoodie');                // with the prefix and the suffix of the shop, or its default title
+Seo::product(Products::get('MH01'), $url);         // structured data (JSON-LD); also breadcrumbs, shop
+Seo::robots();                                     // INDEX,FOLLOW
+Sitemap::parts();                                  // ['pages', 'categories', 'products-1']
+Sitemap::urls('products-1');                       // addresses, dates, priorities and pictures for sitemap.xml
 
 // Settings: of the store, then of the website, then of the shop
 Settings::get('general/locale/timezone', store: 'default');
@@ -449,8 +459,9 @@ When something is not possible, they throw `Laragento\Modules\ModuleException` a
 
 **They give the same as Magento.** On every change GitHub installs real shops and compares: the prices of all products for
 three customer groups, 200 answers about the stock, addresses, passwords and tokens in both directions, and the totals of 60
-random carts, half of them in a second currency, with eleven cart price rules, coupons, taxes and delivery. Then a cart is ordered
-twice, here and in Magento, once in USD and once in EUR, and all 500 values of both orders must be the same. Magento makes an invoice for the order from here.
+random carts, half of them in a second currency, with eleven cart price rules, coupons, taxes and delivery. Then six carts are
+ordered twice, here and in Magento: in USD and in EUR, with every type of customizable options, with virtual products. All values of both orders
+must be the same. Magento makes an invoice for the order from here. The sitemap has the same addresses, dates and pictures.
 
 **Search.** `Search::products()` is one door for all the search engines, and the answer has the same form with each of them. The first
 engine that is ready answers:
@@ -478,8 +489,18 @@ Search::using(new ElasticEngine);
 ```
 
 **What the checkout knows:** cart price rules with all four actions and with conditions about the cart, the address and the
-products; coupons and their limits; taxes for prices without a tax inside; Flat Rate, Table Rates and Free Shipping; Check / Money
+products; coupons and their limits; taxes, also when they are already inside of the prices; Flat Rate, Table Rates and Free Shipping; Check / Money
 order and Bank Transfer. When a shop uses something else, there is an exception and no order.
+
+**What can be bought:** simple, configurable and virtual products, and all of them with customizable options. A virtual product is a service or
+a ticket: when there is nothing else in the cart, the checkout asks for no delivery (`Checkout::place($cart, $email, $address, null, 'checkmo')`).
+
+**One order for two clicks.** Give `Checkout::place(..., key: $key)` any text that is made once for a checkout. When the same request comes again,
+because of a second click or a lost connection, you get the number of the first order.
+
+**The e-mail about an order** is the one of Magento: `Emails` reads Sales > Sales Emails (is it on, the sender, the copies) and the template chosen
+there, if it was changed in the admin panel, otherwise it uses its own. `Checkout::place()` does not send it. It throws the event `Laragento\Events\OrderPlaced`,
+and in its listener you call `Emails::sendOrder($event->number)`. With "Asynchronous sending" Magento sends it with its cron, and `sendOrder()` does nothing.
 
 **Cart price rules in Magento 2.4.6, 2.4.7 and 2.4.8 work in another way.** Magento changed the counting in 2.4.8 and again in 2.4.9, and
 Laragento counts as 2.4.9 and Mage-OS do. For example, a rule "20% off from $200" now looks at the sum after the discounts of
@@ -487,11 +508,11 @@ the rules before it, and until 2.4.7 Table Rates counted products with free deli
 versions. In our test, where eleven rules meet in one shop, 11 of 60 carts are different in 2.4.8 and 47 of 60 in 2.4.6 and 2.4.7.
 So if your shop has one of these versions and uses cart price rules, do not take orders with Laragento before you compare the totals.
 
-**What stays in Magento:** payments with cards, other delivery services, prices with a tax inside,
-bundle, grouped and downloadable products in a cart, custom options and several stocks (MSI has its own tables; here only the
+**What stays in Magento:** payments with cards, other delivery services,
+bundle, grouped and downloadable products in a cart, customizable options with a file, and several stocks (MSI has its own tables; here only the
 default stock is read, with its reservations). Gift cards are a part of Adobe Commerce, and for it, where products have
-`row_id`, the modules are not tested. Settings from `app/etc/env.php` and `config.php` are not seen. The e-mail about an order is sent
-by Magento when "Asynchronous sending" is on, otherwise by your application.
+`row_id`, the modules are not tested. Settings from `app/etc/env.php` and `config.php` are not seen. The catalog
+shows prices as they were entered: with a tax inside or without it, there is no recounting for the visitor before the checkout.
 
 ## Cache
 
@@ -553,9 +574,9 @@ Laravel puts everything from this file under `/api`: the first address below is 
 | `GET categories`, `categories/{id}`, `categories/{id}/products?filter[color]=49,50&filter[price]=20-50&sort=-price&page=2` | the menu, a category, its products with filters. `categories/{id}?include=products` is both together |
 | `GET categories/{id}/filters?filter[color]=49` | only the filters, with the number of products for each option |
 | `GET search?q=black hoodie` | the same for a search |
-| `GET products/{id}` or `products/sku/{sku}`, `?include=gallery,related` or `?include=all` adds parts to it, and after it `/configurations`, `/swatches`, `/gallery`, `/attributes`, `/related`, `/upsell`, `/crosssell`, `/grouped`, `/reviews` | a product, part by part |
+| `GET products/{id}` or `products/sku/{sku}`, `?include=gallery,related` or `?include=all` adds parts to it, and after it `/options`, `/configurations`, `/swatches`, `/gallery`, `/attributes`, `/related`, `/upsell`, `/crosssell`, `/grouped`, `/reviews` | a product, part by part |
 | `POST products/{id}/reviews` | a new review |
-| `POST carts`, `GET carts/{cart}`, `POST carts/{cart}/items`, `PUT` and `DELETE carts/{cart}/items/{sku}` | a cart |
+| `POST carts`, `GET carts/{cart}`, `POST carts/{cart}/items`, `PUT` and `DELETE carts/{cart}/items/{sku}` or `carts/{cart}/lines/{line}` | a cart. `custom[7]=For Anna` are customizable options; one product with different options is several lines |
 | `PUT carts/{cart}/store` with `store` and `currency` | the cart in another language or currency |
 | `PUT carts/{cart}/coupon`, `GET carts/{cart}/totals`, `GET payments`, `GET countries`, `POST carts/{cart}/order` | the checkout |
 | `POST customer/token`, `DELETE customer/token`, `POST customer`, `GET customer` | login, logout, registration |
@@ -565,6 +586,9 @@ Laravel puts everything from this file under `/api`: the first address below is 
 A customer is the header `Authorization: Bearer <token>`. The tokens are the ones of Magento: a token from its REST is good here
 and one from here is good there. For that give the key of `app/etc/env.php` to `Laragento\Modules\Tokens::useKey()`. With a token
 `carts/mine` is the cart of the customer.
+
+Send the header `Idempotency-Key` with `POST carts/{cart}/order`, a new random text for each checkout. A repeated request then returns the same
+order with the code 200 and the header `Idempotency-Replayed: true`, and does not make a second one.
 
 The header `Store: de` chooses the store view, as in the API of Magento.
 

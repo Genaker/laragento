@@ -303,6 +303,30 @@ try {
     $subscriber()->unsubscribe();
     $check('and unsubscribes', ! Laragento\Modules\Newsletter::isSubscribed($customer));
 
+    // sitemap.xml: the same addresses, dates and pictures
+    $sitemap = function (string $class): array {
+        $list = [];
+        foreach ($GLOBALS['magento']->create('Magento\\Sitemap\\Model\\ResourceModel\\'.$class)->getCollection(1) as $one) {
+            $list[$one->getUrl()] = [substr((string) $one->getUpdatedAt(), 0, 10), $one->getImages() ? count($one->getImages()->getCollection()) : 0];
+        }
+        ksort($list);
+
+        return $list;
+    };
+    foreach (['pages' => 'Cms\\Page', 'categories' => 'Catalog\\Category', 'products-1' => 'Catalog\\Product'] as $part => $class) {
+        $ours = [];
+        foreach (Laragento\Modules\Sitemap::urls($part, 1) as $one) {
+            if ($one['url'] !== '') { // the home page is added by another class of Magento
+                $ours[$one['url']] = [(string) $one['changed'], count($one['images'])];
+            }
+        }
+        ksort($ours);
+        $theirs = $sitemap($class);
+        $different = array_filter(array_keys($ours + $theirs), fn ($url) => ($ours[$url] ?? null) !== ($theirs[$url] ?? null));
+        $check('sitemap: '.count($theirs)." {$part} as in Magento ".json_encode(array_map(fn ($url) => [$url, $ours[$url] ?? null, $theirs[$url] ?? null],
+            array_slice(array_values($different), 0, 5))), $theirs !== [] && $different === []);
+    }
+
     // reports
     $today = Reports::sales()->last();
     $check('the order is in the report of today', $today['period'] === Settings::now()->format('Y-m-d') && $today['total'] >= (float) $order->getBaseGrandTotal());
