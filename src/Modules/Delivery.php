@@ -31,7 +31,7 @@ class Delivery extends Module
             if ($price !== null) {
                 $code = $carrier.'_'.['flatrate' => 'flatrate', 'freeshipping' => 'freeshipping', 'tablerate' => 'bestway'][$carrier];
                 $methods[$code] = [
-                    'code' => $code, 'title' => trim("{$settings['title']} - {$settings['name']}", ' -'), 'price' => round($price, 2),
+                    'code' => $code, 'title' => trim("{$settings['title']} - {$settings['name']}", ' -'), 'price' => static::cents($price),
                     'sort' => (int) $settings['sort_order'],
                 ];
             }

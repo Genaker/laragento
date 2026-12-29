@@ -184,7 +184,7 @@ class Carts extends Module
                     + collect($chosen)->mapWithKeys(fn ($value, $id) => ["option_{$id}" => $value])->all());
             }
             if ($variant) {
-                $childId = static::insertItem($cart, $sold, $sku, 1, $request, $itemId);
+                $childId = static::insertItem($cart, $sold, $sold->sku, 1, $request, $itemId);
                 static::options($childId, $sold->entity_id, ['parent_product_id' => $main->entity_id]);
                 static::options($itemId, $main->entity_id, [
                     'attributes' => json_encode($request['super_attribute']),
@@ -258,7 +258,7 @@ class Carts extends Module
             'id' => (int) $item->item_id, 'sku' => $item->sku, 'name' => $item->name, 'qty' => (float) $item->qty,
             'price' => (float) $item->base_price, 'total' => (float) $item->base_row_total,
             // in the currency of the cart
-            'own_price' => round((float) $item->row_total / $item->qty, 2), 'own_total' => (float) $item->row_total,
+            'own_price' => static::cents((float) $item->row_total / $item->qty), 'own_total' => (float) $item->row_total,
             'product' => (int) $item->product_id, 'url' => $urls[$item->product_id] ?? null,
             // the black one has a black picture
             'image' => $images[$inside[$item->item_id] ?? 0] ?? $images[$item->product_id] ?? null,
@@ -394,8 +394,8 @@ class Carts extends Module
         $subtotal = $own = 0.0;
         foreach ($visible as $item) {
             $price = $prices[$item->item_id];
-            $total = round(round($price, 2) * $item->qty, 2);
-            $ownTotal = round(round($price * $rate, 2) * $item->qty, 2);
+            $total = static::cents(static::cents($price) * $item->qty);
+            $ownTotal = static::cents(static::cents($price * $rate) * $item->qty);
             $subtotal += $total;
             $own += $ownTotal;
             static::table('quote_item')->where('item_id', $item->item_id)->update([

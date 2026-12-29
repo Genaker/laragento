@@ -212,8 +212,68 @@ try {
 }
 }
 
+/** Customizable options of a product: [title, type, price, is it in percents, SKU, values of a list] */
+$makeOptions = function (string $sku, array $options) use ($adapter) {
+    $product = $adapter->fetchOne('SELECT entity_id FROM catalog_product_entity WHERE sku = ?', [$sku]);
+    $adapter->update('catalog_product_entity', ['has_options' => 1], ['entity_id = ?' => $product]);
+    $ids = [];
+    foreach ($options as $place => [$title, $type, $price, $isPercent, $code, $values]) {
+        $adapter->insert('catalog_product_option', ['product_id' => $product, 'type' => $type, 'is_require' => 0, 'sku' => $code, 'sort_order' => $place]);
+        $ids[$title] = $id = (int) $adapter->lastInsertId('catalog_product_option');
+        $adapter->insert('catalog_product_option_title', ['option_id' => $id, 'store_id' => 0, 'title' => $title]);
+        $kind = $isPercent ? 'percent' : 'fixed';
+        $values || $adapter->insert('catalog_product_option_price', ['option_id' => $id, 'store_id' => 0, 'price' => $price, 'price_type' => $kind]);
+        foreach ($values as $number => $value) {
+            $adapter->insert('catalog_product_option_type_value', ['option_id' => $id, 'sku' => strtoupper($value), 'sort_order' => $number]);
+            $ids[$value] = $valueId = (int) $adapter->lastInsertId('catalog_product_option_type_value');
+            $adapter->insert('catalog_product_option_type_title', ['option_type_id' => $valueId, 'store_id' => 0, 'title' => $value]);
+            $adapter->insert('catalog_product_option_type_price', ['option_type_id' => $valueId, 'store_id' => 0, 'price' => $price + $number, 'price_type' => $kind]);
+        }
+    }
+    Laragento\Modules\Cache::clear();
+
+    return $ids;
+};
+// a line of a cart: SKU, quantity, choice, options for us and the same options as the form of Magento sends them
+$usual = fn () => [['24-MB01', 3, [], [], []], ['MH01', 4, ['color' => 'Black', 'size' => 'M'], [], []]];
+$withOptions = function () use ($makeOptions) {
+    $bag = $makeOptions('24-MB05', [
+        ['Engraving', 'field', 5, false, 'ENG', []], ['Note', 'area', 10, true, null, []], ['Wrapping', 'drop_down', 7, true, null, ['Paper', 'Silk']],
+        ['Ribbon', 'radio', 1, false, null, ['Red', 'Blue']], ['Gifts', 'checkbox', 2, false, null, ['Card', 'Bow', 'Candy']], ['More', 'multiple', 3, false, null, ['Tag', 'Pin']],
+        ['Day', 'date', 0, false, 'DAY', []], ['Meeting', 'date_time', 4, false, null, []], ['Hour', 'time', 0, false, null, []],
+    ]);
+    $hoodie = $makeOptions('MH02', [['Name', 'field', 12.5, true, 'NAME', []]]);
+
+    return [
+        ['24-MB05', 2, [], [
+            'Engraving' => 'Anna & "Bob" <3', 'Note' => "two\nlines", 'Wrapping' => 'Silk', 'Ribbon' => 'Blue', 'Gifts' => ['Card', 'Candy'], 'More' => ['Tag', 'Pin'],
+            'Day' => '2027-01-15', 'Meeting' => '2027-02-03 18:30', 'Hour' => '09:05',
+        ], [
+            $bag['Engraving'] => 'Anna & "Bob" <3', $bag['Note'] => "two\nlines", $bag['Wrapping'] => (string) $bag['Silk'], $bag['Ribbon'] => (string) $bag['Blue'],
+            $bag['Gifts'] => [(string) $bag['Card'], (string) $bag['Candy']], $bag['More'] => [(string) $bag['Tag'], (string) $bag['Pin']],
+            $bag['Day'] => ['month' => '1', 'day' => '15', 'year' => '2027'],
+            $bag['Meeting'] => ['month' => '2', 'day' => '3', 'year' => '2027', 'hour' => '6', 'minute' => '30', 'day_part' => 'pm'],
+            $bag['Hour'] => ['hour' => '9', 'minute' => '05', 'day_part' => 'am'],
+        ]],
+        ['24-MB05', 1, [], ['Engraving' => 'Carl'], [$bag['Engraving'] => 'Carl']],
+        ['MH02', 1, ['color' => 'Black', 'size' => 'M'], ['Name' => 'Anna'], [$hoodie['Name'] => 'Anna']],
+    ];
+};
+$virtual = function (string ...$more) use ($adapter) {
+    $adapter->update('catalog_product_entity', ['type_id' => 'virtual'], ['sku = ?' => '24-MB06']);
+    Laragento\Modules\Cache::clear();
+
+    return [['24-MB06', 2, [], [], []], ...array_map(fn ($sku) => [$sku, 1, [], [], []], $more)];
+};
+$inEverything = 'with a tax inside, also in the delivery and in the discounts';
 // one cart, two orders: every row of both
-foreach ([['USD', 'without a tax inside'], ['EUR', 'without a tax inside'], ['EUR', 'with a tax inside, also in the delivery and in the discounts']] as [$currency, $taxName]) {
+foreach ([
+    ['USD', 'without a tax inside', '', $usual, ['24-MB01', 'MH01-M-Black']], ['EUR', 'without a tax inside', '', $usual, ['24-MB01', 'MH01-M-Black']],
+    ['EUR', $inEverything, '', $usual, ['24-MB01', 'MH01-M-Black']],
+    ['EUR', $inEverything, ' with customizable options', $withOptions, ['24-MB05', 'MH02-M-Black']],
+    ['USD', 'without a tax inside', ' without a delivery', $virtual, ['24-MB06']],
+    ['USD', $inEverything, ' with a virtual product and a bag', fn () => $virtual('24-MB01'), ['24-MB01', '24-MB06']],
+] as [$currency, $taxName, $what, $lines, $sold]) {
 $adapter->beginTransaction();
 try {
     $setTaxes($taxes[$taxName]);
@@ -242,19 +302,33 @@ try {
         return $rows;
     };
     $stock = fn () => $adapter->fetchPairs("SELECT p.sku, s.qty FROM cataloginventory_stock_item s JOIN catalog_product_entity p ON p.entity_id = s.product_id
-        WHERE p.sku IN ('24-MB01', 'MH01-M-Black')");
+        WHERE p.sku IN ('".implode("', '", $sold)."')");
     $customer = Customers::register('laragento-checkout@example.com', 'Strong-pass-1', 'Anna', 'Bond');
     $orders = $left = [];
     $address = $addresses[$taxes[$taxName] ? 4 : 1] + $person;
+    $lines = $lines();
+    $method = $what === ' without a delivery' ? null : 'flatrate_flatrate';
     foreach (['ours', 'theirs'] as $who) {
         $cart = Carts::moveTo(Carts::create($customer, 1), 1, $currency);
-        Carts::add($cart, '24-MB01', 3);
-        Carts::add($cart, 'MH01', 4, ['color' => 'Black', 'size' => 'M']);
+        foreach ($lines as [$sku, $qty, $choice, $options, $request]) {
+            if ($who === 'ours' || ! $request) {
+                Carts::add($cart, $sku, $qty, $choice, $options);
+                continue;
+            }
+            // Magento puts it into the cart itself
+            $product = $magento->get(Magento\Catalog\Api\ProductRepositoryInterface::class)->get($sku, false, 1, true);
+            $choice = $choice ? ['super_attribute' => array_column(Laragento\Modules\Catalog::findVariant((int) $product->getId(), $choice, 1)['choice'], 'value', 'attribute')] : [];
+            $quote = $magento->create(Magento\Quote\Model\Quote::class)->setStoreId(1)->load($cart->entity_id);
+            $added = $quote->addProduct($product, new Magento\Framework\DataObject(['qty' => $qty, 'options' => $request] + $choice));
+            is_string($added) && throw new RuntimeException($added);
+            $quote->collectTotals()->save();
+            $cart = Quote::find($cart->entity_id);
+        }
         $before = $stock();
         if ($who === 'ours') {
-            $number = Checkout::place($cart, $customer->email, $address, 'flatrate_flatrate', 'checkmo', null, Checkout::totals($cart, $address, 'flatrate_flatrate')['total']);
+            $number = Checkout::place($cart, $customer->email, $address, $method, 'checkmo', null, Checkout::totals($cart, $address, $method)['total']);
         } else {
-            $quote = $ofMagento($cart, $address, 'flatrate_flatrate', 'checkmo');
+            $quote = $ofMagento($cart, $address, $method, 'checkmo');
             $quote->getPayment()->importData(['method' => 'checkmo']);
             $quote->save();
             $number = $magento->get(Magento\Quote\Model\QuoteManagement::class)->submit($quote)->getIncrementId();
@@ -274,16 +348,16 @@ try {
     foreach ($different as $line) {
         echo "      {$line}\n";
     }
-    $check("an order in {$currency} {$taxName} from here has the same ".count($orders['theirs']).' values as an order of Magento', count($orders['theirs']) > 300 && ! $different);
+    $check("an order in {$currency} {$taxName}{$what} from here has the same ".count($orders['theirs']).' values as an order of Magento', count($orders['theirs']) > 200 && ! $different);
     $check('and takes the same from the stock '.json_encode($left), $left['ours'] == $left['theirs'] && array_filter($left['ours']));
 
-    // Magento goes on with an order from here
+    // Magento goes on with an order from here; without a delivery nothing is left to do after the invoice
     $order = $magento->create(Magento\Sales\Model\Order::class)->load($adapter->fetchOne('SELECT MIN(entity_id) FROM sales_order WHERE customer_email = ?', [$customer->email]));
     $invoice = $magento->get(Magento\Sales\Model\Service\InvoiceService::class)->prepareInvoice($order);
     $invoice->register();
     $order->setIsInProcess(true);
     $magento->create(Magento\Framework\DB\Transaction::class)->addObject($invoice)->addObject($order)->save();
-    $check('Magento takes the money for it '.json_encode([$invoice->getGrandTotal(), $order->getGrandTotal(), $order->getState(), $order->getTotalPaid()]), abs($invoice->getGrandTotal() - $order->getGrandTotal()) < 0.001 && $order->getState() === 'processing');
+    $check('Magento takes the money for it '.json_encode([$invoice->getGrandTotal(), $order->getGrandTotal(), $order->getState(), $order->getTotalPaid()]), abs($invoice->getGrandTotal() - $order->getGrandTotal()) < 0.001 && $order->getState() === ($method ? 'processing' : 'complete'));
 } finally {
     $adapter->rollBack();
     $readSettings();

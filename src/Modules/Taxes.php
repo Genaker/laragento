@@ -75,12 +75,12 @@ class Taxes extends Module
                 return 0.0;
             }
             $amount += $rest[$key] ?? 0.000001;
-            $rounded = round($amount, 2);
+            $rounded = static::cents($amount);
             $rest[$key] = $amount - $rounded;
 
             return $rounded;
         };
-        $round = fn (float $amount, string $key) => $isTotal ? $withRest($amount, $key) : round($amount, 2);
+        $round = fn (float $amount, string $key) => $isTotal ? $withRest($amount, $key) : static::cents($amount);
         foreach ($sums as $key => $sum) {
             $result[$key] = $sum['is_inside'] ? static::inside($sum, $rates[$sum['class']], $round, $withRest) : static::outside($sum, $rates[$sum['class']], $round);
         }
@@ -90,18 +90,18 @@ class Taxes extends Module
 
     private static function outside(array $sum, array $rates, \Closure $round): array
     {
-        $row = round($sum['price'] * $sum['qty'], 2);
+        $row = static::cents($sum['price'] * $sum['qty']);
         $line = ['tax' => 0.0, 'percent' => 0.0, 'before' => 0.0, 'inside' => 0.0, 'price' => $sum['price'], 'row' => $row, 'applied' => []];
         foreach ($rates['groups'] as $id => $group) {
             $before = $round($row * $group['percent'] / 100, "before {$id}");
             $amount = $round(max($row - $sum['discount'], 0) * $group['percent'] / 100, "after {$id}");
             $line['applied'][$id] = $group + ['amount' => $amount];
-            $line['tax'] = round($line['tax'] + $amount, 2);
-            $line['before'] = round($line['before'] + $before, 2);
+            $line['tax'] = static::cents($line['tax'] + $amount);
+            $line['before'] = static::cents($line['before'] + $before);
             $line['percent'] += $group['percent'];
         }
-        $line['row_with_tax'] = round($row + $line['before'], 2);
-        $line['price_with_tax'] = round($line['row_with_tax'] / $sum['qty'], 2);
+        $line['row_with_tax'] = static::cents($row + $line['before']);
+        $line['price_with_tax'] = static::cents($line['row_with_tax'] / $sum['qty']);
 
         return $line;
     }
@@ -109,23 +109,23 @@ class Taxes extends Module
     private static function inside(array $sum, array $rates, \Closure $round, \Closure $withRest): array
     {
         $percent = $rates['percent'];
-        $price = round($sum['price'], 2);
+        $price = static::cents($sum['price']);
         if (abs($percent - $rates['inside']) >= 0.00001) {
-            $price = round($price / (1 + $rates['inside'] / 100) * (1 + $percent / 100), 2);
+            $price = static::cents($price / (1 + $rates['inside'] / 100) * (1 + $percent / 100));
         }
-        $row = round($price * $sum['qty'], 2);
+        $row = static::cents($price * $sum['qty']);
         $part = 1 - 1 / (1 + $percent / 100);
         $before = $round($row * $part, "before {$percent} inside");
         $tax = $round(max($row - $sum['discount'], 0) * $part, "after {$percent} inside");
         $line = [
-            'tax' => $tax, 'percent' => $percent, 'before' => $before, 'inside' => round($before - $tax, 2),
-            'price' => round(($row - $before) / $sum['qty'], 2), 'row' => round($row - $before, 2), 'price_with_tax' => $price, 'row_with_tax' => $row,
+            'tax' => $tax, 'percent' => $percent, 'before' => $before, 'inside' => static::cents($before - $tax),
+            'price' => static::cents(($row - $before) / $sum['qty']), 'row' => static::cents($row - $before), 'price_with_tax' => $price, 'row_with_tax' => $row,
             'applied' => [],
         ];
         $applied = 0.0;
         foreach ($rates['groups'] as $id => $group) {
             if ($group['percent']) {
-                $amount = min($withRest($tax / $percent * $group['percent'], "applied {$id}"), round($tax - $applied, 2));
+                $amount = min($withRest($tax / $percent * $group['percent'], "applied {$id}"), static::cents($tax - $applied));
                 $applied += $amount;
                 $line['applied'][$id] = $group + ['amount' => $amount];
             }

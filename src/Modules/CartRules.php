@@ -78,7 +78,7 @@ class CartRules extends Module
         $discount = 0.0;
         foreach ($rules as $rule) {
             $more = $rule->simple_action === 'by_percent' ? ($price - $discount) * min(100, $rule->discount_amount) / 100 : $rule->discount_amount * $rate;
-            $discount = round(min($discount + $more, $price), 2);
+            $discount = static::cents(min($discount + $more, $price));
             if ($rule->stop_rules_processing) {
                 break;
             }
@@ -135,9 +135,9 @@ class CartRules extends Module
                 $key = (string) $result[$id]['percent'];
                 if ($key && $line['row'] > 0) {
                     $discount += $rest[$key] ?? 0;
-                    $rest[$key] = $discount - round($discount, 2);
+                    $rest[$key] = $discount - static::cents($discount);
                 }
-                $result[$id]['discount'] = min($result[$id]['discount'] + round($discount, 2), $this->prices[$id] * $line['qty']);
+                $result[$id]['discount'] = min($result[$id]['discount'] + static::cents($discount), $this->prices[$id] * $line['qty']);
                 $result[$id]['rules'][] = $applied[] = (int) $rule->rule_id;
                 if ($rule->stop_rules_processing) {
                     $isStopped[$id] = true;
@@ -164,7 +164,7 @@ class CartRules extends Module
         if ($this->rate !== 1.0) {
             $ids = array_filter($ids, fn ($id) => ! isset($isStopped[$id]));
 
-            return array_map(fn ($id) => min(round($this->shares[$rule->rule_id][$id] * $this->rate, 2), $this->prices[$id] * $this->qty($rule, $this->lines[$id])),
+            return array_map(fn ($id) => min(static::cents($this->shares[$rule->rule_id][$id] * $this->rate), $this->prices[$id] * $this->qty($rule, $this->lines[$id])),
                 array_combine($ids, $ids));
         }
         $sums = [];
@@ -184,15 +184,15 @@ class CartRules extends Module
             $share = $total != 0 ? $rule->discount_amount * min(1, ($sums[$id] - $result[$id]['discount']) / $total) : 0;
             if ($share) {
                 $share += $rest;
-                $rest = $share - round($share, 2);
+                $rest = $share - static::cents($share);
             }
-            $share = round($share, 2);
+            $share = static::cents($share);
             $this->shares[$rule->rule_id][$id] = $share;
             $share = min($share, $sums[$id]);
             if ($number-- <= 1) {
                 $share = min($share, $left);
             }
-            $left = round($left - $share, 2);
+            $left = static::cents($left - $share);
             $shares[$id] = max(0, $share);
         }
 
@@ -230,7 +230,7 @@ class CartRules extends Module
             $result['percent'] = min(100, $result['percent'] + $percent);
         }
 
-        return round(($qty * $price - $result['discount']) * $percent / 100, 2);
+        return static::cents(($qty * $price - $result['discount']) * $percent / 100);
     }
 
     /** Free delivery is for some products, or for the whole cart when one product matches */

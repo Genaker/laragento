@@ -134,7 +134,7 @@ class OptionsTest extends TestCase
         $this->assertEquals(59, Carts::items($cart)[0]['price']);
         $number = $this->place($cart);
         $items = DB::table('sales_order_item')->where('order_id', DB::table('sales_order')->where('increment_id', $number)->value('entity_id'))->orderBy('item_id')->get();
-        $this->assertSame(['MH01-M-Black-NAME', 'MH01-M-Black-NAME'], $items->pluck('sku')->all());
+        $this->assertSame(['MH01-M-Black-NAME', 'MH01-M-Black'], $items->pluck('sku')->all());
         $options = json_decode($items[0]->product_options, true);
         $this->assertEquals([$id, 'Name on the back', 'Anna <3', 'field'],
             [$options['options'][0]['option_id'], $options['options'][0]['label'], $options['options'][0]['option_value'], $options['options'][0]['option_type']]);

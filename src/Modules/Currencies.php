@@ -42,7 +42,7 @@ class Currencies extends Module
     /** From the base currency, rounded as a price */
     public static function convert(float $price, string $code, int|string|null $store = null): float
     {
-        return round($price * static::rate($code, $store), 2);
+        return static::cents($price * static::rate($code, $store));
     }
 
     /** With the sign and in the form of the language; the PHP extension "intl" is needed for that */

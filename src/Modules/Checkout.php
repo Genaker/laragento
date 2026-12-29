@@ -130,7 +130,7 @@ class Checkout extends Module
             if (Settings::isOn('sales/minimum_order/tax_including', $storeId)) {
                 $worth += $count['tax'] + array_sum(array_column(array_diff_key($count['taxes'], ['shipping' => 1]), 'inside'));
             }
-            if (round($worth, 2) < $minimum) {
+            if (static::cents($worth) < $minimum) {
                 throw new ModuleException("The smallest order is {$minimum}");
             }
 
@@ -204,7 +204,7 @@ class Checkout extends Module
         $priceOf = $settings['tax/calculation/discount_tax'] ? 'price_with_tax' : 'price';
         $shopPrices = array_column($lines, 'price', 'id');
         $sumsOf = fn (float $rate) => array_map(fn ($line) => [
-            'price' => round($shopPrices[$line['id']] * $rate, 2), 'qty' => $line['qty'], 'discount' => 0.0, 'class' => $line['tax_class'],
+            'price' => static::cents($shopPrices[$line['id']] * $rate), 'qty' => $line['qty'], 'discount' => 0.0, 'class' => $line['tax_class'],
             'is_inside' => (bool) $settings['tax/calculation/price_includes_tax'],
         ], $main);
         foreach (['' => 1.0, 'own_' => $rate] as $own => $times) {
@@ -213,14 +213,13 @@ class Checkout extends Module
                 $lines[$id] = [
                     "{$own}price" => $before[$id]['price'] ?? 0.0, "{$own}row" => $before[$id]['row'] ?? 0.0,
                     "{$own}discount_price" => $before[$id][$priceOf] ?? 0.0, "{$own}row_with_tax" => $before[$id]['row_with_tax'] ?? 0.0,
-                    'shop_price' => $shopPrices[$id],
                 ] + $line;
             }
         }
         $main = array_intersect_key($lines, $main);
-        $subtotal = round(array_sum(array_column($main, 'row')), 2);
+        $subtotal = static::cents(array_sum(array_column($main, 'row')));
         // the delivery looks at the sums as they are in the shop
-        $worth = $settings['tax/calculation/price_includes_tax'] ? round(array_sum(array_column($main, 'row_with_tax')), 2) : $subtotal;
+        $worth = $settings['tax/calculation/price_includes_tax'] ? static::cents(array_sum(array_column($main, 'row_with_tax'))) : $subtotal;
         $physical = array_filter($main, fn ($line) => ! $line['is_virtual']);
         $rulesFor = fn (?string $chosen) => CartRules::apply($lines, [
             'base_subtotal' => $subtotal, 'total_qty' => array_sum(array_column($physical, 'qty')),
@@ -245,22 +244,22 @@ class Checkout extends Module
             }
             $taxes = Taxes::count($sums + ['shipping' => $delivery], $rates, $storeId);
             $ofProducts = array_diff_key($taxes, ['shipping' => 1]);
-            $subtotal = round(array_sum(array_column($ofProducts, 'row')), 2);
-            $discount = round(array_sum(array_column($rules['lines'], "{$own}discount")) + $delivery['discount'], 2);
-            $tax = round(array_sum(array_column($taxes, 'tax')), 2);
-            $inside = round(array_sum(array_column($taxes, 'inside')), 2);
+            $subtotal = static::cents(array_sum(array_column($ofProducts, 'row')));
+            $discount = static::cents(array_sum(array_column($rules['lines'], "{$own}discount")) + $delivery['discount']);
+            $tax = static::cents(array_sum(array_column($taxes, 'tax')));
+            $inside = static::cents(array_sum(array_column($taxes, 'inside')));
 
             return [
                 'subtotal' => $subtotal, 'discount' => $discount, 'shipping' => $taxes['shipping']['row'], 'shipping_discount' => $delivery['discount'], 'tax' => $tax,
-                'subtotal_with_tax' => round(array_sum(array_column($ofProducts, 'row_with_tax')), 2), 'shipping_with_tax' => $taxes['shipping']['row_with_tax'],
-                'total' => round($subtotal - $discount + $taxes['shipping']['row'] + $tax + $inside, 2), 'taxes' => $taxes, 'rate' => $rate,
+                'subtotal_with_tax' => static::cents(array_sum(array_column($ofProducts, 'row_with_tax'))), 'shipping_with_tax' => $taxes['shipping']['row_with_tax'],
+                'total' => static::cents($subtotal - $discount + $taxes['shipping']['row'] + $tax + $inside), 'taxes' => $taxes, 'rate' => $rate,
             ];
         };
         $base = $sum('', $shipping, 1.0);
 
         return [
             // the same in the currency of the customer
-            'own' => $rate === 1.0 ? $base : $sum('own_', round($shipping * $rate, 2), $rate),
+            'own' => $rate === 1.0 ? $base : $sum('own_', static::cents($shipping * $rate), $rate),
             'lines' => $lines, 'is_free' => $rules['is_free'], 'rules' => $rules['rules'], 'of_lines' => $rules['lines'], 'is_virtual' => $isVirtual,
             'is_tax_inside' => (bool) $settings['tax/calculation/price_includes_tax'], 'discount_labels' => $rules['labels'], 'method' => $chosen, 'methods' => array_values($methods), 'coupons' => $rules['coupons'],
             'weight' => array_sum(array_column($physical, 'row_weight')),
@@ -289,6 +288,8 @@ class Checkout extends Module
         $classes = \Laragento\Models\CatalogProductEntity::forStore($storeId)->select('entity_id')->selectAttributes(['tax_class_id'])
             ->whereIntegerInRaw('entity_id', $items->pluck('product_id')->all())->pluck('tax_class_id', 'entity_id');
         $chosen = Options::inCart($items->keys()->all());
+        // without discounts and options
+        $regular = Prices::regular($items->whereNull('parent_item_id')->map(fn ($item) => (int) ($sold[$item->item_id] ?? $item->product_id))->unique()->values()->all(), $storeId);
         $lines = [];
         foreach ($items as $id => $item) {
             $parent = $item->parent_item_id ? (int) $item->parent_item_id : null;
@@ -298,6 +299,7 @@ class Checkout extends Module
                 'row_weight' => $parent || $item->is_virtual ? 0.0 : $item->weight * $item->qty, 'is_virtual' => (bool) $item->is_virtual,
                 // the tax of a configurable product is the one of what is inside
                 'tax_class' => (int) ($classes[$sold[$id] ?? $item->product_id] ?? 0), 'item' => $item, 'chosen' => $chosen[$id] ?? [],
+                'shop_price' => $parent ? 0.0 : $regular[$sold[$id] ?? $item->product_id] ?? $prices[$id],
             ];
         }
 
@@ -428,6 +430,9 @@ class Checkout extends Module
         Options::many(array_column($withOptions, 'product'), $storeId);
         $options = static::table('quote_item_option')->whereIntegerInRaw('item_id', array_keys($count['lines']))->get()->groupBy('item_id');
         $names = array_column(array_map(fn ($line) => (array) $line['item'], array_filter($count['lines'], fn ($line) => $line['parent'])), 'name', 'parent_item_id');
+        // with options the SKU in the cart is longer
+        $inside = array_column(array_filter($count['lines'], fn ($line) => $line['parent']), 'product', 'parent');
+        $skus = $inside ? static::table('catalog_product_entity')->whereIntegerInRaw('entity_id', $inside)->pluck('sku', 'entity_id') : [];
         $ids = [];
         foreach ($count['lines'] as $id => $line) {
             $of = $count['of_lines'][$id];
@@ -440,12 +445,12 @@ class Checkout extends Module
             if ($line['type'] === 'configurable') {
                 $product += [
                     'attributes_info' => static::chosen(json_decode($own['attributes'] ?? '{}', true), $storeId),
-                    'simple_name' => $names[$id] ?? $line['item']->name, 'simple_sku' => $line['sku'], 'product_calculations' => 1, 'shipment_type' => 0,
+                    'simple_name' => $names[$id] ?? $line['item']->name, 'simple_sku' => $skus[$inside[$id] ?? 0] ?? $line['sku'], 'product_calculations' => 1, 'shipment_type' => 0,
                 ];
             }
             if ($line['chosen']) {
                 $product['options'] = array_map(fn ($one) => [
-                    'label' => $one['label'], 'value' => htmlspecialchars($one['value'], ENT_QUOTES | ENT_SUBSTITUTE), 'print_value' => htmlspecialchars($one['value'], ENT_QUOTES | ENT_SUBSTITUTE),
+                    'label' => $one['label'], 'value' => htmlspecialchars($one['value'], ENT_QUOTES | ENT_SUBSTITUTE), 'print_value' => in_array($one['type'], ['field', 'area'], true) ? $one['raw'] : htmlspecialchars($one['value'], ENT_QUOTES | ENT_SUBSTITUTE),
                     'option_id' => (string) $one['id'], 'option_type' => $one['type'], 'option_value' => $one['raw'], 'custom_view' => false,
                 ], Options::words($line['product'], $line['chosen'], $storeId));
             }

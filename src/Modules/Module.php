@@ -73,4 +73,10 @@ abstract class Module
 
         return $id === null ? throw new ModuleException("There is no product {$product}") : (int) $id;
     }
+
+    /** A sum of money. PHP 8.4 makes 54.49 of a half of a cent that is a bit less than 54.495 inside of the computer; this is 54.50, as in Magento */
+    protected static function cents(float $amount): float
+    {
+        return round((float) (string) $amount, 2);
+    }
 }
