@@ -90,6 +90,9 @@ class JsonApiTest extends TestCase
             'password' => 'Strong-pass-1', 'first_name' => 'Anna', 'last_name' => 'Bond', 'cart' => $cart['id']]], 201);
         $this->withToken($login['meta']['token']);
         $this->assertSame($login['data'], $this->document('/customer')['data']);
+        $compared = $this->document('/customer/compare', 'POST', ['type' => 'products', 'attributes' => ['sku' => '24-MB01']], 201);
+        $this->assertSame('products', $compared['data'][0]['type']);
+        $this->assertContains('sku', array_column($compared['meta']['attributes'], 'code'));
         $list = $this->document('/customer/wishlist', 'POST', ['type' => 'wishlist-items', 'attributes' => ['sku' => '24-MB01']], 201);
         $this->assertSame('products', $list['data'][0]['relationships']['product']['data']['type']);
         $this->ask("/customer/wishlist/{$list['data'][0]['id']}", 'DELETE')->assertNoContent();

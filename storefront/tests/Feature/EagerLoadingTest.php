@@ -54,6 +54,17 @@ class EagerLoadingTest extends TestCase
         $this->get('/wishlist')->assertSee('Strive Shoulder Pack');
     }
 
+    public function test_the_comparison(): void
+    {
+        $this->post('/compare/'.$this->id(self::SKUS[0]));
+        $this->post('/compare/'.$this->id(self::SKUS[1]));
+        $two = $this->queriesOf('/catalog/product_compare');
+        foreach (array_slice(self::SKUS, 2) as $sku) {
+            $this->post('/compare/'.$this->id($sku));
+        }
+        $this->assertSame($two, $this->queriesOf('/catalog/product_compare'));
+    }
+
     public function test_a_product_and_a_category(): void
     {
         $this->assertLessThan(100, $this->queriesOf('/chaz-kangeroo-hoodie.html'));

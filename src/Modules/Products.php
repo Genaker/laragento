@@ -433,45 +433,77 @@ class Products extends Module
         return static::attributesOf([$id], static::storeId($store))[$id];
     }
 
+    /**
+     * The attributes with "Comparable on Storefront", in their order
+     *
+     * @return array of ['code', 'label', 'is_html', 'values' => [ID of the product => text]]
+     */
+    public static function comparable(array $ids, int|string|null $store = null): array
+    {
+        return $ids ? static::attributeRows($ids, static::storeId($store), 'is_comparable') : [];
+    }
+
     private static function attributesOf(array $ids, int $storeId): array
     {
-        $attributes = static::table('eav_attribute as a')->join('catalog_eav_attribute as c', 'c.attribute_id', '=', 'a.attribute_id')
-            ->where('c.is_visible_on_front', 1)->orderBy('c.position')->orderBy('a.attribute_id')
-            ->get(['a.attribute_id', 'a.attribute_code', 'a.frontend_input']);
-        $values = Values::read(new CatalogProductEntity(), $ids, $attributes->pluck('attribute_code')->all(), $storeId);
-        $labels = static::attributeLabels($attributes->pluck('attribute_id')->all(), $storeId);
-        $optionIds = [];
-        foreach ($attributes->whereIn('frontend_input', ['select', 'multiselect'])->pluck('attribute_code') as $code) {
-            foreach (array_column($values, $code) as $value) {
-                array_push($optionIds, ...array_filter(explode(',', (string) $value), 'ctype_digit'));
-            }
-        }
-        $options = static::optionLabels($optionIds, $storeId);
         $result = array_fill_keys($ids, []);
-        foreach ($values as $id => $row) {
-            foreach ($attributes as $attribute) {
-                $value = $row[$attribute->attribute_code];
-                if ($value === null || $value === '') {
-                    continue;
-                }
-                $result[$id][] = [
-                    'code' => $attribute->attribute_code,
-                    'label' => $labels[$attribute->attribute_id] ?? $attribute->attribute_code,
-                    'value' => match (true) {
-                        $attribute->frontend_input === 'boolean' => $value ? 'Yes' : 'No',
-                        in_array($attribute->frontend_input, ['select', 'multiselect'], true) => implode(
-                            ', ', array_map(fn ($option) => $options[$option] ?? $option, explode(',', (string) $value))
-                        ),
-                        default => $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : (string) $value,
-                    },
-                ];
+        foreach (static::attributeRows($ids, $storeId, 'is_visible_on_front') as $row) {
+            foreach ($row['values'] as $id => $value) {
+                $result[$id][] = ['code' => $row['code'], 'label' => $row['label'], 'value' => $value];
             }
         }
 
         return $result;
     }
 
+    /** @param string $flag the column that chooses the attributes. Those that no product has are left out */
+    private static function attributeRows(array $ids, int $storeId, string $flag): array
+    {
+        $attributes = static::table('eav_attribute as a')->join('catalog_eav_attribute as c', 'c.attribute_id', '=', 'a.attribute_id')
+            ->where("c.{$flag}", 1)->orderBy('c.position')->orderBy('a.attribute_id')
+            ->get(['a.attribute_id', 'a.attribute_code', 'a.frontend_input', 'c.is_html_allowed_on_front']);
+        $read = Values::read(new CatalogProductEntity(), $ids, $attributes->pluck('attribute_code')->all(), $storeId);
+        $labels = static::attributeLabels($attributes->pluck('attribute_id')->all(), $storeId);
+        $optionIds = [];
+        foreach ($attributes->whereIn('frontend_input', ['select', 'multiselect'])->pluck('attribute_code') as $code) {
+            foreach (array_column($read, $code) as $value) {
+                array_push($optionIds, ...array_filter(explode(',', (string) $value), 'ctype_digit'));
+            }
+        }
+        $options = static::optionLabels($optionIds, $storeId);
+        $rows = [];
+        foreach ($attributes as $attribute) {
+            $values = array_filter(array_map(fn ($row) => $row[$attribute->attribute_code], $read), fn ($value) => $value !== null && $value !== '');
+            if ($values) {
+                $rows[] = [
+                    'code' => $attribute->attribute_code,
+                    'label' => $labels[$attribute->attribute_id] ?? $attribute->attribute_code,
+                    'is_html' => (bool) $attribute->is_html_allowed_on_front,
+                    'values' => array_map(fn ($value) => static::attributeText($attribute->frontend_input, $value, $options), $values),
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    private static function attributeText(?string $input, mixed $value, array $options): string
+    {
+        return match (true) {
+            $input === 'boolean' => $value ? 'Yes' : 'No',
+            in_array($input, ['select', 'multiselect'], true) => implode(', ', array_map(fn ($option) => $options[$option] ?? $option, explode(',', (string) $value))),
+            default => $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : (string) $value,
+        };
+    }
+
     // for the other modules
+
+    /** @param string[] $skus @return int[] in the same order, without those that the shop does not have */
+    public static function idsOf(array $skus): array
+    {
+        $ids = static::table('catalog_product_entity')->whereIn('sku', $skus)->pluck('entity_id', 'sku')->all();
+
+        return array_values(array_map('intval', array_intersect_key(array_replace(array_flip($skus), $ids), $ids)));
+    }
 
     /** @return array ID of the attribute => its name in the store */
     public static function attributeLabels(array $ids, int $storeId): array

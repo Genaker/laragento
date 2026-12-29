@@ -97,6 +97,11 @@ class ApiDocsTest extends TestCase
         $this->check('POST', '/customer/addresses', '/customer/addresses', $address);
         $id = $this->check('GET', '/customer/addresses', '/customer/addresses')[0]['id'];
         $this->check('PUT', '/customer/addresses/{id}', "/customer/addresses/{$id}", $address);
+        $this->check('POST', '/customer/compare', '/customer/compare', ['sku' => '24-MB01']);
+        $this->check('GET', '/customer/compare', '/customer/compare');
+        $this->check('GET', '/compare', '/compare?skus=24-MB01,MH01');
+        $this->check('DELETE', '/customer/compare/{sku}', '/customer/compare/24-MB01');
+        $this->check('DELETE', '/customer/compare', '/customer/compare');
         $this->check('POST', '/customer/wishlist', '/customer/wishlist', ['sku' => '24-MB01']);
         $item = $this->check('GET', '/customer/wishlist', '/customer/wishlist')[0]['item'];
         $this->check('DELETE', '/customer/wishlist/{item}', "/customer/wishlist/{$item}");

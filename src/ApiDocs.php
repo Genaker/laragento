@@ -3,6 +3,7 @@
 namespace Laragento;
 
 use Laragento\JsonApi\JsonApi;
+use Laragento\Modules\Comparisons;
 use Laragento\Modules\Products;
 
 /**
@@ -27,6 +28,8 @@ class ApiDocs
         'Option' => 'id:integer,label',
         'Variant' => 'id:integer,sku,options:object,price:number?,old_price:number?,in_stock:boolean,image?',
         'Attribute' => 'code,label,value',
+        'Comparison' => 'products:Card[],attributes:ComparedAttribute[]',
+        'ComparedAttribute' => 'code,label,is_html:boolean,values:object',
         'CustomOption' => 'id:integer,title,type,is_required:boolean,max:integer?,price:number?,percent:number?,sku?,values:object[]',
         'Link' => 'id:integer,name,url?',
         'MenuItem' => 'id:integer,name,url?,children:object[]',
@@ -68,6 +71,7 @@ class ApiDocs
         'GET categories/{id}/products' => ['Catalog', 'The products of a category with the filters', 'ProductList', '', 'list'],
         'GET categories/{id}/filters' => ['Catalog', 'Only the filters, with the number of products for each option', 'FilterList', '', 'filter'],
         'GET search' => ['Catalog', 'Search, with the same filters', 'ProductList', '', 'q list'],
+        'GET compare' => ['Products', 'Products side by side, with the attributes that are "Comparable on Storefront". "values" has the ID of a product and its text', 'Comparison', '', 'skus'],
         'GET products/{id}' => ['Products', 'A product by its ID', 'Product', '', 'include'],
         'GET products/sku/{sku}' => ['Products', 'A product by its SKU', 'Product', '', 'include'],
         'GET products/{id}/configurations' => ['Products', 'Sizes and colors with their prices and stock', 'Configurations'],
@@ -117,6 +121,10 @@ class ApiDocs
         'GET customer/orders' => ['Customer', 'The orders', 'OrderList', '', 'customer page'],
         'GET customer/orders/{number}' => ['Customer', 'An order', 'object', '', 'customer'],
         'POST customer/orders/{number}/reorder' => ['Customer', 'Puts the products of an order into the cart. "missed" cannot be bought now', 'Reorder', '', 'customer'],
+        'GET customer/compare' => ['Customer', 'The products to compare, side by side', 'Comparison', '', 'customer'],
+        'POST customer/compare' => ['Customer', 'Adds a product to the comparison', 'Comparison', 'sku*', 'customer 201'],
+        'DELETE customer/compare' => ['Customer', 'Empties the comparison', '', '', 'customer 204'],
+        'DELETE customer/compare/{sku}' => ['Customer', 'Removes a product from the comparison', '', '', 'customer 204'],
         'GET customer/wishlist' => ['Customer', 'The wish list', 'object[]', '', 'customer'],
         'POST customer/wishlist' => ['Customer', 'Adds a product', 'object[]', 'sku*,qty:number', 'customer 201'],
         'DELETE customer/wishlist/{item}' => ['Customer', 'Removes a product', '', '', 'customer 204'],
@@ -210,6 +218,9 @@ class ApiDocs
             ['cart' => 'ID of the cart, or "mine" with a token', 'path' => 'men/tops-men/jackets-men.html'][$name] ?? null, 'path'), $names[1]);
         if (isset($flags['q'])) {
             $parameters[] = self::parameter('q', 'string', 'What to find', isRequired: true);
+        }
+        if (isset($flags['skus'])) {
+            $parameters[] = self::parameter('skus', 'string', 'Up to '.Comparisons::LIMIT.' SKUs: 24-MB01,24-MB04', isRequired: true);
         }
         if (isset($flags['include'])) {
             $parameters[] = self::parameter('include', 'string', match (true) {

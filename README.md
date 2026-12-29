@@ -363,7 +363,7 @@ Models read the tables. The modules in `Laragento\Modules` know the rules of Mag
 quantity be bought, who may log in. They need only the database, so they work in Laravel, in any PHP script and inside Magento.
 
 ```
-use Laragento\Modules\{Addresses, Carts, Catalog, Categories, Checkout, Content, Currencies, Customers, Emails, Newsletter, Options, Orders, Prices,
+use Laragento\Modules\{Addresses, Carts, Catalog, Categories, Checkout, Comparisons, Content, Currencies, Customers, Emails, Newsletter, Options, Orders, Prices,
     Products, Reports, Reviews, Search, Seo, Settings, Sitemap, Stock, Stores, Urls, Wishlists};
 
 // Prices: special price, prices for quantities and groups, catalog price rules
@@ -435,6 +435,7 @@ Orders::ofCustomer($customer);
 Addresses::save($customer, $address);
 Orders::again($customer, '000000042', $cart);      // the same products once more
 Wishlists::add($customer, 'MH01');                 // also items, remove
+Comparisons::add($customer, 'MH01');               // also ofCustomer, remove, clear; Comparisons::of([$id, $other]) for a guest
 Newsletter::subscribe($customer);
 
 // For search engines
@@ -656,6 +657,7 @@ Laravel puts everything from this file under `/api`: the first address below is 
 | `POST customer/token`, `DELETE customer/token`, `POST customer`, `GET customer` | login, logout, registration |
 | `PUT customer`, `customer/addresses`, `customer/orders`, `customer/orders/{number}`, `POST customer/orders/{number}/reorder` | the account |
 | `customer/wishlist`, `newsletter` | the wish list and the newsletter |
+| `compare?skus=24-MB01,24-MB04`, `customer/compare` | products side by side with the attributes that are "Comparable on Storefront"; the list of a customer is the one of Magento |
 
 A customer is the header `Authorization: Bearer <token>`. The tokens are the ones of Magento: a token from its REST is good here
 and one from here is good there. For that give the key of `app/etc/env.php` to `Laragento\Modules\Tokens::useKey()`. With a token
@@ -712,6 +714,7 @@ accounts, languages and currencies. It runs by itself, only the database of Mage
   <img src="storefront/docs/screenshots/search.jpg" width="49%" alt="Storefront: search">
   <img src="storefront/docs/screenshots/cart.jpg" width="49%" alt="Storefront: cart">
   <img src="storefront/docs/screenshots/checkout.jpg" width="49%" alt="Storefront: checkout on one page">
+  <img src="storefront/docs/screenshots/compare.jpg" width="49%" alt="Storefront: comparison of products">
 </p>
 <p>
   <img src="storefront/docs/screenshots/mobile-category.jpg" width="24%" alt="Storefront on a phone: category">

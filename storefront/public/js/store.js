@@ -26,6 +26,29 @@ document.addEventListener('alpine:init', () => {
     });
     Alpine.store('cart', {count: Number(document.getElementById('cart-count')?.textContent || 0)});
 
+    // the hearts, the comparison and their counters. Without JavaScript, and for the wish list of a guest, the buttons are simple forms
+    Alpine.store('saved', {
+        wishes: null, compared: [], isBusy: false,
+        ...JSON.parse(document.getElementById('saved')?.textContent || '{}'),
+        get count() { return Object.keys(this.wishes || {}).length; },
+        has(what, id) { return what === 'wish' ? !!this.wishes?.[id] : this.compared.includes(id); },
+        wish(event, id) { if (this.wishes) this.change(event, this.wishes[id] ? `/wishlist/${this.wishes[id]}` : `/wishlist/${id}`, this.wishes[id]); },
+        compare(event, id) { this.change(event, `/compare/${id}`, this.has('compare', id)); },
+        async change(event, url, isThere) {
+            event.preventDefault();
+            this.isBusy = true;
+            try {
+                const {message, wishes, compared} = await send(url, form({}), isThere ? 'DELETE' : 'POST');
+                Object.assign(this, {wishes, compared});
+                Alpine.store('message').show(message);
+            } catch (error) {
+                Alpine.store('message').show(error.message, true);
+            } finally {
+                this.isBusy = false;
+            }
+        },
+    });
+
     // choosing of a color and a size, for the page of a product and for the lists
     const options = {
         attributes: [], variants: [], chosen: {}, isBusy: false,

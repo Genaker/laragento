@@ -20,6 +20,14 @@ class Wishlists extends Module
         ] + $cards[$row->product_id])->values()->all();
     }
 
+    /** @return array<int, int> ID of the product => ID of the item, to show what is in the list already */
+    public static function ids(CustomerEntity $customer): array
+    {
+        return static::table('wishlist_item as i')->join('wishlist as w', 'w.wishlist_id', '=', 'i.wishlist_id')
+            ->where('w.customer_id', $customer->entity_id)->orderBy('i.wishlist_item_id')
+            ->pluck('i.wishlist_item_id', 'i.product_id')->map(fn ($id) => (int) $id)->all();
+    }
+
     /** @return int ID of the item; a product that is there already gets a larger quantity, as in Magento */
     public static function add(CustomerEntity $customer, int|string $product, float $qty = 1, int|string|null $store = null): int
     {

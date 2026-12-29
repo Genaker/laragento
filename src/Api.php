@@ -12,6 +12,7 @@ use Laragento\Modules\Addresses;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Checkout;
+use Laragento\Modules\Comparisons;
 use Laragento\Modules\Currencies;
 use Laragento\Modules\Customers;
 use Laragento\Modules\ModuleException;
@@ -96,6 +97,10 @@ class Api
 
     private static function products(): void
     {
+        // ?skus=24-MB01,24-MB04: the products side by side, also for a guest
+        Route::get('compare', fn (Request $request) => self::show($request, self::safely(fn () => Comparisons::of(
+            Products::idsOf(array_slice(array_filter(explode(',', self::text($request, 'skus'))), 0, Comparisons::LIMIT)), self::group($request), self::store($request)
+        ))));
         // ?include=gallery,related or ?include=all adds other parts
         Route::get('products/{id}', fn (Request $request, int $id) => self::json(self::product($request, $id)))->whereNumber('id');
         Route::get('products/sku/{sku}', fn (Request $request, string $sku) => self::json(self::product($request, $sku)))->where('sku', '.+');
@@ -330,6 +335,24 @@ class Api
 
             return self::json(self::about($customer));
         });
+        Route::get('customer/compare', fn (Request $request) => self::show($request, Comparisons::ofCustomer(self::customerOf($request), self::store($request))));
+        Route::post('customer/compare', function (Request $request) {
+            $customer = self::customerOf($request);
+            self::safely(fn () => Comparisons::add($customer, self::text($request, 'sku'), self::store($request)));
+
+            return self::json(Comparisons::ofCustomer($customer, self::store($request)), 201);
+        });
+        Route::delete('customer/compare', function (Request $request) {
+            Comparisons::clear(self::customerOf($request));
+
+            return response()->noContent();
+        });
+        Route::delete('customer/compare/{sku}', function (Request $request, string $sku) {
+            $customer = self::customerOf($request);
+            self::safely(fn () => Comparisons::remove($customer, $sku));
+
+            return response()->noContent();
+        })->where('sku', '.+');
         Route::get('customer/wishlist', fn (Request $request) => self::show($request, Wishlists::items(self::customerOf($request), self::store($request))));
         Route::post('customer/wishlist', function (Request $request) {
             $customer = self::customerOf($request);

@@ -7,6 +7,7 @@
             @if ($item['second_image'])<x-picture :url="$item['second_image']" :widths="[240, 320, 480, 640]" sizes="(min-width: 1536px) 22vw, (min-width: 1280px) 30vw, 45vw" x-show="!image" alt="" width="400" height="500" loading="lazy" class="absolute inset-0 hidden h-full w-full object-contain opacity-0 transition duration-500 md:block md:group-hover:opacity-100" />@endif
         </a>
         @if ($item['old_price'])<span class="badge absolute left-3 top-3 h-6 px-2">&minus;{{ round(100 - $item['price'] / $item['old_price'] * 100) }}%</span>@endif
+        <x-saves :id="$item['id']" class="absolute right-2 top-2 flex flex-col gap-1.5" />
         @if ($item['in_stock'])
             <form method="post" action="{{ route('cart.add') }}" class="absolute bottom-2 right-2 transition duration-300 md:inset-x-3 md:bottom-3 md:translate-y-2 md:opacity-0 md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100 md:group-hover:translate-y-0 md:group-hover:opacity-100" x-on:submit.prevent="add($el, '/{{ $item['url'] }}')">
                 @csrf<input type="hidden" name="product" value="{{ $item['id'] }}">

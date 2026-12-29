@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Laragento\Modules\Comparisons;
 use Laragento\Modules\Customers;
 use Laragento\Modules\ModuleException;
 use Laragento\Modules\Newsletter;
@@ -34,6 +35,49 @@ class AccountExtrasTest extends TestCase
         Wishlists::add($anna, 'nothing');
     }
 
+    public function test_a_comparison(): void
+    {
+        $anna = Customers::register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
+        $other = Customers::register('other-'.self::EMAIL, 'Strong-pass-1', 'Other', 'One');
+        $this->assertSame(['products' => [], 'attributes' => []], Comparisons::ofCustomer($anna));
+        $list = DB::table('catalog_compare_list')->insertGetId(['list_id_mask' => str_repeat('a', 32), 'customer_id' => $anna->entity_id], 'list_id');
+        foreach (['24-MB04', 'MH01', '24-MB04'] as $sku) {
+            Comparisons::add($anna, $sku);
+        }
+        $this->assertEquals([$list, $list], DB::table('catalog_compare_item')->where('customer_id', $anna->entity_id)->pluck('list_id')->all());
+
+        ['products' => $products, 'attributes' => $attributes] = Comparisons::ofCustomer($anna);
+        $this->assertSame(['24-MB04', 'MH01'], array_column($products, 'sku'));
+        $rows = array_column($attributes, null, 'code');
+        [$bag, $hoodie] = array_column($products, 'id');
+        $this->assertSame([$bag => '24-MB04', $hoodie => 'MH01'], $rows['sku']['values']);
+        // only the bag has it
+        $this->assertSame([$bag], array_keys($rows['activity']['values']));
+        $this->assertStringContainsString(', ', $rows['activity']['values'][$bag]);
+        $this->assertTrue($rows['description']['is_html']);
+
+        Comparisons::remove($other, 'MH01');
+        $this->assertCount(2, Comparisons::ids($anna));
+        Comparisons::remove($anna, 'MH01');
+        // what a guest had; a product that was deleted meanwhile is left out
+        Comparisons::giveTo($anna, [$bag, $hoodie, 999999999]);
+        $this->assertSame([$bag, $hoodie], Comparisons::ids($anna));
+        Comparisons::clear($anna);
+        $this->assertSame([], Comparisons::ids($anna));
+    }
+
+    public function test_a_comparison_has_a_limit(): void
+    {
+        $anna = Customers::register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
+        $ids = DB::table('catalog_product_entity')->where('type_id', 'configurable')->orderBy('entity_id')->limit(Comparisons::LIMIT + 2)->pluck('entity_id')->map(fn ($id) => (int) $id)->all();
+        Comparisons::giveTo($anna, $ids);
+        $this->assertSame(array_slice($ids, 0, Comparisons::LIMIT), Comparisons::ids($anna));
+        // it is there already
+        Comparisons::add($anna, $ids[0]);
+        $this->expectException(ModuleException::class);
+        Comparisons::add($anna, end($ids));
+    }
+
     public function test_the_newsletter(): void
     {
         $anna = Customers::register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
@@ -57,6 +101,12 @@ class AccountExtrasTest extends TestCase
         $this->getJson('/api/customer/wishlist')->assertUnauthorized();
         $this->postJson('/api/newsletter', ['email' => 'visitor-'.self::EMAIL])->assertNoContent();
         $this->withToken(Tokens::issue($anna));
+        $this->postJson('/api/customer/compare', ['sku' => '24-MB01'])->assertCreated()->assertJsonPath('products.0.sku', '24-MB01');
+        $this->postJson('/api/customer/compare', ['sku' => 'nothing'])->assertStatus(422);
+        $this->deleteJson('/api/customer/compare/24-MB01')->assertNoContent();
+        $this->getJson('/api/customer/compare')->assertOk()->assertExactJson(['products' => [], 'attributes' => []]);
+        $this->getJson('/api/compare?skus=MH01,24-MB04,nothing')->assertOk()->assertJsonPath('products.*.sku', ['MH01', '24-MB04']);
+        $this->getJson('/api/compare')->assertOk()->assertJsonPath('products', []);
         $item = $this->postJson('/api/customer/wishlist', ['sku' => '24-MB01'])->assertCreated()->json('0.item');
         $this->deleteJson("/api/customer/wishlist/{$item}")->assertNoContent();
         $this->getJson('/api/customer/wishlist')->assertOk()->assertExactJson([]);

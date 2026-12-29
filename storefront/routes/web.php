@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AddressController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\CompareController;
 use App\Http\Controllers\ForgottenPasswordController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\NewsletterController;
@@ -32,6 +33,12 @@ Route::controller(WishlistController::class)->group(function () {
     Route::get('wishlist', 'show')->middleware(SignedIn::class)->name('wishlist');
     Route::post('wishlist/{product}', 'add')->whereNumber('product')->name('wishlist.add');
     Route::delete('wishlist/{item}', 'remove')->whereNumber('item')->name('wishlist.remove');
+});
+Route::controller(CompareController::class)->group(function () {
+    Route::get('catalog/product_compare', 'show')->name('compare');
+    Route::post('compare/{product}', 'add')->whereNumber('product')->name('compare.add');
+    Route::delete('compare/{product}', 'remove')->whereNumber('product')->name('compare.remove');
+    Route::delete('compare', 'clear')->name('compare.clear');
 });
 Route::post('newsletter', NewsletterController::class)->middleware('throttle:10,1')->name('newsletter');
 

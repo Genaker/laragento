@@ -6,6 +6,7 @@ use Illuminate\Contracts\Session\Session;
 use Laragento\Models\CustomerEntity;
 use Laragento\Models\Quote;
 use Laragento\Modules\Carts;
+use Laragento\Modules\Comparisons;
 use Laragento\Modules\Currencies;
 use Laragento\Modules\Stores;
 use Laragento\Modules\Urls;
@@ -110,7 +111,7 @@ class Shop
         if ($cart) {
             $this->cart = Carts::moveTo($cart, $view['id'], $this->currency());
         }
-        $isOurs = $path === '' || preg_match('#^(checkout|customer|catalogsearch|wishlist)(/|$)#', $path);
+        $isOurs = $path === '' || preg_match('#^(checkout|customer|catalogsearch|catalog/product_compare|wishlist)(/|$)#', $path);
 
         return $isOurs ? $path : (string) Stores::translate($path, $old, $view['id']);
     }
@@ -165,6 +166,7 @@ class Shop
         if ($cart && $cart->items_count) {
             Carts::giveTo($cart, $customer);
         }
+        Comparisons::giveTo($customer, $this->session->pull('compare', []), $this->store());
         $this->session->forget('cart');
         $this->cart = false;
     }

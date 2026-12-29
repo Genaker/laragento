@@ -11,7 +11,7 @@ use Laragento\Modules\Sitemap;
 /** robots.txt and sitemap.xml, always of now: there is nothing to generate */
 class SeoController
 {
-    private const RULES = "User-agent: *\nDisallow: /checkout\nDisallow: /customer/\nDisallow: /wishlist\nDisallow: /search/suggest\nDisallow: /swatches\nDisallow: /api/";
+    private const RULES = "User-agent: *\nDisallow: /checkout\nDisallow: /customer/\nDisallow: /wishlist\nDisallow: /catalog/product_compare\nDisallow: /search/suggest\nDisallow: /swatches\nDisallow: /api/";
 
     public function __construct(private Shop $shop) {}
 

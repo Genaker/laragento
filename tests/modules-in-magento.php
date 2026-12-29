@@ -297,6 +297,20 @@ try {
     $list = array_column(Laragento\Modules\Wishlists::items($customer), 'qty', 'sku');
     ksort($list);
     $check('and what it adds is seen here '.json_encode($list), $list === ['24-MB01' => 1.0, 'MH01' => 3.0]);
+    // the comparison
+    $adapter->delete('catalog_compare_item', ['customer_id = ?' => $customer->entity_id]);
+    Laragento\Modules\Comparisons::add($customer, 'MH01');
+    Laragento\Modules\Comparisons::add($customer, '24-MB04');
+    $theirs = $magento->create(Magento\Catalog\Model\ResourceModel\Product\Compare\Item\Collection::class);
+    $theirs->useProductItem()->setStoreId(1)->setCustomerId($customer->entity_id)->loadComparableAttributes();
+    $skus = array_values(array_map(fn ($one) => $one->getSku(), $theirs->getItems()));
+    sort($skus);
+    $ours = array_column(Laragento\Modules\Comparisons::ofCustomer($customer, 1)['attributes'], 'code');
+    $codes = array_keys(array_filter($theirs->getComparableAttributes(), fn ($one) => array_filter($theirs->getItems(), fn ($item) => ! in_array($item->getData($one->getAttributeCode()), [null, ''], true))));
+    $codes = array_map(fn ($id) => $theirs->getComparableAttributes()[$id]->getAttributeCode(), $codes);
+    sort($ours);
+    sort($codes);
+    $check('Magento compares the same products by the same attributes '.json_encode([$ours, $codes]), $skus === ['24-MB04', 'MH01'] && $ours === $codes);
     Laragento\Modules\Newsletter::subscribe($customer);
     $subscriber = fn () => $magento->create(Magento\Newsletter\Model\Subscriber::class)->loadByCustomer($customer->entity_id, 1);
     $check('Magento sees the subscriber', $subscriber()->isSubscribed() && $subscriber()->getEmail() === $customer->email);

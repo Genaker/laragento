@@ -42,6 +42,15 @@ class CacheTest extends TestCase
             ->assertSee(csrf_token())->assertDontSee($token)->assertDontSee('%%token%%');
     }
 
+    public function test_what_is_compared_is_not_kept(): void
+    {
+        $id = $this->id('24-MB04');
+        $this->postJson("/compare/{$id}")->assertOk();
+        $this->visit(self::BAG, 'MISS')->assertSee("\"compared\":[{$id}]", false);
+        $this->app['session']->invalidate();
+        $this->visit(self::BAG, 'HIT')->assertSee('"compared":[]', false);
+    }
+
     public function test_the_first_visitor_leaves_nothing_in_the_page(): void
     {
         $this->add('24-MB04')->assertOk();

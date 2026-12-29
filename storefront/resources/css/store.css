@@ -49,6 +49,23 @@
     .photo { @apply overflow-hidden rounded-2xl bg-soft; }
     .photo img { @apply mix-blend-multiply; }
 
+    /* the heart and the comparison: only icons on a card, with words on the page of a product */
+    .save { @apply inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-ink transition hover:bg-white hover:text-accent; }
+    .save .icon { @apply h-5 w-5; }
+    .save[aria-pressed=true] { @apply bg-ink text-white; }
+    .save[aria-pressed=true]:first-of-type .icon { fill: currentColor; }
+    .save-label { @apply hidden; }
+    .saves-big .save { @apply h-auto w-auto gap-2 border border-line px-4 py-2 font-semibold; }
+    .saves-big .save-label { @apply inline; }
+    .saves-big .save[aria-pressed=true] { @apply border-ink bg-soft text-ink; }
+    .saves-big .save[aria-pressed=true] .icon { @apply text-accent; }
+
+    .compare { @apply w-full border-collapse text-left align-top; }
+    .compare th, .compare td { @apply border-b border-line p-3 align-top font-normal; }
+    .compare thead > tr > * { @apply border-0; }
+    .compare [scope=col] { @apply w-60 min-w-44; }
+    .compare [scope=row], .compare thead td { @apply sticky left-0 z-10 w-24 min-w-24 bg-white font-semibold md:w-44 md:min-w-44; }
+
     .choices { @apply divide-y divide-line overflow-hidden rounded-xl border border-line; }
     .choice { @apply flex cursor-pointer items-center gap-3 p-4 transition-colors hover:bg-soft/60; }
     .choice:has(:checked) { @apply bg-soft; }
