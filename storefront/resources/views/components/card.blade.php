@@ -1,10 +1,10 @@
-@props(['item'])
-{{-- colors and sizes come later, see "swatches" in store.js --}}
-<li class="card group flex flex-col" x-data="card({{ $item['id'] }}, @js($item['type']), @js($item['must_choose']))" x-on:swatches.window="fill($event.detail)" data-product="{{ $item['id'] }}">
+@props(['item', 'eager' => false])
+{{-- colors and sizes come later, see "swatches" in store.js; a card that is not at the top of the page comes to life later too --}}
+<li class="card group flex flex-col" x-data="card({{ $item['id'] }}, @js($item['type']), @js($item['must_choose']))" data-product="{{ $item['id'] }}" @if (! $eager) x-ignore data-later @endif>
     <div class="photo relative">
         <a href="/{{ $item['url'] }}" class="block" tabindex="-1" aria-hidden="true">
-            <img src="{{ App\Shop::picture($item['image']) }}" x-bind:src="image || $el.getAttribute('src')" alt="" width="400" height="500" loading="lazy" @class(['aspect-[4/5] w-full object-contain transition duration-500', 'md:group-hover:opacity-0' => $item['second_image']]) @if ($item['second_image']) x-bind:class="image && 'md:!opacity-100'" @endif>
-            @if ($item['second_image'])<img src="{{ App\Shop::picture($item['second_image']) }}" x-show="!image" alt="" width="400" height="500" loading="lazy" class="absolute inset-0 hidden h-full w-full object-contain opacity-0 transition duration-500 md:block md:group-hover:opacity-100">@endif
+            <x-picture :url="$item['image']" :widths="[240, 320, 480, 640]" sizes="(min-width: 1536px) 22vw, (min-width: 1280px) 30vw, (min-width: 768px) 45vw, 46vw" bind="image" alt="" width="400" height="500" :loading="$eager ? 'eager' : 'lazy'" :fetchpriority="$eager ? 'high' : 'auto'" class="{{ Arr::toCssClasses(['aspect-[4/5] w-full object-contain transition duration-500', 'md:group-hover:opacity-0' => $item['second_image']]) }}" :x-bind:class="$item['second_image'] ? 'image && \'md:!opacity-100\'' : null" />
+            @if ($item['second_image'])<x-picture :url="$item['second_image']" :widths="[240, 320, 480, 640]" sizes="(min-width: 1536px) 22vw, (min-width: 1280px) 30vw, 45vw" x-show="!image" alt="" width="400" height="500" loading="lazy" class="absolute inset-0 hidden h-full w-full object-contain opacity-0 transition duration-500 md:block md:group-hover:opacity-100" />@endif
         </a>
         @if ($item['old_price'])<span class="badge absolute left-3 top-3 h-6 px-2">&minus;{{ round(100 - $item['price'] / $item['old_price'] * 100) }}%</span>@endif
         @if ($item['in_stock'])

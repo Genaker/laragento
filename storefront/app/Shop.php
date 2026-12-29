@@ -285,12 +285,28 @@ class Shop
     /** A text of the admin panel with the pictures from the place where they really are */
     public static function html(string $html): string
     {
-        return preg_replace_callback('~(?<=["\'(])/media/[^"\')]+~', fn ($found) => static::picture($found[0]), $html);
+        $html = preg_replace_callback('~(?<=["\'(])/media/[^"\')]+~', fn ($found) => static::picture($found[0]), $html);
+
+        // a picture of a text can be as wide as the page
+        return ! config('store.pictures') || str_contains($html, '<picture') ? $html : preg_replace_callback('~<img\b[^>]*>~i', function ($found) {
+            $path = preg_match('~\ssrc=(["\'])(.*?)\1~i', $found[0], $source) && ! preg_match('~\ssrcset=~i', $found[0]) ? Pictures::path($source[2]) : null;
+            $sources = $path === null ? '' : implode('', array_map(fn ($format) => '<source type="image/'.$format.'" srcset="'
+                .e(Pictures::set($path, [480, 800, 1200, 1600], $format)).'" sizes="100vw">', array_keys(Pictures::FORMATS)));
+
+            return $path === null ? $found[0] : "<picture>{$sources}{$found[0]}</picture>";
+        }, $html);
     }
 
-    /** /media/... of Magento, or the address from the settings */
-    public static function picture(?string $url): ?string
+    /**
+     * /media/... of Magento, or the address from the settings. With a width it is the address of a smaller picture, see App\Pictures:
+     * Shop::picture($item['image'], width: 480), Shop::picture($item['image'], width: 480, format: 'avif')
+     */
+    public static function picture(?string $url, ?int $width = null, string $format = 'webp'): ?string
     {
+        $path = $width !== null && config('store.pictures') ? Pictures::path($url) : null;
+        if ($path !== null) {
+            return Pictures::address($path, $width, $format);
+        }
         $media = config('store.media');
 
         return $url !== null && $media && str_starts_with($url, '/media/') ? rtrim($media, '/').substr($url, 6) : $url;

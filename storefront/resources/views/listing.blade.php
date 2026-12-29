@@ -1,6 +1,6 @@
 @extends('layout')
 @section('title', (string) ($category['meta_title'] ?? $title))
-@section('description', $category['meta_description'] ?? '')
+@section('description', ($category['meta_description'] ?? '') ?: ($category['description'] ?? '') ?: ($category['name'] ?? ''))
 @section('crumbs')@foreach ($parents as $parent) <span>/</span> <a href="/{{ $parent['url'] }}">{{ $parent['name'] }}</a>@endforeach <span>/</span> <b>{{ $title }}</b>@endsection
 @php
     $address = fn (array $change) => request()->url().(($query = array_filter(array_merge(request()->except('p'), $change), fn ($value) => $value !== null && $value !== '' && $value !== [])) ? '?'.http_build_query($query) : '');
@@ -9,7 +9,7 @@
 @section('content')
 <div class="mb-6 max-w-3xl"><h1 class="title">{{ $title }}</h1>
     @if ($category['description'] ?? null)<div class="prose mt-3 text-muted">{!! App\Shop::html($category['description']) !!}</div>@endif</div>
-@if ($category['image'] ?? null)<img src="{{ App\Shop::picture($category['image']) }}" alt="" class="mb-8 max-h-96 w-full rounded-3xl object-cover">@endif
+@if ($category['image'] ?? null)<x-picture :url="$category['image']" :widths="[640, 1200, 1600]" sizes="100vw" alt="" class="mb-8 max-h-96 w-full rounded-3xl object-cover" />@endif
 @if ($top ?? [])<x-content :parts="$top" />@endif
 @if ($category['children'] ?? [])<ul class="mb-8 flex flex-wrap gap-2">@foreach ($category['children'] as $child)<li><a class="button-2 px-4 py-2 text-sm" href="/{{ $child['url'] }}">{{ $child['name'] }}</a></li>@endforeach</ul>@endif
 <div class="lg:grid lg:grid-cols-[15rem_1fr] lg:gap-12" x-data="{ isOpen: false }" x-on:keydown.escape.window="isOpen = false">
@@ -60,7 +60,7 @@
             </ul>
         @endif
         @if ($found['items'])
-            <ul class="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 xl:grid-cols-3 2xl:grid-cols-4" x-data="swatches" data-chosen="{{ json_encode(array_diff_key($filters, ['price' => 1])) }}">@foreach ($found['items'] as $item)<x-card :item="$item" />@endforeach</ul>
+            <ul class="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 xl:grid-cols-3 2xl:grid-cols-4" x-data="swatches" data-chosen="{{ json_encode(array_diff_key($filters, ['price' => 1])) }}">@foreach ($found['items'] as $item)<x-card :item="$item" :eager="$loop->index < 2" />@endforeach</ul>
             @if ($found['pages'] > 1)
                 <nav class="mt-12 flex justify-center gap-1.5" aria-label="{{ __('Page') }}">
                     @foreach (range(1, $found['pages']) as $number)@if ($number === 1 || $number === $found['pages'] || abs($number - $found['page']) < 3)

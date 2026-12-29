@@ -82,6 +82,60 @@ class PagesTest extends TestCase
         $this->get('/joust-duffle-bag.html')->assertDontSee('A test of the store');
     }
 
+    public function test_a_picture_is_made_smaller_in_avif_and_webp(): void
+    {
+        config(['store.root' => sys_get_temp_dir().'/laragento-pictures-'.getmypid(), 'store.media' => null]);
+        $media = config('store.root').'/pub/media';
+        mkdir("{$media}/test-pictures", 0777, true);
+        imagejpeg(imagecreatetruecolor(1000, 500), "{$media}/test-pictures/b.jpg");
+        file_put_contents("{$media}/test-pictures/b.php", 'x');
+        try {
+            // the width and the format are parameters of the function
+            $this->assertSame('/img/480/test-pictures/b.jpg.webp', \App\Shop::picture('/media/test-pictures/b.jpg', width: 480));
+            $this->assertSame('/img/480/test-pictures/b.jpg.avif', \App\Shop::picture('https://shop.example.com/media/test-pictures/b.jpg', width: 480, format: 'avif'));
+            $this->assertSame('/media/test-pictures/b.jpg', \App\Shop::picture('/media/test-pictures/b.jpg'));
+            $this->assertSame('/media/test-pictures/b.gif', \App\Shop::picture('/media/test-pictures/b.gif', width: 480));
+
+            foreach (['webp', 'avif'] as $format) {
+                $answer = $this->get("/img/480/test-pictures/b.jpg.{$format}")->assertOk()->assertHeader('Content-Type', "image/{$format}");
+                $this->assertSame([480, 240], array_slice(getimagesizefromstring($answer->getContent()), 0, 2));
+                // the next time the web server gives this file
+                $this->assertFileExists(public_path("img/480/test-pictures/b.jpg.{$format}"));
+            }
+            // a small picture is not made bigger
+            $this->assertSame(1000, getimagesizefromstring($this->get('/img/1600/test-pictures/b.jpg.webp')->assertOk()->getContent())[0]);
+            foreach (['481/test-pictures/b.jpg.webp', '480/test-pictures/b.jpg.png', '480/test-pictures/b.php.webp', '480/test-pictures/c.jpg.webp', '480/../secret.jpg.webp'] as $path) {
+                $this->get("/img/{$path}")->assertNotFound();
+            }
+            config(['store.pictures' => false]);
+            $this->get('/img/480/test-pictures/b.jpg.webp')->assertNotFound();
+            $this->assertSame('/media/test-pictures/b.jpg', \App\Shop::picture('/media/test-pictures/b.jpg', width: 480));
+        } finally {
+            $files = new \Illuminate\Filesystem\Filesystem;
+            $files->deleteDirectory(config('store.root'));
+            foreach ([480, 1600] as $width) {
+                $files->deleteDirectory(public_path("img/{$width}/test-pictures"));
+            }
+        }
+    }
+
+    public function test_pages_have_small_pictures_a_description_and_are_compressed(): void
+    {
+        $page = $this->get('/men/tops-men.html')->assertOk();
+        $page->assertSee('<source type="image/avif" srcset="/img/240/catalog/product/', false)->assertSee('<source type="image/webp"', false);
+        // the first cards are at the top of the page, the others wait
+        $this->assertSame(2, substr_count($page->getContent(), 'fetchpriority="high"'));
+        foreach (['/', '/men/tops-men.html', '/joust-duffle-bag.html', '/catalogsearch/result?q=bag'] as $address) {
+            $this->assertMatchesRegularExpression('/<meta name="description" content="[^"]+">/', $this->get($address)->assertOk()->getContent(), $address);
+        }
+        $this->assertStringContainsString('<picture><source type="image/avif" srcset="/img/480/a/b.jpg.avif 480w', \App\Shop::html('<p><img src="/media/a/b.jpg" alt=""></p>'));
+        $this->assertSame('<img src="/media/a/b.gif">', \App\Shop::html('<img src="/media/a/b.gif">'));
+
+        $packed = $this->get('/men/tops-men.html', ['Accept-Encoding' => 'gzip, br'])->assertOk()->assertHeader('Content-Encoding', 'gzip');
+        $this->assertStringContainsString('</html>', gzdecode($packed->getContent()));
+        $this->assertFalse($page->headers->has('Content-Encoding'));
+    }
+
     public function test_only_pictures_are_given_from_the_folder_of_magento(): void
     {
         config(['store.root' => sys_get_temp_dir().'/laragento-store-'.getmypid()]);

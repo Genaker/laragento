@@ -115,6 +115,15 @@ class PageController
         return response()->file($file, ['Cache-Control' => 'public, max-age=86400']);
     }
 
+    /** A smaller picture: /img/480/catalog/product/a/b/ab.jpg.avif. The next time the web server gives the file itself */
+    public function picture(int $width, string $path)
+    {
+        $format = pathinfo($path, PATHINFO_EXTENSION);
+        $bytes = config('store.pictures') ? \App\Pictures::make(substr($path, 0, -strlen($format) - 1), $width, $format) : null;
+
+        return $bytes === null ? abort(404) : response($bytes, 200, ['Content-Type' => "image/{$format}", 'Cache-Control' => 'public, max-age=2592000']);
+    }
+
     private function product(int $id, ?int $category)
     {
         [$group, $store] = [$this->shop->group(), $this->shop->store()];

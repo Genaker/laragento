@@ -1,6 +1,6 @@
 @extends('layout')
 @section('title', (string) $product['meta_title'])
-@section('description', (string) ($product['meta_description'] ?: $product['short_description']))
+@section('description', (string) ($product['meta_description'] ?: $product['short_description'] ?: $product['description'] ?: $product['name']))
 @section('crumbs')@foreach ($parents as $parent) <span>/</span> <a href="/{{ $parent['url'] }}">{{ $parent['name'] }}</a>@endforeach <span>/</span> <b>{{ $product['name'] }}</b>@endsection
 @php
     $pictures = array_map(fn ($one) => ['image' => App\Shop::picture($one['image']), 'label' => $one['label'] ?: $product['name']], array_values(array_filter($gallery, fn ($one) => ! $one['video'])));
@@ -12,10 +12,10 @@
     <div class="flex flex-col-reverse gap-4 md:flex-row lg:self-start">
         @if (count($pictures) > 1)
             <div class="flex shrink-0 gap-3 overflow-auto p-1 md:max-h-[44rem] md:flex-col">@foreach ($pictures as $number => $one)
-                <button type="button" class="photo w-16 shrink-0 rounded-xl md:w-20" x-on:click="show({{ $number }})" x-bind:class="shown === {{ $number }} && isOwn && 'ring-2 ring-ink'" aria-label="{{ $one['label'] }} {{ $number + 1 }}"><img src="{{ $one['image'] }}" alt="" width="80" height="100" class="aspect-[4/5] w-full object-contain" loading="lazy"></button>@endforeach</div>
+                <button type="button" class="photo w-16 shrink-0 rounded-xl md:w-20" x-on:click="show({{ $number }})" x-bind:class="shown === {{ $number }} && isOwn && 'ring-2 ring-ink'" aria-label="{{ $one['label'] }} {{ $number + 1 }}"><x-picture :url="$one['image']" :widths="[160, 240]" sizes="80px" alt="" width="80" height="100" class="aspect-[4/5] w-full object-contain" loading="lazy" /></button>@endforeach</div>
         @endif
         <div class="photo relative grow rounded-3xl">
-            <button type="button" class="block w-full cursor-zoom-in" x-on:click="isZoomed = true" aria-label="{{ __('Zoom') }}"><img src="{{ $pictures[$main]['image'] ?? '' }}" x-bind:src="picture" alt="{{ $product['name'] }}" width="800" height="1000" class="aspect-[4/5] max-h-[44rem] w-full object-contain" fetchpriority="high" id="main-picture"></button>
+            <button type="button" class="block w-full cursor-zoom-in" x-on:click="isZoomed = true" aria-label="{{ __('Zoom') }}"><x-picture :url="$pictures[$main]['image'] ?? ''" :widths="[480, 800, 1200]" sizes="(min-width: 1024px) 45vw, 100vw" bind="picture" :alt="$product['name']" width="800" height="1000" class="aspect-[4/5] max-h-[44rem] w-full object-contain" fetchpriority="high" id="main-picture" /></button>
             @if (count($pictures) > 1)
                 <button type="button" class="icon-button absolute left-3 top-1/2 -translate-y-1/2 bg-white/80" x-on:click="turn(-1)" aria-label="{{ __('Previous') }}"><x-icon name="left" /></button>
                 <button type="button" class="icon-button absolute right-3 top-1/2 -translate-y-1/2 bg-white/80" x-on:click="turn(1)" aria-label="{{ __('Next') }}"><x-icon name="right" /></button>

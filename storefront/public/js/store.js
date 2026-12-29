@@ -78,8 +78,23 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // one small piece of work at a time, so the page answers to the visitor at once
+    const later = work => (window.requestIdleCallback || setTimeout)(work);
+    document.addEventListener('alpine:initialized', () => document.querySelectorAll('[data-later]').forEach(one => later(() => {
+        one.removeAttribute('x-ignore');
+        delete one._x_ignore;
+        Alpine.initTree(one);
+    })));
+
+    // the same addresses as App\Pictures makes: every width of the place for srcset
+    window.sized = (url, format, widths) => {
+        const at = (url || '').indexOf('/media/');
+        return at < 0 || !/\.(jpe?g|png)$/i.test(url) ? null : widths.map(width => `/img/${width}/${url.slice(at + 7)}.${format} ${width}w`).join(', ');
+    };
+
     Alpine.data('card', (id, type, mustChoose) => mix({
         id, type,
+        init() { this.fill(window.swatchesKnown || {}); },
         get image() { return this.pictureOfChoice; },
         // the colors are first
         get ordered() { return [...this.attributes].sort((one, two) => !!this.caption(one.options[0]) - !!this.caption(two.options[0])); },
@@ -115,7 +130,10 @@ document.addEventListener('alpine:init', () => {
                 observer.disconnect();
                 const ids = [...this.$root.querySelectorAll('[data-product]')].map(one => one.dataset.product);
                 const answer = await fetch('/swatches?ids=' + ids.join(','));
-                if (answer.ok) window.dispatchEvent(new CustomEvent('swatches', {detail: await answer.json()}));
+                if (!answer.ok) return;
+                window.swatchesKnown = {...window.swatchesKnown, ...await answer.json()};
+                // a card that is not alive yet takes them when it starts
+                this.$root.querySelectorAll('[data-product]').forEach(one => later(() => one._x_dataStack && Alpine.$data(one).fill(window.swatchesKnown)));
             }).observe(this.$root);
         },
     }));

@@ -4,7 +4,7 @@
     <ul class="grow divide-y divide-line overflow-auto px-6">
         @foreach (Laragento\Modules\Carts::items($cart) as $item)
             <li class="flex gap-4 py-5" data-sku="{{ $item['sku'] }}">
-                <a href="/{{ $item['url'] }}" class="photo w-20 shrink-0 self-start rounded-xl"><img src="{{ App\Shop::picture($item['image']) }}" alt="" width="80" height="100" class="aspect-[4/5] w-full object-contain" loading="lazy"></a>
+                <a href="/{{ $item['url'] }}" class="photo w-20 shrink-0 self-start rounded-xl"><x-picture :url="$item['image']" :widths="[160, 240]" sizes="80px" alt="" width="80" height="100" class="aspect-[4/5] w-full object-contain" loading="lazy" /></a>
                 <div class="flex grow flex-col"><div class="flex justify-between gap-3"><a href="/{{ $item['url'] }}" class="font-semibold leading-snug">{{ $item['name'] }}</a><b>{{ $shop->sum($item['own_total'], $cart->quote_currency_code) }}</b></div>
                     @if ($item['choice'])<div class="text-sm text-muted">{{ implode(' / ', $item['choice']) }}</div>@endif
                     <div class="mt-auto flex items-center justify-between pt-2">

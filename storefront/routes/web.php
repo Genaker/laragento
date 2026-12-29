@@ -16,6 +16,7 @@ Route::post('change', [PageController::class, 'change'])->name('change');
 Route::get('swatches', [PageController::class, 'swatches'])->name('swatches');
 Route::post('review/{id}', [PageController::class, 'review'])->whereNumber('id')->middleware('throttle:10,1')->name('review');
 Route::get('media/{path}', [PageController::class, 'media'])->where('path', '.*');
+Route::get('img/{width}/{path}', [PageController::class, 'picture'])->whereNumber('width')->where('path', '.*');
 
 Route::controller(WishlistController::class)->group(function () {
     Route::get('wishlist', 'show')->name('wishlist');

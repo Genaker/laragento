@@ -9,6 +9,7 @@
         "braintree/braintree_php": "^6.40",
         "flittpayments/php-sdk": "^2.1",
         "genaker/laragento": "@dev",
+        "intervention/image": "^4.4",
         "laravel/framework": "^13.0",
         "laravel/pulse": "^1.12",
         "laravel/telescope": "^5.29",

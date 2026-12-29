@@ -6,6 +6,10 @@ return [
     // an open connection for the next request; null is the best for the database, see StoreProvider
     'persistent' => env('DB_PERSISTENT'),
     'media' => env('MAGENTO_MEDIA_URL'),
+    // smaller pictures in AVIF and WebP, kept in public/img; see App\Pictures
+    'pictures' => env('STORE_PICTURES', true),
+    // compressed pages, for a web server that does not compress
+    'gzip' => env('STORE_GZIP', true),
     'website' => env('MAGENTO_WEBSITE'),
     'payments' => array_values(array_filter(explode(',', (string) env('STORE_PAYMENTS', '')))),
     // requests to the API in a minute from one address, 0 is without a limit
