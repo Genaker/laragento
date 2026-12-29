@@ -39,14 +39,28 @@ class OverridesTest extends TestCase
     {
         $this->assertSame('UAH laragento none', $this->inProcess(
             ['Laragento/Modules/Currencies.php' => '<?php namespace Laragento\Modules; class Currencies extends Module { public static function base($store = null): string { return "UAH"; } }'],
-            'App\Overrides::from($folder); echo Laragento\Modules\Currencies::base(), " ", App\Theme::DEFAULT, " ", class_exists("App\None") ? "wrong" : "none";'));
+            'App\Overrides::from($folder, "$folder/cache"); echo Laragento\Modules\Currencies::base(), " ", App\Theme::DEFAULT, " ", class_exists("App\None") ? "wrong" : "none";'));
+    }
+
+    /** The agreement: the class that was there has "Original" at the end of its name */
+    public function test_the_original_has_another_name(): void
+    {
+        // "convert" of the original uses the new "rate"
+        $body = 'extends \Laragento\Modules\CurrenciesOriginal { public static function rate(string $code, $store = null): float { return 3; } }';
+        $check = 'echo Laragento\Modules\Currencies::convert(2, "UAH"), " ", get_parent_class(Laragento\Modules\Currencies::class);';
+        $from = 'App\Overrides::from($folder, "$folder/cache");';
+        $answer = '6 Laragento\Modules\CurrenciesOriginal';
+        $this->assertSame($answer, $this->inProcess(['Laragento/Modules/Currencies.php' => "<?php namespace Laragento\\Modules; class Currencies {$body}"], $from.$check));
+        $this->assertSame($answer, $this->inProcess(['own.php' => "<?php namespace My\\Shop; class Money {$body}"],
+            $from.'spl_autoload_register(fn ($class) => $class === "My\Shop\Money" && require "$folder/own.php");'
+            .'App\Overrides::replace([Laragento\Modules\Currencies::class => My\Shop\Money::class], $folder);'.$check), 'in the configuration');
     }
 
     public function test_mistakes_in_the_configuration(): void
     {
         foreach ([
             'There is no class App\None' => [ProductController::class => 'App\None'],
-            'has to extend' => [ProductController::class => Shop::class],
+            'is used already' => [ProductController::class => Shop::class],
             'its functions are static' => [Currencies::class => MyCurrencies::class],
         ] as $text => $overrides) {
             try {

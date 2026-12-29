@@ -151,12 +151,28 @@ return [
 Your class can be anywhere, also in a package of yours.
 
 - A controller, `Shop`, `Widgets` or a class of `app/Pages`: your class extends the original and has only what is different.
-- A class where all functions are static, as in `Laragento\Modules`: copy the original and change the copy, with `extends Module` as it was.
-  The store calls such functions by the name of the class, so with `extends Prices` it could not find yours, and it tells you that.
-  The value can also be the path of a file, where the class keeps the name of the original.
+- A class where all functions are static, as in `Laragento\Modules`: extend it by the name with `Original` at the end.
+- The value can also be the path of a file, where the class keeps the name of the original.
+
+```php
+// my-shop/src/Prices.php
+namespace MyShop;
+
+class Prices extends \Laragento\Modules\PricesOriginal
+{
+    public static function regular(array $ids, int|string|null $store = null): array
+    {
+        return array_map(fn ($price) => $price + 1, parent::regular($ids, $store));
+    }
+}
+```
+
+`Original` is an agreement for every class of `App` and `Laragento`: the store calls `Prices`, which is yours now, and the class that was there
+is `PricesOriginal`. No file of Laragento is changed: the store writes a copy with that name to `bootstrap/cache/overrides`, where your
+editor finds it too, and makes a new one after an update. What is `private` in the original cannot be changed.
 
 Without configuration: a file in `overrides/` replaces the class with the same name, like `app/code/local` in Magento 1, for example
-`overrides/Laragento/Modules/Prices.php`. After an update compare your copies with the new originals.
+`overrides/Laragento/Modules/Prices.php` with `class Prices extends PricesOriginal`.
 
 ### Slots
 

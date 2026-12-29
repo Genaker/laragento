@@ -15,7 +15,7 @@ use Laragento\Modules\Content;
 use Laragento\Modules\ModuleException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-Overrides::from(dirname(__DIR__).'/overrides');
+Overrides::from(dirname(__DIR__).'/overrides', __DIR__.'/cache/overrides');
 Overrides::replace(require __DIR__.'/../config/overrides.php', dirname(__DIR__));
 
 return Application::configure(basePath: dirname(__DIR__))
