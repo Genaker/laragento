@@ -6,6 +6,7 @@ use Laragento\Events\CouponChanged;
 use Laragento\Events\OrderPlaced;
 use Laragento\Events\OrderPlacing;
 use Laragento\Events\PaymentsFound;
+use Laragento\Events\TotalsCounted;
 use Laragento\Models\Quote;
 
 /**
@@ -66,14 +67,14 @@ class Checkout extends Module
      * @param array $address at least 'country_id', with 'region_id' and 'postcode' the taxes and the delivery are exact
      * @param string|null $method code of the delivery; without it the first one
      * @return array{subtotal: float, discount: float, discount_labels: array, shipping: float, tax: float, total: float,
-     *   method: ?string, methods: array, coupon: ?string, currency: array} the sums are in the base currency of the shop, and in 'currency' they are
+     *   method: ?string, methods: array, coupon: ?string, credits: array, currency: array} the sums are in the base currency of the shop, and in 'currency' they are
      *   in the one of the customer: ['code', 'rate', 'subtotal', 'discount', 'shipping', 'tax', 'total']
      */
     public function totals(Quote $cart, array $address = [], ?string $method = null, ?string $payment = null): array
     {
         $count = $this->count($cart, $address, $method, $payment, $cart->coupon_code);
 
-        return array_intersect_key($count, array_flip(['subtotal', 'subtotal_with_tax', 'discount', 'discount_labels', 'shipping', 'shipping_with_tax', 'tax', 'total', 'is_tax_inside', 'method', 'methods']))
+        return array_intersect_key($count, array_flip(['subtotal', 'subtotal_with_tax', 'discount', 'discount_labels', 'shipping', 'shipping_with_tax', 'tax', 'total', 'credits', 'is_tax_inside', 'method', 'methods']))
             + ['coupon' => $cart->coupon_code, 'currency' => ['code' => $cart->quote_currency_code]
                 + array_intersect_key($count['own'], array_flip(['rate', 'subtotal', 'subtotal_with_tax', 'discount', 'shipping', 'shipping_with_tax', 'tax', 'total']))];
     }
@@ -141,9 +142,9 @@ class Checkout extends Module
             if ($this->cents($worth) < $minimum) {
                 throw new ModuleException("The smallest order is {$minimum}");
             }
-            $this->tell(new OrderPlacing($cart, $email, $address, $billing, $payment, $count['method'], $count['total']));
+            $this->tell(new OrderPlacing($cart, $email, $address, $billing, $payment, $count['method'], $count['total'], $count['credits']));
 
-            return $this->save($cart, $email, $address, $billing, $payment, $count, $sold, $key, $details);
+            return $this->save($cart, $email, $address, $billing, $payment, $this->spread($count), $sold, $key, $details);
         });
         // the pages with the last one of something are old, and only now, when others see the order too
         Cache::make()->clearTags(self::$soldOut);
@@ -275,13 +276,71 @@ class Checkout extends Module
         };
         $base = $sum('', $shipping, 1.0);
 
+        $own = $rate === 1.0 ? $base : $sum('own_', $this->cents($shipping * $rate), $rate);
+        $credits = $this->credits($cart, $base, $own);
+
         return [
             // the same in the currency of the customer
-            'own' => $rate === 1.0 ? $base : $sum('own_', $this->cents($shipping * $rate), $rate),
+            'own' => $own, 'credits' => $credits,
             'lines' => $lines, 'is_free' => $rules['is_free'], 'rules' => $rules['rules'], 'of_lines' => $rules['lines'], 'is_virtual' => $isVirtual,
             'is_tax_inside' => (bool) $settings['tax/calculation/price_includes_tax'], 'discount_labels' => $rules['labels'], 'method' => $chosen, 'methods' => array_values($methods), 'coupons' => $rules['coupons'],
             'weight' => array_sum(array_column($physical, 'row_weight')),
         ] + $base;
+    }
+
+    /** What is paid with the credits: the totals become less, everything else stays */
+    protected function credits(Quote $cart, array &$base, array &$own): array
+    {
+        $this->tell($counted = new TotalsCounted($cart, $base['total']));
+        $credits = [];
+        foreach ($counted->credits as $code => $credit) {
+            $amount = min($base['total'], $this->cents($credit['amount']));
+            if ($amount <= 0) {
+                continue;
+            }
+            // the last one pays the last cent in the other currency too
+            $ownAmount = $amount === $base['total'] ? $own['total'] : min($own['total'], $this->cents($amount * $own['rate']));
+            $base['total'] = $this->cents($base['total'] - $amount);
+            $own['total'] = $this->cents($own['total'] - $ownAmount);
+            $credits[$code] = ['label' => $credit['label'], 'amount' => $amount, 'own' => $ownAmount];
+        }
+
+        return $credits;
+    }
+
+    /**
+     * In an order the credits are a discount of the products, in proportion to what each of them costs, and what is left of them is
+     * a discount of the delivery: when Magento refunds a part of the delivery in another currency, it does not round its discount.
+     */
+    protected function spread(array $count): array
+    {
+        if (! $count['credits']) {
+            return $count;
+        }
+        array_push($count['discount_labels'], ...array_column($count['credits'], 'label'));
+        foreach (['' => 'amount', 'own_' => 'own'] as $own => $field) {
+            $sums = $own ? $count['own'] : $count;
+            $credit = $this->cents(array_sum(array_column($count['credits'], $field)));
+            $worth = [];
+            foreach (array_diff_key($sums['taxes'], ['shipping' => 1]) as $id => $line) {
+                $worth[$id] = $line['row'] - $count['of_lines'][$id]["{$own}discount"] + $line['tax'] + $line['inside'];
+            }
+            $all = $this->cents(array_sum($worth));
+            $ofProducts = min($credit, $all);
+            $passed = $given = 0.0;
+            foreach ($worth as $id => $one) {
+                $passed += $one;
+                // from the whole sum every time, so the cents of all the parts are the credit exactly
+                $part = $this->cents($all > 0 ? $ofProducts * $passed / $all : 0) - $given;
+                $given += $part;
+                $count['of_lines'][$id]["{$own}discount"] = $this->cents($count['of_lines'][$id]["{$own}discount"] + $part);
+            }
+            $sums['shipping_discount'] = $this->cents($sums['shipping_discount'] + $credit - $ofProducts);
+            $sums['discount'] = $this->cents($sums['discount'] + $credit);
+            $own ? $count['own'] = $sums : $count = ['of_lines' => $count['of_lines']] + $sums;
+        }
+
+        return $count;
     }
 
     protected function methods(array $lines, array $rules, float $subtotal, array $address, int $storeId): array

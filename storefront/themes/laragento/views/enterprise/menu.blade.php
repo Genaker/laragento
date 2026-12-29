@@ -1,0 +1,1 @@
+<a href="{{ route('balance') }}" @class(['block border-l-2 px-4 py-2 hover:no-underline', 'border-ink font-semibold' => request()->routeIs('balance'), 'border-transparent' => ! request()->routeIs('balance')])>{{ __('My Balance') }}</a>

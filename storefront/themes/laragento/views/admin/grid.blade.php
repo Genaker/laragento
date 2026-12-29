@@ -12,6 +12,7 @@
         'showing' => __('Showing'), 'to' => __('to'), 'of' => __('of'), 'records' => __('records'), 'moreThan' => __('more than')],
 ])
 @section('content')
+@includeIf("admin.new.{$name}")
 <div class="rounded-2xl bg-white p-5 md:p-6" id="grid" data-config="{{ json_encode($config) }}">
     <h1 class="mb-5 text-2xl font-bold">{{ $grid->title() }}</h1>
     <form class="mb-5 grid grid-cols-2 items-end gap-3 md:grid-cols-4 xl:grid-cols-8" data-role="filters">

@@ -254,8 +254,10 @@ document.addEventListener('alpine:init', () => {
                 if (number === this.last) this.isBusy = false;
             }
         },
-        async coupon(code) {
-            try { await send(couponUrl, form(code ? {code} : {remove: 1}), 'PUT'); this.error = ''; await this.count(); } catch (error) { this.error = error.message; }
+        coupon(code) { return this.change(couponUrl, code ? {code} : {remove: 1}); },
+        credit(fields) { return this.change('/checkout/credit', fields); },
+        async change(url, fields) {
+            try { await send(url, form(fields), 'PUT'); this.error = ''; await this.count(); } catch (error) { this.error = error.message; }
         },
         async place(element) {
             this.isBusy = true;

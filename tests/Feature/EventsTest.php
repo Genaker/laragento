@@ -18,6 +18,8 @@ use Laragento\Events\PricesFound;
 use Laragento\Events\ProductAdded;
 use Laragento\Events\ProductAdding;
 use Laragento\Events\ReviewAdded;
+use Laragento\Events\TiersFound;
+use Laragento\Events\TotalsCounted;
 use Laragento\Events\WishlistAdded;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Checkout;
@@ -70,6 +72,47 @@ class EventsTest extends TestCase
         });
         $this->assertSame([$before[0] + 100, $before[1] + 100], [Prices::make()->final('24-MB01'), Prices::make()->final('MH01')], 'a configurable product is changed once');
         $this->assertEquals(134, Checkout::make()->totals(Carts::make()->add(Carts::make()->create(), '24-MB01'))['subtotal']);
+    }
+
+    public function test_a_price_from_a_quantity(): void
+    {
+        $id = (int) DB::table('catalog_product_entity')->where('sku', '24-MB01')->value('entity_id');
+        Event::listen(function (TiersFound $found) use ($id) {
+            if (in_array($id, $found->ids)) {
+                $found->add($id, 1, 30);
+                $found->add($id, 5, 25.5);
+            }
+        });
+        $prices = Prices::make();
+        $this->assertSame([30.0, 30.0, 25.5, 25.5], array_map(fn ($qty) => $prices->final('24-MB01', qty: $qty), [1, 4, 5, 9]));
+        $this->assertSame(['5' => 25.5], array_map('floatval', $prices->tiers('24-MB01')));
+    }
+
+    /** The parts make the total in both currencies, whatever is given */
+    public function test_a_part_is_paid_with_a_credit(): void
+    {
+        $credits = [];
+        Event::listen(function (TotalsCounted $counted) use (&$credits) {
+            $counted->credits = $credits;
+        });
+        $placed = null;
+        Event::listen(function (OrderPlacing $order) use (&$placed) {
+            $placed = $order;
+        });
+        foreach ([[0.01], [7.77, 3.33], [1000], [-5], [38.99]] as $amounts) {
+            $cart = Carts::make()->add(Carts::make()->add(Carts::make()->create(), '24-MB01'), 'MH01', 1, ['color' => 'Black', 'size' => 'M']);
+            $credits = [];
+            $full = Checkout::make()->totals($cart, self::ADDRESS, 'flatrate_flatrate')['total'];
+            $credits = array_map(fn ($amount) => ['label' => 'Card', 'amount' => $amount], $amounts);
+            $given = min($full, max(0, array_sum($amounts)));
+            $order = DB::table('sales_order')->where('increment_id', $this->place($cart, 'flatrate_flatrate'))->first();
+            $this->assertEqualsWithDelta($full - $given, $order->base_grand_total, 0.00001);
+            $this->assertEqualsWithDelta($given, array_sum(array_column($placed->credits, 'amount')), 0.00001);
+            $this->assertEqualsWithDelta(-$given, $order->base_discount_amount, 0.00001);
+            $items = DB::table('sales_order_item')->where('order_id', $order->entity_id)->get();
+            $this->assertEqualsWithDelta($given, $items->sum('base_discount_amount') + $order->base_shipping_discount_amount, 0.00001);
+            $this->assertGreaterThanOrEqual(0, $items->min('base_discount_amount'));
+        }
     }
 
     public function test_a_way_of_delivery_and_of_payment(): void

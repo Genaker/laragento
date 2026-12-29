@@ -15,5 +15,7 @@ class OrderPlacing
         public readonly string $payment,
         public readonly ?string $delivery,
         public readonly float $total,
+        /** @var array<string, array{label: string, amount: float, own: float}> what TotalsCounted has given, and own is in the currency of the order */
+        public readonly array $credits = [],
     ) {}
 }

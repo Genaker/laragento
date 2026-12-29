@@ -365,7 +365,37 @@ try {
     $order->setIsInProcess(true);
     $magento->create(Magento\Framework\DB\Transaction::class)->addObject($invoice)->addObject($order)->save();
     $check('Magento takes the money for it '.json_encode([$invoice->getGrandTotal(), $order->getGrandTotal(), $order->getState(), $order->getTotalPaid()]), abs($invoice->getGrandTotal() - $order->getGrandTotal()) < 0.001 && $order->getState() === ($method ? 'processing' : 'complete'));
+
+    // a part is paid with a gift card: Magento takes only the rest, and gives back only the rest
+    Illuminate\Container\Container::getInstance()->instance('events', new class
+    {
+        public function dispatch(object $event): void
+        {
+            if ($event instanceof Laragento\Events\TotalsCounted) {
+                $event->credits = [['label' => 'Card', 'amount' => 12.35], ['label' => 'Points', 'amount' => 7.77]];
+            }
+        }
+    });
+    $cart = Carts::make()->moveTo(Carts::make()->create($customer, 1), 1, $currency);
+    foreach ($lines as [$sku, $qty, $choice, $options]) {
+        Carts::make()->add($cart, $sku, $qty, $choice, $options);
+    }
+    $totals = Checkout::make()->totals($cart, $address, $method);
+    $number = Checkout::make()->place($cart, $customer->email, $address, $method, 'checkmo');
+    $order = $magento->create(Magento\Sales\Model\Order::class)->loadByIncrementId($number);
+    $sum = array_sum(array_column($totals['credits'], 'amount'));
+    $invoice = $magento->get(Magento\Sales\Model\Service\InvoiceService::class)->prepareInvoice($order);
+    $invoice->register();
+    $magento->create(Magento\Framework\DB\Transaction::class)->addObject($invoice)->addObject($order->setIsInProcess(true))->save();
+    $order = $magento->create(Magento\Sales\Model\Order::class)->loadByIncrementId($number);
+    $memo = $magento->get(Magento\Sales\Model\Order\CreditmemoFactory::class)->createByOrder($order);
+    $magento->get(Magento\Sales\Api\CreditmemoManagementInterface::class)->refund($memo, true);
+    $sums = [$order->getGrandTotal(), $invoice->getGrandTotal(), $memo->getGrandTotal(), $order->getBaseGrandTotal(), $invoice->getBaseGrandTotal(), $memo->getBaseGrandTotal()];
+    $check("after {$sum} of a gift card and points Magento takes and gives back the rest ".json_encode([...$sums, $order->getState()]),
+        abs($sum - 20.12) < 0.001 && abs($sums[0] - $sums[1]) < 0.001 && abs($sums[0] - $sums[2]) < 0.001 && abs($sums[3] - $sums[4]) < 0.001 && abs($sums[3] - $sums[5]) < 0.001
+        && abs($sums[3] - $totals['total']) < 0.001 && $order->getState() === 'closed');
 } finally {
+    Illuminate\Container\Container::getInstance()->forgetInstance('events');
     $adapter->rollBack();
     $readSettings();
 }

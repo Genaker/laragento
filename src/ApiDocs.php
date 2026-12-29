@@ -46,7 +46,7 @@ class ApiDocs
         'Rating' => 'id:integer,code,label',
         'Cart' => 'id,items:CartItem[],qty:number?,subtotal:number?,currency?',
         'CartItem' => 'id:integer,sku,name,qty:number,price:number,total:number,own_price:number,own_total:number,product:integer,url?,image?,choice:any',
-        'Totals' => 'subtotal:number,subtotal_with_tax:number,discount:number,discount_labels:any,shipping:number?,shipping_with_tax:number?,tax:number,total:number,is_tax_inside:boolean,method?,methods:any,coupon?,currency:object',
+        'Totals' => 'subtotal:number,subtotal_with_tax:number,discount:number,discount_labels:any,shipping:number?,shipping_with_tax:number?,tax:number,total:number,credits:any,is_tax_inside:boolean,method?,methods:any,coupon?,currency:object',
         'Payment' => 'code,title,text?,fields?:object',
         'Customer' => 'id:integer,email,group:integer,first_name,last_name',
         'Login' => 'token,customer:Customer',

@@ -228,7 +228,7 @@ Event::listen(function (DeliveryFound $found) {
 | | |
 |---|---|
 | Before, a `ModuleException` refuses | `ProductAdding`, `OrderPlacing` |
-| Found, a listener may change it | `PricesFound`, `DeliveryFound`, `PaymentsFound` |
+| Found, a listener may change it | `PricesFound`, `TiersFound`, `TotalsCounted`, `DeliveryFound`, `PaymentsFound` |
 | Cart | `ProductAdded`, `CartUpdated`, `CouponChanged` |
 | Order | `OrderPlaced`, `OrderPaid`, `OrderCanceled` |
 | Customer | `CustomerRegistered`, `CustomerLoggedIn`, `CustomerChanged`, `WishlistAdded`, `NewsletterChanged`, `ReviewAdded` |
@@ -426,7 +426,8 @@ TURNSTILE_SECRET=
 
 ## Admin panel
 
-A small and fast panel to look at orders, invoices, customers and products. It only shows; everything is changed in the admin panel of Magento, which sees the same data.
+A small and fast panel to look at orders, invoices, customers and products. It only shows; everything of Magento is changed in the admin panel of Magento, which sees the same data. What the store adds itself, such as
+gift cards and prices for one customer, is changed here.
 It is off until it has an address in `.env`; then it is at `https://your-store/manage`:
 
 ```
@@ -449,6 +450,69 @@ STORE_ADMIN=manage
 
 A table of your own is a class that extends `App\Admin\Grid` with a title, a resource of `acl.xml`, the fields and the query. Add it to `grids` in `config/admin.php`, and
 its page `admin/{name}.blade.php` to your theme. To change a table of ours, extend it and put your class there instead.
+
+## Gift cards, store credit, points, and prices for customers and companies
+
+Magento Open Source has none of them. Here they are parts of the store, with their own tables and pages in the admin panel; Magento needs no
+extension. All are off until you name them in `.env`:
+
+```
+STORE_ENTERPRISE=gift-cards,store-credit,points,customer-prices
+```
+
+```
+php artisan migrate
+```
+
+The migrations make the tables `laragento_*` in the database of Magento, next to its own, and change none of them. `php artisan migrate:rollback` removes them.
+
+| | For the customer | In the admin panel |
+|---|---|---|
+| `gift-cards` | A code in the checkout, for a part of the order or for all of it. The rest stays on the card | Gift cards: make one, send it by e-mail, change, disable, history |
+| `store-credit` | A tick in the checkout, "My Balance" in the account | The button on the page of a customer |
+| `points` | Earned when an order is complete, paid with as the store credit | The button on the page of a customer |
+| `customer-prices` | Own prices on all pages, in the cart, in the order and in the API | Companies with their customers; prices on the pages of a customer, a company and a product, all together in "Customer prices", or from a CSV file |
+
+Gift cards can be sold: make a virtual product in Magento and write its SKU into `STORE_GIFT_CARDS`. When the order is paid, the customer gets a card for the price of the product.
+
+What is paid with a balance is a discount in the order, so invoices and refunds of Magento count only the money that is really paid. The
+scheduler (`php artisan schedule:run` in cron) looks every five minutes at what was done in Magento: a canceled or fully refunded order gives
+the balance back and takes its points, a complete one gives points. After a refund of a part of an order change the balance by hand.
+
+### Prices for customers and companies
+
+A customer can be in one company. For every product the first price that is there is used:
+
+1. the price of the customer;
+2. the price of the company;
+3. the usual price of Magento, with its groups, quantities, special prices and rules.
+
+- The usual price is used too when it is lower, as with "Customer Group Price" of Magento, so nobody pays more than a visitor.
+- A price can start from a quantity: 1 for $20, 10 for $17.50 each.
+- A price of a configurable product is for all its variants, and a variant can have its own.
+- Customers who have such prices get pages that are not from the cache of whole pages.
+- Filters and sorting by price in a category use the price index of Magento, which knows only groups.
+
+A price list, such as from an ERP, is a CSV file. Upload it in the admin panel, or
+
+```
+php artisan laragento:prices:import prices.csv
+```
+
+```
+name,sku,qty,price
+anna@example.com,24-MB01,1,19.90
+ACME,24-MB01,10,17.50
+ACME,24-MB04,1,
+```
+
+The name is the email of a customer or a company, which has to be there already. Without a price the row is removed, and what is not in the
+file stays. With one mistake nothing is saved, and the lines with mistakes are named. A file of Excel with `;` and `17,50` is fine too.
+"Export all prices" gives the same file back.
+
+An admin needs the right for cart price rules to see gift cards, for customers to see balances and companies, and for products to see prices.
+
+In the API the prices work with the token of the customer; gift cards, store credit and points are only on the pages.
 
 ## Pulse and Telescope
 

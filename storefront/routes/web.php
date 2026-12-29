@@ -7,6 +7,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CompareController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\CreditController;
 use App\Http\Controllers\ForgottenPasswordController;
 use App\Http\Controllers\GuestOrderController;
 use App\Http\Controllers\LoginController;
@@ -116,6 +117,15 @@ Route::get('productalert/unsubscribe/{path?}', fn () => redirect()->route('alert
 Route::get('robots.txt', [SeoController::class, 'robots'])->name('robots');
 Route::get('sitemap.xml', [SeoController::class, 'index'])->name('sitemap');
 Route::get('sitemap-{part}.xml', [SeoController::class, 'part'])->where('part', '[a-z]+(-\d+)?');
+
+if (config('enterprise.on')) {
+    // a code of a gift card cannot be guessed, and nobody has many tries
+    Route::put('checkout/credit', [CreditController::class, 'change'])->middleware('throttle:20,1')->name('credit');
+    Route::middleware(SignedIn::class)->controller(CreditController::class)->prefix('customer/balance')->group(function () {
+        Route::get('/', 'show')->name('balance');
+        Route::post('card', 'check')->middleware('throttle:10,1')->name('balance.card');
+    });
+}
 
 if (config('admin.path') !== '') {
     require __DIR__.'/admin.php';

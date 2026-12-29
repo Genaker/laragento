@@ -31,6 +31,8 @@ class StoreProvider extends ServiceProvider
         if ($root) {
             $this->useDatabaseOf($root);
         }
+        // next to the tables of Magento, so the name says whose it is
+        config(['database.migrations' => ['table' => 'laragento_migrations', 'update_date_on_publish' => false]]);
         $this->useInventory($root);
         $this->keepConnection();
         $key = config('store.key') ?: ($root ? (DB::getMageConfig("{$root}/app/etc/env.php")['crypt']['key'] ?? null) : null);

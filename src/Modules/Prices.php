@@ -5,6 +5,7 @@ namespace Laragento\Modules;
 use Illuminate\Support\Collection;
 use Laragento\Eav\Values;
 use Laragento\Events\PricesFound;
+use Laragento\Events\TiersFound;
 use Laragento\Models\CatalogProductEntity;
 
 /**
@@ -207,7 +208,10 @@ class Prices extends Module
     /** Rows for this group and for all groups; a price of the website replaces the same one of all websites */
     protected function tierRows(array $ids, int $group, int $websiteId): array
     {
-        return Cache::make()->each("tiers.{$websiteId}.{$group}", $ids, fn ($missing) => $this->readTiers($missing, $group, $websiteId), isLive: true);
+        $rows = Cache::make()->each("tiers.{$websiteId}.{$group}", $ids, fn ($missing) => $this->readTiers($missing, $group, $websiteId), isLive: true);
+        $ids && $this->tell($found = new TiersFound($rows, $ids, $group, $websiteId));
+
+        return $ids ? $found->rows : [];
     }
 
     protected function readTiers(array $ids, int $group, int $websiteId): array

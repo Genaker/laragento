@@ -141,13 +141,15 @@ Listen in `boot()` of a provider. The classes are in `Laragento\Events`, and the
 | Event | It has |
 |---|---|
 | `ProductAdding` | `cart`, `product` (ID), `qty`, `choice` (size, color), `options` |
-| `OrderPlacing` | `cart`, `email`, `address`, `billing`, `payment`, `delivery`, `total` |
+| `OrderPlacing` | `cart`, `email`, `address`, `billing`, `payment`, `delivery`, `total`, `credits` (what a listener of `TotalsCounted` has given) |
 
 **Found.** Change the first property, the store goes on with yours:
 
 | Event | You can change | It also has |
 |---|---|---|
 | `PricesFound` | `prices`: ID => price in the base currency | `group`, `store` |
+| `TiersFound` | `rows`, with `add($product, $qty, $price)`: a price from a quantity, the lowest one wins | `ids`, `group`, `website` |
+| `TotalsCounted` | `credits`: code => `label`, `amount`; money that the shop owes, such as a gift card, pays a part of the total | `cart`, `total` |
 | `DeliveryFound` | `methods`: code => `code`, `title`, `price` | `cart` (the sums and lines), `address`, `store` |
 | `PaymentsFound` | `methods`: code => `code`, `title`, `text`, `fields` | `store`, `currency` |
 
@@ -330,7 +332,8 @@ Search::make()->using(new MyEngine);
 ## Cache
 
 - Pages of products and categories are the same for everybody. Do not write a name, a cart or a personal price into their templates and slots.
-- `PricesFound` may look only at the group of the customer and the store.
+- `PricesFound` and `TiersFound` may look only at the group of the customer and the store. For prices of one customer there is `customer-prices` in
+  `STORE_ENTERPRISE`, which keeps these pages out of the cache.
 - Keep your own data with the tags of Magento, and it is forgotten when Magento changes the product:
 
 ```php

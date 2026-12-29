@@ -8,6 +8,7 @@
     @if ($totals['discount'] > 0)<tr><td>{{ __('Discount') }}@if ($totals['discount_labels']) <span class="text-xs text-muted">({{ implode(', ', $totals['discount_labels']) }})</span>@endif</td><td data-total="discount">{{ $sum('discount', -1) }}</td></tr>@endif
     @if ($totals['method'])<tr><td>{{ __('Shipping') }} <span class="text-xs text-muted">({{ array_column($totals['methods'], 'title', 'code')[$totals['method']] }})</span></td><td data-total="shipping">{{ $sum("shipping{$isInside}") }}</td></tr>@endif
     @if ($totals['tax'] > 0 && ! $isInside)<tr><td>{{ __('Tax') }}</td><td data-total="tax">{{ $sum('tax') }}</td></tr>@endif
+    @foreach ($totals['credits'] ?? [] as $credit)<tr><td>{{ $credit['label'] }}</td><td data-total="credit">{{ $shop->sum(-$credit['own'], $sums['code']) }}</td></tr>@endforeach
     <tr class="border-t border-line text-lg font-semibold"><td>{{ $isFinal ? __('Total') : __('Order Total') }}</td><td data-total="total">{{ $sum('total') }}</td></tr>
     @if ($totals['tax'] > 0 && $isInside)<tr class="text-sm text-muted"><td>{{ __('Including tax') }}</td><td data-total="tax">{{ $sum('tax') }}</td></tr>@endif
 </table>

@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Admin\CompanyGrid;
+use App\Admin\Panel;
+use App\Enterprise\Companies;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/** Companies and who is in them */
+class AdminCompanyController
+{
+    public function __construct(protected Panel $panel, protected Companies $companies) {}
+
+    public function create(Request $request): RedirectResponse
+    {
+        $this->allow();
+
+        return redirect()->route('admin.show', ['companies', $this->companies->create($request->validate(['name' => 'required|string|max:255'])['name'])]);
+    }
+
+    public function rename(Request $request, int $id): RedirectResponse
+    {
+        $this->allow($id);
+        $this->companies->rename($id, $request->validate(['name' => 'required|string|max:255'])['name']);
+
+        return back()->with('message', __('Saved'));
+    }
+
+    public function remove(int $id): RedirectResponse
+    {
+        $this->allow($id);
+        // the prices of the company go too, so the right for them is needed
+        abort_unless($this->panel->isAllowed('Magento_Catalog::products'), 403);
+        $this->companies->remove($id);
+
+        return redirect()->route('admin.grid', 'companies')->with('message', __('Removed'));
+    }
+
+    /** On the page of a company: the email of a customer who joins it */
+    public function join(Request $request, int $id): RedirectResponse
+    {
+        $this->allow($id);
+        $found = DB::table('customer_entity')->where('email', trim($request->validate(['email' => 'required|string'])['email']))->limit(2)->pluck('entity_id');
+        count($found) === 1 || throw ValidationException::withMessages(['email' => __('There is no such customer or company')]);
+        $this->companies->assign((int) $found[0], $id);
+
+        return back()->with('message', __('Saved'));
+    }
+
+    /** On the page of a customer: the name of the company; empty is none */
+    public function assign(Request $request, int $customer): RedirectResponse
+    {
+        $this->allow();
+        abort_unless(DB::table('customer_entity')->where('entity_id', $customer)->exists(), 404);
+        $name = $request->string('company')->trim()->toString();
+        $this->companies->assign($customer, $name === '' ? null : $this->companies->idOf($name) ?? throw ValidationException::withMessages(['company' => __('There is no such customer or company')]));
+
+        return back()->with('message', __('Saved'));
+    }
+
+    protected function allow(?int $company = null): void
+    {
+        abort_unless($this->panel->isAllowed(app(CompanyGrid::class)->resource()), 403);
+        abort_if($company && ! $this->companies->find($company), 404);
+    }
+}
