@@ -75,6 +75,37 @@ class CheckoutTest extends TestCase
         $this->assertSame(1, $orders());
     }
 
+    public function test_the_email_about_an_order(): void
+    {
+        config(['mail.default' => 'array']);
+        $this->setting('sales_email/order/enabled', 1);
+        $sent = fn () => \Illuminate\Support\Facades\Mail::mailer('array')->getSymfonyTransport()->messages()->map(fn ($one) => $one->getOriginalMessage());
+        $order = ['email' => self::EMAIL, 'address' => self::ADDRESS, 'method' => 'flatrate_flatrate', 'payment' => 'checkmo'];
+        $this->add('24-MB01');
+        $this->postJson('/checkout', $order)->assertOk();
+        $this->assertCount(1, $sent());
+        $number = DB::table('sales_order')->where('customer_email', self::EMAIL)->value('increment_id');
+        $this->assertStringContainsString("#{$number}", $sent()[0]->getHtmlBody());
+        $this->assertStringContainsString('http://localhost', $sent()[0]->getHtmlBody());
+
+        // the language of the view where the order is made
+        $this->secondStoreView();
+        $this->post('/change', ['store' => 'uk', 'path' => '']);
+        $this->add('24-MB01');
+        $this->postJson('/checkout', $order)->assertOk();
+        $this->assertStringContainsString('Ваше замовлення', $sent()[1]->getSubject());
+        foreach (['Спосіб оплати', 'Одержувач', 'Спортивна сумка', 'Товари'] as $text) {
+            $this->assertStringContainsString($text, $sent()[1]->getHtmlBody());
+        }
+
+        // a broken mail server is not a broken order
+        config(['mail.default' => 'broken', 'mail.mailers.broken' => ['transport' => 'nothing']]);
+        $this->add('24-MB01');
+        $this->postJson('/checkout', $order)->assertOk();
+        $this->assertSame(3, DB::table('sales_order')->where('customer_email', self::EMAIL)->count());
+        $this->assertSame(1, DB::table('sales_order')->where('customer_email', self::EMAIL)->whereNull('email_sent')->count());
+    }
+
     public function test_another_billing_address_and_a_form_without_javascript(): void
     {
         $this->add('24-MB01');

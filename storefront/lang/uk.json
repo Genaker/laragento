@@ -216,5 +216,20 @@
     "None": "Без цього",
     "Required": "Обов'язково",
     "Please select": "Виберіть",
-    "With your options:": "З вашими опціями:"
+    "With your options:": "З вашими опціями:",
+    "Your %store_name order confirmation": "Ваше замовлення в %store_name",
+    "%customer_name,": "%customer_name,",
+    "Thank you for your order from %store_name.": "Дякуємо за замовлення в %store_name.",
+    "Once your package ships we will send you a tracking number.": "Коли ми відправимо посилку, надішлемо вам її номер.",
+    "If you have questions about your order, you can email us at %store_email": "Якщо у вас є запитання про замовлення, пишіть нам на %store_email",
+    "or call us at %store_phone": "або телефонуйте %store_phone",
+    "Our hours are %store_hours.": "Ми працюємо: %store_hours.",
+    "Your Order #%increment_id": "Ваше замовлення № %increment_id",
+    "Placed on %created_at": "Створене %created_at",
+    "Billing Info": "Платник",
+    "Shipping Info": "Одержувач",
+    "Payment Method": "Спосіб оплати",
+    "Thank you, %store_name": "Дякуємо, %store_name",
+    "Items": "Товари",
+    "SKU": "Артикул"
 }

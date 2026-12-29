@@ -4,11 +4,14 @@ namespace App\Providers;
 
 use App\Shop;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Laragento\DB;
+use Laragento\Events\OrderPlaced;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Categories;
+use Laragento\Modules\Emails;
 use Laragento\Modules\Tokens;
 use PDO;
 
@@ -51,6 +54,11 @@ class StoreProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // after the answer, so that nobody waits for the mail server; the settings are in Stores > Configuration > Sales Emails
+        Event::listen(function (OrderPlaced $order) {
+            $url = url('/');
+            $this->app->terminating(fn () => rescue(fn () => Emails::sendOrder($order->number, $url)));
+        });
         $types = config('store.cache');
         Cache::using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);
         View::composer('layout', fn ($view) => $view->with(['shop' => $shop = $this->app->make(Shop::class), 'menu' => Categories::tree($shop->store())]));

@@ -1,0 +1,20 @@
+{{template config_path="design/email/header_template"}}
+<p>{{trans "%customer_name," customer_name=$order_data.customer_name}}</p>
+<p>{{trans "Thank you for your order from %store_name." store_name=$store.frontend_name}} {{depend order_data.is_not_virtual}}{{trans "Once your package ships we will send you a tracking number."}}{{/depend}}</p>
+<p>{{trans "If you have questions about your order, you can email us at %store_email" store_email=$store_email}}{{depend store_phone}} {{trans "or call us at %store_phone" store_phone=$store_phone}}{{/depend}}.
+{{depend store_hours}}{{trans "Our hours are %store_hours." store_hours=$store_hours}}{{/depend}}</p>
+<h1>{{trans "Your Order #%increment_id" increment_id=$order.increment_id}}</h1>
+<p>{{trans "Placed on %created_at" created_at=$created_at_formatted}}</p>
+{{depend order_data.email_customer_note}}<table class="message-info"><tr><td>{{var order_data.email_customer_note|escape|nl2br}}</td></tr></table>{{/depend}}
+<table class="order-details" role="presentation">
+    <tr>
+        <td><h3>{{trans "Billing Info"}}</h3><p>{{var formattedBillingAddress|raw}}</p></td>
+        {{depend order_data.is_not_virtual}}<td><h3>{{trans "Shipping Info"}}</h3><p>{{var formattedShippingAddress|raw}}</p></td>{{/depend}}
+    </tr>
+    <tr>
+        <td><h3>{{trans "Payment Method"}}</h3>{{var payment_html|raw}}</td>
+        {{depend order_data.is_not_virtual}}<td><h3>{{trans "Shipping Method"}}</h3><p>{{var order.shipping_description}}</p></td>{{/depend}}
+    </tr>
+</table>
+{{layout handle="sales_email_order_items" order_id=$order_id area="frontend"}}
+{{template config_path="design/email/footer_template"}}

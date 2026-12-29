@@ -389,7 +389,7 @@ class Checkout extends Module
             'store_currency_code' => $cart->base_currency_code, 'global_currency_code' => $cart->global_currency_code,
             'base_to_global_rate' => 1, 'base_to_order_rate' => $own['rate'], 'store_to_base_rate' => 0, 'store_to_order_rate' => 0,
             // with asynchronous sending Magento sends the e-mail
-            'send_email' => 1, 'created_at' => $now, 'updated_at' => $now,
+            'send_email' => Settings::isOn('sales_email/order/enabled', $storeId) ? 1 : 0, 'created_at' => $now, 'updated_at' => $now,
         ], 'entity_id');
 
         $addresses = [];
