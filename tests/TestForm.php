@@ -3,7 +3,6 @@
 namespace Tests;
 
 use Laragento\Payments\FormGateway;
-use Laragento\Payments\GatewayException;
 use Laragento\Payments\Result;
 
 /** A provider whose form is on our page: the card "good" is paid, "lost" is paid without an answer, others are declined */

@@ -225,7 +225,9 @@ them write a route that calls `Payments::notice('acme', $request)`.
 The webhook is `https://your-store/api/payments/acme/webhook`, there is no route to write. The scheduler (`php artisan schedule:run` in cron)
 asks about the orders whose customers have closed the browser.
 
-Never write a key into the code, a test, a commit or your answer. Work with test keys only, and ask the person to put them into `.env`.
+Never write a key into the code, a test, a commit or your answer. Work with test keys only, and ask the person to put them into
+`.env`, or into one file outside of the repository, for example `~/.laragento/payments-test.env`, readable only by its owner. The login of a
+test buyer belongs there too.
 
 ## 7. Check it
 
