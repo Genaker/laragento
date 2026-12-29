@@ -1,9 +1,11 @@
 <?php
 
+use Laragento\Payments\AuthorizeNet;
 use Laragento\Payments\BankAccount;
 use Laragento\Payments\Braintree;
 use Laragento\Payments\Flitt;
 use Laragento\Payments\PayPal;
+use Laragento\Payments\Square;
 use Laragento\Payments\Stripe;
 
 /*
@@ -19,10 +21,14 @@ return [
     'methods' => [
         'stripe' => ['class' => Stripe::class, 'title' => 'Card, Apple Pay, Google Pay', 'secret' => env('STRIPE_SECRET'), 'webhook_secret' => env('STRIPE_WEBHOOK_SECRET')],
         'paypal' => ['class' => PayPal::class, 'title' => 'PayPal', 'client_id' => env('PAYPAL_CLIENT_ID'), 'secret' => env('PAYPAL_SECRET'), 'test' => env('PAYPAL_TEST', true)],
+        'square' => ['class' => Square::class, 'title' => 'Card, Apple Pay, Google Pay', 'token' => env('SQUARE_TOKEN'), 'location' => env('SQUARE_LOCATION'),
+            'webhook_secret' => env('SQUARE_WEBHOOK_SECRET'), 'test' => env('SQUARE_TEST', true), 'currencies' => [env('SQUARE_CURRENCY', 'USD')]],
         'flitt' => ['class' => Flitt::class, 'title' => 'Card', 'merchant' => env('FLITT_MERCHANT'), 'secret' => env('FLITT_SECRET')],
         // the currency of your main account at Braintree, or 'accounts' => ['USD' => '...', 'EUR' => '...']
         'braintree' => ['class' => Braintree::class, 'title' => 'Card', 'merchant' => env('BRAINTREE_MERCHANT'), 'public_key' => env('BRAINTREE_PUBLIC_KEY'),
             'private_key' => env('BRAINTREE_PRIVATE_KEY'), 'test' => env('BRAINTREE_TEST', true), 'currencies' => [env('BRAINTREE_CURRENCY', 'USD')]],
+        'authorizenet' => ['class' => AuthorizeNet::class, 'title' => 'Card', 'login' => env('AUTHORIZENET_LOGIN'), 'key' => env('AUTHORIZENET_KEY'),
+            'test' => env('AUTHORIZENET_TEST', true), 'currencies' => [env('AUTHORIZENET_CURRENCY', 'USD')]],
         // the customer gives the routing and the account number, the order is pending, and your own process takes the money
         'bankaccount' => ['class' => BankAccount::class, 'title' => 'Bank account'],
     ],

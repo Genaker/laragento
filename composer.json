@@ -16,6 +16,7 @@
         "illuminate/database": "^10.0 || ^11.0 || ^12.0 || ^13.0"
     },
     "require-dev": {
+        "authorizenet/authorizenet": "^2.0",
         "braintree/braintree_php": "^6.40",
         "fakerphp/faker": "^1.23",
         "flittpayments/php-sdk": "^2.1",
@@ -28,13 +29,16 @@
         "nunomaduro/collision": "^8.6",
         "paypal/paypal-server-sdk": "^2.4",
         "phpunit/phpunit": "^11.5.3 || ^12.0",
+        "square/square": "^48.0",
         "stripe/stripe-php": "^24.0"
     },
     "suggest": {
         "ext-sodium": "For payments from a bank account: their numbers are encrypted",
+        "square/square": "For payments with Square",
         "stripe/stripe-php": "For payments with Stripe",
         "paypal/paypal-server-sdk": "For payments with PayPal",
         "flittpayments/php-sdk": "For payments with Flitt",
+        "authorizenet/authorizenet": "For payments with Authorize.Net",
         "braintree/braintree_php": "For payments with Braintree"
     },
     "autoload": {

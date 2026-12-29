@@ -12,17 +12,25 @@ use Braintree\TransactionGateway;
 use Flitt\Configuration;
 use Flitt\HttpClient\ClientInterface as FlittClient;
 use Illuminate\Http\Request;
+use Laragento\Payments\AuthorizeNet;
 use Laragento\Payments\Braintree;
 use Laragento\Payments\Flitt;
 use Laragento\Payments\Gateway;
 use Laragento\Payments\GatewayException;
 use Laragento\Payments\Payment;
 use Laragento\Payments\PayPal;
+use Laragento\Payments\Square;
 use Laragento\Payments\Stripe;
+use net\authorize\api\contract\v1\ANetApiRequestType;
+use net\authorize\api\contract\v1\ANetApiResponseType;
 use PaypalServerSdkLib\Controllers\OrdersController;
 use PaypalServerSdkLib\Controllers\PaymentsController;
 use PaypalServerSdkLib\Http\ApiResponse;
 use PaypalServerSdkLib\PaypalServerSdkClient;
+use Psr\Http\Client\ClientInterface as HttpClient;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
+use Square\SquareClient;
 use Stripe\ApiRequestor;
 use Stripe\HttpClient\ClientInterface as StripeClient;
 use Stripe\HttpClient\CurlClient;
@@ -255,6 +263,126 @@ class PaymentProvidersTest extends TestCase
         $this->assertSame([true, 'shop_eur'], [$two->supports('EUR'), $sent['merchantAccountId']]);
     }
 
+    public function test_square(): void
+    {
+        $http = new class implements HttpClient
+        {
+            public array $answers = [];
+
+            public array $sent = [];
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                $this->sent[] = [$request->getMethod().' '.$request->getUri()->getPath(), json_decode((string) $request->getBody(), true)];
+                $answer = array_shift($this->answers);
+
+                return new \GuzzleHttp\Psr7\Response(isset($answer['errors']) ? 400 : 200, ['Content-Type' => 'application/json'], json_encode($answer));
+            }
+        };
+        SquareWithoutNetwork::$http = $http;
+        $square = new SquareWithoutNetwork(['token' => 't', 'webhook_secret' => 'w', 'test' => true]);
+        $http->answers = [['location' => ['id' => 'L1']], ['payment_link' => ['id' => 'P1', 'version' => 1, 'order_id' => 'O1', 'url' => 'https://square.link/1']]];
+        $this->assertSame(['id' => 'O1', 'url' => 'https://square.link/1'], $square->start($this->payment()));
+        [$address, $sent] = $http->sent[1];
+        $this->assertSame(['POST /v2/online-checkout/payment-links', 'key1', 'L1', '000000001', 3999, 'USD', 'https://shop.example.com/back'], [$address, $sent['idempotency_key'], $sent['order']['location_id'],
+            $sent['order']['reference_id'], $sent['order']['line_items'][0]['base_price_money']['amount'], $sent['order']['line_items'][0]['base_price_money']['currency'], $sent['checkout_options']['redirect_url']]);
+        $this->assertStringNotContainsString('anna@example.com', json_encode($sent), 'a wrong e-mail would refuse the payment');
+        $yen = new SquareWithoutNetwork(['token' => 't', 'location' => 'L2', 'currencies' => ['JPY']]);
+        $http->answers = [['payment_link' => ['id' => 'P1', 'version' => 1, 'order_id' => 'O1', 'url' => 'https://square.link/1']]];
+        $yen->start($this->payment(500, 'JPY'));
+        $this->assertSame([500, 'L2'], [end($http->sent)[1]['order']['line_items'][0]['base_price_money']['amount'], end($http->sent)[1]['order']['location_id']]);
+        $this->assertSame([true, false, true], [$square->supports('USD'), $square->supports('EUR'), $yen->supports('JPY')]);
+
+        $order = fn (string $state, int $tenders = 0) => ['order' => ['id' => 'O1', 'location_id' => 'L1', 'state' => $state, 'version' => 3, 'fulfillments' => [['uid' => 'F1', 'state' => 'PROPOSED']],
+            'tenders' => array_fill(0, $tenders, ['id' => 'T1', 'type' => 'CARD', 'payment_id' => 'T1'])]];
+        $payment = fn (string $status) => ['payment' => ['id' => 'T1', 'status' => $status, 'amount_money' => ['amount' => 3999, 'currency' => 'USD'], 'card_details' => ['card' => ['card_brand' => 'VISA', 'last_4' => '1111']]]];
+        foreach (['COMPLETED' => 'paid', 'APPROVED' => 'processing', 'PENDING' => 'processing', 'FAILED' => 'open'] as $theirs => $ours) {
+            $http->answers = [$order('OPEN', 1), $payment($theirs)];
+            $this->assertSame($ours, $square->check('O1')->state);
+        }
+        $http->answers = [$order('OPEN', 2), $payment('FAILED'), $payment('COMPLETED')];
+        $paid = $square->check('O1');
+        $this->assertSame(['paid', 'T1', 39.99, 'USD', ['Card' => 'VISA •••• 1111']], [$paid->state, $paid->transaction, $paid->amount, $paid->currency, $paid->details]);
+        foreach (['OPEN' => 'open', 'CANCELED' => 'failed'] as $theirs => $ours) {
+            $http->answers = [$order($theirs)];
+            $this->assertSame($ours, $square->check('O1')->state);
+        }
+        $http->answers = [$order('OPEN', 1), $payment('SOMETHING_NEW')];
+        $this->assertRefused(fn () => $square->check('O1'));
+        $http->answers = [['errors' => [['category' => 'API_ERROR', 'code' => 'BAD_REQUEST', 'detail' => 'Wrong']]]];
+        $this->assertRefused(fn () => $square->check('O1'));
+
+        $http->answers = [$order('OPEN'), $order('CANCELED')];
+        $square->close('O1');
+        $this->assertSame(['CANCELED', 3, [['uid' => 'F1', 'state' => 'CANCELED']]], [end($http->sent)[1]['order']['state'], end($http->sent)[1]['order']['version'], end($http->sent)[1]['order']['fulfillments']]);
+        $refund = fn (string $status) => ['refund' => ['id' => 'R1', 'status' => $status, 'amount_money' => ['amount' => 3999, 'currency' => 'USD']]];
+        $http->answers = [$refund('PENDING')];
+        $this->assertSame('R1', $square->refund('T1', 39.99, 'USD', 'O1'));
+        $this->assertSame(['T1', 3999], [end($http->sent)[1]['payment_id'], end($http->sent)[1]['amount_money']['amount']]);
+        $http->answers = [$refund('REJECTED')];
+        $this->assertRefused(fn () => $square->refund('T1', 39.99, 'USD', 'O1'));
+
+        $body = json_encode(['type' => 'payment.updated', 'data' => ['object' => ['payment' => ['id' => 'T1', 'order_id' => 'O1']]]]);
+        $sign = fn (string $secret, string $text) => $this->request($text, ['HTTP_X_SQUARE_HMACSHA256_SIGNATURE' => base64_encode(hash_hmac('sha256', 'http://localhost'.$body, $secret, true))]);
+        $this->assertSame('O1', $square->notice($sign('w', $body)));
+        $this->assertRefused(fn () => $square->notice($sign('x', $body)));
+        $this->assertRefused(fn () => $square->notice($sign('w', $body.' ')));
+        $this->assertRefused(fn () => $square->notice($sign('w', '')));
+    }
+
+    public function test_authorizenet(): void
+    {
+        $fake = new AuthorizeNetWithoutNetwork(['login' => 'l', 'key' => 'k', 'test' => true]);
+        $fake->answers = [['publicClientKey' => 'public"1']];
+        $this->assertStringContainsString('data-clientKey="public&quot;1"', $fake->form(39.99, 'USD'));
+
+        $id = '000000001-0123456789abcdef';
+        $said = fn (string $code, array $more = []) => ['transactionResponse' => ['responseCode' => $code, 'transId' => 'a1', 'accountType' => 'Visa', 'accountNumber' => 'XXXX1111'] + $more];
+        $refused = ['messages' => ['resultCode' => 'Error', 'message' => [['code' => 'E00027', 'text' => 'The transaction was unsuccessful.']]]];
+        $fake->answers = [$said('1')];
+        $paid = $fake->pay($id, 39.99, 'USD', ['nonce' => 'n1']);
+        $this->assertSame(['paid', 'a1', 39.99, 'USD', ['Card' => 'Visa •••• 1111']], [$paid->state, $paid->transaction, $paid->amount, $paid->currency, $paid->details]);
+        $sent = end($fake->sent)['transactionRequest'];
+        $this->assertSame(['39.99', 'USD', 'n1', '000000001-0123456789', $id], [$sent['amount'], $sent['currencyCode'], $sent['payment']['opaqueData']['dataValue'], $sent['order']['invoiceNumber'], $sent['order']['description']]);
+        $this->assertSame(['settingName' => 'duplicateWindow', 'settingValue' => '28800'], $sent['transactionSettings']['setting'][0] ?? $sent['transactionSettings'][0]);
+        $fake->answers = [$refused + $said('2'), $said('4'), $refused + $said('3', ['errors' => [['errorCode' => '8', 'errorText' => 'The card has expired.']]])];
+        $this->assertSame(['failed', 'processing', 'failed'], array_map(fn () => $fake->pay($id, 39.99, 'USD', ['nonce' => 'n1'])->state, [1, 2, 3]));
+        $fake->answers = [$refused + $said('3', ['errors' => [['errorCode' => '11', 'errorText' => 'A duplicate transaction has been submitted.']]])];
+        $this->assertRefused(fn () => $fake->pay($id, 39.99, 'USD', ['nonce' => 'n1']));
+        $error = fn (string $code) => ['messages' => ['resultCode' => 'Error', 'message' => [['code' => $code, 'text' => 'Wrong']]]];
+        $fake->answers = [$error('E00114')];
+        $this->assertSame('failed', $fake->pay($id, 39.99, 'USD', ['nonce' => 'old'])->state);
+        $fake->answers = [$error('E00007')];
+        $this->assertRefused(fn () => $fake->pay($id, 39.99, 'USD', ['nonce' => 'n1']));
+        $this->assertSame('failed', $fake->pay($id, 39.99, 'USD', [])->state, 'nothing is sent without a card');
+
+        $one = fn (string $status, string $invoice = '000000001-0123456789') => ['transId' => 'a1', 'transactionStatus' => $status, 'invoiceNumber' => $invoice, 'settleAmount' => 39.99, 'accountType' => 'Visa', 'accountNumber' => 'XXXX1111'];
+        foreach (['capturedPendingSettlement' => 'paid', 'FDSPendingReview' => 'processing', 'declined' => 'open', 'voided' => 'open', 'refundPendingSettlement' => 'open'] as $theirs => $ours) {
+            $fake->answers = [['transactions' => [$one($theirs)]]];
+            $this->assertSame($ours, $fake->check($id)->state, $theirs);
+        }
+        $fake->answers = [['transactions' => [$one('capturedPendingSettlement', '000000002-0123456789'), $one('declined'), $one('capturedPendingSettlement')]]];
+        $this->assertSame(['paid', 39.99, 'USD'], [($result = $fake->check($id))->state, $result->amount, $result->currency]);
+        $fake->answers = [['transactions' => [$one('capturedPendingSettlement', '000000002-0123456789')]]];
+        $this->assertSame('open', $fake->check($id)->state, 'another order');
+        $fake->answers = [['transactions' => []], ['batchList' => [['batchId' => '7']]], ['transactions' => [$one('settledSuccessfully')]]];
+        $this->assertSame('paid', $fake->check($id, false)->state, 'the bank has taken it before the order was canceled');
+        $fake->answers = [['transactions' => [$one('somethingNew')]]];
+        $this->assertRefused(fn () => $fake->check($id));
+
+        $payment = fn (string $status) => ['transaction' => ['transId' => 'a1', 'transactionStatus' => $status, 'payment' => ['creditCard' => ['cardNumber' => 'XXXX1111', 'expirationDate' => 'XXXX']]]];
+        $refund = function (array ...$answers) use ($fake, $id) {
+            [$fake->answers, $fake->sent] = [$answers, []];
+
+            return [$fake->refund('a1', 39.99, 'USD', $id), $fake->sent[1]['transactionRequest']['transactionType'] ?? null];
+        };
+        $this->assertSame(['refund-a1', 'voidTransaction'], $refund($payment('capturedPendingSettlement'), $said('1')));
+        $this->assertSame(['refund-a1', null], $refund($payment('voided')), 'not twice');
+        $this->assertSame(['a2', 'refundTransaction'], $refund($payment('settledSuccessfully'), ['transactionResponse' => ['responseCode' => '1', 'transId' => 'a2']]));
+        $this->assertSame(['1111', '39.99'], [$fake->sent[1]['transactionRequest']['payment']['creditCard']['cardNumber'], $fake->sent[1]['transactionRequest']['amount']]);
+        $this->assertRefused(fn () => $refund($payment('settledSuccessfully'), $refused + $said('3')));
+    }
+
     // inside
 
     private function payment(float $amount = 39.99, string $currency = 'USD'): Payment
@@ -319,5 +447,31 @@ class BraintreeWithoutNetwork extends Braintree
     protected function client(): BraintreeClient
     {
         return self::$fake;
+    }
+}
+
+class AuthorizeNetWithoutNetwork extends AuthorizeNet
+{
+    public array $answers = [];
+
+    public array $sent = [];
+
+    protected function send(ANetApiRequestType $request, string $controller): ?ANetApiResponseType
+    {
+        $this->sent[] = json_decode(json_encode($request), true);
+        $type = str_replace(['controller', 'Controller'], ['contract\\v1', 'Response'], $controller);
+        ($answer = new $type)->set(array_shift($this->answers) + ['messages' => ['resultCode' => 'Ok', 'message' => [['code' => 'I00001', 'text' => 'Successful.']]]]);
+
+        return $answer;
+    }
+}
+
+class SquareWithoutNetwork extends Square
+{
+    public static HttpClient $http;
+
+    protected function client(): SquareClient
+    {
+        return new SquareClient('t', options: ['client' => self::$http, 'maxRetries' => 0]);
     }
 }

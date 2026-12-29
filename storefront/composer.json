@@ -5,11 +5,13 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "authorizenet/authorizenet": "^2.0",
         "braintree/braintree_php": "^6.40",
         "flittpayments/php-sdk": "^2.1",
         "genaker/laragento": "@dev",
         "laravel/framework": "^13.0",
         "paypal/paypal-server-sdk": "^2.4",
+        "square/square": "^48.0",
         "stripe/stripe-php": "^24.0"
     },
     "require-dev": {

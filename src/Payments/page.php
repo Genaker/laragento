@@ -11,8 +11,8 @@ h1{margin:0;font-size:1rem;font-weight:500;color:#57534e}.sum{margin:0 0 1.5rem;
 label{display:block;margin:1rem 0 .25rem;font-size:.875rem}.field{height:3rem;padding:0 .75rem;border:1px solid #a8a29e;border-radius:.5rem}
 .braintree-hosted-fields-focused{border-color:#1c1917;box-shadow:0 0 0 1px #1c1917}.braintree-hosted-fields-invalid{border-color:#b91c1c}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}#error{color:#b91c1c}#error:empty{display:none}
-button{width:100%;height:3rem;margin-top:1.5rem;border:0;border-radius:.5rem;background:#1c1917;color:#fff;font:inherit;font-weight:600;cursor:pointer}
-button:disabled{opacity:.5;cursor:default}a{display:block;margin-top:1rem;text-align:center;color:#57534e}
+#go{width:100%;height:3rem;margin-top:1.5rem;border:0;border-radius:.5rem;background:#1c1917;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+#go:disabled{opacity:.5;cursor:default}a{display:block;margin-top:1rem;text-align:center;color:#57534e}
 @media(max-width:30rem){main{margin:0;min-height:100vh;border-radius:0}}
 </style>
 </head>
@@ -23,7 +23,7 @@ button:disabled{opacity:.5;cursor:default}a{display:block;margin-top:1rem;text-a
 <script>
 const page = {
     submit: null,
-    button: () => document.querySelector('#pay button'),
+    button: () => document.getElementById('go'),
     ready() { this.button().disabled = false; },
     error(text) { document.getElementById('error').textContent = text || <?= json_encode(__('The payment does not work now, try again or choose another way to pay'), JSON_HEX_TAG) ?>; },
     async send() {
@@ -45,7 +45,7 @@ const page = {
 <?= $page['form'] ?>
 
 <p id="error" role="alert"></p>
-<button disabled><?= e(__('Pay')) ?></button>
+<button id="go" disabled><?= e(__('Pay')) ?></button>
 </form>
 <a href="<?= e($page['cancel']) ?>"><?= e(__('Back to the store')) ?></a>
 </main>

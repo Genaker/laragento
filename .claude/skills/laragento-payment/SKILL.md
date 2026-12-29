@@ -13,8 +13,8 @@ module and no payment settings of Magento are used, the keys are in the configur
 
 | How the customer pays | Extend | Write | Example to read |
 |---|---|---|---|
-| On the page of a provider | `Laragento\Payments\Gateway` | `code`, `needs`, `start`, `check`, `notice`, `refund` | `Stripe`, `PayPal`, `Flitt` |
-| In fields for the card, made by the provider, on a page of the shop | `Laragento\Payments\FormGateway` | `code`, `needs`, `form`, `pay`, `check`, `refund` | `Braintree` |
+| On the page of a provider | `Laragento\Payments\Gateway` | `code`, `needs`, `start`, `check`, `notice`, `refund` | `Stripe`, `PayPal`, `Square`, `Flitt` |
+| In fields for the card, made by the provider, on a page of the shop | `Laragento\Payments\FormGateway` | `code`, `needs`, `form`, `pay`, `check`, `refund` | `Braintree`, `AuthorizeNet` |
 | Later, your own process says when the money is there | `Laragento\Payments\Manual` | `code`, `fields`, `read` | `BankAccount` |
 
 Read the example in `vendor/genaker/laragento/src/Payments/` first. `Flitt` is the shortest one, `PayPal` shows a provider that
@@ -129,7 +129,7 @@ What each method must do:
 - **`code`** is written into the orders of Magento. Letters, digits and `_`, up to 32, and never change it later.
 - **`start`** gets a `Payment`: `number`, `key`, `amount`, `currency`, `email`, `locale`, `store`, `until`, `back`, `cancel`, `notify`.
   Send one line with the whole amount, discounts and taxes are in it. `key` is new for each attempt: use it as the idempotency
-  key. `id` must be exactly what `check()` and `notice()` work with, without quotes and slashes.
+  key. Send only what is needed: a provider can refuse the whole payment for an e-mail it does not like. `id` must be exactly what `check()` and `notice()` work with, without quotes and slashes.
 - **`check`** is the only truth about the money, and it is called many times:
   - the same payment always gives the same `transaction`, this is how a second invoice is avoided;
   - `amount` and `currency` are from the **answer of the provider**, never from the order. They are compared with the order, and
@@ -165,7 +165,8 @@ The page, its address, the lock against two payments and the limit of 5 declined
 - **`pay($id, $amount, $currency, $fields)`** takes the money. Give `$id` to the provider as the number of the order. A refusal is
   `Result::failed()`, the customer can try another card; no answer is an exception.
 - **`check($id)`** finds the payment by this number. There can be several attempts: one that is paid wins, and with only refused ones the
-  answer is `open`, not `failed`. It is asked before every `pay()`, so a payment with a lost answer is not taken twice.
+  answer is `open`, not `failed`. Look how soon a new payment is found: for some seconds the list can be without it, then use the
+  provider's own protection from repeated payments, see `AuthorizeNet`. It is asked before every `pay()`, so a payment with a lost answer is not taken twice.
 
 Write into the class whether 3-D Secure works: banks in Europe want it.
 

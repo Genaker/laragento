@@ -516,17 +516,19 @@ shows prices as they were entered: with a tax inside or without it, there is no 
 
 ## Payments
 
-Stripe, PayPal, Braintree, Flitt and payments from a bank account. The keys are in your project, and nothing is taken from the payment settings or modules of
+Stripe, PayPal, Square, Braintree, Authorize.Net, Flitt and payments from a bank account. The keys are in your project, and nothing is taken from the payment settings or modules of
 Magento. Magento gets the result, the same as from its own modules: the order with its state, the invoice and the transaction.
 
 ```php
 use Laragento\Modules\Payments;
-use Laragento\Payments\{BankAccount, Braintree, Flitt, PayPal, Stripe};
+use Laragento\Payments\{AuthorizeNet, BankAccount, Braintree, Flitt, PayPal, Square, Stripe};
 
 // in a service provider; the talk with a provider is the work of its official SDK
 Payments::using(
     new Stripe(['secret' => env('STRIPE_SECRET'), 'webhook_secret' => env('STRIPE_WEBHOOK_SECRET')]),   // composer require stripe/stripe-php
     new PayPal(['client_id' => '...', 'secret' => '...', 'test' => true]),                              // composer require paypal/paypal-server-sdk
+    new Square(['token' => '...', 'webhook_secret' => '...', 'test' => true]),                          // composer require square/square
+    new AuthorizeNet(['login' => '...', 'key' => '...', 'test' => true]),                               // composer require authorizenet/authorizenet
     new Braintree(['merchant' => '...', 'public_key' => '...', 'private_key' => '...', 'test' => true]),   // composer require braintree/braintree_php
     new Flitt(['merchant' => '1549901', 'secret' => 'test']),                                           // composer require flittpayments/php-sdk
     new BankAccount(),
@@ -540,10 +542,10 @@ Payments::cancel($number);                    // the customer does not want to p
 Payments::expire(60);                         // from the scheduler: nobody has paid for an hour
 ```
 
-- The customer types the card on the page of the provider, so its number never comes to your server. Braintree has no such page: there the page
-  is one of `Laragento\Api::routes()`, and the fields for the card in it are frames of Braintree, so the number does not come to you either.
-- An account of Braintree has one currency, USD if you say nothing: `'currencies' => ['EUR']`, or `'accounts' => ['USD' => '...', 'EUR' => '...']`.
-  3-D Secure, which banks in Europe want, is not there yet for Braintree. After 5 declined cards the order is canceled.
+- The customer types the card on the page of the provider, so its number never comes to your server. For Braintree and Authorize.Net the page
+  is one of `Laragento\Api::routes()`, and the fields for the card in it are frames of the provider, so the number does not come to you either.
+- An account of Square, Braintree and Authorize.Net has one currency, USD if you say nothing: `'currencies' => ['EUR']`. Braintree can have more:
+  `'accounts' => ['USD' => '...', 'EUR' => '...']`. 3-D Secure, which banks in Europe want, is not there yet for Braintree and Authorize.Net. After 5 declined cards the order is canceled.
 - The truth is always the answer of the provider to our question. A message only says which payment to ask about.
 - Paid: the invoice, the transaction, the state "Processing" and the event `OrderPaid`. Not paid: the order is canceled, the products and the
   coupon are free again, the cart is open again, and there is the event `OrderCanceled`.
