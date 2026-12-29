@@ -1,0 +1,2 @@
+{{-- in the slot product.buttons: the form of the product goes to another address, with the chosen color, size and quantity --}}
+@if (in_array($product['type'], ['simple', 'virtual', 'configurable'], true))<button type="button" form="add-to-cart" class="link mt-3 block text-sm" data-to="{{ route('lists.add') }}" onclick="if (this.form.reportValidity()) { this.form.action = this.dataset.to; this.form.submit() }">{{ __('Add to a shopping list') }}</button>@endif

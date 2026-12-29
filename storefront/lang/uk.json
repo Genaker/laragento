@@ -541,5 +541,22 @@
     "Add a customer": "Додати клієнта",
     "A supervisor sees the orders of the whole company in the account, adds new customers to it and removes them.": "Супервайзер бачить у своєму акаунті замовлення всієї компанії, додає до неї нових клієнтів і прибирає їх.",
     "Remove :name from the company?": "Прибрати :name з компанії?",
-    "There are no orders.": "Замовлень немає."
+    "There are no orders.": "Замовлень немає.",
+    "My Shopping Lists": "Мої списки покупок",
+    "Add to a shopping list": "Додати до списку покупок",
+    "Save the cart as a shopping list": "Зберегти кошик як список покупок",
+    "Name of the list": "Назва списку",
+    "All to the cart": "Усе в кошик",
+    "You have no lists yet. Make one here, on the page of a product or from your cart.": "Списків ще немає. Створіть список тут, на сторінці товару або з кошика.",
+    "Rename": "Перейменувати",
+    "Remove the list?": "Видалити список?",
+    "Remove the list": "Видалити список",
+    "Which list?": "До якого списку?",
+    "A new list": "Новий список",
+    "My list": "Мій список",
+    "The product is in the list \":name\".": "Товар у списку «:name».",
+    "You have :count lists already, remove one of them.": "У вас уже :count списків, видаліть один із них.",
+    "There are :count products in this list already.": "У цьому списку вже :count товарів.",
+    "This product cannot be in a list.": "Цей товар не можна додати до списку.",
+    "A product that is not sold any more": "Товар, який більше не продається"
 }

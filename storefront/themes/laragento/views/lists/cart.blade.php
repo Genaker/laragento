@@ -1,0 +1,1 @@
+@if (app(App\Shop::class)->customer())<form method="post" action="{{ route('lists.cart') }}" class="mt-5 border-t border-line pt-4">@csrf<label>{{ __('Save the cart as a shopping list') }}<input class="field mt-1" name="name" maxlength="255" placeholder="{{ __('Name of the list') }}" required></label><button class="button-2 mt-2">{{ __('Save') }}</button></form>@endif

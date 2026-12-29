@@ -1,0 +1,1 @@
+<a href="{{ route('lists') }}" @class(['block border-l-2 px-4 py-2 hover:no-underline', 'border-ink font-semibold' => request()->routeIs('lists*'), 'border-transparent' => ! request()->routeIs('lists*')])>{{ __('My Shopping Lists') }}</a>

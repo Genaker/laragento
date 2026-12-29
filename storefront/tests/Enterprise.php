@@ -12,7 +12,7 @@ trait Enterprise
 {
     protected function features(): string
     {
-        return 'gift-cards,store-credit,points,b2b';
+        return 'gift-cards,store-credit,points,shopping-lists,b2b';
     }
 
     public function createApplication()
@@ -29,7 +29,7 @@ trait Enterprise
             [$_SERVER, $_ENV] = $before;
         }
         // before the transaction of the test: MySQL ends it when a table is made
-        Schema::hasTable('laragento_account_request') || Artisan::call('migrate', ['--force' => true]);
+        Schema::hasTable('laragento_shopping_list') || Artisan::call('migrate', ['--force' => true]);
 
         return $app;
     }

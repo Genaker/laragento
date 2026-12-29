@@ -6,6 +6,7 @@ use App\Providers\EnterpriseProvider;
 use App\Providers\StoreProvider;
 use App\Providers\ThemeProvider;
 use App\Providers\ToolsProvider;
+use App\ShoppingLists\ShoppingListsProvider;
 
 return [
     ThemeProvider::class,
@@ -13,5 +14,6 @@ return [
     ToolsProvider::class,
     EnterpriseProvider::class,
     B2BProvider::class,
+    ShoppingListsProvider::class,
     AppServiceProvider::class,
 ];

@@ -458,7 +458,7 @@ Magento Open Source has none of them. Here they are parts of the store, with the
 extension. All are off until you name them in `.env`:
 
 ```
-STORE_ENTERPRISE=gift-cards,store-credit,points,b2b,login-only,approval
+STORE_ENTERPRISE=gift-cards,store-credit,points,shopping-lists,b2b,login-only,approval
 ```
 
 ```
@@ -472,6 +472,7 @@ The migrations make the tables `laragento_*` in the database of Magento, next to
 | `gift-cards` | A code in the checkout, for a part of the order or for all of it. The rest stays on the card | Gift cards: make one, send it by e-mail, change, disable, history |
 | `store-credit` | A tick in the checkout, "My Balance" in the account | The button on the page of a customer |
 | `points` | Earned when an order is complete, paid with as the store credit | The button on the page of a customer |
+| `shopping-lists` | "My Shopping Lists": several lists with names. A product goes there from its page with the color, the size and the quantity, or the whole cart does. One button puts a list into the cart, with the prices of that day | |
 | `customer-prices` | Own prices on all pages, in the cart, in the order and in the API | Companies with their customers, baskets of products; prices on the pages of a customer, a company and a product, all together in "Customer prices" |
 | `customer-catalog` | Products and categories that only some see | On the pages of a customer and a company, all together in "Customer catalog" |
 | `login-only` | A visitor sees only the login, the registration and the contact page | |

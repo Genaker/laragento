@@ -47,6 +47,7 @@ class FeaturesTest extends TestCase
             ['customer-prices', ['companies', 'baskets', 'customer-prices']],
             ['customer-catalog', ['companies', 'customer-catalog']],
             ['login-only', []],
+            ['shopping-lists', []],
             ['b2b', ['companies', 'baskets', 'customer-prices', 'customer-catalog']],
         ];
     }
