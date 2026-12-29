@@ -339,7 +339,12 @@ try {
     $different = [];
     foreach ($orders['theirs'] + $orders['ours'] as $key => $value) {
         [$ours, $theirs] = [$orders['ours'][$key] ?? null, $orders['theirs'][$key] ?? null];
-        $json = fn ($text) => is_string($text) && str_starts_with($text, '{') ? json_decode($text, true) : $text;
+        // 2.4.6 writes the time "6:30 PM" with a narrow space
+        $json = fn ($text) => is_string($text) && str_starts_with($text, '{') ? json_decode($isNewest ? $text : str_replace('\u202f', ' ', $text), true) : $text;
+        // older versions give the rest of the rounding to the next line; the sum of the order is compared in every version
+        if (! $isNewest && preg_match('/^sales_order_item\.\d+\.(base_)?discount_amount$/', $key) && abs((float) $ours - (float) $theirs) < 0.011) {
+            continue;
+        }
         // an empty number is the same as zero for Magento, and only it knows if the e-mail is sent
         if ($json($ours) != $json($theirs) && ! (! $ours && ! $theirs) && ! str_ends_with($key, '.send_email')) {
             $different[] = "{$key}: ".json_encode($ours).' and '.json_encode($theirs);

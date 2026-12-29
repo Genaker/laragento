@@ -117,6 +117,8 @@ foreach ([['is paid', 'flatrate_flatrate', false], ['is paid', null, true], ['is
                 $order->getPayment()->registerCaptureNotification($total, true);
                 $order->save();
             } else {
+                // it remembers the stock from the steps before
+                $magento->get(Magento\CatalogInventory\Model\StockRegistryStorage::class)->clean();
                 $magento->get(Magento\Sales\Api\OrderManagementInterface::class)->cancel($id);
             }
             $rows[$who] = $rowsOf($id);
