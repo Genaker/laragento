@@ -61,7 +61,7 @@ The same models work with both, you do not change your code. Magento itself runs
 SQL that you write yourself, as in `DB::raw()` or `whereRaw()`, must fit your database. For example, MySQL's `IFNULL()` and
 `GROUP_CONCAT()` do not exist in PostgreSQL; `COALESCE()` works in both.
 
-All tests run with MySQL 8.4 and PostgreSQL 18.
+All tests run with MySQL 8.4 and PostgreSQL 18, and inside of Magento 2.4.6 and 2.4.7 with MySQL 8.0, the version they support.
 
 # A Full Laravel App on Top of the Model Library
 
