@@ -2,6 +2,9 @@
 
 namespace Laragento\Modules;
 
+use Laragento\Events\CartUpdated;
+use Laragento\Events\ProductAdded;
+use Laragento\Events\ProductAdding;
 use Laragento\Models\CustomerEntity;
 use Laragento\Models\Quote;
 
@@ -174,11 +177,13 @@ class Carts extends Module
      */
     public static function add(Quote $cart, int|string $product, float $qty = 1, array $choice = [], array $options = []): Quote
     {
-        return static::change($cart, function (int $storeId) use ($cart, $product, $qty, $choice, $options) {
-            $main = static::product(static::productId($product), $storeId);
+        $product = static::productId($product);
+        static::change($cart, function (int $storeId) use ($cart, $product, $qty, $choice, $options) {
+            $main = static::product($product, $storeId);
             if ($qty <= 0) {
                 throw new ModuleException('The quantity must be more than zero');
             }
+            static::tell(new ProductAdding($cart, $product, $qty, $choice, $options));
             $request = ['qty' => $qty];
             $sold = $main;
             $variant = null;
@@ -221,6 +226,9 @@ class Carts extends Module
                 ]);
             }
         });
+        static::tell(new ProductAdded($cart, $product, $qty));
+
+        return $cart;
     }
 
     /**
@@ -231,13 +239,15 @@ class Carts extends Module
      */
     public static function update(Quote $cart, int|string $line, float $qty): Quote
     {
-        return static::change($cart, function (int $storeId) use ($cart, $line, $qty) {
+        $product = 0;
+        static::change($cart, function (int $storeId) use ($cart, $line, $qty, &$product) {
             $found = static::table('quote_item')->where('quote_id', $cart->entity_id)->whereNull('parent_item_id')
                 ->where(is_int($line) ? 'item_id' : 'sku', $line)->get(['item_id', 'qty', 'product_id']);
             $item = $found->first() ?? throw new ModuleException("There is no {$line} in the cart");
             if ($found->count() > 1) {
                 throw new ModuleException("There are several {$line} with different options in the cart, use the ID of the line");
             }
+            $product = (int) $item->product_id;
             if ($qty <= 0) {
                 // the child item and the options go with it
                 static::table('quote_item')->where('item_id', $item->item_id)->delete();
@@ -248,6 +258,9 @@ class Carts extends Module
             static::checkStock($cart, static::product((int) $sold, $storeId), $qty - $item->qty);
             static::table('quote_item')->where('item_id', $item->item_id)->update(['qty' => $qty]);
         });
+        static::tell(new CartUpdated($cart, $product, max(0, $qty)));
+
+        return $cart;
     }
 
     public static function remove(Quote $cart, int|string $line): Quote

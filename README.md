@@ -417,7 +417,7 @@ Currencies::format(Currencies::convert(52, 'EUR'), 'EUR', 'de_DE');   // 36,75 â
 
 // Accounts: the same passwords and the same blocking after mistakes as in Magento
 Customers::register('anna@example.com', 'Strong-pass-1', 'Anna', 'Bond');
-$customer = Customers::login('anna@example.com', 'Strong-pass-1');   // null if it is wrong
+$customer = Customers::login('anna@example.com', 'Strong-pass-1');   // null if it is wrong; checkPassword() is the same without the event
 
 // A cart and an order, which Magento sees as its own
 $cart = Carts::create($customer);                  // or Carts::create() for a guest
@@ -521,6 +521,25 @@ call `Inventory::use(false)`.
 bundle, grouped and downloadable products in a cart, and customizable options with a file. Gift cards are a part of Adobe Commerce, and for it, where products have
 `row_id`, the modules are not tested. Settings from `app/etc/env.php` and `config.php` are not seen. The catalog
 shows prices as they were entered: with a tax inside or without it, there is no recounting for the visitor before the checkout.
+
+## Events
+
+In a Laravel application the modules send events of `Laragento\Events`, so your code can join in without changing them:
+
+```php
+use Laragento\Events\{OrderPlacing, PricesFound, ProductAdded};
+
+Event::listen(fn (ProductAdded $event) => Log::info("{$event->qty} x {$event->product} in the cart {$event->cart->entity_id}"));
+// a listener may change what was found: PricesFound, DeliveryFound, PaymentsFound
+Event::listen(function (PricesFound $found) {
+    $found->prices = array_map(fn ($price) => round($price * 0.9, 2), $found->prices);
+});
+// and refuse: OrderPlacing, ProductAdding
+Event::listen(fn (OrderPlacing $order) => $order->total > 5000 && throw new ModuleException('Call us to order for such a sum'));
+```
+
+After something is done: `ProductAdded`, `CartUpdated`, `CouponChanged`, `OrderPlaced`, `OrderPaid`, `OrderCanceled`, `CustomerRegistered`,
+`CustomerLoggedIn`, `CustomerChanged`, `WishlistAdded`, `NewsletterChanged`, `ReviewAdded`. Without Laravel's events nothing is sent.
 
 ## Payments
 

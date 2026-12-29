@@ -26,10 +26,12 @@
     </div>
     <div class="mt-8 lg:sticky lg:top-28 lg:mt-0 lg:self-start">
         <h1 class="title">{{ $product['name'] }}</h1>
+        @slots('product.title')
         <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1"><div x-show="!variant" class="text-2xl"><x-price :product="$product" /></div>
             <div x-show="variant" style="display:none" class="text-2xl" data-price><b x-bind:class="variant?.old_price && 'text-accent'" x-text="variant?.price"></b> <s class="text-base text-muted" x-text="variant?.old_price"></s></div>
             @if ($options)<div x-show="extra" style="display:none" class="text-base" aria-live="polite">{{ __('With your options:') }} <b x-text="withOptions" data-with-options></b></div>@endif
             <a href="#reviews" class="text-sm text-muted">@if ($product['reviews'])<x-stars :percent="$product['rating']" /> {{ trans_choice(':count Review|:count Reviews', $product['reviews']) }}@else{{ __('Be the first to review this product') }}@endif</a></div>
+        @slots('product.price')
         @if ($product['short_description'])<div class="prose mt-4 text-muted">{!! App\Pictures::html($product['short_description']) !!}</div>@endif
         @if ($product['tiers'])<ul class="panel mt-4 p-4 text-sm">@foreach ($product['tiers'] as $tier)<li>{{ __('Buy :qty for :price each', ['qty' => $tier['qty'], 'price' => $shop->money($tier['price'])]) }}</li>@endforeach</ul>@endif
         <form method="post" action="{{ route('cart.add') }}" class="mt-6" x-on:submit.prevent="add($el)" @if ($options) x-on:input="count($el)" @endif id="add-to-cart">
@@ -47,6 +49,7 @@
                 <table class="mb-4 w-full"><tr class="border-b border-line text-left"><th class="py-2">{{ __('Product Name') }}</th><th class="w-20">{{ __('Qty') }}</th></tr>
                     @foreach ($grouped as $one)<tr class="border-b border-line"><td class="py-2">{{ $one['name'] }}<br><b>@money($one['price'])</b></td><td>@if ($one['in_stock'])<input class="field text-center" type="number" min="0" name="products[{{ $one['id'] }}]" value="{{ (float) $one['qty'] }}" aria-label="{{ __('Qty') }} {{ $one['name'] }}">@else{{ __('Out of stock') }}@endif</td></tr>@endforeach</table>
             @endif
+            @slots('product.form')
             @if (in_array($product['type'], ['bundle', 'downloadable', 'giftcard'], true))<p class="note">{{ __('This product can be bought only in Magento.') }}</p>
             @elseif ($product['in_stock'])
                 <div class="flex gap-3">
@@ -56,6 +59,7 @@
             @endif
         </form>
         <x-saves :id="$product['id']" class="saves-big mt-4 flex flex-wrap gap-3" />
+        @slots('product.buttons')
         <p class="mt-4 flex items-center gap-2 text-sm text-muted"><span @class(['h-2 w-2 rounded-full', 'bg-[#15803d]' => $product['in_stock'], 'bg-accent' => ! $product['in_stock']])></span> <span>{{ $product['in_stock'] ? __('In stock') : __('Out of stock') }}<span x-text="left ? ': ' + left.qty : ''" data-left></span></span> · SKU <span x-text="variant?.sku || @js($product['sku'])">{{ $product['sku'] }}</span></p>
         @if (config('store.quantity') === 'warehouses')
             <dl class="panel mt-4 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 p-4 text-sm" x-show="left?.sources.length" style="display:none" data-warehouses><template x-for="one in left?.sources || []" x-bind:key="one.name"><div class="contents"><dt x-text="one.name"></dt><dd class="text-right font-semibold" x-text="one.qty"></dd></div></template></dl>
@@ -63,6 +67,7 @@
         <div class="mt-6 border-t border-line">
             @if ($product['description'])<details class="fold" open><summary>{{ __('Details') }}</summary><div class="prose pb-4">{!! App\Pictures::html($product['description']) !!}</div></details>@endif
             @if ($attributes)<details class="fold"><summary>{{ __('More Information') }}</summary><dl class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 pb-5">@foreach ($attributes as $one)<dt class="text-muted">{{ $one['label'] }}</dt><dd>{{ html_entity_decode($one['value']) }}</dd>@endforeach</dl></details>@endif
+            @slots('product.details')
         </div>
     </div>
     @if ($product['in_stock'] && ! $grouped)
@@ -89,6 +94,7 @@
         @endforeach
     </div>
 </section>
+@slots('product.bottom')
 @foreach ([[__('Related Products'), $related], [__('We found other products you might like!'), $upsell]] as [$title, $items])
     @if ($items)<h2 class="mb-6 mt-16 text-2xl font-bold md:text-3xl">{{ $title }}</h2><ul class="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 lg:grid-cols-4" x-data="swatches">@foreach (array_slice($items, 0, 4) as $item)<x-card :item="$item" />@endforeach</ul>@endif
 @endforeach

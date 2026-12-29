@@ -18,14 +18,17 @@
                     <td class="py-4 text-right">{{ $shop->sum($item['own_price'], $totals['currency']['code']) }}</td><td class="px-3 py-3 text-center"><input class="field w-16 text-center" type="number" min="0" name="lines[{{ $item['id'] }}]" value="{{ $item['qty'] }}" aria-label="{{ __('Qty') }} {{ $item['name'] }}"></td>
                     <td class="py-4 text-right"><b>{{ $shop->sum($item['own_total'], $totals['currency']['code']) }}</b></td><td class="py-3 pl-3"><button class="text-xl text-muted" name="lines[{{ $item['id'] }}]" value="0" aria-label="{{ __('Remove :name', ['name' => $item['name']]) }}">&times;</button></td></tr>
             @endforeach</table>
+        @slots('cart.items')
         <button class="button-2 float-right mt-4">{{ __('Update Shopping Cart') }}</button>
     </form>
     <aside class="panel mt-8 shrink-0 self-start lg:mt-0 lg:w-96"><h2 class="mb-3 text-2xl font-bold">{{ __('Summary') }}</h2>
         <x-totals :totals="$totals" :is-final="false" />
+        @slots('cart.totals')
         <a href="{{ route('checkout') }}" class="button mt-4 w-full py-3 text-base">{{ __('Proceed to Checkout') }}</a>
         <form method="post" action="{{ route('coupon') }}" class="mt-5 border-t border-line pt-4">@csrf @method('put')
             @if ($totals['coupon'])<p>{{ __('Discount Code') }}: <b>{{ $totals['coupon'] }}</b></p><button class="button-2 mt-2" name="remove" value="1">{{ __('Cancel Coupon') }}</button>
             @else<label>{{ __('Apply Discount Code') }}<input class="field mt-1" name="code" value="{{ old('code') }}" placeholder="{{ __('Enter discount code') }}" required></label><button class="button-2 mt-2">{{ __('Apply Discount') }}</button>@endif</form>
+        @slots('cart.bottom')
     </aside>
 </div>
 @endif

@@ -3,6 +3,9 @@
 namespace Laragento\Modules;
 
 use Carbon\CarbonImmutable;
+use Laragento\Events\CustomerChanged;
+use Laragento\Events\CustomerLoggedIn;
+use Laragento\Events\CustomerRegistered;
 use Laragento\Models\CustomerEntity;
 
 /**
@@ -61,11 +64,20 @@ class Customers extends Module
         return $query->first();
     }
 
+    /** The customer comes in: the same as checkPassword(), with the event CustomerLoggedIn */
+    public static function login(string $email, #[\SensitiveParameter] string $password, int|string|null $store = null): ?CustomerEntity
+    {
+        $customer = static::checkPassword($email, $password, $store);
+        $customer && static::tell(new CustomerLoggedIn($customer));
+
+        return $customer;
+    }
+
     /**
      * The customer if the password is right, otherwise null: the same answer for a wrong password, an unknown e-mail,
      * a blocked account and an e-mail that is not confirmed. After several mistakes the account is blocked for some time.
      */
-    public static function login(string $email, string $password, int|string|null $store = null): ?CustomerEntity
+    public static function checkPassword(string $email, #[\SensitiveParameter] string $password, int|string|null $store = null): ?CustomerEntity
     {
         $customer = static::find($email, $store);
         if (! $customer || ! $customer->is_active || static::isLocked($customer)) {
@@ -132,10 +144,12 @@ class Customers extends Module
             'updated_at' => gmdate('Y-m-d H:i:s'),
         ], 'entity_id');
 
-        return CustomerEntity::findOrFail($id);
+        static::tell(new CustomerRegistered($customer = CustomerEntity::findOrFail($id)));
+
+        return $customer;
     }
 
-    /** The name of a customer, and the e-mail: a new one needs the password, so check it with login() first */
+    /** The name of a customer, and the e-mail: a new one needs the password, so check it with checkPassword() first */
     public static function change(CustomerEntity $customer, string $firstName, string $lastName, ?string $email = null): void
     {
         [$firstName, $lastName, $email] = [trim($firstName), trim($lastName), trim($email ?? $customer->email)];
@@ -156,6 +170,7 @@ class Customers extends Module
                 ->update(['customer_email' => $email, 'customer_firstname' => $firstName, 'customer_lastname' => $lastName]);
             static::save($customer, ['firstname' => $firstName, 'lastname' => $lastName, 'email' => $email]);
         });
+        static::tell(new CustomerChanged($customer));
     }
 
     public static function setPassword(CustomerEntity $customer, string $password): void

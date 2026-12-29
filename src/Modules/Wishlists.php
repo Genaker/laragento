@@ -2,6 +2,7 @@
 
 namespace Laragento\Modules;
 
+use Laragento\Events\WishlistAdded;
 use Laragento\Models\CustomerEntity;
 
 /** The wish list of a customer, the same one that Magento shows */
@@ -45,7 +46,7 @@ class Wishlists extends Module
         }
         $storeId = static::storeId($store);
 
-        return static::db()->transaction(function () use ($customer, $productId, $qty, $storeId) {
+        $item = static::db()->transaction(function () use ($customer, $productId, $qty, $storeId) {
             $list = static::open($customer)->wishlist_id;
             // the same product with chosen options, added in Magento, is another item
             $same = static::table('wishlist_item as i')->where('i.wishlist_id', $list)->where('i.product_id', $productId)
@@ -66,6 +67,9 @@ class Wishlists extends Module
 
             return (int) $id;
         });
+        static::tell(new WishlistAdded($customer, $productId, $qty));
+
+        return $item;
     }
 
     // a list for the others: everybody who has the code sees it, here and in Magento

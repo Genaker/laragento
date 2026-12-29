@@ -27,3 +27,4 @@
 {{ App\Theme::css() }}
 <script defer src="{{ App\Theme::url('js/store.js') }}"></script>
 <script defer src="/js/alpine-3.17.6.min.js"></script>
+@slots('head')

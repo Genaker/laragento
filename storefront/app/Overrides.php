@@ -2,66 +2,74 @@
 
 namespace App;
 
-use Composer\Autoload\ClassLoader;
+use Illuminate\Contracts\Foundation\Application;
+use LogicException;
+use ReflectionClass;
+use ReflectionMethod;
 
 /**
- * A file in overrides/ is used instead of the class with the same name: overrides/Laragento/Modules/Prices.php is
- * Laragento\Modules\Prices. It can extend the original, which then has the name PricesOriginal:
+ * Your classes instead of the ones of the store and of Laragento. Two ways:
  *
- * class Prices extends PricesOriginal { ... only the functions that are different ... }
- *
- * Classes with static functions cannot be replaced in Laravel's container, and this is for them; for others see AppServiceProvider.
+ * - config/overrides.php says which class is replaced with which one, and your class is where you want;
+ * - a file in overrides/ replaces the class with the same name without any configuration: overrides/Laragento/Modules/Prices.php.
  */
 class Overrides
 {
     private const NAMESPACES = ['App\\', 'Laragento\\'];
 
-    private const ORIGINAL = 'Original';
-
-    private function __construct(private string $folder, private string $cache) {}
-
-    /** @param  string  $cache  a folder for the originals with the other name */
-    public static function from(string $folder, string $cache): void
+    /** The folder. It is asked before Composer, which finds the original */
+    public static function from(string $folder): void
     {
-        if (is_dir($folder)) {
-            // asked before Composer, which finds the original
-            spl_autoload_register((new self($folder, $cache))->load(...), prepend: true);
-        }
-    }
-
-    private function load(string $class): void
-    {
-        if (! array_filter(self::NAMESPACES, fn ($namespace) => str_starts_with($class, $namespace))) {
+        if (! is_dir($folder)) {
             return;
         }
-        if (is_file($file = $this->file($class))) {
-            require $file;
-        } elseif (str_ends_with($class, self::ORIGINAL) && is_file($this->file($name = substr($class, 0, -strlen(self::ORIGINAL))))) {
-            require $this->original($name);
+        spl_autoload_register(function (string $class) use ($folder): void {
+            $file = $folder.'/'.str_replace('\\', '/', $class).'.php';
+            if (array_filter(self::NAMESPACES, fn ($namespace) => str_starts_with($class, $namespace)) && is_file($file)) {
+                require $file;
+            }
+        }, prepend: true);
+    }
+
+    /**
+     * The configuration, for classes with static functions: from now on the name of the original means your class.
+     * It has to be before the originals are used. Classes that extend the original are for bind()
+     *
+     * @param  array<class-string, string>  $overrides  the original => your class or the path of its file
+     */
+    public static function replace(array $overrides, string $root): void
+    {
+        foreach ($overrides as $original => $own) {
+            if (str_ends_with($own, '.php')) {
+                require_once str_starts_with($own, '/') ? $own : "{$root}/{$own}";
+                class_exists($original, false) || throw new LogicException("The file {$own} has no class {$original}, look at config/overrides.php");
+            } elseif (! class_exists($own)) {
+                throw new LogicException("There is no class {$own}, look at config/overrides.php");
+            } elseif (! is_subclass_of($own, $original)) {
+                class_exists($original, false) && throw new LogicException("{$own} has to extend {$original}, look at config/overrides.php");
+                class_alias($own, $original);
+            } elseif (self::isStatic($original)) {
+                throw new LogicException("{$own} cannot extend {$original}: its functions are static, and the store calls them by the name of the original. "
+                    .'Copy the class instead, or listen to an event of Laragento\Events');
+            }
         }
     }
 
-    private function file(string $class): string
+    /** The configuration, for all other classes: Laravel makes yours when the original is asked for */
+    public static function bind(Application $app, array $overrides): void
     {
-        return $this->folder.'/'.str_replace('\\', '/', $class).'.php';
+        foreach ($overrides as $original => $own) {
+            if (is_subclass_of($own, $original)) {
+                // one for a request stays one for a request
+                $app->isShared($original) ? $app->scoped($original, $own) : $app->bind($original, $own);
+            }
+        }
     }
 
-    /** A copy of the original, where only the name of the class is another one. A new version of the original makes a new copy */
-    private function original(string $class): string
+    private static function isStatic(string $class): bool
     {
-        $path = array_first(array_filter(array_map(fn ($loader) => $loader->findFile($class), ClassLoader::getRegisteredLoaders())))
-            ?? throw new \LogicException("There is no original of {$class}, look at the name of the file in overrides/");
-        $code = file_get_contents($path);
-        $name = substr(strrchr($class, '\\'), 1);
-        $copy = "{$this->cache}/{$name}-".md5($path.$code).'.php';
-        if (! is_file($copy)) {
-            $code = preg_replace("/^(?:final )?((?:abstract |readonly )*class {$name})\\b/m", '$1'.self::ORIGINAL, $code, 1);
-            $code = str_replace('__DIR__', var_export(dirname($path), true), $code);
-            // another request may write the same file now
-            file_put_contents($part = $copy.'.'.getmypid(), $code);
-            rename($part, $copy);
-        }
+        $functions = array_filter((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC), fn ($one) => ! $one->isConstructor());
 
-        return $copy;
+        return $functions && ! array_filter($functions, fn ($one) => ! $one->isStatic());
     }
 }

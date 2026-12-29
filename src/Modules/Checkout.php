@@ -2,6 +2,10 @@
 
 namespace Laragento\Modules;
 
+use Laragento\Events\CouponChanged;
+use Laragento\Events\OrderPlaced;
+use Laragento\Events\OrderPlacing;
+use Laragento\Events\PaymentsFound;
 use Laragento\Models\Quote;
 
 /**
@@ -35,8 +39,9 @@ class Checkout extends Module
                 $methods[$code] = static::payment($code, $storeId);
             }
         }
+        static::tell($found = new PaymentsFound($methods, $storeId, $currency));
 
-        return $methods;
+        return $found->methods;
     }
 
     /** Puts a coupon on the cart; an empty one takes it off */
@@ -52,8 +57,9 @@ class Checkout extends Module
             }
         }
         static::table('quote')->where('entity_id', $cart->entity_id)->update(['coupon_code' => $code ?: null, 'updated_at' => gmdate('Y-m-d H:i:s')]);
+        static::tell(new CouponChanged($cart->refresh(), $code ?: null));
 
-        return $cart->refresh();
+        return $cart;
     }
 
     /**
@@ -135,12 +141,13 @@ class Checkout extends Module
             if (static::cents($worth) < $minimum) {
                 throw new ModuleException("The smallest order is {$minimum}");
             }
+            static::tell(new OrderPlacing($cart, $email, $address, $billing, $payment, $count['method'], $count['total']));
 
             return static::save($cart, $email, $address, $billing, $payment, $count, $sold, $key, $details);
         });
         // the pages with the last one of something are old, and only now, when others see the order too
         Cache::clearTags(self::$soldOut);
-        $isNew && static::tell(new \Laragento\Events\OrderPlaced($order, $storeId));
+        $isNew && static::tell(new OrderPlaced($order, $storeId));
 
         return $order;
     }

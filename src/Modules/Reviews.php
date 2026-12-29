@@ -2,6 +2,7 @@
 
 namespace Laragento\Modules;
 
+use Laragento\Events\ReviewAdded;
 use Laragento\Models\CatalogProductEntity;
 use Laragento\Models\CustomerEntity;
 
@@ -132,7 +133,7 @@ class Reviews extends Module
         $votes = static::options($stars, $storeId);
 
         // the average of the product does not change here: Magento counts it when the review is approved
-        return static::db()->transaction(function () use ($id, $title, $text, $nickname, $votes, $customer, $storeId) {
+        $review = static::db()->transaction(function () use ($id, $title, $text, $nickname, $votes, $customer, $storeId) {
             $reviewId = static::table('review')->insertGetId([
                 'created_at' => gmdate('Y-m-d H:i:s'), 'entity_id' => static::typeId(), 'entity_pk_value' => $id,
                 'status_id' => self::PENDING,
@@ -154,6 +155,9 @@ class Reviews extends Module
 
             return $reviewId;
         });
+        static::tell(new ReviewAdded($review, $id, $storeId));
+
+        return $review;
     }
 
     private static function options(array $stars, int $storeId): array

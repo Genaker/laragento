@@ -8,3 +8,4 @@
     @else<input class="field" x-ref="code" placeholder="{{ __('Discount code') }}" aria-label="{{ __('Discount code') }}" x-on:keydown.enter.prevent="coupon($refs.code.value)"><button type="button" class="button-2" x-on:click="coupon($refs.code.value)">{{ __('Apply') }}</button>@endif
 </div>
 <x-totals :totals="$totals" />
+@slots('checkout.summary')

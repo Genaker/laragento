@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Overrides;
 use App\Shop;
+use App\Slots;
 use App\Widgets;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\View;
@@ -21,6 +23,8 @@ class StoreProvider extends ServiceProvider
     {
         $this->app->scoped(Shop::class);
         $this->app->scoped(Widgets::class);
+        $this->app->singleton(Slots::class);
+        Overrides::bind($this->app, config('overrides'));
         $root = $this->magento();
         if ($root) {
             $this->useDatabaseOf($root);
@@ -90,6 +94,8 @@ class StoreProvider extends ServiceProvider
         View::composer('layout', fn ($view) => $view->with(['shop' => $shop = $this->app->make(Shop::class), 'menu' => Categories::tree($shop->store())]));
         // a part of the page that is different for every visitor, see App\Http\Middleware\PageCache
         Blade::directive('live', fn ($name) => "<?php echo App\Http\Middleware\PageCache::live({$name}); ?>");
+        // a place for your own content, with the variables that the template has
+        Blade::directive('slots', fn ($name) => "<?php echo app(App\Slots::class)->show({$name}, array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1])); ?>");
         Blade::directive('money', fn ($price) => "<?php echo e(app(App\Shop::class)->money({$price})); ?>");
     }
 

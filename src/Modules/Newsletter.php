@@ -2,6 +2,7 @@
 
 namespace Laragento\Modules;
 
+use Laragento\Events\NewsletterChanged;
 use Laragento\Models\CustomerEntity;
 
 /** Subscribers of the newsletter: Marketing > Newsletter Subscribers */
@@ -28,6 +29,7 @@ class Newsletter extends Module
             throw new ModuleException('A subscription is confirmed by an e-mail in this shop, it can be made only in Magento');
         }
         static::save($email, self::SUBSCRIBED, $who instanceof CustomerEntity ? (int) $who->entity_id : 0, $storeId);
+        static::tell(new NewsletterChanged($email, true, $storeId));
     }
 
     public static function unsubscribe(CustomerEntity $customer, int|string|null $store = null): void
@@ -35,6 +37,7 @@ class Newsletter extends Module
         $storeId = static::storeId($store);
         if (static::isSubscribed($customer, $storeId)) {
             static::save($customer->email, self::UNSUBSCRIBED, (int) $customer->entity_id, $storeId);
+            static::tell(new NewsletterChanged($customer->email, false, $storeId));
         }
     }
 

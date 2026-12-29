@@ -4,6 +4,7 @@ namespace Laragento\Modules;
 
 use Illuminate\Support\Collection;
 use Laragento\Eav\Values;
+use Laragento\Events\PricesFound;
 use Laragento\Models\CatalogProductEntity;
 
 /**
@@ -53,16 +54,18 @@ class Prices extends Module
             static::tierRows($alone, $group, static::websiteId($storeId));
             static::rules($alone, $group, $storeId);
             $inside && Stock::sellable([...$part, ...$inside], $storeId);
-            $prices += static::alone(static::ofTypes($types, self::ALONE), $group, $qty, $storeId);
-            foreach (['configurable', 'grouped'] as $type) {
-                $prices += static::cheapest(static::ofTypes($types, [$type]), $type, $group, $storeId);
-            }
+            $own = static::alone(static::ofTypes($types, self::ALONE), $group, $qty, $storeId);
             // a bundle and types of other modules: what Magento has counted
             $others = array_diff($types->keys()->all(), static::ofTypes($types, [...self::ALONE, 'configurable', 'grouped']));
             if ($others) {
-                $prices += static::table('catalog_product_index_price')->whereIntegerInRaw('entity_id', $others)
+                $own += static::table('catalog_product_index_price')->whereIntegerInRaw('entity_id', $others)
                     ->where('customer_group_id', $group)->where('website_id', static::websiteId($storeId))
                     ->pluck('min_price', 'entity_id')->map(fn ($price) => (float) $price)->all();
+            }
+            static::tell($found = new PricesFound($own, $group, $storeId));
+            $prices += $found->prices;
+            foreach (['configurable', 'grouped'] as $type) {
+                $prices += static::cheapest(static::ofTypes($types, [$type]), $type, $group, $storeId);
             }
         }
 

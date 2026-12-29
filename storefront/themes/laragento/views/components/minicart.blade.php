@@ -16,6 +16,7 @@
     <div class="border-t border-line p-6">
         <p class="mb-1 flex justify-between text-lg font-bold"><span>{{ __('Subtotal') }}</span><span>{{ $shop->sum($cart->subtotal, $cart->quote_currency_code) }}</span></p>
         <p class="mb-4 text-sm text-muted">{{ __('Delivery and taxes are counted at checkout.') }}</p>
+        @slots('minicart.bottom')
         <a href="{{ route('checkout') }}" class="button w-full">{{ __('Proceed to Checkout') }}</a>
         <a href="{{ route('cart') }}" class="mt-3 block text-center font-semibold">{{ __('View and Edit Cart') }}</a>
     </div>

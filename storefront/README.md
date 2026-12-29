@@ -130,43 +130,86 @@ what is different, everything else is taken from the default one, so an update o
 
 ## Your own code
 
-Four ways, from the best one to the last resort. None of them edits a file of the store.
+None of these ways edits a file of the store. Take the first one that is enough.
 
 | You want to | Do |
 |---|---|
+| Add something to a page | Put a file into a [slot](#slots) |
 | Change a template | Copy it into your [theme](#themes) |
-| Do something after an order | Listen to `OrderPlaced`, `OrderPaid` or `OrderCanceled` of `Laragento\Events` in `app/Providers/AppServiceProvider.php` |
-| Change a controller, `Shop`, `Widgets` or a class of `app/Pages` | Extend it and name your class in `$bindings` of `AppServiceProvider`. This is Laravel's container, like `preference` in `di.xml` of Magento |
-| Change a class with static functions: `Laragento\Modules\Prices`, `App\Pictures` | Put your file into `overrides/`, like `app/code/local` in Magento 1 |
+| Do something after a purchase, a login or a review; change prices or delivery; refuse an order | Listen to an [event](#events) |
+| Change a class | Name your class in `config/overrides.php`, or put a file into `overrides/` |
 
 ```php
-// app/Custom/ProductController.php has only the functions that are different
-class ProductController extends \App\Http\Controllers\ProductController { ... }
-
-// app/Providers/AppServiceProvider.php
-public array $bindings = [
-    \App\Http\Controllers\ProductController::class => \App\Custom\ProductController::class,
+// config/overrides.php: this class is replaced with that one, like services.yaml in Symfony and preference in Magento
+return [
+    App\Http\Controllers\ProductController::class => App\Custom\ProductController::class,
+    Laragento\Modules\Prices::class => MyShop\Prices::class,
+    Laragento\Modules\Delivery::class => 'modules/delivery/Delivery.php',
 ];
 ```
 
-`Shop` and `Widgets` are made once for a request, so write them in `register()`:
-`$this->app->scoped(\App\Shop::class, \App\Custom\Shop::class);`
+Your class can be anywhere, also in a package of yours.
 
-A file in `overrides/` has the namespace and the name of the original. Extend the original by its second name, `PricesOriginal`, and write
-only what is different:
+- A controller, `Shop`, `Widgets` or a class of `app/Pages`: your class extends the original and has only what is different.
+- A class where all functions are static, as in `Laragento\Modules`: copy the original and change the copy, with `extends Module` as it was.
+  The store calls such functions by the name of the class, so with `extends Prices` it could not find yours, and it tells you that.
+  The value can also be the path of a file, where the class keeps the name of the original.
 
-```php
-// overrides/Laragento/Modules/Prices.php
-namespace Laragento\Modules;
+Without configuration: a file in `overrides/` replaces the class with the same name, like `app/code/local` in Magento 1, for example
+`overrides/Laragento/Modules/Prices.php`. After an update compare your copies with the new originals.
 
-class Prices extends PricesOriginal
-{
-    public static function final(...) { ... parent::final(...) ... }
-}
+### Slots
+
+A slot is a place in a template: `@slots('product.price')`. Put `views/slots/product/price.blade.php` into your theme, and it is shown
+there. It has all variables of the template around:
+
+```blade
+{{-- themes/my-shop/views/slots/product/price.blade.php --}}
+<p>Or 3 payments of @money($product['price'] / 3)</p>
 ```
 
-It works everywhere: on the pages, in the cart, in orders and in the API. Without `extends` the file replaces the whole class.
-Functions that are `private` in the original cannot be changed this way.
+A package adds its own from a service provider, and several can be in one slot:
+`app(\App\Slots::class)->add('product.price', 'my-package::payments');` or a function that returns HTML.
+
+| Page | Slots |
+|---|---|
+| Every page | `head`, `page.top`, `footer`, `page.bottom`; the checkout has only `head` of them |
+| Product | `product.title`, `product.price`, `product.form` (inside the form), `product.buttons`, `product.details`, `product.bottom` |
+| A product in a list | `card.photo`, `card.price` with `$item` |
+| Category and search | `listing.top`, `listing.filters`, `listing.bottom` |
+| Cart | `cart.items`, `cart.totals`, `cart.bottom`, `minicart.bottom` |
+| Checkout | `checkout.contact`, `checkout.delivery`, `checkout.payment`, `checkout.button` (all inside the form), `checkout.summary` |
+| After the order | `order.success` with `$number` |
+| Account | `account.menu`, `account.home`, `account.order` with `$order`, `login.form`, `register.form` |
+
+Pages of products and categories are the same for everybody in the [cache](#cache), so do not write a name or a cart into their slots.
+A field that you add to the checkout or to the registration is in `request()` of your listener.
+
+### Events
+
+Usual events of Laravel from `Laragento\Events`. Listen in `boot()` of `app/Providers/AppServiceProvider.php`:
+
+```php
+Event::listen(function (OrderPlacing $order) {
+    if ($order->total > 5000) {
+        throw new ModuleException('Call us to order for such a sum');   // no order, the customer sees the text
+    }
+});
+Event::listen(function (DeliveryFound $found) {
+    $found->methods['post_office'] = ['code' => 'post_office', 'title' => 'Post office', 'price' => 3.5];
+});
+```
+
+| | |
+|---|---|
+| Before, a `ModuleException` refuses | `ProductAdding`, `OrderPlacing` |
+| Found, a listener may change it | `PricesFound`, `DeliveryFound`, `PaymentsFound` |
+| Cart | `ProductAdded`, `CartUpdated`, `CouponChanged` |
+| Order | `OrderPlaced`, `OrderPaid`, `OrderCanceled` |
+| Customer | `CustomerRegistered`, `CustomerLoggedIn`, `CustomerChanged`, `WishlistAdded`, `NewsletterChanged`, `ReviewAdded` |
+
+The API sends the same events. After a change of a listener for `PricesFound` clear the cache; filters and sorting by price still use
+the price index of Magento. An order that is made in Magento itself sends nothing here.
 
 ## Inside
 

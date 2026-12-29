@@ -69,7 +69,7 @@ class AccountController
 
     private function checkPassword(Request $request): void
     {
-        Customers::login($this->shop->customer()->email, $request->string('current_password')->toString(), $this->shop->store())
+        Customers::checkPassword($this->shop->customer()->email, $request->string('current_password')->toString(), $this->shop->store())
             ?? throw new ModuleException(__("The password doesn't match this account. Verify the password and try again."));
     }
 }

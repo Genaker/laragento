@@ -2,6 +2,8 @@
 
 namespace Laragento\Modules;
 
+use Laragento\Events\DeliveryFound;
+
 /** Flat Rate, Table Rates and Free Shipping of Stores > Configuration > Sales > Delivery Methods. Checkout uses it. */
 class Delivery extends Module
 {
@@ -38,7 +40,10 @@ class Delivery extends Module
         }
         uasort($methods, fn ($a, $b) => [$a['sort'], $a['price']] <=> [$b['sort'], $b['price']]);
 
-        return array_map(fn ($method) => array_diff_key($method, ['sort' => 1]), $methods);
+        $methods = array_map(fn ($method) => array_diff_key($method, ['sort' => 1]), $methods);
+        static::tell($found = new DeliveryFound($methods, $cart, $address, $storeId));
+
+        return $found->methods;
     }
 
     private static function flatRate(array $settings, array $lines, array $cart): ?float

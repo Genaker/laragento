@@ -37,6 +37,7 @@
         </div>
     </div>
 </header>
+@slots('page.top')
 <main id="content" class="wrap min-h-[60vh] py-6 md:py-8">
     @hasSection('crumbs')<nav class="mb-5 flex flex-wrap gap-x-2 text-sm text-muted [&_b]:font-medium [&_b]:text-ink" aria-label="{{ __('Breadcrumbs') }}"><a href="{{ route('home') }}">{{ __('Home') }}</a> @yield('crumbs')</nav>@endif
     @if (session('message'))<p class="note note-good" role="status">{{ session('message') }}</p>@endif
@@ -56,6 +57,7 @@
         <ul class="space-y-2">
             @live('links')</ul>
     </div>
+    @slots('footer')
 </footer>
 {{-- messages of what was done without a new page --}}
 <div class="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex justify-center" aria-live="polite"><p class="note pointer-events-auto mb-0 rounded-full px-6 shadow-xl" x-show="$store.message.text" x-transition style="display:none" x-bind:class="$store.message.isError ? 'note-bad' : 'bg-ink text-white'" x-text="$store.message.text" role="status"></p></div>
@@ -66,5 +68,6 @@
         <div class="flex min-h-0 grow flex-col" x-ref="body">@live('minicart')</div>
     </section>
 </div>
+@slots('page.bottom')
 </body>
 </html>

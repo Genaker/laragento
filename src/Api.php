@@ -327,7 +327,7 @@ class Api
         Route::put('customer', function (Request $request) {
             $customer = self::customerOf($request);
             $email = self::text($request, 'email') ?: $customer->email;
-            if (strcasecmp($email, $customer->email) !== 0 && ! Customers::login($customer->email, self::text($request, 'password'), (int) $customer->store_id)) {
+            if (strcasecmp($email, $customer->email) !== 0 && ! Customers::checkPassword($customer->email, self::text($request, 'password'), (int) $customer->store_id)) {
                 abort(response()->json(['message' => 'A new e-mail needs the right password'], 422));
             }
             self::safely(fn () => Customers::change($customer, self::text($request, 'first_name') ?: $customer->firstname,

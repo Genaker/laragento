@@ -13,6 +13,7 @@
 @if ($category['image'] ?? null)<x-picture :url="$category['image']" :widths="[640, 1200, 1600]" sizes="100vw" alt="" class="mb-8 max-h-96 w-full rounded-3xl object-cover" />@endif
 @if ($top ?? [])<x-content :parts="$top" />@endif
 @if ($category['children'] ?? [])<ul class="mb-8 flex flex-wrap gap-2">@foreach ($category['children'] as $child)<li><a class="button-2 px-4 py-2 text-sm" href="/{{ $child['url'] }}">{{ $child['name'] }}</a></li>@endforeach</ul>@endif
+@slots('listing.top')
 <div class="lg:grid lg:grid-cols-[15rem_1fr] lg:gap-12" x-data="{ isOpen: false }" x-on:keydown.escape.window="isOpen = false">
     <div class="fixed inset-0 z-40 bg-ink/40 lg:hidden" x-show="isOpen" x-transition.opacity style="display:none" x-on:click="isOpen = false"></div>
     <aside class="fixed inset-y-0 left-0 z-40 hidden w-full max-w-sm overflow-auto bg-white p-6 lg:sticky lg:top-24 lg:z-auto lg:block lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:-ml-1.5 lg:p-0 lg:pl-1.5 lg:pr-2" x-bind:class="isOpen && '!block'" aria-label="{{ __('Shopping Options') }}">
@@ -42,6 +43,7 @@
                 </ul>
             </details>
         @endforeach
+        @slots('listing.filters')
         <button class="button mt-6 w-full lg:hidden" x-on:click="isOpen = false">{{ trans_choice(':count Item|:count Items', $found['total']) }}</button>
     </aside>
     <section>
@@ -69,6 +71,7 @@
                 </nav>
             @endif
         @else<p class="panel text-center">{{ $category ? __("We can't find products matching the selection.") : __('Your search returned no results.') }}</p>@endif
+        @slots('listing.bottom')
     </section>
 </div>
 @endsection
