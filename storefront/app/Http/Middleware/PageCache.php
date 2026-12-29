@@ -22,8 +22,8 @@ class PageCache
 
     private const TOKEN = '%%token%%';
 
-    /** These do not change the page, so an advertisement gets the page that is kept */
-    private const CAMPAIGN = '/^(utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|mc_cid|mc_eid|_ga|srsltid)$/';
+    /** These do not change the page, so an advertisement gets the page that is kept; the language is in the key already */
+    private const CAMPAIGN = '/^(___store|___from_store|utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|mc_cid|mc_eid|_ga|srsltid)$/';
 
     public function __construct(private Shop $shop) {}
 
@@ -46,6 +46,11 @@ class PageCache
         Cache::put(Cache::FPC, $key, $closed, Cache::tags(), $started);
 
         return $this->mark($response, 'MISS');
+    }
+
+    public static function isCampaign(string $name): bool
+    {
+        return (bool) preg_match(self::CAMPAIGN, $name);
     }
 
     /** For the templates: @live('minicart') */
@@ -79,7 +84,7 @@ class PageCache
 
     private function query(Request $request): array
     {
-        return array_filter($request->query->all(), fn ($name) => ! preg_match(self::CAMPAIGN, (string) $name), ARRAY_FILTER_USE_KEY);
+        return array_filter($request->query->all(), fn ($name) => ! self::isCampaign((string) $name), ARRAY_FILTER_USE_KEY);
     }
 
     /** Takes out what belongs to this visitor */

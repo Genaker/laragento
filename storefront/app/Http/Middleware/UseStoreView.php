@@ -13,6 +13,11 @@ class UseStoreView
 
     public function handle(Request $request, Closure $next)
     {
+        // a link from a search engine opens the page in its language
+        $code = $request->isMethod('GET') ? $request->query('___store') : null;
+        if (is_string($code) && isset($this->shop->views()[$code]) && $code !== $this->shop->view()['code']) {
+            $this->shop->changeStore($code, '');
+        }
         app()->setLocale(substr($this->shop->view()['locale'], 0, 2));
 
         return $next($request);

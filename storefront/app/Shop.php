@@ -9,6 +9,7 @@ use Laragento\Modules\Carts;
 use Laragento\Modules\Content;
 use Laragento\Modules\Currencies;
 use Laragento\Modules\Stores;
+use Laragento\Modules\Urls;
 
 /**
  * The visitor of this request: who it is, which store view and currency are chosen, what is in the cart.
@@ -74,6 +75,38 @@ class Shop
     public function store(): int
     {
         return $this->view()['id'];
+    }
+
+    /**
+     * The whole address of a page for search engines. The language is kept in the session, and they have none, so for every view but
+     * the main one it is in the address, as Magento does: /bag.html?___store=uk
+     */
+    public function address(string $path, array $query = [], ?array $view = null): string
+    {
+        $view ??= $this->view();
+        $query += $view['id'] === Stores::first(config('store.website'))['id'] ? [] : ['___store' => $view['code']];
+
+        return url($path === '' ? '/' : $path).($query ? '?'.http_build_query($query) : '');
+    }
+
+    /**
+     * The same page in the other languages, for <link rel="alternate" hreflang="...">
+     *
+     * @param string|null $type product, category or cms-page; null is the home page
+     * @return array<string, string> uk-UA => the whole address; nothing when there is only one language
+     */
+    public function languages(?string $type = null, int $id = 0): array
+    {
+        $found = [];
+        foreach (count($this->views()) > 1 ? $this->views() : [] as $view) {
+            $path = $type === null ? '' : Urls::many($type, [$id], $view['id'])[$id] ?? null;
+            if ($path !== null) {
+                // two views can have the same language, the first one is enough
+                $found[str_replace('_', '-', $view['locale'])] ??= $this->address($path, [], $view);
+            }
+        }
+
+        return count($found) > 1 ? $found : [];
     }
 
     /** @return array<string, float> code => rate */

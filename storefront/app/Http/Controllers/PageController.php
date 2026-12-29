@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\PageCache;
 use App\Shop;
 use Illuminate\Http\Request;
 use Laragento\Modules\Categories;
@@ -10,6 +11,7 @@ use Laragento\Modules\ModuleException;
 use Laragento\Modules\Products;
 use Laragento\Modules\Reviews;
 use Laragento\Modules\Search;
+use Laragento\Modules\Seo;
 use Laragento\Modules\Settings;
 use Laragento\Modules\Urls;
 
@@ -25,7 +27,7 @@ class PageController
         // it is in the page already
         $this->shop->place('content');
 
-        return view('home', ['page' => $page]);
+        return view('home', ['page' => $page, 'seo' => $this->seo('', null, 0, ['data' => [Seo::shop($this->shop->address(''), $this->shop->store())]])]);
     }
 
     public function show(Request $request, string $path)
@@ -119,7 +121,16 @@ class PageController
         $product = Products::get($id, $group, $store, ['gallery', 'configurations', 'swatches', 'attributes', 'options', 'grouped', 'related', 'upsell']) ?? abort(404);
         $this->shop->on('catalog_product_view', "catalog_product_view_type_{$product['type']}", "catalog_product_view_id_{$id}");
 
+        $parents = $category ? [...Categories::parents($category, $store), Categories::get($category, $store)] : [];
+        $picture = fn (string $image) => url(Shop::picture($image));
+        // the page can be opened through its categories, but it has one address
+        $url = $this->shop->address((string) $product['url']);
+
         return view('product', [
+            'seo' => $this->seo((string) $product['url'], 'product', $id, [
+                'type' => 'product', 'image' => $product['image'] ? $picture($product['image']) : null,
+                'data' => [Seo::product($product, $url, $this->shop->currency(), $this->shop->rate(), $store, $picture), $this->crumbs($parents, $product)],
+            ]),
             'product' => $product,
             'gallery' => $product['gallery'],
             'choice' => $product['type'] === 'configurable' ? $this->choice($product) : null,
@@ -132,7 +143,7 @@ class PageController
             'ratings' => Reviews::ratings($store),
             'related' => $product['related'],
             'upsell' => $product['upsell'],
-            'parents' => $category ? [...Categories::parents($category, $store), Categories::get($category, $store)] : [],
+            'parents' => $parents,
         ]);
     }
 
@@ -165,12 +176,42 @@ class PageController
         $top = [...$this->shop->place('content.top'), ...($category['block'] && $category['mode'] !== 'PRODUCTS' ? Content::block($category['block'], $store, $group) ?? [] : [])];
         $side = $this->shop->place('sidebar.main');
         if ($category['mode'] === 'PAGE') {
-            return view('landing', ['category' => $category, 'top' => $top, 'side' => $side]);
+            return view('landing', ['category' => $category, 'top' => $top, 'side' => $side, 'seo' => $this->ofCategory($request, $category)]);
         }
 
         return view('listing', $this->listing(fn ($filters, $sort, $page, $size) => Categories::products($id, $filters, $sort, $page, $size, $this->shop->group(), $this->shop->store()), $request) + [
             'title' => $category['name'], 'parents' => $category['parents'], 'category' => $category, 'position' => 'Position', 'top' => $top,
+            'seo' => $this->ofCategory($request, $category),
         ]);
+    }
+
+    /** What the head of the page tells to search engines, see components/head.blade.php */
+    private function seo(string $path, ?string $type, int $id, array $more = [], array $query = []): array
+    {
+        return $more + [
+            'robots' => Seo::robots($this->shop->store()), 'canonical' => $this->shop->address($path, $query), 'languages' => $query ? [] : $this->shop->languages($type, $id),
+        ];
+    }
+
+    private function ofCategory(Request $request, array $category): array
+    {
+        $page = max(1, $request->integer('p', 1));
+        // a list with filters is the same products once more; the sorting is not another page either
+        $isFiltered = (bool) array_filter(array_keys($request->query()), fn ($name) => ! in_array($name, ['p', 'sort'], true) && ! PageCache::isCampaign((string) $name));
+
+        return $this->seo((string) $category['url'], 'category', (int) $category['id'], [
+            'image' => $category['image'] ? url(Shop::picture($category['image'])) : null, 'data' => [$this->crumbs($category['parents'], $category)],
+        ] + ($isFiltered ? ['robots' => 'NOINDEX,FOLLOW'] : []), $page > 1 && ! $isFiltered ? ['p' => $page] : []);
+    }
+
+    private function crumbs(array $parents, array $last): array
+    {
+        $places = [$this->shop->address('') => __('Home')];
+        foreach ([...$parents, $last] as $one) {
+            $places[$this->shop->address((string) $one['url'])] = $one['name'];
+        }
+
+        return Seo::breadcrumbs($places);
     }
 
     private function listing(\Closure $products, Request $request): array
@@ -208,6 +249,6 @@ class PageController
         $page = Content::page($id, $this->shop->store(), $this->shop->group()) ?? abort(404);
         $this->shop->on('cms_page_view', 'cms_page_view_id_'.str_replace('/', '_', $page['identifier']));
 
-        return view('page', ['page' => $page]);
+        return view('page', ['page' => $page, 'seo' => $this->seo($page['identifier'], 'cms-page', $page['id'])]);
     }
 }

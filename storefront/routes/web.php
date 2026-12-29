@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\SeoController;
 use App\Http\Controllers\WishlistController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +54,10 @@ Route::prefix('customer')->controller(AccountController::class)->group(function 
     Route::post('addresses/{id?}', 'saveAddress')->whereNumber('id')->name('addresses.save');
     Route::delete('addresses/{id}', 'deleteAddress')->whereNumber('id')->name('addresses.delete');
 });
+
+Route::get('robots.txt', [SeoController::class, 'robots'])->name('robots');
+Route::get('sitemap.xml', [SeoController::class, 'index'])->name('sitemap');
+Route::get('sitemap-{part}.xml', [SeoController::class, 'part'])->where('part', '[a-z]+(-\d+)?');
 
 // products, categories and pages: Magento knows what is at the address
 Route::get('{path}', [PageController::class, 'show'])->where('path', '.*')->name('page');

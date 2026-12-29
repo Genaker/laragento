@@ -1,6 +1,6 @@
 @extends('layout')
 @section('title', (string) $product['meta_title'])
-@section('description', (string) $product['meta_description'])
+@section('description', (string) ($product['meta_description'] ?: $product['short_description']))
 @section('crumbs')@foreach ($parents as $parent) <span>/</span> <a href="/{{ $parent['url'] }}">{{ $parent['name'] }}</a>@endforeach <span>/</span> <b>{{ $product['name'] }}</b>@endsection
 @php
     $pictures = array_map(fn ($one) => ['image' => App\Shop::picture($one['image']), 'label' => $one['label'] ?: $product['name']], array_values(array_filter($gallery, fn ($one) => ! $one['video'])));
