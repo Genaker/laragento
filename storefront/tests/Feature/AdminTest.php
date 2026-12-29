@@ -111,6 +111,21 @@ class AdminTest extends TestCase
         $this->assertSame('', $row()['thumbnail']);
     }
 
+    public function test_an_order_leads_to_its_customer_and_products(): void
+    {
+        $this->admin();
+        $this->enter();
+        $product = $this->id('24-MB01');
+        $customer = DB::table('customer_entity')->max('entity_id');
+        $order = DB::table('sales_order_item')->where('product_id', $product)->max('order_id');
+        DB::table('sales_order')->where('entity_id', $order)->update(['customer_id' => $customer, 'customer_is_guest' => 0]);
+        $page = $this->get("/manage/orders/{$order}")->assertOk();
+        foreach (["/manage/customers/{$customer}", "/manage/products/{$product}"] as $address) {
+            $page->assertSee($address.'"', false);
+            $this->get($address)->assertOk();
+        }
+    }
+
     public function test_filters(): void
     {
         $this->admin();
