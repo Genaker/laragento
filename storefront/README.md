@@ -52,6 +52,9 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
 - Languages are the store views of Magento, as always: the switcher shows the views of the website, and a product opens at its address
   in the other language. The words of the pages are in `lang/`, there is English and Ukrainian; for German add `lang/de.json`
 - Currencies from Stores > Currency, with their rates. The order is in the currency of the customer
+- Pictures in the size of their place, as AVIF and WebP in `<picture>`: `<x-picture :url="$item['image']" :widths="[240, 480]" />` or
+  `Shop::picture($url, width: 480, format: 'avif')`. A picture is made at its first request and kept in `public/img`; delete the folder to
+  make them again. Pages are sent compressed. `STORE_PICTURES=false` and `STORE_GZIP=false` switch these off
 - Pulse and Telescope to see slow pages, queries and errors, see [below](#pulse-and-telescope)
 - For search engines: titles and descriptions of Magento, canonical addresses, links between languages, structured data, `robots.txt` and `sitemap.xml`
 - The same as JSON at `/api`, with the tokens of Magento, see [JSON API](../README.md#json-api)
