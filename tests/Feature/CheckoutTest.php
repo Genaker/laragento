@@ -42,6 +42,25 @@ class CheckoutTest extends TestCase
         }
     }
 
+    /** MySQL shows a transaction the data as it was at its first usual SELECT. After a wait for another order that is the old quantity */
+    public function test_the_last_one_is_not_sold_twice(): void
+    {
+        $cart = $this->cart(['24-MB01' => 1]);
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+        $this->place($cart);
+        $isLock = fn (string $table) => fn ($sql) => preg_match("/from .{$table}. .*for update/", $sql) === 1;
+        $first = array_key_first(array_filter($queries, $isLock('quote')));
+        $last = array_key_first(array_filter($queries, $isLock('cataloginventory_stock_item')));
+        $this->assertNotNull($first);
+        $this->assertGreaterThan($first, $last);
+        foreach (array_slice($queries, $first, $last - $first) as $sql) {
+            $this->assertStringContainsString('for update', $sql, 'before the products are locked');
+        }
+    }
+
     // the numbers
 
     public function test_totals(): void

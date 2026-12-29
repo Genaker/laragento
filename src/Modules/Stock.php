@@ -159,7 +159,7 @@ class Stock extends Module
      */
     public static function subtract(int $product, float $qty): bool
     {
-        $item = static::readItems([$product], Inventory::DEFAULT_STOCK, 0)[$product] ?? null;
+        $item = static::readItems([$product], Inventory::DEFAULT_STOCK, 0, true)[$product] ?? null;
         if (! $item?->manage_stock) {
             return false;
         }
@@ -177,7 +177,7 @@ class Stock extends Module
     /** After a canceled order, in a shop without Multi-Source Inventory */
     public static function giveBack(int $product, float $qty): void
     {
-        $item = static::readItems([$product], Inventory::DEFAULT_STOCK, 0)[$product] ?? null;
+        $item = static::readItems([$product], Inventory::DEFAULT_STOCK, 0, true)[$product] ?? null;
         if (! $item?->manage_stock) {
             return;
         }
@@ -241,12 +241,13 @@ class Stock extends Module
         return Cache::each("stock.{$stock}.{$group}", $ids, fn ($missing) => static::readItems($missing, $stock, $group), isLive: true);
     }
 
-    private static function readItems(array $ids, int $stock, int $group): array
+    /** @param bool $isLocked the newest quantity, and nobody changes it until the end of the transaction */
+    private static function readItems(array $ids, int $stock, int $group, bool $isLocked = false): array
     {
         $paths = array_map(fn ($field) => "cataloginventory/item_options/{$field}", array_keys(self::FIELDS));
         $settings = Settings::many($paths);
         $rows = static::table('cataloginventory_stock_item')->whereIntegerInRaw('product_id', $ids)->where('stock_id', 1)
-            ->get(['product_id', 'qty', 'is_in_stock', 'is_qty_decimal', ...array_keys(self::FIELDS), ...array_values(self::FIELDS)]);
+            ->when($isLocked, fn ($query) => $query->lockForUpdate())->get(['product_id', 'qty', 'is_in_stock', 'is_qty_decimal', ...array_keys(self::FIELDS), ...array_values(self::FIELDS)]);
         $reserved = Inventory::reserved($ids, $stock);
         // the settings of a product are in the old table for every stock, and its quantity only for the default one
         $isOther = $stock !== Inventory::DEFAULT_STOCK;

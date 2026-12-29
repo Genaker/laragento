@@ -113,7 +113,6 @@ class Checkout extends Module
                 }
                 throw new ModuleException('This cart is ordered already');
             }
-            $cart->refresh();
             $sold = static::reserve($cart);
             $count = static::count($cart, $address, $method, $payment, $cart->coupon_code, $billing);
             if ($count['method'] === null && ! $count['is_virtual']) {
@@ -323,7 +322,9 @@ class Checkout extends Module
     /** Takes the products from the stock. @return array of ['product', 'sku', 'qty'] */
     private static function reserve(Quote $cart): array
     {
-        $items = static::table('quote_item')->where('quote_id', $cart->entity_id)->get();
+        // MySQL shows a transaction the data as it was at the first usual SELECT, so until the products are locked every SELECT locks too.
+        // Otherwise an order that has waited for another one sees the old quantity, and the last product is sold twice
+        $items = static::table('quote_item')->where('quote_id', $cart->entity_id)->lockForUpdate()->get();
         $quantities = $items->whereNull('parent_item_id')->pluck('qty', 'item_id');
         $parents = $items->pluck('parent_item_id')->filter()->flip();
         $sold = [];
@@ -338,6 +339,7 @@ class Checkout extends Module
         // always in the same order, so two orders do not wait for each other
         ksort($sold);
         static::table('cataloginventory_stock_item')->whereIntegerInRaw('product_id', array_keys($sold))->orderBy('product_id')->lockForUpdate()->get(['item_id']);
+        $cart->refresh();
         // with options the SKU in the cart is longer
         $skus = static::table('catalog_product_entity')->whereIntegerInRaw('entity_id', array_keys($sold))->pluck('sku', 'entity_id');
         foreach ($sold as $id => $line) {
