@@ -565,6 +565,12 @@ everybody else sees only its last 4 digits. After a paid order it stays encrypte
 
 **Your own way to pay** is a class: extend `Laragento\Payments\Gateway` (`code`, `start`, `check`, `notice`, `refund`) for a provider with a page,
 or `Laragento\Payments\Manual` (`code`, `fields`, `read`) for one that is paid later. The orders, invoices and the stock are done already.
+There is a skill for AI assistants, [laragento-payment](.claude/skills/laragento-payment/SKILL.md), with a whole example and a list of checks; it is a
+guide for people too. For Claude Code, copy it to your project and ask, for example, "add Mollie as a payment method":
+
+```
+mkdir -p .claude/skills && cp -R vendor/genaker/laragento/.claude/skills/laragento-payment .claude/skills/
+```
 
 In the API, `POST carts/{cart}/order` with `return_url` and `cancel_url` answers with `payment_url`, `GET carts/{cart}/payment` says what is with the
 payment, and the messages of providers come to `POST payments/{code}/webhook`. Refunds and credit memos are made in the panel of the provider and in
