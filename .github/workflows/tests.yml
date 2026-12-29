@@ -236,11 +236,19 @@ jobs:
         run: |
           php bin/magento setup:di:compile
           php vendor/genaker/laragento/tests/magento.php
-      - name: Multi-Source Inventory, where Magento has it
+      - name: Multi-Source Inventory, PostGento does not have it
+        if: matrix.magento != 'PostGento'
         working-directory: shop
         env:
           LARAGENTO_TEST_SHOP: 1
-        run: php vendor/genaker/laragento/tests/inventory-in-magento.php
+        run: |
+          # its modules were off until now, because the demo store has no tables for them
+          rm -rf generated/code generated/metadata
+          php bin/magento module:enable $(grep -oE "Magento_Inventory[A-Za-z]*" app/etc/config.php | sort -u) > /dev/null
+          php bin/magento setup:db-schema:upgrade
+          php bin/magento setup:db-data:upgrade
+          php vendor/genaker/laragento/tests/inventory-in-magento.php | tee /tmp/inventory.log
+          grep -q "Multi-Source Inventory works as in Magento" /tmp/inventory.log
       - name: Logs
         if: failure()
         run: tail -n 30 shop/var/log/*.log | cut -c1-600 || true
