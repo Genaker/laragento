@@ -6,10 +6,12 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Laragento\Events\CartUpdated;
+use Laragento\Events\CatalogFound;
 use Laragento\Events\CouponChanged;
 use Laragento\Events\CustomerChanged;
 use Laragento\Events\CustomerLoggedIn;
 use Laragento\Events\CustomerRegistered;
+use Laragento\Events\CustomerRegistering;
 use Laragento\Events\DeliveryFound;
 use Laragento\Events\NewsletterChanged;
 use Laragento\Events\OrderPlacing;
@@ -22,6 +24,8 @@ use Laragento\Events\TiersFound;
 use Laragento\Events\TotalsCounted;
 use Laragento\Events\WishlistAdded;
 use Laragento\Modules\Carts;
+use Laragento\Modules\Catalog;
+use Laragento\Modules\Categories;
 use Laragento\Modules\Checkout;
 use Laragento\Modules\Customers;
 use Laragento\Modules\ModuleException;
@@ -62,6 +66,10 @@ class EventsTest extends TestCase
         Event::listen(fn (OrderPlacing $event) => throw new ModuleException("No {$event->total} by {$event->payment} to {$event->address['city']}"));
         $this->assertRefused('No 39 by checkmo to Los Angeles', fn () => $this->place($cart, 'flatrate_flatrate'));
         $this->assertSame([$orders, 1], [DB::table('sales_order')->count(), (int) $cart->refresh()->is_active]);
+
+        Event::listen(fn (CustomerRegistering $event) => throw new ModuleException("No {$event->firstName} in {$event->store}"));
+        $this->assertRefused('No Anna in 1', fn () => Customers::make()->register('laragento-events@example.com', 'Strong-pass-1', 'Anna', 'Bond', 1));
+        $this->assertFalse(DB::table('customer_entity')->where('email', 'laragento-events@example.com')->exists());
     }
 
     public function test_a_listener_changes_prices(): void
@@ -74,13 +82,38 @@ class EventsTest extends TestCase
         $this->assertEquals(134, Checkout::make()->totals(Carts::make()->add(Carts::make()->create(), '24-MB01'))['subtotal']);
     }
 
+    public function test_a_listener_hides_products_and_categories(): void
+    {
+        $id = fn (string $sku) => (int) DB::table('catalog_product_entity')->where('sku', $sku)->value('entity_id');
+        [$bag, $hoodie, $black] = [$id('24-MB01'), $id('MH01'), $id('MH01-M-Black')];
+        $gear = collect(Categories::make()->tree(1))->firstWhere('name', 'Gear');
+        $variants = count(Catalog::make()->variantsOf([$hoodie], 1)[$hoodie]);
+        $hidden = [[], []];
+        Event::listen(function (CatalogFound $found) use (&$hidden) {
+            $found->hideProducts($hidden[0]);
+            $found->hideCategories($hidden[1]);
+        });
+        $this->assertSame([$bag, $hoodie], array_values(Catalog::make()->shown([$bag, $hoodie], 1)));
+
+        $hidden = [[$bag, $black], [(int) $gear['id']]];
+        $this->assertSame([$hoodie], array_values(Catalog::make()->shown([$bag, $hoodie], 1)));
+        $this->assertCount($variants - 1, Catalog::make()->variantsOf([$hoodie], 1)[$hoodie], 'a variant is hidden too');
+        $this->assertNotContains((int) $gear['id'], array_column(Categories::make()->tree(1), 'id'));
+        $this->assertRefused('is not for sale', fn () => Carts::make()->add(Carts::make()->create(), '24-MB01'));
+        // what was in the cart before cannot be ordered
+        $hidden = [[], []];
+        $cart = Carts::make()->add(Carts::make()->create(), '24-MB01');
+        $hidden = [[$bag], []];
+        $this->assertRefused('is not for sale', fn () => $this->place($cart, 'flatrate_flatrate'));
+    }
+
     public function test_a_price_from_a_quantity(): void
     {
         $id = (int) DB::table('catalog_product_entity')->where('sku', '24-MB01')->value('entity_id');
         Event::listen(function (TiersFound $found) use ($id) {
             if (in_array($id, $found->ids)) {
                 $found->add($id, 1, 30);
-                $found->add($id, 5, 25.5);
+                $found->add($id, 5, percent: 25);
             }
         });
         $prices = Prices::make();

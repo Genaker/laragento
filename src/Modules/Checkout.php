@@ -412,7 +412,7 @@ class Checkout extends Module
             $sold[$id]['sku'] = $skus[$id] ?? $line['sku'];
         }
         $enabled = \Laragento\Models\CatalogProductEntity::forStore((int) $cart->store_id)->select('entity_id')
-            ->whereIntegerInRaw('entity_id', $items->pluck('product_id')->all())->whereAttribute('status', 1)->pluck('entity_id')->all();
+            ->whereIntegerInRaw('entity_id', Catalog::make()->shown($items->pluck('product_id')->map(fn ($id) => (int) $id)->all(), (int) $cart->store_id))->whereAttribute('status', 1)->pluck('entity_id')->all();
         foreach ($items as $item) {
             if (! in_array((int) $item->product_id, array_map('intval', $enabled), true)) {
                 throw new ModuleException("The product {$item->sku} is not for sale any more");

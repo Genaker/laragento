@@ -10,6 +10,6 @@
         @if ($categories)<dt class="text-muted">{{ __('Categories') }}</dt><dd>{{ implode(', ', $categories) }}</dd>@endif</dl></section>
     <section class="rounded-2xl bg-white p-6 lg:col-span-2"><h2 class="mb-3 font-semibold">{{ __('Attributes') }}</h2>
         <dl class="grid grid-cols-[minmax(8rem,14rem)_1fr] gap-x-6 gap-y-2">@foreach ($attributes as $one)<dt class="text-muted">{{ $one['label'] }}</dt><dd class="min-w-0 break-words">{{ Str::limit(html_entity_decode(strip_tags($one['value'])), 1000) }}</dd>@endforeach</dl></section>
-    @if (app(App\Enterprise\CustomerPrices::class)->isOn() && app(App\Admin\Panel::class)->isAllowed('Magento_Catalog::products'))@include('admin.prices', ['productId' => $product['entity_id']])@endif
+    @slots('admin.product')
 </div>
 @endsection

@@ -26,10 +26,21 @@ class Orders extends Module
      */
     public function ofCustomer(CustomerEntity $customer, int $page = 1, int $perPage = 10): array
     {
+        return $this->ofCustomers([$customer->entity_id], $page, $perPage);
+    }
+
+    /**
+     * The orders of several customers together, such as of one company
+     *
+     * @param int[] $customers IDs
+     * @return array{items: array, total: int, page: int, pages: int} each one has "customer" too
+     */
+    public function ofCustomers(array $customers, int $page = 1, int $perPage = 10): array
+    {
         if ($perPage < 1 || $perPage > 100) {
             throw new ModuleException('A page has from 1 to 100 orders');
         }
-        $query = $this->table('sales_order')->where('customer_id', $customer->entity_id);
+        $query = $this->table('sales_order')->whereIn('customer_id', $customers);
         $total = $query->count();
         $pages = max(1, (int) ceil($total / $perPage));
         $page = max(1, min($page, $pages));
@@ -37,7 +48,7 @@ class Orders extends Module
         $statuses = $this->statuses($rows->pluck('status')->all());
 
         return [
-            'items' => $rows->map(fn ($row) => $this->short($row, $statuses))->all(),
+            'items' => $rows->map(fn ($row) => $this->short($row, $statuses) + ['customer' => (int) $row->customer_id])->all(),
             'total' => $total, 'page' => $page, 'pages' => $pages,
         ];
     }

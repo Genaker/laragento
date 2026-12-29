@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Laragento\Events\CustomerChanged;
 use Laragento\Events\CustomerLoggedIn;
 use Laragento\Events\CustomerRegistered;
+use Laragento\Events\CustomerRegistering;
 use Laragento\Models\CustomerEntity;
 
 /**
@@ -128,6 +129,7 @@ class Customers extends Module
         if ($this->find($email, $storeId)) {
             throw new ModuleException('There is an account with this e-mail already');
         }
+        $this->tell(new CustomerRegistering($email, $firstName, $lastName, $storeId));
         $id = $this->table('customer_entity')->insertGetId([
             'website_id' => $this->websiteId($storeId),
             'store_id' => $storeId,

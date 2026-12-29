@@ -29,7 +29,7 @@ class Categories extends Module
             ->selectAttributes(['name', 'is_active', 'description', 'image', 'meta_title', 'meta_description', 'display_mode', 'landing_page'])->find($id);
         $root = $this->root($storeId);
         $path = array_map('intval', explode('/', (string) $category?->path));
-        if (! $category || ! $category->is_active || $id === $root || ! in_array($root, $path, true)) {
+        if (! $category || ! $category->is_active || $id === $root || ! in_array($root, $path, true) || ! Catalog::make()->shownCategories([$id], $storeId)) {
             return null;
         }
         $image = $category->image;
@@ -66,7 +66,33 @@ class Categories extends Module
     {
         $storeId = $this->storeId($store);
 
-        return Cache::make()->remember(Cache::DATA, "menu.{$storeId}.{$from}", fn () => $this->branch($from ?? $this->root($storeId), $storeId), ['menu']);
+        // the whole menu is kept, and what is hidden from this customer is taken out after that
+        return $this->shown($storeId, Cache::make()->remember(Cache::DATA, "menu.{$storeId}.{$from}", fn () => $this->branch($from ?? $this->root($storeId), $storeId), ['menu']));
+    }
+
+    protected function shown(int $storeId, array $tree): array
+    {
+        $ids = [];
+        array_walk_recursive($tree, function ($value, $key) use (&$ids) {
+            $key === 'id' && $ids[] = $value;
+        });
+        $shown = Catalog::make()->shownCategories($ids, $storeId);
+        if ($shown === $ids) {
+            return $tree;
+        }
+        $shown = array_flip($shown);
+        // a category that is shown under a hidden one goes to its place
+        $only = function (array $list) use (&$only, $shown): array {
+            $found = [];
+            foreach ($list as $one) {
+                $under = $only($one['children']);
+                array_push($found, ...(isset($shown[$one['id']]) ? [array_replace($one, ['children' => $under])] : $under));
+            }
+
+            return $found;
+        };
+
+        return $only($tree);
     }
 
     protected function branch(int $root, int $storeId): array
@@ -251,6 +277,8 @@ class Categories extends Module
         $rows = $this->sort($query, $sort, $position, $storeId)
             // many products have the same position; without this one could be on two pages and another on none
             ->orderBy('e.entity_id')->get(['e.entity_id', 'e.type_id', 'p.min_price']);
+        $shown = array_flip(Catalog::make()->shown($rows->pluck('entity_id')->map(fn ($id) => (int) $id)->all(), $storeId));
+        $rows = $rows->filter(fn ($row) => isset($shown[$row->entity_id]))->values();
         Cache::make()->know('types', $rows->pluck('type_id', 'entity_id')->all());
         $prices = $this->prices($rows, $group, $websiteId);
         if (ltrim($sort, '-') === 'price') {
@@ -430,6 +458,7 @@ class Categories extends Module
 
     protected function names(array $ids, int $storeId): array
     {
+        $ids = Catalog::make()->shownCategories($ids, $storeId);
         $names = CatalogCategoryEntity::forStore($storeId)->select('entity_id')->selectAttributes(['name'])
             ->whereIntegerInRaw('entity_id', $ids)->whereAttribute('is_active', 1)->pluck('name', 'entity_id');
         $urls = Urls::make()->many('category', $ids, $storeId);

@@ -550,13 +550,16 @@ In a Laravel application the modules send events of `Laragento\Events`, so your 
 use Laragento\Events\{OrderPlacing, PricesFound, ProductAdded};
 
 Event::listen(fn (ProductAdded $event) => Log::info("{$event->qty} x {$event->product} in the cart {$event->cart->entity_id}"));
-// a listener may change what was found: PricesFound, TiersFound, TotalsCounted, DeliveryFound, PaymentsFound
+// a listener may change what was found: PricesFound, TiersFound, CatalogFound, TotalsCounted, DeliveryFound, PaymentsFound
 Event::listen(function (PricesFound $found) {
     $found->prices = array_map(fn ($price) => round($price * 0.9, 2), $found->prices);
 });
-// and refuse: OrderPlacing, ProductAdding
+// and refuse: OrderPlacing, ProductAdding, CustomerRegistering
 Event::listen(fn (OrderPlacing $order) => $order->total > 5000 && throw new ModuleException('Call us to order for such a sum'));
 ```
+
+`CatalogFound` hides products and categories, from everybody or from the one who is looking: `$found->hideProducts([$id])`, `$found->hideCategories([$id])`.
+They are not in lists, search, the menu and the sitemap, and cannot be bought.
 
 After something is done: `ProductAdded`, `CartUpdated`, `CouponChanged`, `OrderPlaced`, `OrderPaid`, `OrderCanceled`, `CustomerRegistered`,
 `CustomerLoggedIn`, `CustomerChanged`, `WishlistAdded`, `NewsletterChanged`, `ReviewAdded`. Without Laravel's events nothing is sent.

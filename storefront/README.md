@@ -205,6 +205,7 @@ A package adds its own from a service provider, and several can be in one slot:
 | Cart | `cart.items`, `cart.totals`, `cart.bottom`, `minicart.bottom` |
 | Checkout | `checkout.contact`, `checkout.delivery`, `checkout.payment`, `checkout.button` (all inside the form), `checkout.summary` |
 | After the order | `order.success` with `$number` |
+| Admin panel | `admin.customer`, `admin.product`: on the page of a customer or a product |
 | Account | `account.menu`, `account.home`, `account.order` with `$order`, `login.form`, `register.form` |
 
 Pages of products and categories are the same for everybody in the [cache](#cache), so do not write a name or a cart into their slots.
@@ -227,8 +228,8 @@ Event::listen(function (DeliveryFound $found) {
 
 | | |
 |---|---|
-| Before, a `ModuleException` refuses | `ProductAdding`, `OrderPlacing` |
-| Found, a listener may change it | `PricesFound`, `TiersFound`, `TotalsCounted`, `DeliveryFound`, `PaymentsFound` |
+| Before, a `ModuleException` refuses | `ProductAdding`, `OrderPlacing`, `CustomerRegistering` |
+| Found, a listener may change it | `PricesFound`, `TiersFound`, `CatalogFound`, `TotalsCounted`, `DeliveryFound`, `PaymentsFound` |
 | Cart | `ProductAdded`, `CartUpdated`, `CouponChanged` |
 | Order | `OrderPlaced`, `OrderPaid`, `OrderCanceled` |
 | Customer | `CustomerRegistered`, `CustomerLoggedIn`, `CustomerChanged`, `WishlistAdded`, `NewsletterChanged`, `ReviewAdded` |
@@ -451,13 +452,13 @@ STORE_ADMIN=manage
 A table of your own is a class that extends `App\Admin\Grid` with a title, a resource of `acl.xml`, the fields and the query. Add it to `grids` in `config/admin.php`, and
 its page `admin/{name}.blade.php` to your theme. To change a table of ours, extend it and put your class there instead.
 
-## Gift cards, store credit, points, and prices for customers and companies
+## Gift cards, store credit, points, and B2B
 
 Magento Open Source has none of them. Here they are parts of the store, with their own tables and pages in the admin panel; Magento needs no
 extension. All are off until you name them in `.env`:
 
 ```
-STORE_ENTERPRISE=gift-cards,store-credit,points,customer-prices
+STORE_ENTERPRISE=gift-cards,store-credit,points,b2b,login-only,approval
 ```
 
 ```
@@ -471,7 +472,15 @@ The migrations make the tables `laragento_*` in the database of Magento, next to
 | `gift-cards` | A code in the checkout, for a part of the order or for all of it. The rest stays on the card | Gift cards: make one, send it by e-mail, change, disable, history |
 | `store-credit` | A tick in the checkout, "My Balance" in the account | The button on the page of a customer |
 | `points` | Earned when an order is complete, paid with as the store credit | The button on the page of a customer |
-| `customer-prices` | Own prices on all pages, in the cart, in the order and in the API | Companies with their customers; prices on the pages of a customer, a company and a product, all together in "Customer prices", or from a CSV file |
+| `customer-prices` | Own prices on all pages, in the cart, in the order and in the API | Companies with their customers, baskets of products; prices on the pages of a customer, a company and a product, all together in "Customer prices" |
+| `customer-catalog` | Products and categories that only some see | On the pages of a customer and a company, all together in "Customer catalog" |
+| `login-only` | A visitor sees only the login, the registration and the contact page | |
+| `approval` | A request in place of the registration | Account requests: approve, reject, or make a customer without a request |
+
+B2B is a module of its own, in `app/B2B`: the store itself has only its provider, one middleware and one line in the routes.
+
+`b2b` is one word for `customer-prices` and `customer-catalog`. `login-only` and `approval` are always written apart, because they close the store.
+The list is read in `config/enterprise.php`.
 
 Gift cards can be sold: make a virtual product in Magento and write its SKU into `STORE_GIFT_CARDS`. When the order is paid, the customer gets a card for the price of the product.
 
@@ -481,23 +490,56 @@ the balance back and takes its points, a complete one gives points. After a refu
 
 ### Prices for customers and companies
 
-A customer can be in one company. For every product the first price that is there is used:
+A customer can be in one company. A price is a sum, or a discount in percent from the price of the product in Magento. It is for one product, for a
+basket, or for all products: "all products, 10%" makes the whole catalog cheaper for a company. For every product the first one that is there is used:
 
-1. the price of the customer;
-2. the price of the company;
+1. of the customer: for the product, then for a basket with it, then for all products;
+2. of the company, in the same order;
 3. the usual price of Magento, with its groups, quantities, special prices and rules.
+
+A basket is a group of products with a name: single ones, and whole categories with everything that is in them now.
 
 - The usual price is used too when it is lower, as with "Customer Group Price" of Magento, so nobody pays more than a visitor.
 - A price can start from a quantity: 1 for $20, 10 for $17.50 each.
+- A price is for all websites or for one, as in Magento. The one of the website replaces the one of all websites with the same quantity. With more
+  than one website there is a switcher above the lists.
 - A price of a configurable product is for all its variants, and a variant can have its own.
 - Customers who have such prices get pages that are not from the cache of whole pages.
 - Filters and sorting by price in a category use the price index of Magento, which knows only groups.
 
-A price list, such as from an ERP, is a CSV file. Upload it in the admin panel, or
+### Own catalog of a customer or a company
+
+Products and categories can be hidden from everyone, a company or a customer, and shown to some of them again. The nearest one is used: of the
+customer, then of the company, then for everyone; for the product, then for its deepest category. What is hidden is not in the menu, lists, search,
+the sitemap and the API, its page is not found, and it cannot be bought.
+
+### Supervisors
+
+On the page of a company an admin can make any of its customers a supervisor. Then "My Company" is in the account of this customer: all orders of
+the company, a form to add a new customer, who gets a letter with a link to set the password, and a button to take one out of the company. Who is taken
+out loses the prices of the company, and keeps the account. An admin does the rest: other supervisors, and people who have an account already.
+
+### A closed store
+
+With `login-only` a visitor is sent to the login, and the API shows no products and no categories without the token of a customer. Pages that everybody may see are
+in `STORE_OPEN_PAGES=privacy-policy,about-us`. With `approval` nobody opens an account alone, not in the API either: the form sends a request, the store gets a letter
+about it, and an admin opens it, corrects the fields, chooses the group and the company, and approves. The customer gets a letter with a link to set
+the password, which works for seven days.
+
+### CSV files
+
+Companies, baskets, prices and the catalog have "Import" and "Export" in the admin panel. The same without it:
 
 ```
-php artisan laragento:prices:import prices.csv
+php artisan laragento:import customer-prices prices.csv
 ```
+
+| List | Columns |
+|---|---|
+| `companies` | `company`, `email`, `supervisor` (`yes`, `no`) |
+| `baskets` | `basket`, `sku`, `category`, `remove` |
+| `customer-prices` | `name`, `sku`, `basket`, `qty`, `price`, `discount`, `website` |
+| `customer-catalog` | `name`, `sku`, `category`, `show` (`yes`, `no`), `website` |
 
 ```
 name,sku,qty,price
@@ -506,9 +548,9 @@ ACME,24-MB01,10,17.50
 ACME,24-MB04,1,
 ```
 
-The name is the email of a customer or a company, which has to be there already. Without a price the row is removed, and what is not in the
-file stays. With one mistake nothing is saved, and the lines with mistakes are named. A file of Excel with `;` and `17,50` is fine too.
-"Export all prices" gives the same file back.
+The name is the email of a customer or a company, and in the catalog `*` is everyone. In the prices the SKU `*` is all products. A category is its ID or its path, `Gear / Bags`. A row without a
+value is removed, and what is not in the file stays. With one mistake nothing is saved, and the lines with mistakes are named. A file of Excel with `;` and
+`17,50` is fine too.
 
 An admin needs the right for cart price rules to see gift cards, for customers to see balances and companies, and for products to see prices.
 

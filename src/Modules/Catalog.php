@@ -3,11 +3,30 @@
 namespace Laragento\Modules;
 
 use Laragento\Eav\Values;
+use Laragento\Events\CatalogFound;
 use Laragento\Models\CatalogProductEntity;
 
 /** Products inside other products, and what a customer can choose */
 class Catalog extends Module
 {
+    /** Without those that a listener of CatalogFound hides. @param int[] $products @return int[] in the same order */
+    public function shown(array $products, int|string|null $store = null): array
+    {
+        $storeId = $this->storeId($store);
+        $products && $this->tell($found = new CatalogFound($products, [], $storeId, $this->websiteId($storeId)));
+
+        return empty($found->hiddenProducts) ? $products : array_values(array_filter($products, fn ($id) => ! isset($found->hiddenProducts[$id])));
+    }
+
+    /** @param int[] $categories @return int[] in the same order */
+    public function shownCategories(array $categories, int|string|null $store = null): array
+    {
+        $storeId = $this->storeId($store);
+        $categories && $this->tell($found = new CatalogFound([], $categories, $storeId, $this->websiteId($storeId)));
+
+        return empty($found->hiddenCategories) ? $categories : array_values(array_filter($categories, fn ($id) => ! isset($found->hiddenCategories[$id])));
+    }
+
     /**
      * Enabled products of configurable or grouped ones
      *
@@ -15,6 +34,14 @@ class Catalog extends Module
      * @return array<int, int[]> ID => IDs of its products
      */
     public function children(array $ids, string $type = 'configurable', int|string|null $store = null): array
+    {
+        $children = $this->allChildren($ids, $type, $store);
+        $shown = array_flip($this->shown(array_values(array_unique(array_merge([], ...array_values($children)))), $store));
+
+        return array_filter(array_map(fn ($inside) => array_values(array_filter($inside, fn ($id) => isset($shown[$id]))), $children));
+    }
+
+    protected function allChildren(array $ids, string $type, int|string|null $store): array
     {
         $storeId = $this->storeId($store);
         // only products of this type have something inside
@@ -114,7 +141,10 @@ class Catalog extends Module
     {
         $storeId = $this->storeId($store);
 
-        return Cache::make()->each("variants.{$storeId}", $ids, fn ($missing) => $this->readVariants($missing, $storeId));
+        $variants = Cache::make()->each("variants.{$storeId}", $ids, fn ($missing) => $this->readVariants($missing, $storeId));
+        $shown = array_flip($this->shown(array_column(array_merge([], ...array_values($variants)), 'id'), $storeId));
+
+        return array_filter(array_map(fn ($inside) => array_values(array_filter($inside, fn ($one) => isset($shown[$one['id']]))), $variants));
     }
 
     protected function readVariants(array $ids, int $storeId): array
@@ -130,7 +160,7 @@ class Catalog extends Module
             return [];
         }
         $codes = array_values(array_unique(array_merge(...array_values($attributes))));
-        $children = $this->children(array_keys($attributes), 'configurable', $storeId);
+        $children = $this->allChildren(array_keys($attributes), 'configurable', $storeId);
         // the SKU and the photo of the variants are needed next, so they come with the same query
         $rows = Values::read(new CatalogProductEntity(), array_merge([], ...array_values($children)), [...$codes, 'sku', 'image'], $storeId);
         Cache::make()->know("variant.{$storeId}", array_map(fn ($row) => (object) ['sku' => $row['sku'], 'image' => $row['image']], $rows));

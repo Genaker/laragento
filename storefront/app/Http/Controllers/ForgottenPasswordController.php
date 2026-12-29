@@ -5,11 +5,11 @@ namespace App\Http\Controllers;
 use App\Http\Requests\NewPasswordRequest;
 use App\Jobs\SendLetter;
 use App\Letters;
+use App\PasswordLink;
 use App\Shop;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\URL;
 use Laragento\Models\CustomerEntity;
 use Laragento\Modules\Customers;
 
@@ -30,7 +30,7 @@ class ForgottenPasswordController
         $customer = $this->customers->find($email, $this->shop->store());
         if ($customer && $customer->is_active) {
             app(Letters::class)->send(new SendLetter($customer->email, __('Set a New Password'),
-                __('To set a new password, open this link: :link', ['link' => $this->link($customer)])."\n\n".__('It works for two hours and only once. If it was not you, do nothing.')));
+                __('To set a new password, open this link: :link', ['link' => app(PasswordLink::class)->of($customer, now()->addHours(2))])."\n\n".__('It works for two hours and only once. If it was not you, do nothing.')));
         }
 
         return redirect()->route('login')->with('message', __('If there is an account associated with :email you will receive an email with a link to reset your password.', ['email' => $email]));
@@ -48,13 +48,6 @@ class ForgottenPasswordController
         $this->customers->setPassword($this->owner($id, $mark), $request->password());
 
         return redirect()->route('login')->with('message', __('You updated your password.'));
-    }
-
-    /** The address of the store is from the settings: the one of the request can be made up by somebody else */
-    protected function link(CustomerEntity $customer): string
-    {
-        return rtrim(config('app.url'), '/').URL::temporarySignedRoute('reset', now()->addHours(2),
-            ['id' => $customer->entity_id, 'mark' => $this->shop->mark($customer)], absolute: false);
     }
 
     /** The link of a customer; after a change of the password it is not good any more */

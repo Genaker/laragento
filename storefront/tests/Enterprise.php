@@ -10,19 +10,26 @@ use Laragento\Modules\MagentoPassword;
 /** Everything of STORE_ENTERPRISE is on in the tests that use this. In all the others it is off, so they show that nothing of it is there by default */
 trait Enterprise
 {
+    protected function features(): string
+    {
+        return 'gift-cards,store-credit,points,b2b';
+    }
+
     public function createApplication()
     {
-        $settings = ['STORE_ENTERPRISE' => 'gift-cards,store-credit,points,customer-prices', 'STORE_GIFT_CARDS' => '24-MB04', 'STORE_GIFT_CARD_DAYS' => '30',
+        $settings = ['STORE_ENTERPRISE' => $this->features(), 'STORE_GIFT_CARDS' => '24-MB04', 'STORE_GIFT_CARD_DAYS' => '30',
             'STORE_POINTS_EARN' => '1', 'STORE_POINTS_WORTH' => '0.01'];
-        $before = array_intersect_key($_ENV, $settings);
+        // Laravel looks into $_SERVER first
+        $before = [$_SERVER, $_ENV];
+        $_SERVER = $settings + $_SERVER;
         $_ENV = $settings + $_ENV;
         try {
             $app = parent::createApplication();
         } finally {
-            $_ENV = $before + array_diff_key($_ENV, $settings);
+            [$_SERVER, $_ENV] = $before;
         }
         // before the transaction of the test: MySQL ends it when a table is made
-        Schema::hasTable('laragento_price') || Artisan::call('migrate', ['--force' => true]);
+        Schema::hasTable('laragento_account_request') || Artisan::call('migrate', ['--force' => true]);
 
         return $app;
     }

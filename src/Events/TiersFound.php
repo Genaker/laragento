@@ -7,6 +7,7 @@ namespace Laragento\Events;
  * customer. The lowest price wins, as in Magento:
  *
  * $found->add($productId, qty: 1, price: 24.5);
+ * $found->add($productId, qty: 10, percent: 15);
  *
  * If a price depends on the customer, the pages with it must not be kept in a cache for everybody.
  */
@@ -21,11 +22,11 @@ class TiersFound
         public readonly int $website,
     ) {}
 
-    /** In the base currency. For the same quantity the last one replaces the ones before it */
-    public function add(int $product, float $qty, float $price): void
+    /** @param float|null $price in the base currency, or @param float|null $percent of the usual price is taken off */
+    public function add(int $product, float $qty, ?float $price = null, ?float $percent = null): void
     {
-        $this->rows[$product]["own-{$qty}"] = (object) [
-            'entity_id' => $product, 'all_groups' => 0, 'customer_group_id' => $this->group, 'qty' => $qty, 'value' => $price, 'percentage_value' => null,
+        $this->rows[$product]['own-'.count($this->rows[$product] ?? [])] = (object) [
+            'entity_id' => $product, 'all_groups' => 0, 'customer_group_id' => $this->group, 'qty' => $qty, 'value' => $price ?? 0, 'percentage_value' => $percent,
         ];
     }
 }

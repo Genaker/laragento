@@ -180,6 +180,9 @@ class Carts extends Module
         $product = $this->productId($product);
         $this->change($cart, function (int $storeId) use ($cart, $product, $qty, $choice, $options) {
             $main = $this->product($product, $storeId);
+            if (! Catalog::make()->shown([$product], $storeId)) {
+                throw new ModuleException("The product {$main->sku} is not for sale");
+            }
             if ($qty <= 0) {
                 throw new ModuleException('The quantity must be more than zero');
             }

@@ -615,7 +615,7 @@ class Products extends Module
     {
         return CatalogProductEntity::forStore($storeId)
             ->select(['entity_id', 'sku', 'type_id', 'required_options'])->selectAttributes(['name', 'image', 'small_image'])
-            ->whereIntegerInRaw('entity_id', $ids)
+            ->whereIntegerInRaw('entity_id', Catalog::make()->shown($ids, $storeId))
             ->whereAttribute('status', 1)->whereAttributeIn('visibility', $visibility)
             ->whereIn('entity_id', $this->table('catalog_product_website')->select('product_id')
                 ->where('website_id', $this->websiteId($storeId)));

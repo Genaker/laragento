@@ -1,0 +1,28 @@
+{{-- the prices for customers and companies: on their pages ($owner, $ownerId), and on the page of a product or a basket ($scope, $target) --}}
+@php($isOfOwner = isset($owner))
+@php($prices = app(App\B2B\CustomerPrices::class)->list()->when($isOfOwner, fn ($query) => $query->where('owner', $owner)->where('owner_id', $ownerId)->orderBy('scope')->orderBy('basket')->orderBy('sku'), fn ($query) => $query->where('scope', $scope)->where('target_id', $target)->orderBy('name'))->whereIn('website_id', [0, App\B2B\Admin\Websites::chosen()])->orderBy('qty')->orderBy('website_id')->limit(500)->get())
+@php($usual = Laragento\Modules\Prices::make()->regular($prices->where('scope', 'product')->pluck('target_id')->unique()->values()->all()))
+@php($hasWebsites = count($websites = App\B2B\Admin\Websites::list()) > 2)
+@php($base = Laragento\Modules\Currencies::make()->base())
+<section id="prices" class="overflow-x-auto rounded-2xl bg-white p-6 lg:col-span-3"><h2 class="font-semibold">{{ ! $isOfOwner ? __('Prices for customers and companies') : ($owner === 'company' ? __('Prices for this company') : __('Prices for this customer')) }}</h2>
+    <p class="mb-3 text-sm text-muted">{{ __('The nearest one is used: of the customer, then of the company; for the product, then for the basket, then for all products. The usual price is used when it is lower.') }}</p>
+    @if (count($prices))<table class="mb-5 w-full"><tr class="border-b border-line text-left"><th class="py-2">{{ $isOfOwner ? __('For') : __('Customer') }}</th><th class="text-right">{{ __('From quantity') }}</th>@if ($hasWebsites)<th class="pl-6">{{ __('Website') }}</th>@endif<th class="text-right">{{ __('Usual price') }}</th><th class="text-right">{{ __('Price or discount') }}</th><th class="pl-6">{{ __('Admin') }}</th><th></th></tr>
+    @foreach ($prices as $one)<tr class="border-b border-line"><td class="py-2">@if (! $isOfOwner)<a class="link" href="{{ route('admin.show', [$one->owner === 'company' ? 'companies' : 'customers', $one->owner_id]) }}">{{ $one->name }}</a>@elseif ($one->scope === 'all')<b>{{ __('All products') }}</b>@else{{ $one->scope === 'basket' ? __('Basket').' ' : '' }}<a class="link" href="{{ route('admin.show', [$one->scope === 'basket' ? 'baskets' : 'products', $one->target_id]) }}">{{ $one->basket ?? $one->sku }}</a>@endif</td>
+        <td class="text-right">{{ (float) $one->qty }}</td>@if ($hasWebsites)<td class="pl-6">{{ $websites[$one->website_id] ?? $one->website }}</td>@endif<td class="text-right text-muted">{{ $one->scope === 'product' && isset($usual[$one->target_id]) ? App\Admin\Grid::money($usual[$one->target_id]) : '' }}</td>
+        <td class="py-1"><form method="post" action="{{ route('admin.prices.save') }}" class="flex justify-end gap-2">@csrf
+            @foreach (['owner' => $one->owner, 'owner_id' => $one->owner_id, 'scope' => $one->scope, 'target' => $one->target_id, 'website' => $one->website_id, 'qty' => (float) $one->qty] as $field => $value)<input type="hidden" name="{{ $field }}" value="{{ $value }}">@endforeach
+            <input class="field w-28 text-right" name="value" type="number" step="0.01" min="0" value="{{ (float) ($one->price ?? $one->percent) }}" aria-label="{{ __('Price or discount') }}" required>
+            <select class="field w-24" name="kind" aria-label="{{ __('Type') }}">@if ($one->scope !== 'all')<option value="price">{{ $base }}</option>@endif<option value="percent" @selected($one->percent !== null)>−%</option></select><button class="button-2">{{ __('Save') }}</button></form></td>
+        <td class="pl-6 text-sm text-muted">{{ $one->author }}<br>{{ App\Admin\Grid::time($one->updated_at) }}</td>
+        <td class="text-right"><form method="post" action="{{ route('admin.prices.remove', $one->id) }}">@csrf @method('delete')<button class="link">{{ __('Remove') }}</button></form></td></tr>@endforeach</table>@endif
+    <form method="post" action="{{ route('admin.prices.save') }}" class="grid items-end gap-3 md:grid-cols-6">@csrf<input type="hidden" name="website" value="{{ App\B2B\Admin\Websites::chosen() }}">
+        @if ($isOfOwner)<input type="hidden" name="owner" value="{{ $owner }}"><input type="hidden" name="owner_id" value="{{ $ownerId }}">
+        <label>{{ __('For') }}<select class="field" name="scope">@foreach (['product' => __('Product'), 'basket' => __('Basket'), 'all' => __('All products')] as $code => $label)<option value="{{ $code }}" @selected(old('scope') === $code)>{{ $label }}</option>@endforeach</select></label>
+        <label>{{ __('SKU or basket') }}<input class="field" name="what" value="{{ old('what') }}"></label>
+        @else<input type="hidden" name="scope" value="{{ $scope }}"><input type="hidden" name="target" value="{{ $target }}">
+        <label class="md:col-span-2">{{ __('Email or company') }}<input class="field" name="for" value="{{ old('for') }}" required></label>@endif
+        <label>{{ __('From quantity') }}<input class="field" name="qty" type="number" step="any" min="0" value="{{ old('qty', 1) }}" required></label>
+        <label>{{ __('Type') }}<select class="field" name="kind"><option value="price">{{ __('Price') }}, {{ $base }}</option><option value="percent" @selected(old('kind') === 'percent')>{{ __('Discount, %') }}</option></select></label>
+        <label>{{ __('Value') }}<input class="field" name="value" type="number" step="0.01" min="0" value="{{ old('value') }}" required></label>
+        <button class="button">{{ __('Add') }}</button></form>
+    @if ($isOfOwner)<div class="mt-6 border-t border-line pt-4">@include('b2b.import', ['file' => 'customer-prices'])</div>@endif</section>

@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Admin;
+namespace App\B2B\Admin;
 
-use App\Enterprise\Companies;
+use App\Admin\Grid;
+use App\B2B\Companies;
 use Illuminate\Database\Query\Builder;
 
 class CompanyGrid extends Grid

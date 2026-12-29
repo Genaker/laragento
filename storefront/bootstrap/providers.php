@@ -1,5 +1,6 @@
 <?php
 
+use App\B2B\B2BProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\EnterpriseProvider;
 use App\Providers\StoreProvider;
@@ -11,5 +12,6 @@ return [
     StoreProvider::class,
     ToolsProvider::class,
     EnterpriseProvider::class,
+    B2BProvider::class,
     AppServiceProvider::class,
 ];

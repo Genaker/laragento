@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\B2B\Http;
 
-use App\Admin\CompanyGrid;
 use App\Admin\Panel;
-use App\Enterprise\Companies;
+use App\B2B\Admin\CompanyGrid;
+use App\B2B\Companies;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +58,16 @@ class AdminCompanyController
         abort_unless(DB::table('customer_entity')->where('entity_id', $customer)->exists(), 404);
         $name = $request->string('company')->trim()->toString();
         $this->companies->assign($customer, $name === '' ? null : $this->companies->idOf($name) ?? throw ValidationException::withMessages(['company' => __('There is no such customer or company')]));
+
+        return back()->with('message', __('Saved'));
+    }
+
+    /** A customer of the company becomes its supervisor, or is not one any more */
+    public function supervise(Request $request, int $id, int $customer): RedirectResponse
+    {
+        $this->allow($id);
+        abort_unless($this->companies->ofCustomer($customer)?->id === $id, 404);
+        $this->companies->supervise($customer, $request->boolean('on'));
 
         return back()->with('message', __('Saved'));
     }

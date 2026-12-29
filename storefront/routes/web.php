@@ -127,6 +127,8 @@ if (config('enterprise.on')) {
     });
 }
 
+require app_path('B2B/routes.php');
+
 if (config('admin.path') !== '') {
     require __DIR__.'/admin.php';
 }

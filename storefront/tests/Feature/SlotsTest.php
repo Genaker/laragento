@@ -48,7 +48,7 @@ class SlotsTest extends TestCase
             $seen .= $this->get($url)->assertOk()->getContent();
         }
         $missed = array_filter($slots, fn ($slot) => ! str_contains($seen, "<!-- {$slot} -->"));
-        // these are after an order and in the account
-        $this->assertSame([], array_values(array_diff($missed, ['order.success', 'account.menu', 'account.home', 'account.order'])));
+        // these are after an order, in the account and in the admin panel
+        $this->assertSame([], array_values(array_diff($missed, ['order.success', 'account.menu', 'account.home', 'account.order', 'admin.customer', 'admin.product'])));
     }
 }

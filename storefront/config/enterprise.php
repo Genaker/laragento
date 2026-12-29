@@ -2,9 +2,13 @@
 
 $list = fn (string $name) => array_values(array_filter(array_map('trim', explode(',', (string) env($name, '')))));
 
+$all = ['gift-cards', 'store-credit', 'points', 'customer-prices', 'customer-catalog', 'login-only', 'approval'];
+// one word for several of them; "login-only" and "approval" close the store, so they are always written apart
+$groups = ['b2b' => ['customer-prices', 'customer-catalog']];
+
 return [
-    // gift-cards, store-credit, points, customer-prices; first "php artisan migrate"
-    'on' => array_values(array_intersect(['gift-cards', 'store-credit', 'points', 'customer-prices'], $list('STORE_ENTERPRISE'))),
+    // what is on: from STORE_ENTERPRISE in .env, or write the names here instead. First "php artisan migrate"
+    'on' => array_values(array_intersect($all, array_merge([], ...array_map(fn ($name) => $groups[$name] ?? [$name], $list('STORE_ENTERPRISE'))))),
     'gift_cards' => [
         // virtual products of Magento: who buys one gets a card for its price by e-mail
         'skus' => $list('STORE_GIFT_CARDS'),

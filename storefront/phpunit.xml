@@ -12,6 +12,10 @@
         <env name="STORE_THEME" value="laragento"/>
         <env name="STORE_ADMIN" value="manage"/>
         <env name="STORE_ENTERPRISE" value=""/>
+        <env name="STORE_GIFT_CARDS" value=""/>
+        <env name="STORE_GIFT_CARD_DAYS" value="0"/>
+        <env name="STORE_POINTS_EARN" value="1"/>
+        <env name="STORE_POINTS_WORTH" value="0.01"/>
         <env name="STORE_QUANTITY" value="total"/>
         <env name="STORE_PAYMENTS" value="checkmo,banktransfer"/>
         <env name="PAYMENTS" value=""/>

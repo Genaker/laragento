@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Enterprise\CustomerPrices;
 use App\Listing;
 use App\Shop;
 use App\Theme;
@@ -61,7 +60,8 @@ class PageCache
         if (! Cache::make()->isOn(Cache::FPC) || ! $request->isMethod('GET') || ! $request->routeIs('home', 'page')
             // a message or a form with mistakes
             || $session->get('_flash.old') || $session->has('errors')
-            || app(CustomerPrices::class)->isPersonal()) {
+            // somebody before has said that this page is only for one customer
+            || $request->attributes->get('personal')) {
             return null;
         }
         $query = $this->query($request);

@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Admin;
+namespace App\B2B\Admin;
 
-use App\Enterprise\CustomerPrices;
+use App\Admin\Grid;
+use App\B2B\CustomerPrices;
 use Illuminate\Database\Query\Builder;
 
 /** All prices for customers and companies together. They are changed on the pages of the customer, the company and the product */
@@ -25,9 +26,13 @@ class CustomerPriceGrid extends Grid
         return [
             'owner' => ['label' => __('Type'), 'element' => 'select', 'options' => [CustomerPrices::CUSTOMER => __('Customer'), CustomerPrices::COMPANY => __('Company')]],
             'name' => __('Name'),
+            'scope' => ['label' => __('For'), 'element' => 'select', 'options' => [CustomerPrices::PRODUCT => __('Product'), CustomerPrices::BASKET => __('Basket'), CustomerPrices::ALL => __('All products')]],
             'sku' => 'SKU',
+            'basket' => __('Basket'),
             'qty' => ['label' => __('From quantity'), 'type' => 'number'],
             'price' => ['label' => __('Price'), 'type' => 'price'],
+            'percent' => ['label' => __('Discount, %'), 'type' => 'number'],
+            'website_id' => ['label' => __('Website'), 'element' => 'select', 'options' => Websites::list()],
             'author' => __('Admin'),
             'updated_at' => ['label' => __('Date'), 'type' => 'datetime'],
         ];
@@ -42,6 +47,6 @@ class CustomerPriceGrid extends Grid
     {
         $price = app(CustomerPrices::class)->list()->where('id', $id)->first();
 
-        return $price ? ['title' => "{$price->name}, {$price->sku}", 'price' => $price] : null;
+        return $price ? ['title' => $price->name, 'price' => $price] : null;
     }
 }

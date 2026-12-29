@@ -33,7 +33,7 @@ class Sitemap extends Module
         return match (true) {
             $part === 'pages' => $this->ofPages($storeId),
             $part === 'categories' => $this->ofCategories($storeId),
-            (bool) preg_match('/^products-([1-9]\d{0,4})$/', $part, $found) => $this->ofProducts($storeId, (int) $found[1]) ?: null,
+            (bool) preg_match('/^products-([1-9]\d{0,4})$/', $part, $found) => (int) $found[1] <= count($this->parts($storeId)) - 2 ? $this->ofProducts($storeId, (int) $found[1]) : null,
             default => null,
         };
     }
@@ -63,7 +63,7 @@ class Sitemap extends Module
         $root = $this->table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')->where('s.store_id', $storeId)->value('g.root_category_id');
         $rows = CatalogCategoryEntity::forStore($storeId)->select(['entity_id', 'updated_at'])->where('path', 'like', "1/{$root}/%")
             ->whereAttribute('is_active', 1)->orderBy('path')->get();
-        $urls = Urls::make()->many('category', $rows->pluck('entity_id')->all(), $storeId);
+        $urls = Urls::make()->many('category', Catalog::make()->shownCategories($rows->pluck('entity_id')->map(fn ($id) => (int) $id)->all(), $storeId), $storeId);
 
         return $rows->filter(fn ($row) => isset($urls[$row->entity_id]))
             ->map(fn ($row) => ['url' => $urls[$row->entity_id], 'changed' => $this->day($row->updated_at)] + $about + ['images' => []])->values()->all();
@@ -75,7 +75,7 @@ class Sitemap extends Module
         $images = (string) Settings::make()->get('sitemap/product/image_include', 'all', $storeId);
         $rows = $this->products($storeId)->select(['entity_id', 'updated_at'])->selectAttributes(['name', 'image'])->orderBy('entity_id')->forPage($page, self::SIZE)->get();
         $ids = $rows->pluck('entity_id')->map(fn ($id) => (int) $id)->all();
-        $urls = Urls::make()->many('product', $ids, $storeId);
+        $urls = Urls::make()->many('product', Catalog::make()->shown($ids, $storeId), $storeId);
         $galleries = $images === 'all' && $ids ? Products::make()->parts($ids, ['gallery'], 0, $storeId)['gallery'] : [];
 
         return $rows->filter(fn ($row) => isset($urls[$row->entity_id]))->map(function ($row) use ($urls, $about, $images, $galleries, $storeId) {

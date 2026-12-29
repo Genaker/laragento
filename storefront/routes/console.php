@@ -1,7 +1,6 @@
 <?php
 
 use App\Enterprise\Credits;
-use App\Enterprise\PriceFile;
 use App\Letters;
 use App\Overrides;
 use Illuminate\Support\Facades\Artisan;
@@ -10,7 +9,6 @@ use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Emails;
-use Laragento\Modules\ModuleException;
 use Laragento\Modules\Payments;
 use Laravel\Pulse\PulseServiceProvider;
 use Laravel\Telescope\TelescopeServiceProvider;
@@ -78,19 +76,6 @@ Artisan::command('laragento:payments:expire', function () {
     }
 })->purpose('Cancel the orders that nobody has paid for in time, see PAYMENTS_MINUTES in .env');
 Schedule::command('laragento:payments:expire')->everyTenMinutes()->withoutOverlapping();
-
-if (in_array('customer-prices', config('enterprise.on'), true)) {
-    Artisan::command('laragento:prices:import {file : CSV with the columns name, sku, qty, price}', function (PriceFile $prices, string $file) {
-        try {
-            $done = $prices->import($file, author: 'import');
-        } catch (ModuleException $e) {
-            $this->error($e->getMessage());
-
-            return 1;
-        }
-        $this->info("Prices saved: {$done['saved']}, removed: {$done['removed']}");
-    })->purpose('Prices for customers and companies from a file, see App\\Enterprise\\PriceFile');
-}
 
 if (config('enterprise.on')) {
     Artisan::command('laragento:balances:settle', function () {
