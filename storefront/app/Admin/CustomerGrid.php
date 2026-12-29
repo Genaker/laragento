@@ -49,6 +49,7 @@ class CustomerGrid extends Grid
             'group' => $this->groups()[$customer->group_id] ?? '', 'website' => $this->websites()[$customer->website_id] ?? '',
             'addresses' => Addresses::make()->list($customer),
             'orders' => Orders::make()->ofCustomer($customer, 1, 20),
+            'ids' => $this->db()->table('sales_order')->where('customer_id', $id)->orderByDesc('entity_id')->limit(200)->pluck('entity_id', 'increment_id')->all(),
         ] : null;
     }
 

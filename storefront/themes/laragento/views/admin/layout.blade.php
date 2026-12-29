@@ -6,6 +6,7 @@
     <title>@yield('title') — {{ config('app.name') }}</title>
     <link rel="stylesheet" href="{{ app(App\Theme::class)->url('css/store.css') }}">
     @stack('head')
+    <link rel="stylesheet" href="/admin-files/admin.css">
 </head>
 <body class="bg-soft">
 @if ($panel->admin())

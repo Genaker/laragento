@@ -1,0 +1,15 @@
+.gridjs-wrapper { border-radius: .75rem; box-shadow: none; border: 1px solid rgb(var(--line)); }
+.gridjs-footer { box-shadow: none; border: 0; padding: .9rem 0 0; }
+th.gridjs-th { background: rgb(var(--soft)); color: rgb(var(--ink)); padding: .7rem .9rem; }
+td.gridjs-td { padding: .6rem .9rem; border-color: rgb(var(--line)); }
+.gridjs-tr:hover td.gridjs-td { background: rgb(var(--soft)); }
+.is-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.is-picture { width: 48px; height: 60px; max-width: none; object-fit: contain; margin: -.2rem 0; }
+.status { display: inline-block; vertical-align: middle; border: 1px solid; border-radius: 99px; padding: .15rem .75rem; font-size: .85rem; font-weight: 600; line-height: 1.4; letter-spacing: 0; white-space: nowrap; }
+.status-wait { color: #7a4a00; background: #fff3cd; border-color: #f0d283; }
+.status-work { color: #1d4a9c; background: #e3edff; border-color: #b3cbf7; }
+.status-good { color: #155c33; background: #dcf5e4; border-color: #a5dcb8; }
+.status-bad { color: #9b1c1c; background: #fde4e4; border-color: #f4b4b4; }
+.status-stop { color: #8a3206; background: #ffe7d6; border-color: #f7bf98; }
+.status-gray { color: #4b4d57; background: #ececef; border-color: #cfd0d6; }
+main ul { margin-bottom: 0; }

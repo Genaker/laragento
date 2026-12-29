@@ -1,13 +1,13 @@
 @extends('admin.layout')
 @section('title', $grid->title())
 @push('head')
-    <link rel="stylesheet" href="/admin-files/gridjs.css"><link rel="stylesheet" href="/admin-files/grid.css">
+    <link rel="stylesheet" href="/admin-files/gridjs.css">
     <script defer src="/admin-files/gridjs.js"></script><script defer src="/admin-files/grid.js"></script>
 @endpush
 @php($fields = $grid->fields())
 @php($config = [
     'dataUrl' => route('admin.data', $name), 'rowUrl' => route('admin.show', [$name, 0]), 'pageSize' => $grid::SIZES[0],
-    'columns' => array_values(array_map(fn ($key, $field) => ['id' => $key, 'name' => $field['label'], 'hidden' => $field['hidden'], 'sortable' => $field['sortable'], 'isPicture' => $field['type'] === 'picture', 'isNumber' => in_array($field['type'], ['number', 'price'], true)], array_keys($fields), $fields)),
+    'columns' => array_values(array_map(fn ($key, $field) => ['id' => $key, 'name' => $field['label'], 'hidden' => $field['hidden'], 'sortable' => $field['sortable'], 'tones' => (object) $grid->tonesOf($key), 'isPicture' => $field['type'] === 'picture', 'isNumber' => in_array($field['type'], ['number', 'price'], true)], array_keys($fields), $fields)),
     'text' => ['any' => __('Any'), 'loading' => __('Loading...'), 'nothing' => __('Nothing is found'), 'error' => __('The data did not come. Reload the page'), 'previous' => __('Previous'), 'next' => __('Next'),
         'showing' => __('Showing'), 'to' => __('to'), 'of' => __('of'), 'records' => __('records'), 'moreThan' => __('more than')],
 ])

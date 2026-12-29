@@ -36,7 +36,7 @@ class ProductGrid extends Grid
             'type_id' => ['label' => __('Type'), 'element' => 'multiselect', 'filter_index' => 'e.type_id', 'options' => array_map(__(...), self::TYPES)],
             'price' => ['label' => __('Price'), 'type' => 'price', 'filter_index' => 'price.value'],
             'qty' => ['label' => __('Qty'), 'type' => 'number', 'filter_index' => 'stock.qty'],
-            'status' => ['label' => __('Status'), 'element' => 'select', 'filter_index' => 'status.value', 'options' => [1 => __('Enabled'), 2 => __('Disabled')]],
+            'status' => ['label' => __('Status'), 'element' => 'select', 'filter_index' => 'status.value', 'tones' => [1 => 'good', 2 => 'gray'], 'options' => [1 => __('Enabled'), 2 => __('Disabled')]],
             'visibility' => ['label' => __('Visibility'), 'element' => 'multiselect', 'filter_index' => 'visibility.value',
                 'options' => [1 => __('Not visible individually'), 2 => __('Catalog'), 3 => __('Search'), 4 => __('Catalog, Search')]],
         ];
@@ -61,7 +61,7 @@ class ProductGrid extends Grid
         $row = $this->query()->where('e.entity_id', $id)->first();
 
         return $row ? [
-            'title' => $row->name ?: $row->sku, 'product' => $this->cells((array) $row),
+            'title' => static::text($row->name ?: $row->sku), 'product' => $this->cells((array) $row), 'tone' => $this->fields()['status']['tones'][$row->status] ?? 'gray',
             'pictures' => array_values(array_filter(array_map(fn ($one) => Products::make()->image($one['file']), Products::make()->media([$id])[$id] ?? []))),
             'attributes' => $this->attributes($id),
             'categories' => $this->categories($id),

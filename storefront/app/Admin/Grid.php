@@ -18,6 +18,7 @@ use Laragento\Modules\Settings;
  * - label, hidden, filter, sortable: as in Mage Grid; the last two are true without a word
  * - element: text, select or multiselect, with "options" [value => label]
  * - type: text, number, datetime, picture (a file of a product), or price with the field of its currency in "currency"
+ * - tones: [value => color] shows the value as a button of that color, see the component badge
  * - filter_index: the column in the database when it has another name: "g.customer_group_code"
  */
 abstract class Grid
@@ -55,7 +56,7 @@ abstract class Grid
     public function fields(): array
     {
         return $this->prepared ??= array_map(fn ($field) => (is_array($field) ? $field : ['label' => $field])
-            + ['type' => 'text', 'element' => 'text', 'options' => [], 'hidden' => false, 'filter' => true, 'sortable' => true], $this->describe());
+            + ['type' => 'text', 'element' => 'text', 'options' => [], 'tones' => [], 'hidden' => false, 'filter' => true, 'sortable' => true], $this->describe());
     }
 
     /**
@@ -110,6 +111,14 @@ abstract class Grid
         return $this->db()->query()->fromSub((clone $query)->select($this->column($this->key))->limit($this->countLimit + 1), 'counted')->count();
     }
 
+    /** @return array<string, string> the text in the cell => its color */
+    public function tonesOf(string $name): array
+    {
+        $field = $this->fields()[$name];
+
+        return array_combine(array_map(fn ($value) => (string) ($field['options'][$value] ?? $value), array_keys($field['tones'])), $field['tones']);
+    }
+
     protected function column(string $name): string
     {
         return $this->fields()[$name]['filter_index'] ?? $name;
@@ -134,13 +143,19 @@ abstract class Grid
             $field['type'] === 'picture' => (string) app(Pictures::class)->url(Products::make()->image((string) $value), width: 160),
             $field['type'] === 'number' => (string) (float) $value,
             $field['type'] === 'datetime' => static::time((string) $value),
-            default => (string) $value,
+            default => static::text((string) $value),
         };
     }
 
     public static function money(float $sum, ?string $currency = null): string
     {
         return Currencies::make()->format($sum, $currency ?: Currencies::make()->base(), str_replace('-', '_', app()->getLocale()));
+    }
+
+    /** Names of products may have &trade; and other letters of HTML. The page escapes the text again */
+    public static function text(?string $value): string
+    {
+        return html_entity_decode((string) $value, ENT_QUOTES);
     }
 
     /** Magento keeps UTC, people see the time of the shop */

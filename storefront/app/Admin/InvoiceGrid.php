@@ -24,7 +24,7 @@ class InvoiceGrid extends Grid
             'created_at' => ['label' => __('Date'), 'type' => 'datetime'],
             'order_increment_id' => __('Order #'),
             'billing_name' => __('Name'),
-            'state' => ['label' => __('Status'), 'element' => 'select', 'options' => [1 => __('Pending'), 2 => __('Paid'), 3 => __('Canceled')]],
+            'state' => ['label' => __('Status'), 'element' => 'select', 'tones' => [1 => 'wait', 2 => 'good', 3 => 'bad'], 'options' => [1 => __('Pending'), 2 => __('Paid'), 3 => __('Canceled')]],
             'grand_total' => ['label' => __('Total'), 'type' => 'price', 'currency' => 'order_currency_code'],
             'store_id' => ['label' => __('Store'), 'element' => 'multiselect', 'options' => $this->stores()],
         ];

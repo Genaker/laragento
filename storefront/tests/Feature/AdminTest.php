@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Admin\OrderGrid;
 use Illuminate\Support\Facades\DB;
 use Laragento\Modules\MagentoPassword;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -124,6 +125,64 @@ class AdminTest extends TestCase
             $page->assertSee($address.'"', false);
             $this->get($address)->assertOk();
         }
+        // and back
+        $this->get("/manage/customers/{$customer}")->assertSee("/manage/orders/{$order}\"", false);
+    }
+
+    public function test_an_order_shows_what_magento_shows(): void
+    {
+        $this->admin();
+        $this->enter();
+        $order = DB::table('sales_order_item')->where('product_id', $this->id('24-MB01'))->max('order_id');
+        $item = DB::table('sales_order_item')->where('order_id', $order)->where('product_id', $this->id('24-MB01'))->value('item_id');
+        $payment = DB::table('sales_order_payment')->where('parent_id', $order)->value('entity_id');
+        DB::table('sales_order')->where('entity_id', $order)->update(['remote_ip' => '203.0.113.7', 'total_due' => 12.34, 'store_name' => "Main\nStore"]);
+        DB::table('sales_payment_transaction')->insert(['order_id' => $order, 'payment_id' => $payment, 'txn_id' => 'txn-of-a-test', 'txn_type' => 'capture', 'is_closed' => 1]);
+        $page = fn () => $this->get("/manage/orders/{$order}")->assertOk();
+        $page()->assertSee(['203.0.113.7', '$12.34', 'Main / Store', 'txn-of-a-test', 'Capture', 'Total Due']);
+        $this->setting('sales/general/hide_customer_ip', 1);
+        $page()->assertDontSee('203.0.113.7');
+
+        $status = function (array $qty) use ($order, $item) {
+            DB::table('sales_order_item')->where('item_id', $item)->update($qty + ['qty_ordered' => 2, 'qty_invoiced' => 0, 'qty_shipped' => 0, 'qty_refunded' => 0, 'qty_canceled' => 0, 'qty_backordered' => 0]);
+
+            return app(OrderGrid::class)->find($order)['statuses'][$item][0];
+        };
+        $this->assertSame('Ordered', $status([]));
+        $this->assertSame('Invoiced', $status(['qty_invoiced' => 2]));
+        $this->assertSame('Shipped', $status(['qty_invoiced' => 2, 'qty_shipped' => 2]));
+        $this->assertSame('Partial', $status(['qty_invoiced' => 1]));
+        $this->assertSame('Refunded', $status(['qty_invoiced' => 2, 'qty_refunded' => 2]));
+        $this->assertSame('Canceled', $status(['qty_canceled' => 2]));
+        $this->assertSame('Backordered', $status(['qty_backordered' => 2]));
+    }
+
+    public function test_the_colors_of_the_statuses(): void
+    {
+        DB::table('sales_order_status')->insert(['status' => 'packing', 'label' => 'Packing']);
+        DB::table('sales_order_status_state')->insert(['status' => 'packing', 'state' => 'processing', 'is_default' => 0, 'visible_on_front' => 1]);
+        $tones = app(OrderGrid::class)->tonesOf('status');
+        $this->assertSame(['wait', 'work', 'good', 'gray', 'bad', 'stop', 'stop', 'work'], array_map(fn ($label) => $tones[$label],
+            ['Pending', 'Processing', 'Complete', 'Closed', 'Canceled', 'On Hold', 'Suspected Fraud', 'Packing']));
+        $this->admin();
+        $this->enter();
+        $order = DB::table('sales_order_grid')->max('entity_id');
+        DB::table('sales_order')->where('entity_id', $order)->update(['state' => 'canceled', 'status' => 'canceled']);
+        $this->get("/manage/orders/{$order}")->assertOk()->assertSee('status-bad');
+    }
+
+    public function test_a_name_with_html_letters(): void
+    {
+        $this->admin();
+        $this->enter();
+        $id = $this->id('24-MB01');
+        DB::table('catalog_product_entity_varchar')->where('entity_id', $id)
+            ->where('attribute_id', DB::table('eav_attribute')->where('attribute_code', 'name')->where('entity_type_id', 4)->value('attribute_id'))->update(['value' => 'Tech&trade; <b>']);
+        $this->assertSame('Tech™ <b>', $this->getJson("/manage/products/data?filter[entity_id]={$id}")->json('data.0.name'));
+        $this->get("/manage/products/{$id}")->assertOk()->assertSee('Tech™ &lt;b&gt;', false);
+        $order = DB::table('sales_order_item')->where('product_id', $id)->max('order_id');
+        DB::table('sales_order_item')->where('order_id', $order)->update(['name' => 'Tech&trade; <b>']);
+        $this->get("/manage/orders/{$order}")->assertOk()->assertSee('Tech™ &lt;b&gt;', false);
     }
 
     public function test_filters(): void
