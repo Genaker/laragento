@@ -39,4 +39,15 @@ class HeadlessTest extends TestCase
         $this->assertContains('throttle:5,1', $limit(5));
         $this->assertSame([JsonApi::class], array_values(array_unique($limit(0))));
     }
+
+    public function test_mistakes_are_json_for_every_client(): void
+    {
+        $any = ['Accept' => '*/*'];
+        foreach (['/api/products/sku/NOPE', '/api/no-such-address'] as $address) {
+            $this->get($address, $any)->assertNotFound()->assertHeader('Content-Type', 'application/json')->assertJsonStructure(['message']);
+        }
+        $cart = $this->post('/api/carts', [], $any)->json('id');
+        $this->post("/api/carts/{$cart}/items", ['sku' => '24-MB01', 'qty' => 100000], $any)->assertUnprocessable()->assertJsonStructure(['message']);
+        $this->assertStringContainsString('text/html', (string) $this->get('/no-such-page')->assertNotFound()->headers->get('Content-Type'));
+    }
 }
