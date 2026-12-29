@@ -118,7 +118,7 @@ class AdminTest extends TestCase
         $this->enter();
         $product = $this->id('24-MB01');
         $customer = DB::table('customer_entity')->max('entity_id');
-        $order = DB::table('sales_order_item')->where('product_id', $product)->max('order_id');
+        [$order] = $this->orderWith($product);
         DB::table('sales_order')->where('entity_id', $order)->update(['customer_id' => $customer, 'customer_is_guest' => 0]);
         $page = $this->get("/manage/orders/{$order}")->assertOk();
         foreach (["/manage/customers/{$customer}", "/manage/products/{$product}"] as $address) {
@@ -133,8 +133,7 @@ class AdminTest extends TestCase
     {
         $this->admin();
         $this->enter();
-        $order = DB::table('sales_order_item')->where('product_id', $this->id('24-MB01'))->max('order_id');
-        $item = DB::table('sales_order_item')->where('order_id', $order)->where('product_id', $this->id('24-MB01'))->value('item_id');
+        [$order, $item] = $this->orderWith($this->id('24-MB01'));
         $payment = DB::table('sales_order_payment')->where('parent_id', $order)->value('entity_id');
         DB::table('sales_order')->where('entity_id', $order)->update(['remote_ip' => '203.0.113.7', 'total_due' => 12.34, 'store_name' => "Main\nStore"]);
         DB::table('sales_payment_transaction')->insert(['order_id' => $order, 'payment_id' => $payment, 'txn_id' => 'txn-of-a-test', 'txn_type' => 'capture', 'is_closed' => 1]);
@@ -180,7 +179,7 @@ class AdminTest extends TestCase
             ->where('attribute_id', DB::table('eav_attribute')->where('attribute_code', 'name')->where('entity_type_id', 4)->value('attribute_id'))->update(['value' => 'Tech&trade; <b>']);
         $this->assertSame('Tech™ <b>', $this->getJson("/manage/products/data?filter[entity_id]={$id}")->json('data.0.name'));
         $this->get("/manage/products/{$id}")->assertOk()->assertSee('Tech™ &lt;b&gt;', false);
-        $order = DB::table('sales_order_item')->where('product_id', $id)->max('order_id');
+        [$order] = $this->orderWith($id);
         DB::table('sales_order_item')->where('order_id', $order)->update(['name' => 'Tech&trade; <b>']);
         $this->get("/manage/orders/{$order}")->assertOk()->assertSee('Tech™ &lt;b&gt;', false);
     }
@@ -208,6 +207,19 @@ class AdminTest extends TestCase
             $this->getJson('/manage/products/data?'.http_build_query(['filter' => [$field => $wrong]]))->assertStatus(422)->assertJsonStructure(['message']);
         }
         $this->getJson('/manage/orders/data?filter[created_at]=2026-13')->assertStatus(422);
+    }
+
+    /**
+     * The first order of the demo store: it is in every copy of its database
+     *
+     * @return int[] ID of the order and of its item with this product
+     */
+    private function orderWith(int $product): array
+    {
+        $item = DB::table('sales_order_item')->whereNull('parent_item_id')->orderBy('item_id')->first(['item_id', 'order_id']);
+        DB::table('sales_order_item')->where('item_id', $item->item_id)->update(['product_id' => $product]);
+
+        return [(int) $item->order_id, (int) $item->item_id];
     }
 
     private function enter()
