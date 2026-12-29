@@ -30,7 +30,7 @@ trait CustomOptions
             DB::table('catalog_product_option_type_title')->insert(['option_type_id' => $value, 'store_id' => 0, 'title' => $name]);
             DB::table('catalog_product_option_type_price')->insert(['option_type_id' => $value, 'store_id' => 0, 'price' => $cost, 'price_type' => $more['price_type']]);
         }
-        Cache::clear();
+        Cache::make()->clear();
 
         return $id;
     }
@@ -39,6 +39,6 @@ trait CustomOptions
     protected function makeVirtual(string $sku): void
     {
         DB::table('catalog_product_entity')->where('sku', $sku)->update(['type_id' => 'virtual']);
-        Cache::clear();
+        Cache::make()->clear();
     }
 }

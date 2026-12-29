@@ -26,7 +26,7 @@ class JsonApiTest extends TestCase
     public function test_a_product(): void
     {
         $this->needsLaravel();
-        $product = Products::full('MH01');
+        $product = Products::make()->full('MH01');
         $answer = $this->document('/products/sku/MH01?include=all');
         $data = $answer['data'];
         $this->assertSame(['products', (string) $product['id'], 'configurable'], [$data['type'], $data['id'], $data['attributes']['product_type']]);
@@ -44,7 +44,7 @@ class JsonApiTest extends TestCase
     public function test_a_list_with_its_pages(): void
     {
         $this->needsLaravel();
-        $whole = Categories::products(14, ['color' => [49]], '-price', 1, 200);
+        $whole = Categories::make()->products(14, ['color' => [49]], '-price', 1, 200);
         $ids = [];
         $url = '/categories/14/products?filter[color]=49&sort=-price&page[size]=4&fields[products]=name,price';
         for ($pages = 0; $url !== null && $pages < 20; $pages++) {
@@ -68,8 +68,8 @@ class JsonApiTest extends TestCase
         $this->assertSame($category['data'], $this->document('/page/men/tops-men/jackets-men.html?include=products&page[size]=3')['data']);
         $menu = $this->document('/categories');
         $this->assertContains('Jackets', array_column(array_column($menu['included'], 'attributes'), 'name'));
-        $id = Products::get('MH01')['id'];
-        $this->assertSame(Products::swatches('MH01'), $this->document("/products/{$id}/swatches")['meta']['swatches'], 'the IDs of the options stay');
+        $id = Products::make()->get('MH01')['id'];
+        $this->assertSame(Products::make()->swatches('MH01'), $this->document("/products/{$id}/swatches")['meta']['swatches'], 'the IDs of the options stay');
         foreach (['/stores', '/currencies', '/countries', '/payments', '/ratings', '/categories/14/filters', "/products/{$id}/gallery", "/products/{$id}/related",
             "/products/{$id}/reviews", '/page/chaz-kangeroo-hoodie.html'] as $path) {
             $this->document($path);
@@ -79,8 +79,8 @@ class JsonApiTest extends TestCase
     public function test_shopping(): void
     {
         $this->needsLaravel();
-        Tokens::useKey('the-key-of-the-tests');
-        DB::table('cataloginventory_stock_item')->where('product_id', Products::get('24-MB01')['id'])->update(['qty' => 100, 'is_in_stock' => 1]);
+        Tokens::make()->useKey('the-key-of-the-tests');
+        DB::table('cataloginventory_stock_item')->where('product_id', Products::make()->get('24-MB01')['id'])->update(['qty' => 100, 'is_in_stock' => 1]);
         $cart = $this->document('/carts', 'POST', [], 201)['data'];
         $this->assertSame('carts', $cart['type']);
         $cart = $this->document("/carts/{$cart['id']}/items", 'POST', ['type' => 'cart-items', 'attributes' => ['sku' => '24-MB01', 'qty' => 2]])['data'];

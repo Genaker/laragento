@@ -1,7 +1,7 @@
 @inject('shop', 'App\Shop')
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}">
-<head><x-head :title="Laragento\Modules\Seo::title(html_entity_decode($__env->yieldContent('title'), ENT_QUOTES), $shop->store()) ?: config('app.name')" :description="Laragento\Modules\Seo::description(html_entity_decode($__env->yieldContent('description'), ENT_QUOTES), $shop->store()) ?: html_entity_decode($__env->yieldContent('title'), ENT_QUOTES)" :seo="$seo ?? []" /></head>
+<head><x-head :title="Laragento\Modules\Seo::make()->title(html_entity_decode($__env->yieldContent('title'), ENT_QUOTES), $shop->store()) ?: config('app.name')" :description="Laragento\Modules\Seo::make()->description(html_entity_decode($__env->yieldContent('description'), ENT_QUOTES), $shop->store()) ?: html_entity_decode($__env->yieldContent('title'), ENT_QUOTES)" :seo="$seo ?? []" /></head>
 <body x-data class="@yield('body')">
 <a href="#content" class="sr-only focus:not-sr-only">{{ __('Skip to Content') }}</a>
 <div class="bg-ink text-sm text-white/90">

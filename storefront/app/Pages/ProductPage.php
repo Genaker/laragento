@@ -17,15 +17,24 @@ class ProductPage
 {
     private const PARTS = ['gallery', 'configurations', 'swatches', 'attributes', 'options', 'grouped', 'related', 'upsell'];
 
-    public function __construct(private Shop $shop, private Widgets $widgets, private Head $head, private Choices $choices) {}
+    public function __construct(
+        private Shop $shop,
+        private Widgets $widgets,
+        private Head $head,
+        private Choices $choices,
+        private Categories $categories,
+        private Products $products,
+        private Reviews $reviews,
+        private Seo $seo,
+    ) {}
 
     /** @param  int|null  $category  the page can be opened through its categories */
     public function show(int $id, ?int $category): View
     {
         $store = $this->shop->store();
-        $product = Products::get($id, $this->shop->group(), $store, self::PARTS) ?? abort(404);
+        $product = $this->products->get($id, $this->shop->group(), $store, self::PARTS) ?? abort(404);
         $this->widgets->on('catalog_product_view', "catalog_product_view_type_{$product['type']}", "catalog_product_view_id_{$id}");
-        $parents = $category ? [...Categories::parents($category, $store), Categories::get($category, $store)] : [];
+        $parents = $category ? [...$this->categories->parents($category, $store), $this->categories->get($category, $store)] : [];
 
         return view('product', [
             'seo' => $this->seo($product, $parents),
@@ -37,8 +46,8 @@ class ProductPage
             'options' => $product['options'],
             // to count the price with the options in the browser
             'money' => ['price' => (float) $product['price'], 'rate' => $this->shop->rate(), 'currency' => $this->shop->currency(), 'locale' => str_replace('_', '-', $this->shop->view()['locale'])],
-            'reviews' => Reviews::list($id, store: $store),
-            'ratings' => Reviews::ratings($store),
+            'reviews' => $this->reviews->list($id, store: $store),
+            'ratings' => $this->reviews->ratings($store),
             'related' => $product['related'],
             'upsell' => $product['upsell'],
             'parents' => $parents,
@@ -48,13 +57,13 @@ class ProductPage
     private function seo(array $product, array $parents): array
     {
         $path = (string) $product['url'];
-        $picture = fn (string $image) => url(Pictures::url($image));
+        $picture = fn (string $image) => url(app(Pictures::class)->url($image));
 
         return $this->head->of($path, 'product', (int) $product['id'], [
             'type' => 'product',
             'image' => $product['image'] ? $picture($product['image']) : null,
             'data' => [
-                Seo::product($product, $this->shop->address($path), $this->shop->currency(), $this->shop->rate(), $this->shop->store(), $picture),
+                $this->seo->product($product, $this->shop->address($path), $this->shop->currency(), $this->shop->rate(), $this->shop->store(), $picture),
                 $this->head->breadcrumbs([...$parents, $product]),
             ],
         ]);

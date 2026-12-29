@@ -21,13 +21,13 @@ class Pictures
 
     /**
      * /media/... of Magento, or the address from the settings. With a width it is the address of a smaller picture:
-     * Pictures::url($item['image'], width: 480), Pictures::url($item['image'], width: 480, format: 'avif')
+     * app(Pictures::class)->url($item['image'], width: 480), app(Pictures::class)->url($item['image'], width: 480, format: 'avif')
      */
-    public static function url(?string $url, ?int $width = null, string $format = 'webp'): ?string
+    public function url(?string $url, ?int $width = null, string $format = 'webp'): ?string
     {
-        $path = $width !== null && config('store.pictures') ? static::path($url) : null;
+        $path = $width !== null && config('store.pictures') ? $this->path($url) : null;
         if ($path !== null) {
-            return Pictures::address($path, $width, $format);
+            return app(Pictures::class)->address($path, $width, $format);
         }
         $media = config('store.media');
 
@@ -38,9 +38,9 @@ class Pictures
      * HTML of the admin panel with the addresses of its pictures. The pictures wait until they are near the screen;
      * with $first the first one is loaded at once, as the biggest thing at the top of the page.
      */
-    public static function html(string $html, bool $first = false): string
+    public function html(string $html, bool $first = false): string
     {
-        $html = preg_replace_callback('~(?<=["\'(])/media/[^"\')]+~', fn ($found) => static::url($found[0]), $html);
+        $html = preg_replace_callback('~(?<=["\'(])/media/[^"\')]+~', fn ($found) => $this->url($found[0]), $html);
         $sized = config('store.pictures') && ! str_contains($html, '<picture');
 
         return preg_replace_callback('~<img\b[^>]*>~i', function ($found) use (&$first, $sized) {
@@ -50,53 +50,53 @@ class Pictures
             }
             $first = false;
             // a picture of a text can be as wide as the page
-            $path = $sized && preg_match('~\ssrc=(["\'])(.*?)\1~i', $tag, $source) && ! preg_match('~\ssrcset=~i', $tag) ? static::path($source[2]) : null;
+            $path = $sized && preg_match('~\ssrc=(["\'])(.*?)\1~i', $tag, $source) && ! preg_match('~\ssrcset=~i', $tag) ? $this->path($source[2]) : null;
             $sources = $path === null ? '' : implode('', array_map(fn ($format) => '<source type="image/'.$format.'" srcset="'
-                .e(static::set($path, [480, 800, 1200, 1600], $format)).'" sizes="100vw">', array_keys(self::FORMATS)));
+                .e($this->set($path, [480, 800, 1200, 1600], $format)).'" sizes="100vw">', array_keys(self::FORMATS)));
 
             return $path === null ? $tag : "<picture>{$sources}{$tag}</picture>";
         }, $html);
     }
 
     /** catalog/product/a/b/ab.jpg of https://shop.example.com/media/catalog/product/a/b/ab.jpg; null is "not a picture that can be resized" */
-    public static function path(?string $url): ?string
+    public function path(?string $url): ?string
     {
         $at = strpos((string) $url, '/media/');
 
         return $at !== false && preg_match('/\.(jpe?g|png)$/i', $url) && ! str_contains($url, '..') ? substr($url, $at + 7) : null;
     }
 
-    public static function address(string $path, int $width, string $format): string
+    public function address(string $path, int $width, string $format): string
     {
         return "/img/{$width}/{$path}.{$format}";
     }
 
     /** For srcset: every width of the place */
-    public static function set(string $path, array $widths, string $format): string
+    public function set(string $path, array $widths, string $format): string
     {
-        return implode(', ', array_map(fn ($width) => static::address($path, $width, $format)." {$width}w", $widths));
+        return implode(', ', array_map(fn ($width) => $this->address($path, $width, $format)." {$width}w", $widths));
     }
 
     /** @return string|null the bytes of the picture; null when there is no such picture, width or format */
-    public static function make(string $path, int $width, string $format): ?string
+    public function make(string $path, int $width, string $format): ?string
     {
-        if (! in_array($width, self::WIDTHS, true) || ! isset(self::FORMATS[$format]) || static::path("/media/{$path}") === null) {
+        if (! in_array($width, self::WIDTHS, true) || ! isset(self::FORMATS[$format]) || $this->path("/media/{$path}") === null) {
             return null;
         }
-        $source = static::source($path);
+        $source = $this->source($path);
         if ($source === null) {
             return null;
         }
         // a small picture stays as it is
         $bytes = ImageManager::usingDriver(Driver::class)->decodeBinary($source)->scaleDown(width: $width)
             ->encodeUsingFormat($format === 'avif' ? Format::AVIF : Format::WEBP, quality: self::FORMATS[$format])->toString();
-        static::keep(public_path(static::address($path, $width, $format)), $bytes);
+        $this->keep(public_path($this->address($path, $width, $format)), $bytes);
 
         return $bytes;
     }
 
     /** A folder that cannot be written is not a reason to show nothing */
-    private static function keep(string $file, string $bytes): void
+    private function keep(string $file, string $bytes): void
     {
         if (is_dir(dirname($file)) || @mkdir(dirname($file), 0775, true) || is_dir(dirname($file))) {
             $part = $file.'.'.getmypid();
@@ -105,7 +105,7 @@ class Pictures
     }
 
     /** The original in the folder of Magento, when it is on this computer; never a file from outside of pub/media */
-    public static function file(string $path): ?string
+    public function file(string $path): ?string
     {
         $root = config('store.root') ? realpath(config('store.root').'/pub/media') : false;
         $file = $root ? realpath("{$root}/{$path}") : false;
@@ -114,12 +114,12 @@ class Pictures
     }
 
     /** From the folder of Magento, or from its address */
-    private static function source(string $path): ?string
+    private function source(string $path): ?string
     {
-        if ($file = static::file($path)) {
+        if ($file = $this->file($path)) {
             return file_get_contents($file);
         }
-        $base = config('store.media') ?: Urls::media('');
+        $base = config('store.media') ?: Urls::make()->media('');
         if (! preg_match('#^https?://#', (string) $base)) {
             return null;
         }

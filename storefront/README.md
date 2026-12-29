@@ -137,42 +137,43 @@ None of these ways edits a file of the store. Take the first one that is enough.
 | Add something to a page | Put a file into a [slot](#slots) |
 | Change a template | Copy it into your [theme](#themes) |
 | Do something after a purchase, a login or a review; change prices or delivery; refuse an order | Listen to an [event](#events) |
-| Change a class | Name your class in `config/overrides.php`, or put a file into `overrides/` |
+| Change a class | Extend it: `php artisan laragento:override Prices` |
 
-```php
-// config/overrides.php: this class is replaced with that one, like services.yaml in Symfony and preference in Magento
-return [
-    App\Http\Controllers\ProductController::class => App\Custom\ProductController::class,
-    Laragento\Modules\Prices::class => MyShop\Prices::class,
-    Laragento\Modules\Delivery::class => 'modules/delivery/Delivery.php',
-];
+### Classes
+
+Every class of the store and every module of Laragento can be replaced with yours, which extends it and has only what is different.
+
+```
+php artisan laragento:override Prices               # makes overrides/Laragento/Modules/Prices.php
+php artisan laragento:override ProductController    # makes overrides/App/Http/Controllers/ProductController.php
+php artisan laragento:override                      # the list of what is replaced
 ```
 
-Your class can be anywhere, also in a package of yours.
-
-- A controller, `Shop`, `Widgets` or a class of `app/Pages`: your class extends the original and has only what is different.
-- A class where all functions are static, as in `Laragento\Modules`: extend it by the name with `Original` at the end.
-- The value can also be the path of a file, where the class keeps the name of the original.
-
 ```php
-// my-shop/src/Prices.php
-namespace MyShop;
+// overrides/Laragento/Modules/Prices.php
+namespace Overrides\Laragento\Modules;
 
-class Prices extends \Laragento\Modules\PricesOriginal
+use Laragento\Modules\Prices as Original;
+
+class Prices extends Original
 {
-    public static function regular(array $ids, int|string|null $store = null): array
+    public function many(array $ids, int $group = 0, float|array $qty = 1, int|string|null $store = null): array
     {
-        return array_map(fn ($price) => $price + 1, parent::regular($ids, $store));
+        return array_map(fn ($price) => $price + 1, parent::many($ids, $group, $qty, $store));
     }
 }
 ```
 
-`Original` is an agreement for every class of `App` and `Laragento`: the store calls `Prices`, which is yours now, and the class that was there
-is `PricesOriginal`. No file of Laragento is changed: the store writes a copy with that name to `bootstrap/cache/overrides`, where your
-editor finds it too, and makes a new one after an update. What is `private` in the original cannot be changed.
+It works everywhere: on the pages, in the cart, in orders and in the API. A file in `overrides/` needs nothing else. A class in a
+package or in another folder is named in `config/overrides.php`, like `services.yaml` in Symfony and `preference` in Magento:
 
-Without configuration: a file in `overrides/` replaces the class with the same name, like `app/code/local` in Magento 1, for example
-`overrides/Laragento/Modules/Prices.php` with `class Prices extends PricesOriginal`.
+```php
+return [
+    Laragento\Modules\Prices::class => MyShop\Prices::class,
+];
+```
+
+Your class can ask for others in its constructor, as usual in Laravel: `public function __construct(private Stock $stock) {}`.
 
 ### Slots
 
@@ -379,6 +380,18 @@ php artisan laragento:cache:status
 ```
 
 What nobody has cleared is counted again after an hour, `STORE_CACHE_SECONDS`.
+
+### Commands
+
+| Command | |
+|---|---|
+| `php artisan laragento:cache:clean` | The cache of the store: everything, a type, or a tag |
+| `php artisan laragento:cache:status` | What is cached and where |
+| `php artisan cache:clear` | Laravel's own command: empties the whole cache, also in Redis if it is there |
+| `php artisan laragento:override Prices` | A file for your version of a class |
+| `php artisan laragento:payments:confirm`, `laragento:payments:decline` | A payment without a provider |
+| `php artisan laragento:payments:waiting`, `laragento:payments:expire` | Orders that wait for the money, and cancel those that waited too long |
+| `php artisan laragento:tools:install` | Tables for the queue and Pulse |
 
 ## Pulse and Telescope
 

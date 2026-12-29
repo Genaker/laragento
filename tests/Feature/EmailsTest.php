@@ -37,7 +37,7 @@ class EmailsTest extends TestCase
     {
         $this->customOption('24-MB01', 'Engraving');
         $number = $this->order(['Engraving' => '{{var order.protect_code}} <b>Anna</b>']);
-        $email = Emails::order($number, 'https://shop.example.com/');
+        $email = Emails::make()->order($number, 'https://shop.example.com/');
         $this->assertSame([self::EMAIL, 'Anna O\'Neil', 'Your Bags & Co order confirmation'], [$email['to'], $email['name'], $email['subject']]);
         $this->assertSame(['email' => 'sales@example.com', 'name' => 'Sales'], $email['from']);
         $this->assertSame([], $email['copies']);
@@ -47,7 +47,7 @@ class EmailsTest extends TestCase
         // the customer has written it: it is a text, not a template and not HTML
         $this->assertStringContainsString('{{var order.protect_code}} &lt;b&gt;Anna&lt;/b&gt;', $email['html']);
         $this->assertStringNotContainsString('<b>Anna</b>', $email['html']);
-        $this->assertNull(Emails::order('nothing'));
+        $this->assertNull(Emails::make()->order('nothing'));
     }
 
     public function test_a_template_of_the_admin_panel(): void
@@ -60,7 +60,7 @@ class EmailsTest extends TestCase
         ], 'template_id');
         $this->setting('sales_email/order/guest_template', $id);
         $number = $this->order();
-        $email = Emails::order($number, 'https://shop.example.com');
+        $email = Emails::make()->order($number, 'https://shop.example.com');
         $this->assertSame("Order {$number} for Anna O'Neil", $email['subject']);
         foreach (['[closed]', 'Hi Anna O&#039;Neil', '555-77', 'Joust Duffle Bag', '.mine { color: red }', 'href="https://shop.example.com/customer/account/"'] as $text) {
             $this->assertStringContainsString($text, $email['html']);
@@ -80,8 +80,8 @@ class EmailsTest extends TestCase
     {
         $this->setting('sales_email/order/copy_to', 'boss@example.com, stock@example.com');
         $number = $this->order();
-        $this->assertTrue(Emails::sendOrder($number));
-        $this->assertFalse(Emails::sendOrder($number));
+        $this->assertTrue(Emails::make()->sendOrder($number));
+        $this->assertFalse(Emails::make()->sendOrder($number));
         $message = $this->sent()[0];
         $this->assertCount(1, $this->sent());
         $this->assertSame([self::EMAIL, 'sales@example.com'], [$message->getTo()[0]->getAddress(), $message->getFrom()[0]->getAddress()]);
@@ -89,7 +89,7 @@ class EmailsTest extends TestCase
         $this->assertEquals([1, 1], array_values((array) DB::table('sales_order')->where('increment_id', $number)->first(['email_sent', 'send_email'])));
 
         $this->setting('sales_email/order/copy_method', 'copy');
-        $this->assertTrue(Emails::sendOrder($this->order()));
+        $this->assertTrue(Emails::make()->sendOrder($this->order()));
         $this->assertCount(4, $this->sent());
         $this->assertSame([], $this->sent()[1]->getBcc());
     }
@@ -98,22 +98,22 @@ class EmailsTest extends TestCase
     {
         $number = $this->order();
         $this->setting('sales_email/order/enabled', 0);
-        $this->assertFalse(Emails::sendOrder($number));
+        $this->assertFalse(Emails::make()->sendOrder($number));
         $this->setting('sales_email/order/enabled', 1);
         $this->setting('sales_email/general/async_sending', 1);
-        $this->assertFalse(Emails::sendOrder($number), 'Magento sends it');
+        $this->assertFalse(Emails::make()->sendOrder($number), 'Magento sends it');
         $this->setting('sales_email/general/async_sending', 0);
-        $this->assertFalse(Emails::sendOrder('nothing'));
+        $this->assertFalse(Emails::make()->sendOrder('nothing'));
 
         // the mail server is broken: the next time it is sent
         config(['mail.default' => 'broken', 'mail.mailers.broken' => ['transport' => 'nothing']]);
         try {
-            Emails::sendOrder($number);
+            Emails::make()->sendOrder($number);
             $this->fail('A broken mail server');
         } catch (\InvalidArgumentException) {
         }
         config(['mail.default' => 'array']);
-        $this->assertTrue(Emails::sendOrder($number));
+        $this->assertTrue(Emails::make()->sendOrder($number));
         $this->assertCount(1, $this->sent());
     }
 
@@ -126,12 +126,12 @@ class EmailsTest extends TestCase
     {
         $address = ['firstname' => 'Anna', 'lastname' => "O'Neil", 'street' => ['1 Main St'], 'city' => 'Los Angeles', 'region' => 'CA', 'postcode' => '90001', 'country_id' => 'US', 'telephone' => '555-1234'];
 
-        return Checkout::place(Carts::add(Carts::create(), '24-MB01', 1, [], $options), self::EMAIL, $address, 'flatrate_flatrate', 'checkmo');
+        return Checkout::make()->place(Carts::make()->add(Carts::make()->create(), '24-MB01', 1, [], $options), self::EMAIL, $address, 'flatrate_flatrate', 'checkmo');
     }
 
     private function setting(string $path, mixed $value): void
     {
         DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => $path], ['value' => $value]);
-        Cache::clear();
+        Cache::make()->clear();
     }
 }

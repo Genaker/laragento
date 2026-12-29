@@ -77,7 +77,7 @@ class ApiDocsTest extends TestCase
 
     public function test_the_shopping_answers_as_described(): void
     {
-        Tokens::useKey('the-key-of-the-tests');
+        Tokens::make()->useKey('the-key-of-the-tests');
         $address = ['firstname' => 'Anna', 'lastname' => 'Bond', 'street' => '1 Main St', 'city' => 'Calder', 'region_id' => 33,
             'postcode' => '49628-7978', 'country_id' => 'US', 'telephone' => '555-1234'];
         DB::table('cataloginventory_stock_item')->where('product_id', DB::table('catalog_product_entity')->where('sku', '24-MB01')->value('entity_id'))

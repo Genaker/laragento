@@ -58,24 +58,24 @@ class Api
         Route::get('page/{path}', fn (Request $request, string $path) => self::json(self::page($request, $path)))
             ->where('path', '.*');
         // store views with their languages and currencies, and the rates of the currencies
-        Route::get('stores', fn (Request $request) => self::show($request, array_values(Stores::views())));
-        Route::get('currencies', fn (Request $request) => self::show($request, Currencies::allowed(self::store($request))));
-        Route::get('categories', fn (Request $request) => self::show($request, Categories::tree(self::store($request))));
+        Route::get('stores', fn (Request $request) => self::show($request, array_values(Stores::make()->views())));
+        Route::get('currencies', fn (Request $request) => self::show($request, Currencies::make()->allowed(self::store($request))));
+        Route::get('categories', fn (Request $request) => self::show($request, Categories::make()->tree(self::store($request))));
         // ?include=products adds "products", with the same filters as categories/{id}/products
         Route::get('categories/{id}', fn (Request $request, int $id) => self::json(self::category($request, $id)))->whereNumber('id');
         // ?filter[color]=49,50&filter[price]=20-50&sort=-price&page=2&per_page=24
         Route::get('categories/{id}/products', fn (Request $request, int $id) => self::json(
-            Categories::get($id, self::store($request)) ? self::safely(fn () => Categories::products($id, ...self::alone($request))) : null
+            Categories::make()->get($id, self::store($request)) ? self::safely(fn () => Categories::make()->products($id, ...self::alone($request))) : null
         ))->whereNumber('id');
         // the filters without the products; ?filter[color]=49 is what the visitor has chosen already
         Route::get('categories/{id}/filters', function (Request $request, int $id) {
             ['filters' => $filters, 'group' => $group, 'store' => $store] = self::safely(fn () => self::alone($request));
 
-            return self::show($request, Categories::get($id, $store) ? self::safely(fn () => Categories::filters($id, $filters, $group, $store)) : null);
+            return self::show($request, Categories::make()->get($id, $store) ? self::safely(fn () => Categories::make()->filters($id, $filters, $group, $store)) : null);
         })->whereNumber('id');
         // the same with ?q=black jacket
         Route::get('search', fn (Request $request) => self::json(
-            self::safely(fn () => Search::products(self::text($request, 'q'), ...self::alone($request)))
+            self::safely(fn () => Search::make()->products(self::text($request, 'q'), ...self::alone($request)))
         ));
         self::products();
         self::carts();
@@ -98,32 +98,32 @@ class Api
     private static function products(): void
     {
         // ?skus=24-MB01,24-MB04: the products side by side, also for a guest
-        Route::get('compare', fn (Request $request) => self::show($request, self::safely(fn () => Comparisons::of(
-            Products::idsOf(array_slice(array_filter(explode(',', self::text($request, 'skus'))), 0, Comparisons::LIMIT)), self::group($request), self::store($request)
+        Route::get('compare', fn (Request $request) => self::show($request, self::safely(fn () => Comparisons::make()->of(
+            Products::make()->idsOf(array_slice(array_filter(explode(',', self::text($request, 'skus'))), 0, Comparisons::LIMIT)), self::group($request), self::store($request)
         ))));
         // ?include=gallery,related or ?include=all adds other parts
         Route::get('products/{id}', fn (Request $request, int $id) => self::json(self::product($request, $id)))->whereNumber('id');
         Route::get('products/sku/{sku}', fn (Request $request, string $sku) => self::json(self::product($request, $sku)))->where('sku', '.+');
         foreach (['configurations', 'related', 'upsell', 'crosssell', 'grouped'] as $part) {
             Route::get("products/{id}/{$part}", fn (Request $request, int $id) => self::show($request, 
-                Products::get($id) ? Products::$part($id, self::group($request), self::store($request)) : null
+                Products::make()->get($id) ? Products::make()->$part($id, self::group($request), self::store($request)) : null
             ))->whereNumber('id');
         }
         foreach (['swatches', 'gallery', 'attributes'] as $part) {
             Route::get("products/{id}/{$part}", fn (Request $request, int $id) => self::show($request, 
-                Products::get($id) ? Products::$part($id, self::store($request)) : null
+                Products::make()->get($id) ? Products::make()->$part($id, self::store($request)) : null
             ))
                 ->whereNumber('id');
         }
         Route::get('products/{id}/options', fn (Request $request, int $id) => self::show($request,
-            Products::get($id) ? Options::of($id, self::store($request)) : null
+            Products::make()->get($id) ? Options::make()->of($id, self::store($request)) : null
         ))->whereNumber('id');
-        Route::get('ratings', fn (Request $request) => self::show($request, Reviews::ratings(self::store($request))));
+        Route::get('ratings', fn (Request $request) => self::show($request, Reviews::make()->ratings(self::store($request))));
         Route::get('products/{id}/reviews', fn (Request $request, int $id) => self::show($request, 
-            Products::get($id) ? Reviews::list($id, $request->integer('page', 1), store: self::store($request)) : null
+            Products::make()->get($id) ? Reviews::make()->list($id, $request->integer('page', 1), store: self::store($request)) : null
         ))->whereNumber('id');
         // title, text, nickname, stars[Rating]=5; it is seen after an approval in the admin panel
-        Route::post('products/{id}/reviews', fn (Request $request, int $id) => self::json(['id' => self::safely(fn () => Reviews::add(
+        Route::post('products/{id}/reviews', fn (Request $request, int $id) => self::json(['id' => self::safely(fn () => Reviews::make()->add(
             $id, self::text($request, 'title'), self::text($request, 'text'), self::text($request, 'nickname'),
             (array) $request->input('stars', []), self::visitor($request), self::store($request)
         ))], 201))->whereNumber('id');
@@ -131,42 +131,42 @@ class Api
 
     private static function carts(): void
     {
-        Route::post('carts', fn (Request $request) => self::json(self::cart(Carts::create(self::visitor($request), self::store($request))), 201));
+        Route::post('carts', fn (Request $request) => self::json(self::cart(Carts::make()->create(self::visitor($request), self::store($request))), 201));
         Route::get('carts/{cart}', fn (Request $request, string $cart) => self::show($request, self::cart(self::find($request, $cart))));
         // store=de and currency=EUR, one of them or both: the cart follows the visitor
         Route::put('carts/{cart}/store', fn (Request $request, string $cart) => self::json(self::cart(self::safely(function () use ($request, $cart) {
             $cart = self::find($request, $cart);
 
-            return Carts::moveTo($cart, self::view(self::text($request, 'store')) ?? (int) $cart->store_id, self::text($request, 'currency') ?: null);
+            return Carts::make()->moveTo($cart, self::view(self::text($request, 'store')) ?? (int) $cart->store_id, self::text($request, 'currency') ?: null);
         }))));
         // sku, qty, options[color]=Black for a variant, custom[Engraving]=Anna for customizable options
-        Route::post('carts/{cart}/items', fn (Request $request, string $cart) => self::json(self::cart(self::safely(fn () => Carts::add(
+        Route::post('carts/{cart}/items', fn (Request $request, string $cart) => self::json(self::cart(self::safely(fn () => Carts::make()->add(
             self::find($request, $cart), self::text($request, 'sku'), (float) $request->input('qty', 1), (array) $request->input('options', []),
             (array) $request->input('custom', [])
         )))));
         // by the 'id' of a line: two lines can have the same SKU and different options
         Route::put('carts/{cart}/lines/{line}', fn (Request $request, string $cart, int $line) => self::json(self::cart(
-            self::safely(fn () => Carts::update(self::find($request, $cart), $line, (float) $request->input('qty', 1)))
+            self::safely(fn () => Carts::make()->update(self::find($request, $cart), $line, (float) $request->input('qty', 1)))
         )))->whereNumber('line');
         Route::delete('carts/{cart}/lines/{line}', fn (Request $request, string $cart, int $line) => self::json(self::cart(
-            self::safely(fn () => Carts::remove(self::find($request, $cart), $line))
+            self::safely(fn () => Carts::make()->remove(self::find($request, $cart), $line))
         )))->whereNumber('line');
         Route::put('carts/{cart}/items/{sku}', fn (Request $request, string $cart, string $sku) => self::json(self::cart(
-            self::safely(fn () => Carts::update(self::find($request, $cart), $sku, (float) $request->input('qty', 1)))
+            self::safely(fn () => Carts::make()->update(self::find($request, $cart), $sku, (float) $request->input('qty', 1)))
         )))->where('sku', '.*');
         Route::delete('carts/{cart}/items/{sku}', fn (Request $request, string $cart, string $sku) => self::json(self::cart(
-            self::safely(fn () => Carts::remove(self::find($request, $cart), $sku))
+            self::safely(fn () => Carts::make()->remove(self::find($request, $cart), $sku))
         )))->where('sku', '.*');
     }
 
     private static function checkout(array $payments): void
     {
-        Route::get('countries', fn (Request $request) => self::show($request, Addresses::countries(self::store($request))));
-        Route::get('payments', fn (Request $request) => self::show($request, array_values(Checkout::payments(
+        Route::get('countries', fn (Request $request) => self::show($request, Addresses::make()->countries(self::store($request))));
+        Route::get('payments', fn (Request $request) => self::show($request, array_values(Checkout::make()->payments(
             self::store($request), $payments, self::text($request, 'currency') ?: null
         ))));
         // ?country_id=US&region_id=12&postcode=90001&method=flatrate_flatrate, everything can be left out
-        Route::get('carts/{cart}/totals', fn (Request $request, string $cart) => self::show($request, self::safely(fn () => Checkout::totals(
+        Route::get('carts/{cart}/totals', fn (Request $request, string $cart) => self::show($request, self::safely(fn () => Checkout::make()->totals(
             self::find($request, $cart), array_filter([
                 'country_id' => self::text($request, 'country_id'), 'region_id' => $request->integer('region_id'),
                 'region' => self::text($request, 'region'), 'postcode' => self::text($request, 'postcode'),
@@ -174,7 +174,7 @@ class Api
         ))));
         // code; an empty one takes the coupon off
         Route::put('carts/{cart}/coupon', fn (Request $request, string $cart) => self::json(self::cart(
-            self::safely(fn () => Checkout::coupon(self::find($request, $cart), self::text($request, 'code')))
+            self::safely(fn () => Checkout::make()->coupon(self::find($request, $cart), self::text($request, 'code')))
         )));
         // email (of a visitor), address, billing when it is another one, method, payment, and total that the customer saw.
         // "details" are for a way to pay with "fields". For one online return_url and cancel_url are the pages of your frontend, and the answer
@@ -182,13 +182,13 @@ class Api
         // With the header "Idempotency-Key: any-unique-text" a repeated request gives the same order and does not make a second one
         Route::post('carts/{cart}/order', function (Request $request, string $cart) use ($payments) {
             $key = self::keyOf($request);
-            $repeated = fn () => Checkout::repeated($key, $cart, $cart === 'mine' ? self::customerOf($request) : null);
+            $repeated = fn () => Checkout::make()->repeated($key, $cart, $cart === 'mine' ? self::customerOf($request) : null);
             $payment = self::text($request, 'payment');
             [$back, $cancel] = [self::address($request, 'return_url'), self::address($request, 'cancel_url')];
-            if (Payments::isOnline($payment) && $back === null) {
+            if (Payments::make()->isOnline($payment) && $back === null) {
                 self::safely(fn () => throw new ModuleException('Give return_url: where the customer comes after the payment'));
             }
-            $about = fn (string $number) => ['number' => $number] + (Payments::isOnline($payment) ? ['payment_url' => self::open($number, $payment, $back, $cancel)] : []);
+            $about = fn (string $number) => ['number' => $number] + (Payments::make()->isOnline($payment) ? ['payment_url' => self::open($number, $payment, $back, $cancel)] : []);
             $again = fn (string $number) => self::json($about($number))->header('Idempotency-Replayed', 'true');
             if ($number = $repeated()) {
                 return $again($number);
@@ -197,7 +197,7 @@ class Api
             $total = $request->input('total');
             try {
                 $quote = self::find($request, $cart);
-                $number = self::safely(fn () => Checkout::place(
+                $number = self::safely(fn () => Checkout::make()->place(
                     $quote, $quote->customer_id ? $quote->customer_email : self::text($request, 'email'), (array) $request->input('address', []),
                     self::text($request, 'method') ?: null, $payment,
                     is_array($billing) ? $billing : null, is_numeric($total) ? (float) $total : null, $payments, $key, (array) $request->input('details', [])
@@ -210,14 +210,14 @@ class Api
             return self::json($about($number), 201);
         });
         // what is with the payment of the last order of this cart: paid, processing, open (it can still be paid) or canceled
-        Route::get('carts/{cart}/payment', fn (Request $request, string $cart) => self::json(self::payment($request, $cart, Payments::sync(...))));
+        Route::get('carts/{cart}/payment', fn (Request $request, string $cart) => self::json(self::payment($request, $cart, Payments::make()->sync(...))));
         // the customer does not want to pay: the order is canceled and the cart is open again
-        Route::delete('carts/{cart}/payment', fn (Request $request, string $cart) => self::json(self::payment($request, $cart, Payments::cancel(...))));
+        Route::delete('carts/{cart}/payment', fn (Request $request, string $cart) => self::json(self::payment($request, $cart, Payments::make()->cancel(...))));
         // the messages of Stripe, PayPal and others
         Route::post('payments/{code}/webhook', function (Request $request, string $code) {
-            Payments::isOnline($code) || abort(404);
+            Payments::make()->isOnline($code) || abort(404);
             try {
-                return response()->json(Payments::notice($code, $request));
+                return response()->json(Payments::make()->notice($code, $request));
             } catch (GatewayException $e) {
                 report($e);
                 abort(response()->json(['message' => 'The message is not accepted'], 400));
@@ -227,7 +227,7 @@ class Api
         Route::get('payments/{code}/page/{payment}', fn (string $code, string $payment) => self::pageOfPayment($code, $payment))->name('laragento.payment.page');
         Route::post('payments/{code}/page/{payment}', function (Request $request, string $code, string $payment) {
             try {
-                $answer = Payments::submit($code, $payment, ['ip' => $request->ip()] + $request->json()->all()) ?? abort(404);
+                $answer = Payments::make()->submit($code, $payment, ['ip' => $request->ip()] + $request->json()->all()) ?? abort(404);
             } catch (GatewayException $e) {
                 report($e);
                 $answer = ['message' => 'We do not know yet if the payment has come. Look here again in a minute.'];
@@ -242,7 +242,7 @@ class Api
     private static function pageOfPayment(string $code, string $payment): mixed
     {
         try {
-            $page = Payments::page($code, $payment) ?? abort(404);
+            $page = Payments::make()->page($code, $payment) ?? abort(404);
             if (isset($page['form'])) {
                 app()->setLocale(substr($page['locale'], 0, 2));
                 $page['form'] = $page['form']();
@@ -265,11 +265,11 @@ class Api
     private static function open(string $number, string $payment, string $back, ?string $cancel): ?string
     {
         try {
-            return Payments::start($number, $back, $cancel, route('laragento.payment', $payment));
+            return Payments::make()->start($number, $back, $cancel, route('laragento.payment', $payment));
         } catch (GatewayException $e) {
             report($e);
             try {
-                Payments::cancel($number, 'The payment could not be opened');
+                Payments::make()->cancel($number, 'The payment could not be opened');
             } catch (GatewayException) {
                 // Payments::expire() will do it later
             }
@@ -279,8 +279,8 @@ class Api
 
     private static function payment(Request $request, string $cart, \Closure $question): array
     {
-        $number = Checkout::last($cart, $cart === 'mine' ? self::customerOf($request) : null) ?? abort(404);
-        if ($cart !== 'mine' && Orders::isOfCustomer($number)) {
+        $number = Checkout::make()->last($cart, $cart === 'mine' ? self::customerOf($request) : null) ?? abort(404);
+        if ($cart !== 'mine' && Orders::make()->isOfCustomer($number)) {
             abort(404);
         }
         try {
@@ -306,20 +306,20 @@ class Api
     {
         // email, password, and cart when the visitor has one: its products go to the cart of the customer
         Route::post('customer/token', function (Request $request) {
-            $customer = Customers::login(self::text($request, 'email'), self::text($request, 'password'), self::store($request));
+            $customer = Customers::make()->login(self::text($request, 'email'), self::text($request, 'password'), self::store($request));
             if (! $customer) {
                 abort(response()->json(['message' => 'The e-mail or the password is wrong, or the account is blocked for some time'], 401));
             }
 
             return self::welcome($request, $customer);
         });
-        Route::post('customer', fn (Request $request) => self::welcome($request, self::safely(fn () => Customers::register(
+        Route::post('customer', fn (Request $request) => self::welcome($request, self::safely(fn () => Customers::make()->register(
             self::text($request, 'email'), self::text($request, 'password'), self::text($request, 'first_name'), self::text($request, 'last_name'), self::store($request)
         )), 201));
         Route::get('customer', fn (Request $request) => self::show($request, self::about(self::customerOf($request))));
         // on all devices
         Route::delete('customer/token', function (Request $request) {
-            Tokens::revoke(self::customerOf($request));
+            Tokens::make()->revoke(self::customerOf($request));
 
             return response()->noContent();
         });
@@ -327,86 +327,86 @@ class Api
         Route::put('customer', function (Request $request) {
             $customer = self::customerOf($request);
             $email = self::text($request, 'email') ?: $customer->email;
-            if (strcasecmp($email, $customer->email) !== 0 && ! Customers::checkPassword($customer->email, self::text($request, 'password'), (int) $customer->store_id)) {
+            if (strcasecmp($email, $customer->email) !== 0 && ! Customers::make()->checkPassword($customer->email, self::text($request, 'password'), (int) $customer->store_id)) {
                 abort(response()->json(['message' => 'A new e-mail needs the right password'], 422));
             }
-            self::safely(fn () => Customers::change($customer, self::text($request, 'first_name') ?: $customer->firstname,
+            self::safely(fn () => Customers::make()->change($customer, self::text($request, 'first_name') ?: $customer->firstname,
                 self::text($request, 'last_name') ?: $customer->lastname, $email));
 
             return self::json(self::about($customer));
         });
-        Route::get('customer/compare', fn (Request $request) => self::show($request, Comparisons::ofCustomer(self::customerOf($request), self::store($request))));
+        Route::get('customer/compare', fn (Request $request) => self::show($request, Comparisons::make()->ofCustomer(self::customerOf($request), self::store($request))));
         Route::post('customer/compare', function (Request $request) {
             $customer = self::customerOf($request);
-            self::safely(fn () => Comparisons::add($customer, self::text($request, 'sku'), self::store($request)));
+            self::safely(fn () => Comparisons::make()->add($customer, self::text($request, 'sku'), self::store($request)));
 
-            return self::json(Comparisons::ofCustomer($customer, self::store($request)), 201);
+            return self::json(Comparisons::make()->ofCustomer($customer, self::store($request)), 201);
         });
         Route::delete('customer/compare', function (Request $request) {
-            Comparisons::clear(self::customerOf($request));
+            Comparisons::make()->clear(self::customerOf($request));
 
             return response()->noContent();
         });
         Route::delete('customer/compare/{sku}', function (Request $request, string $sku) {
             $customer = self::customerOf($request);
-            self::safely(fn () => Comparisons::remove($customer, $sku));
+            self::safely(fn () => Comparisons::make()->remove($customer, $sku));
 
             return response()->noContent();
         })->where('sku', '.+');
-        Route::get('customer/wishlist', fn (Request $request) => self::show($request, Wishlists::items(self::customerOf($request), self::store($request))));
+        Route::get('customer/wishlist', fn (Request $request) => self::show($request, Wishlists::make()->items(self::customerOf($request), self::store($request))));
         Route::post('customer/wishlist', function (Request $request) {
             $customer = self::customerOf($request);
-            self::safely(fn () => Wishlists::add($customer, self::text($request, 'sku'), (float) $request->input('qty', 1), self::store($request)));
+            self::safely(fn () => Wishlists::make()->add($customer, self::text($request, 'sku'), (float) $request->input('qty', 1), self::store($request)));
 
-            return self::json(Wishlists::items($customer, self::store($request)), 201);
+            return self::json(Wishlists::make()->items($customer, self::store($request)), 201);
         });
         // the code is for GET wishlists/{code}, which needs no token
-        Route::post('customer/wishlist/share', fn (Request $request) => self::json(['code' => Wishlists::share(self::customerOf($request))]));
+        Route::post('customer/wishlist/share', fn (Request $request) => self::json(['code' => Wishlists::make()->share(self::customerOf($request))]));
         Route::delete('customer/wishlist/share', function (Request $request) {
-            Wishlists::unshare(self::customerOf($request));
+            Wishlists::make()->unshare(self::customerOf($request));
 
             return response()->noContent();
         });
-        Route::get('wishlists/{code}', fn (Request $request, string $code) => self::show($request, Wishlists::shared($code, self::group($request), self::store($request))));
+        Route::get('wishlists/{code}', fn (Request $request, string $code) => self::show($request, Wishlists::make()->shared($code, self::group($request), self::store($request))));
         Route::delete('customer/wishlist/{item}', function (Request $request, int $item) {
-            Wishlists::remove(self::customerOf($request), $item);
+            Wishlists::make()->remove(self::customerOf($request), $item);
 
             return response()->noContent();
         })->whereNumber('item');
         // email of a visitor, or the token of a customer
         Route::post('newsletter', function (Request $request) {
-            self::safely(fn () => Newsletter::subscribe(self::visitor($request) ?? self::text($request, 'email'), self::store($request)));
+            self::safely(fn () => Newsletter::make()->subscribe(self::visitor($request) ?? self::text($request, 'email'), self::store($request)));
 
             return response()->noContent();
         });
         Route::delete('newsletter', function (Request $request) {
-            Newsletter::unsubscribe(self::customerOf($request), self::store($request));
+            Newsletter::make()->unsubscribe(self::customerOf($request), self::store($request));
 
             return response()->noContent();
         });
         Route::post('customer/orders/{number}/reorder', function (Request $request, string $number) {
-            $cart = Carts::create($customer = self::customerOf($request), self::store($request));
+            $cart = Carts::make()->create($customer = self::customerOf($request), self::store($request));
 
-            return self::json(['missed' => self::safely(fn () => Orders::again($customer, $number, $cart)), 'cart' => self::cart($cart->refresh())]);
+            return self::json(['missed' => self::safely(fn () => Orders::make()->again($customer, $number, $cart)), 'cart' => self::cart($cart->refresh())]);
         });
-        Route::get('customer/addresses', fn (Request $request) => self::show($request, Addresses::list(self::customerOf($request))));
+        Route::get('customer/addresses', fn (Request $request) => self::show($request, Addresses::make()->list(self::customerOf($request))));
         // the fields of an address, and is_default=1 for the main one
         Route::match(['post', 'put'], 'customer/addresses/{id?}', function (Request $request, ?int $id = null) {
             $customer = self::customerOf($request);
-            self::safely(fn () => Addresses::save($customer, $request->all(), $id, $request->boolean('is_default')));
+            self::safely(fn () => Addresses::make()->save($customer, $request->all(), $id, $request->boolean('is_default')));
 
-            return self::json(Addresses::list($customer), $id === null ? 201 : 200);
+            return self::json(Addresses::make()->list($customer), $id === null ? 201 : 200);
         })->whereNumber('id');
         Route::delete('customer/addresses/{id}', function (Request $request, int $id) {
-            Addresses::delete(self::customerOf($request), $id);
+            Addresses::make()->delete(self::customerOf($request), $id);
 
             return response()->noContent();
         })->whereNumber('id');
         Route::get('customer/orders', fn (Request $request) => self::show($request, 
-            Orders::ofCustomer(self::customerOf($request), $request->integer('page', 1))
+            Orders::make()->ofCustomer(self::customerOf($request), $request->integer('page', 1))
         ));
         Route::get('customer/orders/{number}', fn (Request $request, string $number) => self::show($request, 
-            Orders::get(self::customerOf($request), $number)
+            Orders::make()->get(self::customerOf($request), $number)
         ));
     }
 
@@ -414,7 +414,7 @@ class Api
     private static function page(Request $request, string $path): ?array
     {
         self::safely(fn () => self::fields($request)->check(['type', 'id', 'category', 'redirect', 'code', 'content']));
-        $found = Urls::find($path, self::store($request));
+        $found = Urls::make()->find($path, self::store($request));
         if ($found === null || $found['redirect'] !== null) {
             return $found;
         }
@@ -433,7 +433,7 @@ class Api
         $fields ??= self::fields($request);
         $with = self::with($request);
 
-        return self::safely(fn () => Products::get(
+        return self::safely(fn () => Products::make()->get(
             $product, self::group($request), self::store($request), $with === ['all'] ? Products::PARTS : $with, $fields
         ));
     }
@@ -441,14 +441,14 @@ class Api
     private static function category(Request $request, int $id, ?Fields $fields = null): ?array
     {
         $fields ??= self::fields($request);
-        $category = Categories::get($id, self::store($request));
+        $category = Categories::make()->get($id, self::store($request));
         $with = self::with($request);
         if ($unknown = array_diff($with, ['all', 'products'])) {
             return self::safely(fn () => throw new ModuleException('A category has no part "'.reset($unknown).'"'));
         }
 
         if ($category && ($with || ! $fields->isAll() && $fields->needs('products'))) {
-            $category['products'] = self::safely(fn () => Categories::products($id, ...['fields' => $fields->under('products')] + self::listing($request)));
+            $category['products'] = self::safely(fn () => Categories::make()->products($id, ...['fields' => $fields->under('products')] + self::listing($request)));
             $fields = $fields->plus(...$with ? ['products'] : []);
         }
 
@@ -515,7 +515,7 @@ class Api
 
     private static function customerOf(Request $request): CustomerEntity
     {
-        return Tokens::customer($request->bearerToken())
+        return Tokens::make()->customer($request->bearerToken())
             ?? abort(response()->json(['message' => 'Log in first: the token is missing, old or wrong'], 401));
     }
 
@@ -527,7 +527,7 @@ class Api
 
     private static function view(string $code): ?int
     {
-        return $code === '' ? null : Stores::views()[$code]['id'] ?? throw new ModuleException("There is no store \"{$code}\"");
+        return $code === '' ? null : Stores::make()->views()[$code]['id'] ?? throw new ModuleException("There is no store \"{$code}\"");
     }
 
     private static function group(Request $request): int
@@ -537,12 +537,12 @@ class Api
 
     private static function welcome(Request $request, CustomerEntity $customer, int $status = 200)
     {
-        $cart = Carts::find(self::text($request, 'cart'));
+        $cart = Carts::make()->find(self::text($request, 'cart'));
         if ($cart && ! $cart->customer_id) {
-            Carts::giveTo($cart, $customer);
+            Carts::make()->giveTo($cart, $customer);
         }
 
-        return self::json(['token' => self::safely(fn () => Tokens::issue($customer)), 'customer' => self::about($customer)], $status);
+        return self::json(['token' => self::safely(fn () => Tokens::make()->issue($customer)), 'customer' => self::about($customer)], $status);
     }
 
     private static function about(CustomerEntity $customer): array
@@ -556,9 +556,9 @@ class Api
     private static function find(Request $request, string $cart): Quote
     {
         if ($cart === 'mine') {
-            return Carts::create(self::customerOf($request), self::store($request));
+            return Carts::make()->create(self::customerOf($request), self::store($request));
         }
-        $found = Carts::find($cart);
+        $found = Carts::make()->find($cart);
 
         // the cart of a customer needs a login, as in the REST of Magento
         return $found && ! $found->customer_id ? $found : abort(404);
@@ -567,7 +567,7 @@ class Api
     private static function cart(Quote $cart): array
     {
         return [
-            'id' => $cart->customer_id ? 'mine' : Carts::maskedId($cart), 'items' => Carts::items($cart),
+            'id' => $cart->customer_id ? 'mine' : Carts::make()->maskedId($cart), 'items' => Carts::make()->items($cart),
             'qty' => $cart->items_qty, 'subtotal' => $cart->subtotal, 'currency' => $cart->quote_currency_code,
         ];
     }

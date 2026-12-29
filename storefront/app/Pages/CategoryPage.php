@@ -13,12 +13,19 @@ use Laragento\Modules\Content;
 
 class CategoryPage
 {
-    public function __construct(private Shop $shop, private Widgets $widgets, private Head $head, private Listing $listing) {}
+    public function __construct(
+        private Shop $shop,
+        private Widgets $widgets,
+        private Head $head,
+        private Listing $listing,
+        private Categories $categories,
+        private Content $content,
+    ) {}
 
     public function show(int $id): View
     {
         [$group, $store] = [$this->shop->group(), $this->shop->store()];
-        $category = Categories::get($id, $store) ?? abort(404);
+        $category = $this->categories->get($id, $store) ?? abort(404);
         $this->widgets->on('catalog_category_view', "catalog_category_view_id_{$id}");
         $page = ['category' => $category, 'top' => $this->top($category), 'seo' => $this->seo($category)];
         // the category can show only its block
@@ -28,13 +35,13 @@ class CategoryPage
         $this->widgets->take('sidebar.main');
 
         return view('listing', $page + ['title' => $category['name'], 'parents' => $category['parents'], 'position' => 'Position']
-            + $this->listing->find(fn ($filters, $sort, $number, $size) => Categories::products($id, $filters, $sort, $number, $size, $group, $store)));
+            + $this->listing->find(fn ($filters, $sort, $number, $size) => $this->categories->products($id, $filters, $sort, $number, $size, $group, $store)));
     }
 
     /** What the admin panel puts above the products: the widgets and the block of the category */
     private function top(array $category): array
     {
-        $block = $category['block'] && $category['mode'] !== 'PRODUCTS' ? Content::block($category['block'], $this->shop->store(), $this->shop->group()) : null;
+        $block = $category['block'] && $category['mode'] !== 'PRODUCTS' ? $this->content->block($category['block'], $this->shop->store(), $this->shop->group()) : null;
 
         return [...$this->widgets->take('content.top'), ...$block ?? []];
     }
@@ -42,7 +49,7 @@ class CategoryPage
     private function seo(array $category): array
     {
         $more = [
-            'image' => $category['image'] ? url(Pictures::url($category['image'])) : null,
+            'image' => $category['image'] ? url(app(Pictures::class)->url($category['image'])) : null,
             'data' => [$this->head->breadcrumbs([...$category['parents'], $category])],
         ];
         $page = $this->listing->page();

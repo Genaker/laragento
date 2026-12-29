@@ -27,13 +27,13 @@ class Gallery extends Collection
      */
     public static function ofProducts(array $ids, int|string|null $store = null): array
     {
-        return Cache::batch(function () use ($ids, $store) {
-            $media = Products::media($ids, $store);
-            $main = $media ? Products::mainFiles($ids, $store) : [];
+        return Cache::make()->batch(function () use ($ids, $store) {
+            $media = Products::make()->media($ids, $store);
+            $main = $media ? Products::make()->mainFiles($ids, $store) : [];
             $galleries = [];
             foreach ($ids as $id) {
                 $galleries[$id] = new static(array_map(fn ($one) => [
-                    'image' => Products::image($one['file'], $store),
+                    'image' => Products::make()->image($one['file'], $store),
                     'label' => $one['label'],
                     'is_main' => $one['file'] === ($main[$id] ?? null),
                     'video' => $one['video'],

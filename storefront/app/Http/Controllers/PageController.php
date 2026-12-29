@@ -16,20 +16,27 @@ use Laragento\Modules\Urls;
 /** What is at an address of Magento: the home page, a product, a category or a text */
 class PageController
 {
-    public function __construct(private Shop $shop, private Widgets $widgets, private Head $head) {}
+    public function __construct(
+        private Shop $shop,
+        private Widgets $widgets,
+        private Head $head,
+        private Content $content,
+        private Seo $seo,
+        private Urls $urls,
+    ) {}
 
     public function home(): View
     {
-        $page = Content::home($this->shop->store(), $this->shop->group()) ?? abort(404);
+        $page = $this->content->home($this->shop->store(), $this->shop->group()) ?? abort(404);
         // it is in the page already
         $this->widgets->take('content');
 
-        return view('home', ['page' => $page, 'seo' => $this->head->of('', more: ['data' => [Seo::shop($this->shop->address(''), $this->shop->store())]])]);
+        return view('home', ['page' => $page, 'seo' => $this->head->of('', more: ['data' => [$this->seo->shop($this->shop->address(''), $this->shop->store())]])]);
     }
 
     public function show(ProductPage $product, CategoryPage $category, string $path): View|RedirectResponse
     {
-        $found = Urls::find($path, $this->shop->store());
+        $found = $this->urls->find($path, $this->shop->store());
         if ($found === null) {
             // as in Magento, a page can be opened by its URL key without a row in url_rewrite
             return $this->text(trim($path, '/'));
@@ -48,7 +55,7 @@ class PageController
 
     private function text(int|string $id): View
     {
-        $page = Content::page($id, $this->shop->store(), $this->shop->group()) ?? abort(404);
+        $page = $this->content->page($id, $this->shop->store(), $this->shop->group()) ?? abort(404);
         $this->widgets->on('cms_page_view', 'cms_page_view_id_'.str_replace('/', '_', $page['identifier']));
 
         return view('page', ['page' => $page, 'seo' => $this->head->of($page['identifier'], 'cms-page', $page['id'])]);

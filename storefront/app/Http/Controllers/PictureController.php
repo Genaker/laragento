@@ -14,7 +14,7 @@ class PictureController
     public function original(string $path): BinaryFileResponse
     {
         $isPicture = in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::TYPES, true);
-        $file = ($isPicture ? Pictures::file($path) : null) ?? abort(404);
+        $file = ($isPicture ? app(Pictures::class)->file($path) : null) ?? abort(404);
 
         return response()->file($file, ['Cache-Control' => 'public, max-age=86400']);
     }
@@ -23,7 +23,7 @@ class PictureController
     public function resized(int $width, string $path): Response
     {
         $format = pathinfo($path, PATHINFO_EXTENSION);
-        $bytes = (config('store.pictures') ? Pictures::make(substr($path, 0, -strlen($format) - 1), $width, $format) : null) ?? abort(404);
+        $bytes = (config('store.pictures') ? app(Pictures::class)->make(substr($path, 0, -strlen($format) - 1), $width, $format) : null) ?? abort(404);
 
         return response($bytes, 200, ['Content-Type' => "image/{$format}", 'Cache-Control' => 'public, max-age=2592000']);
     }

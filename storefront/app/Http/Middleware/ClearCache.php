@@ -15,10 +15,10 @@ class ClearCache
 {
     public function handle(Request $request, Closure $next): Response
     {
-        Cache::newRequest();
+        Cache::make()->newRequest();
         if ($request->getMethod() !== 'PURGE') {
             // to show a page everything is read once; to change something it is read again each time
-            return $request->isMethodSafe() ? Cache::batch(fn () => $next($request)) : $next($request);
+            return $request->isMethodSafe() ? Cache::make()->batch(fn () => $next($request)) : $next($request);
         }
         // behind a proxy everybody would have its address
         if (! in_array($request->server('REMOTE_ADDR'), config('store.purge_from'), true) || $request->headers->has('X-Forwarded-For')) {
@@ -30,7 +30,7 @@ class ClearCache
         }
         preg_match_all('/\(\^\|,\)([\w-]+)\(,\|\$\)/', $pattern, $found);
         // ".*" is everything, and so is what we do not understand
-        $found[1] ? Cache::clearTags($found[1]) : Cache::clear();
+        $found[1] ? Cache::make()->clearTags($found[1]) : Cache::make()->clear();
 
         return response('Purged');
     }

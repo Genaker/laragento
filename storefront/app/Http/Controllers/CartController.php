@@ -13,7 +13,7 @@ use Laragento\Modules\ModuleException;
 
 class CartController
 {
-    public function __construct(private Shop $shop) {}
+    public function __construct(private Shop $shop, private Carts $carts, private Checkout $checkout) {}
 
     public function show(): View
     {
@@ -21,8 +21,8 @@ class CartController
 
         return view('cart', [
             'cart' => $cart,
-            'items' => $cart ? Carts::items($cart) : [],
-            'totals' => $cart && $cart->items_count ? Checkout::totals($cart) : null,
+            'items' => $cart ? $this->carts->items($cart) : [],
+            'totals' => $cart && $cart->items_count ? $this->checkout->totals($cart) : null,
         ]);
     }
 
@@ -37,7 +37,7 @@ class CartController
         }
         $cart = $this->shop->openCart();
         foreach ($quantities as $id => $qty) {
-            Carts::add($cart, (int) $id, (float) $qty, array_filter((array) $request->input('options')), (array) $request->input('custom'));
+            $this->carts->add($cart, (int) $id, (float) $qty, array_filter((array) $request->input('options')), (array) $request->input('custom'));
         }
 
         return $this->answer($request, __('You added it to your shopping cart.'));
@@ -48,10 +48,10 @@ class CartController
     {
         $cart = $this->shop->cart();
         foreach ($cart ? (array) $request->input('items') : [] as $sku => $qty) {
-            Carts::update($cart, (string) $sku, (float) $qty);
+            $this->carts->update($cart, (string) $sku, (float) $qty);
         }
         foreach ($cart ? (array) $request->input('lines') : [] as $id => $qty) {
-            Carts::update($cart, (int) $id, (float) $qty);
+            $this->carts->update($cart, (int) $id, (float) $qty);
         }
 
         return $this->answer($request, __('The cart is updated.'));
@@ -61,7 +61,7 @@ class CartController
     {
         $code = $request->boolean('remove') ? '' : $request->string('code')->toString();
         if ($this->shop->cart()) {
-            Checkout::coupon($this->shop->cart(), $code);
+            $this->checkout->coupon($this->shop->cart(), $code);
         }
 
         return $this->answer($request, $code === '' ? __('The coupon is taken off.') : __('You used coupon code ":code".', ['code' => $code]));

@@ -19,6 +19,6 @@ class SendOrderEmail implements ShouldQueue
 
     public function handle(): void
     {
-        Emails::sendOrder($this->number, $this->url);
+        Emails::make()->sendOrder($this->number, $this->url);
     }
 }

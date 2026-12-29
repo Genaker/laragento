@@ -26,15 +26,15 @@ $inMagento = function (string $text) use ($magento): array {
     return array_map('intval', $layer->getColumnValues('entity_id'));
 };
 
-$check('the index of Postgres Search is read', Search::engine(1) instanceof Laragento\Search\PostgresEngine);
+$check('the index of Postgres Search is read', Search::make()->engine(1) instanceof Laragento\Search\PostgresEngine);
 foreach (['jacket', 'jackets', 'hoodie', 'yoga', 'bag', 'MB01', 'waterproof', 'purple', 'xyzzy'] as $word) {
-    $ours = array_column(Search::products($word, perPage: 200)['items'], 'id');
-    $total = Search::products($word)['total'];
+    $ours = array_column(Search::make()->products($word, perPage: 200)['items'], 'id');
+    $total = Search::make()->products($word)['total'];
     $theirs = $inMagento($word);
     $check("\"{$word}\": {$total} products, in Magento ".count($theirs), $total === count($theirs) && ! array_diff($ours, $theirs));
 }
 foreach (['yoga jacket', 'black hoodie', '24-MB01', "women's shorts"] as $text) {
-    $ours = array_column(Search::products($text, perPage: 200)['items'], 'id');
+    $ours = array_column(Search::make()->products($text, perPage: 200)['items'], 'id');
     // Magento finds the products with any of the words too, and shows them after the others
     $theirs = $inMagento($text);
     $check("\"{$text}\": ".count($ours).' of the '.count($theirs).' in Magento', $ours && ! array_diff($ours, $theirs));

@@ -19,7 +19,7 @@ class Widgets
 
     private ?array $places = null;
 
-    public function __construct(private Shop $shop) {}
+    public function __construct(private Shop $shop, private Content $content) {}
 
     /** This page is one of these in the layout, for example catalog_product_view_id_5 */
     public function on(string ...$handles): void
@@ -33,7 +33,7 @@ class Widgets
      */
     public function take(string $place): array
     {
-        $this->places ??= Content::places(['default', ...$this->handles ?? $this->ofRoute()], $this->shop->store(), $this->shop->group());
+        $this->places ??= $this->content->places(['default', ...$this->handles ?? $this->ofRoute()], $this->shop->store(), $this->shop->group());
         $parts = $this->places[$place] ?? [];
         unset($this->places[$place]);
 

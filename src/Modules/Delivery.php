@@ -11,7 +11,7 @@ class Delivery extends Module
      * @param array $cart 'lines' (of 'qty', 'row', 'weight', 'is_virtual', 'free'), 'subtotal', 'with_discount' and 'is_free'
      * @return array code => ['code', 'title', 'price']
      */
-    public static function methods(array $cart, array $address, int $storeId): array
+    public function methods(array $cart, array $address, int $storeId): array
     {
         $lines = array_filter($cart['lines'], fn ($line) => ! $line['is_virtual']);
         $cart['qty'] = array_sum(array_column($lines, 'qty'));
@@ -19,7 +19,7 @@ class Delivery extends Module
         foreach (['flatrate' => 'flatRate', 'freeshipping' => 'freeShipping', 'tablerate' => 'tableRate'] as $carrier => $count) {
             $fields = ['active', 'title', 'name', 'sallowspecific', 'specificcountry', 'price', 'type', 'handling_fee', 'handling_type',
                 'handling_action', 'free_shipping_subtotal', 'condition_name', 'include_virtual_price', 'sort_order', 'tax_including'];
-            $values = Settings::many(array_map(fn ($field) => "carriers/{$carrier}/{$field}", $fields), $storeId);
+            $values = Settings::make()->many(array_map(fn ($field) => "carriers/{$carrier}/{$field}", $fields), $storeId);
             $settings = [];
             foreach ($fields as $field) {
                 $settings[$field] = $values["carriers/{$carrier}/{$field}"];
@@ -29,11 +29,11 @@ class Delivery extends Module
             ) {
                 continue;
             }
-            $price = static::$count($settings, $lines, $cart, $address, $storeId);
+            $price = $this->$count($settings, $lines, $cart, $address, $storeId);
             if ($price !== null) {
                 $code = $carrier.'_'.['flatrate' => 'flatrate', 'freeshipping' => 'freeshipping', 'tablerate' => 'bestway'][$carrier];
                 $methods[$code] = [
-                    'code' => $code, 'title' => trim("{$settings['title']} - {$settings['name']}", ' -'), 'price' => static::cents($price),
+                    'code' => $code, 'title' => trim("{$settings['title']} - {$settings['name']}", ' -'), 'price' => $this->cents($price),
                     'sort' => (int) $settings['sort_order'],
                 ];
             }
@@ -41,12 +41,12 @@ class Delivery extends Module
         uasort($methods, fn ($a, $b) => [$a['sort'], $a['price']] <=> [$b['sort'], $b['price']]);
 
         $methods = array_map(fn ($method) => array_diff_key($method, ['sort' => 1]), $methods);
-        static::tell($found = new DeliveryFound($methods, $cart, $address, $storeId));
+        $this->tell($found = new DeliveryFound($methods, $cart, $address, $storeId));
 
         return $found->methods;
     }
 
-    private static function flatRate(array $settings, array $lines, array $cart): ?float
+    private function flatRate(array $settings, array $lines, array $cart): ?float
     {
         $free = 0;
         foreach ($lines as $line) {
@@ -57,13 +57,13 @@ class Delivery extends Module
         }
 
         return match ($settings['type']) {
-            'I' => static::withFee(($cart['qty'] - $free) * $settings['price'], $settings),
-            'O' => static::withFee((float) $settings['price'], $settings),
+            'I' => $this->withFee(($cart['qty'] - $free) * $settings['price'], $settings),
+            'O' => $this->withFee((float) $settings['price'], $settings),
             default => null,
         };
     }
 
-    private static function freeShipping(array $settings, array $lines, array $cart): ?float
+    private function freeShipping(array $settings, array $lines, array $cart): ?float
     {
         if ($settings['tax_including']) {
             throw new ModuleException('Free delivery from a sum with the tax can be counted only by Magento');
@@ -72,7 +72,7 @@ class Delivery extends Module
         return $cart['is_free'] || $cart['with_discount'] >= (float) $settings['free_shipping_subtotal'] ? 0.0 : null;
     }
 
-    private static function tableRate(array $settings, array $lines, array $cart, array $address, int $storeId): ?float
+    private function tableRate(array $settings, array $lines, array $cart, array $address, int $storeId): ?float
     {
         $condition = $settings['condition_name'] ?: 'package_weight';
         $virtual = $settings['include_virtual_price'] ? 0
@@ -94,20 +94,20 @@ class Delivery extends Module
             'package_qty' => $qty,
             default => throw new ModuleException("Table rates by \"{$condition}\" can be counted only by Magento"),
         };
-        $price = static::rate($condition, $value($cart['subtotal'] - $virtual, $cart['with_discount'] - $virtual, $cart['qty'] - $freeQty), $address, $storeId);
+        $price = $this->rate($condition, $value($cart['subtotal'] - $virtual, $cart['with_discount'] - $virtual, $cart['qty'] - $freeQty), $address, $storeId);
         if ($price !== null) {
-            return $freeQty == $cart['qty'] ? 0 : static::withFee($price, $settings);
+            return $freeQty == $cart['qty'] ? 0 : $this->withFee($price, $settings);
         }
 
-        return $freeQty == $cart['qty'] && static::rate($condition, $value($freeRow, $freeRow, $freeQty), $address, $storeId) !== null ? 0 : null;
+        return $freeQty == $cart['qty'] && $this->rate($condition, $value($freeRow, $freeRow, $freeQty), $address, $storeId) !== null ? 0 : null;
     }
 
-    private static function rate(string $condition, float $value, array $address, int $storeId): ?float
+    private function rate(string $condition, float $value, array $address, int $storeId): ?float
     {
         $region = (int) ($address['region_id'] ?? 0);
         $postcode = (string) ($address['postcode'] ?? '');
         $short = preg_match('/^(.+)-(.+)$/', $postcode, $parts) ? $parts[1] : $postcode;
-        $price = static::table('shipping_tablerate')->where('website_id', static::websiteId($storeId))
+        $price = $this->table('shipping_tablerate')->where('website_id', $this->websiteId($storeId))
             ->where('condition_name', $condition)->where('condition_value', '<=', round($value, 4))
             ->whereIn('dest_region_id', array_unique([0, $region]))
             ->where(fn ($place) => $place
@@ -119,7 +119,7 @@ class Delivery extends Module
         return $price === null || $price < 0 ? null : (float) $price;
     }
 
-    private static function withFee(float $price, array $settings): float
+    private function withFee(float $price, array $settings): float
     {
         $fee = (float) $settings['handling_fee'];
 

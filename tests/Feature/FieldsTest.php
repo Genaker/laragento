@@ -37,44 +37,44 @@ class FieldsTest extends TestCase
     public function test_every_field_of_a_product_alone(): void
     {
         foreach (['MH01', '24-MB01', '24-WG085_Group'] as $sku) {
-            $whole = Products::full($sku);
+            $whole = Products::make()->full($sku);
             $this->assertNotNull($whole, $sku);
             foreach ($whole as $field => $value) {
-                $this->assertSame([$field => $value], Products::get($sku, fields: [$field]), "{$sku} {$field}");
+                $this->assertSame([$field => $value], Products::make()->get($sku, fields: [$field]), "{$sku} {$field}");
             }
         }
-        $this->assertSame(Arr::only($whole, ['name', 'gallery']), Products::get($sku, with: ['gallery'], fields: 'name'));
-        $this->assertRefused(fn () => Products::get('MH01', fields: ['nothing']));
-        $this->assertNull(Products::get('nothing', fields: ['price']));
+        $this->assertSame(Arr::only($whole, ['name', 'gallery']), Products::make()->get($sku, with: ['gallery'], fields: 'name'));
+        $this->assertRefused(fn () => Products::make()->get('MH01', fields: ['nothing']));
+        $this->assertNull(Products::make()->get('nothing', fields: ['price']));
     }
 
     public function test_every_field_of_a_list_alone(): void
     {
-        $whole = Categories::products(self::JACKETS, ['color' => [49]], '-price', 1, 5);
+        $whole = Categories::make()->products(self::JACKETS, ['color' => [49]], '-price', 1, 5);
         foreach ($whole as $field => $value) {
-            $this->assertSame([$field => $value], Categories::products(self::JACKETS, ['color' => [49]], '-price', 1, 5, fields: [$field]), $field);
+            $this->assertSame([$field => $value], Categories::make()->products(self::JACKETS, ['color' => [49]], '-price', 1, 5, fields: [$field]), $field);
         }
         foreach (Products::CARD as $field) {
             $this->assertSame(['items' => array_map(fn ($card) => [$field => $card[$field]], $whole['items'])],
-                Categories::products(self::JACKETS, ['color' => [49]], '-price', 1, 5, fields: ["items.{$field}"]), $field);
+                Categories::make()->products(self::JACKETS, ['color' => [49]], '-price', 1, 5, fields: ["items.{$field}"]), $field);
         }
-        $found = Search::products('hoodie', perPage: 3);
+        $found = Search::make()->products('hoodie', perPage: 3);
         $this->assertSame(['items' => array_map(fn ($card) => ['sku' => $card['sku']], $found['items']), 'total' => $found['total']],
-            Search::products('hoodie', perPage: 3, fields: 'total,items.sku'));
+            Search::make()->products('hoodie', perPage: 3, fields: 'total,items.sku'));
     }
 
     public function test_less_is_read_from_the_database(): void
     {
-        $product = $this->queries(fn () => Products::full('MH01'));
-        $this->assertLessThan($product / 2, $this->queries(fn () => Products::get('MH01', fields: ['price'])));
-        $this->assertLessThanOrEqual(5, $this->queries(fn () => Products::get('MH01', fields: ['name', 'sku'])));
-        $list = $this->queries(fn () => Categories::products(self::JACKETS));
-        $this->assertLessThan($list, $this->queries(fn () => Categories::products(self::JACKETS, fields: ['items.name', 'items.price'])));
+        $product = $this->queries(fn () => Products::make()->full('MH01'));
+        $this->assertLessThan($product / 2, $this->queries(fn () => Products::make()->get('MH01', fields: ['price'])));
+        $this->assertLessThanOrEqual(5, $this->queries(fn () => Products::make()->get('MH01', fields: ['name', 'sku'])));
+        $list = $this->queries(fn () => Categories::make()->products(self::JACKETS));
+        $this->assertLessThan($list, $this->queries(fn () => Categories::make()->products(self::JACKETS, fields: ['items.name', 'items.price'])));
     }
 
     public function test_api(): void
     {
-        $this->getJson('/api/products/sku/MH01?fields=price')->assertOk()->assertExactJson(['price' => Products::get('MH01')['price']]);
+        $this->getJson('/api/products/sku/MH01?fields=price')->assertOk()->assertExactJson(['price' => Products::make()->get('MH01')['price']]);
         $this->getJson('/api/products/sku/MH01?fields=nothing')->assertStatus(422);
         $this->assertSame(['name', 'gallery'], array_keys($this->getJson('/api/products/sku/MH01?include=gallery&fields=name')->json()));
         $this->assertSame(['name', 'products'], array_keys($this->getJson('/api/categories/14?include=products&fields=name')->json()));

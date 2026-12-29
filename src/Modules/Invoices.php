@@ -19,11 +19,11 @@ class Invoices extends Module
      * @param string|null $transaction from the bank or the provider
      * @return string the number of the invoice
      */
-    public static function pay(object $order, ?string $transaction = null): string
+    public function pay(object $order, ?string $transaction = null): string
     {
         $now = gmdate('Y-m-d H:i:s');
-        $number = static::nextNumber('invoice', (int) $order->store_id);
-        $items = static::table('sales_order_item')->where('order_id', $order->entity_id)->orderBy('item_id')->get();
+        $number = $this->nextNumber('invoice', (int) $order->store_id);
+        $items = $this->table('sales_order_item')->where('order_id', $order->entity_id)->orderBy('item_id')->get();
         $both = fn (array $fields) => [...$fields, ...array_map(fn ($field) => "base_{$field}", $fields)];
         $invoice = [
             'store_id' => $order->store_id, 'order_id' => $order->entity_id, 'state' => 2, 'increment_id' => $number, 'transaction_id' => $transaction,
@@ -36,14 +36,14 @@ class Invoices extends Module
             'global_currency_code', 'store_to_base_rate', 'store_to_order_rate', 'base_to_global_rate', 'base_to_order_rate', 'discount_description'] as $field) {
             $invoice[$field] = $order->$field;
         }
-        $id = (int) static::table('sales_invoice')->insertGetId($invoice, 'entity_id');
+        $id = (int) $this->table('sales_invoice')->insertGetId($invoice, 'entity_id');
 
         foreach ($items as $item) {
             $row = ['parent_id' => $id, 'order_item_id' => $item->item_id, 'qty' => $item->qty_ordered];
             foreach (['product_id', 'sku', 'name', 'description', 'base_cost', ...$item->parent_item_id ? ['price', 'base_price'] : $both(self::ITEM_SUMS)] as $field) {
                 $row[$field] = $item->$field;
             }
-            static::table('sales_invoice_item')->insert($row);
+            $this->table('sales_invoice_item')->insert($row);
             $paid = ['qty_invoiced' => $item->qty_ordered];
             foreach (['' , 'base_'] as $base) {
                 $paid += [
@@ -52,7 +52,7 @@ class Invoices extends Module
                     "{$base}discount_tax_compensation_invoiced" => $item->{"{$base}discount_tax_compensation_amount"},
                 ];
             }
-            static::table('sales_order_item')->where('item_id', $item->item_id)->update($paid);
+            $this->table('sales_order_item')->where('item_id', $item->item_id)->update($paid);
         }
 
         $paid = $ofPayment = [];
@@ -67,19 +67,19 @@ class Invoices extends Module
         }
         // without a delivery nothing is left to do
         $state = $order->is_virtual ? 'complete' : 'processing';
-        static::table('sales_order_payment')->where('parent_id', $order->entity_id)->update($ofPayment);
-        static::table('sales_order')->where('entity_id', $order->entity_id)->update($paid + ['base_total_invoiced_cost' => $items->sum(fn ($item) => $item->base_cost * $item->qty_ordered)]);
-        static::table('sales_order_grid')->where('entity_id', $order->entity_id)->update(['total_paid' => $order->grand_total, 'base_total_paid' => $order->base_grand_total]);
-        Orders::setState((int) $order->entity_id, $state);
-        static::saveToGrid($id, $invoice, $order);
+        $this->table('sales_order_payment')->where('parent_id', $order->entity_id)->update($ofPayment);
+        $this->table('sales_order')->where('entity_id', $order->entity_id)->update($paid + ['base_total_invoiced_cost' => $items->sum(fn ($item) => $item->base_cost * $item->qty_ordered)]);
+        $this->table('sales_order_grid')->where('entity_id', $order->entity_id)->update(['total_paid' => $order->grand_total, 'base_total_paid' => $order->base_grand_total]);
+        Orders::make()->setState((int) $order->entity_id, $state);
+        $this->saveToGrid($id, $invoice, $order);
 
         return $number;
     }
 
     /** The list of invoices in the admin panel */
-    private static function saveToGrid(int $id, array $invoice, object $order): void
+    private function saveToGrid(int $id, array $invoice, object $order): void
     {
-        $known = static::table('sales_order_grid')->where('entity_id', $order->entity_id)
+        $known = $this->table('sales_order_grid')->where('entity_id', $order->entity_id)
             ->first(['customer_name', 'payment_method', 'billing_name', 'billing_address', 'shipping_address', 'shipping_information']);
         $row = [
             'entity_id' => $id, 'order_increment_id' => $order->increment_id, 'order_created_at' => $order->created_at, 'store_name' => $order->store_name,
@@ -90,6 +90,6 @@ class Invoices extends Module
             'grand_total', 'base_grand_total', 'created_at', 'updated_at'] as $field) {
             $row[$field] = $invoice[$field];
         }
-        static::table('sales_invoice_grid')->insert($row);
+        $this->table('sales_invoice_grid')->insert($row);
     }
 }

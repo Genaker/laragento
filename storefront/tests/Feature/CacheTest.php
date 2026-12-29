@@ -160,7 +160,7 @@ class CacheTest extends TestCase
     public function test_the_same_tags_from_php_and_from_the_command_line(): void
     {
         $tag = 'cat_p_'.$this->id('24-MB01');
-        foreach ([fn () => Cache::clearTags([$tag]), fn () => $this->artisan('laragento:cache:clean', ['--tag' => [$tag]])->assertSuccessful(),
+        foreach ([fn () => Cache::make()->clearTags([$tag]), fn () => $this->artisan('laragento:cache:clean', ['--tag' => [$tag]])->assertSuccessful(),
             fn () => $this->artisan('laragento:cache:clean', ['types' => ['FPC'], '--tag' => [$tag]])->expectsOutput("Cleaned: FPC with {$tag}")->assertSuccessful()] as $clear) {
             $this->visit(self::BAG, 'MISS');
             $this->get('/about-us');
@@ -205,7 +205,7 @@ class CacheTest extends TestCase
     public function test_it_can_be_switched_off(): void
     {
         foreach ([['config', 'data'], []] as $types) {
-            Cache::using($types ? cache()->store() : null, 3600, $types);
+            Cache::make()->using($types ? cache()->store() : null, 3600, $types);
             $this->visit(self::BAG, 'SKIP');
             $this->visit(self::BAG, 'SKIP')->assertSee('Joust Duffle Bag');
             $this->visit('/gear/bags.html', 'SKIP')->assertSee('$34.00');

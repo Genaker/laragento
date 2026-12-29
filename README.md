@@ -333,9 +333,9 @@ $products[0]->related;                         // without with() it is read now
 Order::full()->find(1);                        // everything at once
 
 // arrays: ready for JSON and for templates
-Products::get('MH01', with: ['gallery', 'configurations']);
-Products::full('MH01');
-Orders::full('000000001');
+Products::make()->get('MH01', with: ['gallery', 'configurations']);
+Products::make()->full('MH01');
+Orders::make()->full('000000001');
 ```
 
 | | Model | Array |
@@ -343,7 +343,7 @@ Orders::full('000000001');
 | Product | `gallery`, `variants`, `configurations`, `prices`, `stock`, `related`, `upsell`, `crosssell` | `Products::get()` with `gallery`, `configurations`, `swatches`, `attributes`, `related`, `upsell`, `crosssell`, `grouped`; `Products::full()` |
 | Category | `parents`, `children`, `products` | `Categories::get()` |
 | Customer | `addresses`, `orders`, `wishlist` | `Customers::get()` with `addresses`, `orders`, `wishlist`, `is_subscribed`; `Customers::full()` |
-| Order | `items`, `addresses`, `payments`, `invoices`, `shipments`, `creditmemos`, `history` | `Orders::get('000000001')` with `items`, `addresses`, `payment`, `invoices`, `shipments`, `creditmemos`, `history`; `Orders::full()` |
+| Order | `items`, `addresses`, `payments`, `invoices`, `shipments`, `creditmemos`, `history` | `Orders::make()->get('000000001')` with `items`, `addresses`, `payment`, `invoices`, `shipments`, `creditmemos`, `history`; `Orders::full()` |
 | Invoice, Shipment, Creditmemo | `order`, `items`, `comments`, and `tracks` of a shipment | `Orders::invoice()`, `Orders::shipment()`, `Orders::creditmemo()` by the number |
 
 `full()` works for all these models and for `Cart`. Another store view or group of customers:
@@ -355,108 +355,122 @@ Product::with(['prices' => fn ($prices) => $prices->forStore(2)->forGroup(3)])->
 - `Product::has('gallery')` and `has('variants')` work. Prices, stock and related products are counted in PHP, a query cannot look for them.
 - These parts are for reading, changes of them are not saved.
 - An order by its number, `Orders::invoice()` and `Customers::get()` can be of anybody: check first who asks. For the pages of a customer
-  put the customer first, `Orders::get($customer, '000000001')`: an order of somebody else is null then.
+  put the customer first, `Orders::make()->get($customer, '000000001')`: an order of somebody else is null then.
 
 # Logic of Magento without Magento
 
 Models read the tables. The modules in `Laragento\Modules` know the rules of Magento: which price is valid now, can this
 quantity be bought, who may log in. They need only the database, so they work in Laravel, in any PHP script and inside Magento.
 
+Modules are usual classes. `Prices::make()` gives the module anywhere, and Laravel puts it into a constructor:
+
+```php
+public function __construct(private Prices $prices) {}     // $this->prices->final('24-MB01')
+```
+
+Your version extends the module and is used everywhere after one line in a service provider:
+
+```php
+$this->app->singleton(Prices::class, MyPrices::class);     // class MyPrices extends Prices
+```
+
+In 2.11 and before these functions were static: `Prices::final()` is `Prices::make()->final()` now.
+
 ```
 use Laragento\Modules\{Addresses, Carts, Catalog, Categories, Checkout, Comparisons, Content, Currencies, Customers, Emails, Newsletter, Options, Orders, Prices,
     Products, Reports, Reviews, Search, Seo, Settings, Sitemap, Stock, Stores, Urls, Wishlists};
 
 // Prices: special price, prices for quantities and groups, catalog price rules
-Prices::final('24-MB01');                          // 34.0
-Prices::final('24-MB01', group: 2, qty: 10);       // for wholesale, 10 pieces
-Prices::many([1, 2, 3], group: 0);                 // [1 => 34.0, ...], a page of a category with a few queries
-Prices::tiers('24-MB01');                          // ['5' => 30.0, '10' => 27.0]
+Prices::make()->final('24-MB01');                          // 34.0
+Prices::make()->final('24-MB01', group: 2, qty: 10);       // for wholesale, 10 pieces
+Prices::make()->many([1, 2, 3], group: 0);                 // [1 => 34.0, ...], a page of a category with a few queries
+Prices::make()->tiers('24-MB01');                          // ['5' => 30.0, '10' => 27.0]
 
 // Stock
-Stock::check('24-MB01', 3);                        // null if it can be bought, otherwise 'out_stock', 'qty_available'...
-Stock::available('24-MB01');                       // 100.0
-Stock::available('24-MB01', store: 'de');          // of the stock of this website, with Multi-Source Inventory
-Stock::sources([$id], 'de');                       // [$id => [['code' => 'berlin', 'name' => 'Berlin', 'qty' => 7.0]]]
+Stock::make()->check('24-MB01', 3);                        // null if it can be bought, otherwise 'out_stock', 'qty_available'...
+Stock::make()->available('24-MB01');                       // 100.0
+Stock::make()->available('24-MB01', store: 'de');          // of the stock of this website, with Multi-Source Inventory
+Stock::make()->sources([$id], 'de');                       // [$id => [['code' => 'berlin', 'name' => 'Berlin', 'qty' => 7.0]]]
 
 // Configurable products
-Catalog::options('MH01');                          // ['size' => ['XS', 'S', ...], 'color' => ['Black', ...]]
-Catalog::variant('MH01', ['size' => 'M', 'color' => 'Black']);   // ID of the simple product
+Catalog::make()->options('MH01');                          // ['size' => ['XS', 'S', ...], 'color' => ['Black', ...]]
+Catalog::make()->variant('MH01', ['size' => 'M', 'color' => 'Black']);   // ID of the simple product
 
 // Everything for the page of a product, part by part
-Products::get('MH01');                             // name, texts, price, stock, rating
-Products::gallery('MH01');                         // pictures and videos
-Products::configurations('MH01');                  // attributes, and the price, stock and picture of every variant
-Products::swatches('MH01');                        // colors of the squares
-Products::related('MH01');                         // also upsell, crosssell, grouped, attributes
-Products::options('24-MB01');                      // customizable options: a text on the product, a date, a gift box with its price
-Reviews::list('MH01');
-Reviews::add('MH01', 'Great', 'Very warm', 'Anna', ['Rating' => 5]);   // waits for an approval, as always
+Products::make()->get('MH01');                             // name, texts, price, stock, rating
+Products::make()->gallery('MH01');                         // pictures and videos
+Products::make()->configurations('MH01');                  // attributes, and the price, stock and picture of every variant
+Products::make()->swatches('MH01');                        // colors of the squares
+Products::make()->related('MH01');                         // also upsell, crosssell, grouped, attributes
+Products::make()->options('24-MB01');                      // customizable options: a text on the product, a date, a gift box with its price
+Reviews::make()->list('MH01');
+Reviews::make()->add('MH01', 'Great', 'Very warm', 'Anna', ['Rating' => 5]);   // waits for an approval, as always
 
 // And of a category. The filters (layered navigation) with their numbers come from the tables, no search engine is needed
-Categories::tree();                                // the menu; also get, parent, parents, children
-Categories::products(14, ['color' => [49, 50], 'price' => [20, 50]], sort: '-price', page: 2);
-Search::products('black hoodie');                  // the same list with the same filters, see "Search"
+Categories::make()->tree();                                // the menu; also get, parent, parents, children
+Categories::make()->products(14, ['color' => [49, 50], 'price' => [20, 50]], sort: '-price', page: 2);
+Search::make()->products('black hoodie');                  // the same list with the same filters, see "Search"
 
 // Addresses of pages, with redirects
-Urls::find('joust-duffle-bag.html');               // ['type' => 'product', 'id' => 1, 'redirect' => null, ...]
-Urls::product('24-MB01');                          // joust-duffle-bag.html
+Urls::make()->find('joust-duffle-bag.html');               // ['type' => 'product', 'id' => 1, 'redirect' => null, ...]
+Urls::make()->product('24-MB01');                          // joust-duffle-bag.html
 
 // Pages, blocks and widgets from the admin panel: HTML and lists of products
-Content::home();
-Content::page('about-us');
-Content::block('footer_links');
-Content::html('{{block id="footer_links"}}');     // as HTML, also {{widget}}, {{config}}, {{customVar}}, {{media}} and {{store}}
-Content::places(['default', 'cms_index_index']);   // what Content > Widgets puts on a page: ['content.top' => [...]]
-Content::notFound();                               // the page for wrong addresses
+Content::make()->home();
+Content::make()->page('about-us');
+Content::make()->block('footer_links');
+Content::make()->html('{{block id="footer_links"}}');     // as HTML, also {{widget}}, {{config}}, {{customVar}}, {{media}} and {{store}}
+Content::make()->places(['default', 'cms_index_index']);   // what Content > Widgets puts on a page: ['content.top' => [...]]
+Content::make()->notFound();                               // the page for wrong addresses
 
-// Languages are store views, and every module takes one: Products::get('MH01', store: 'de')
-Stores::views();                                   // for a switcher: ['de' => ['name' => 'Deutsch', 'locale' => 'de_DE', 'currency' => 'EUR', ...], ...]
-Stores::translate('joust-duffle-bag.html', 'default', 'de');   // the address of the same page in the other language
-Currencies::allowed();                             // ['USD' => 1.0, 'EUR' => 0.7067]
-Currencies::format(Currencies::convert(52, 'EUR'), 'EUR', 'de_DE');   // 36,75 €
+// Languages are store views, and every module takes one: Products::make()->get('MH01', store: 'de')
+Stores::make()->views();                                   // for a switcher: ['de' => ['name' => 'Deutsch', 'locale' => 'de_DE', 'currency' => 'EUR', ...], ...]
+Stores::make()->translate('joust-duffle-bag.html', 'default', 'de');   // the address of the same page in the other language
+Currencies::make()->allowed();                             // ['USD' => 1.0, 'EUR' => 0.7067]
+Currencies::make()->format(Currencies::make()->convert(52, 'EUR'), 'EUR', 'de_DE');   // 36,75 €
 
 // Accounts: the same passwords and the same blocking after mistakes as in Magento
-Customers::register('anna@example.com', 'Strong-pass-1', 'Anna', 'Bond');
-$customer = Customers::login('anna@example.com', 'Strong-pass-1');   // null if it is wrong; checkPassword() is the same without the event
+Customers::make()->register('anna@example.com', 'Strong-pass-1', 'Anna', 'Bond');
+$customer = Customers::make()->login('anna@example.com', 'Strong-pass-1');   // null if it is wrong; checkPassword() is the same without the event
 
 // A cart and an order, which Magento sees as its own
-$cart = Carts::create($customer);                  // or Carts::create() for a guest
-Carts::add($cart, '24-MB01', 2);
-Carts::add($cart, 'MH01', 1, ['size' => 'M', 'color' => 'Black']);
-Carts::add($cart, '24-MB01', 1, options: [7 => 'For Anna', 8 => 21]);   // customizable options: ID of the option => text or ID of the value
+$cart = Carts::make()->create($customer);                  // or Carts::make()->create() for a guest
+Carts::make()->add($cart, '24-MB01', 2);
+Carts::make()->add($cart, 'MH01', 1, ['size' => 'M', 'color' => 'Black']);
+Carts::make()->add($cart, '24-MB01', 1, options: [7 => 'For Anna', 8 => 21]);   // customizable options: ID of the option => text or ID of the value
 $cart->subtotal;
-Carts::maskedId($cart);                            // for a cookie, or to continue with the REST or GraphQL of Magento
-Carts::moveTo($cart, 'de', 'EUR');                 // the visitor has changed the language or the currency
-Checkout::coupon($cart, 'H20');
+Carts::make()->maskedId($cart);                            // for a cookie, or to continue with the REST or GraphQL of Magento
+Carts::make()->moveTo($cart, 'de', 'EUR');                 // the visitor has changed the language or the currency
+Checkout::make()->coupon($cart, 'H20');
 $address = ['firstname' => 'Anna', 'lastname' => 'Bond', 'street' => '1 Main St', 'city' => 'Calder', 'region' => 'MI',
     'postcode' => '49628', 'country_id' => 'US', 'telephone' => '555-1234'];
-Checkout::totals($cart, $address);                 // discounts, delivery methods with prices, taxes, total; 'currency' has the same in EUR
-Checkout::place($cart, 'anna@example.com', $address, 'flatrate_flatrate', 'checkmo');   // 000000042
-Emails::sendOrder('000000042');                    // the e-mail about the order, once; Emails::order() only returns it
-Orders::ofCustomer($customer);
-Addresses::save($customer, $address);
-Orders::again($customer, '000000042', $cart);      // the same products once more
-Wishlists::add($customer, 'MH01');                 // also items, remove
-$code = Wishlists::share($customer);               // a list of presents: Wishlists::shared($code) is for everybody, unshare() closes it
-Comparisons::add($customer, 'MH01');               // also ofCustomer, remove, clear; Comparisons::of([$id, $other]) for a guest
-Newsletter::subscribe($customer);
+Checkout::make()->totals($cart, $address);                 // discounts, delivery methods with prices, taxes, total; 'currency' has the same in EUR
+Checkout::make()->place($cart, 'anna@example.com', $address, 'flatrate_flatrate', 'checkmo');   // 000000042
+Emails::make()->sendOrder('000000042');                    // the e-mail about the order, once; Emails::make()->order() only returns it
+Orders::make()->ofCustomer($customer);
+Addresses::make()->save($customer, $address);
+Orders::make()->again($customer, '000000042', $cart);      // the same products once more
+Wishlists::make()->add($customer, 'MH01');                 // also items, remove
+$code = Wishlists::make()->share($customer);               // a list of presents: Wishlists::make()->shared($code) is for everybody, unshare() closes it
+Comparisons::make()->add($customer, 'MH01');               // also ofCustomer, remove, clear; Comparisons::make()->of([$id, $other]) for a guest
+Newsletter::make()->subscribe($customer);
 
 // For search engines
-Seo::title('Chaz Kangeroo Hoodie');                // with the prefix and the suffix of the shop, or its default title
-Seo::product(Products::get('MH01'), $url);         // structured data (JSON-LD); also breadcrumbs, shop
-Seo::robots();                                     // INDEX,FOLLOW
-Sitemap::parts();                                  // ['pages', 'categories', 'products-1']
-Sitemap::urls('products-1');                       // addresses, dates, priorities and pictures for sitemap.xml
+Seo::make()->title('Chaz Kangeroo Hoodie');                // with the prefix and the suffix of the shop, or its default title
+Seo::make()->product(Products::make()->get('MH01'), $url);         // structured data (JSON-LD); also breadcrumbs, shop
+Seo::make()->robots();                                     // INDEX,FOLLOW
+Sitemap::make()->parts();                                  // ['pages', 'categories', 'products-1']
+Sitemap::make()->urls('products-1');                       // addresses, dates, priorities and pictures for sitemap.xml
 
 // Settings: of the store, then of the website, then of the shop
-Settings::get('general/locale/timezone', store: 'default');
+Settings::make()->get('general/locale/timezone', store: 'default');
 
 // Reports from the orders themselves, in the time zone of the shop
-Reports::sales('2026-12-01', '2026-12-31');        // by: 'month', 'year'
-Reports::bestsellers(limit: 20);
-Reports::customers();
-Reports::abandonedCarts(hours: 24);
-Stock::low(5);
+Reports::make()->sales('2026-12-01', '2026-12-31');        // by: 'month', 'year'
+Reports::make()->bestsellers(limit: 20);
+Reports::make()->customers();
+Reports::make()->abandonedCarts(hours: 24);
+Stock::make()->low(5);
 ```
 
 When something is not possible, they throw `Laragento\Modules\ModuleException` and its message says why.
@@ -472,7 +486,7 @@ engine that is ready answers:
 
 | Engine | When | How |
 |---|---|---|
-| yours | after `Search::using($engine)` | as you write it |
+| yours | after `Search::make()->using($engine)` | as you write it |
 | `PostgresEngine` | the shop uses [Postgres Search](https://github.com/Genaker/postgento-search), as PostGento does | reads its index in the database, without Magento |
 | `DatabaseEngine` | always, MySQL and Postgres | reads all the texts of the catalog, for shops with thousands of products |
 
@@ -489,7 +503,7 @@ class ElasticEngine extends Laragento\Search\Engine
     public function ids(string $text, int $storeId): array { /* IDs of products, the best first */ }
 }
 
-Search::using(new ElasticEngine);
+Search::make()->using(new ElasticEngine);
 ```
 
 **What the checkout knows:** cart price rules with all four actions and with conditions about the cart, the address and the
@@ -497,14 +511,14 @@ products; coupons and their limits; taxes, also when they are already inside of 
 order and Bank Transfer. When a shop uses something else, there is an exception and no order.
 
 **What can be bought:** simple, configurable and virtual products, and all of them with customizable options. A virtual product is a service or
-a ticket: when there is nothing else in the cart, the checkout asks for no delivery (`Checkout::place($cart, $email, $address, null, 'checkmo')`).
+a ticket: when there is nothing else in the cart, the checkout asks for no delivery (`Checkout::make()->place($cart, $email, $address, null, 'checkmo')`).
 
-**One order for two clicks.** Give `Checkout::place(..., key: $key)` any text that is made once for a checkout. When the same request comes again,
+**One order for two clicks.** Give `Checkout::make()->place(..., key: $key)` any text that is made once for a checkout. When the same request comes again,
 because of a second click or a lost connection, you get the number of the first order.
 
 **The e-mail about an order** is the one of Magento: `Emails` reads Sales > Sales Emails (is it on, the sender, the copies) and the template chosen
 there, if it was changed in the admin panel, otherwise it uses its own. `Checkout::place()` does not send it. It throws the event `Laragento\Events\OrderPlaced`,
-and in its listener you call `Emails::sendOrder($event->number)`. With "Asynchronous sending" Magento sends it with its cron, and `sendOrder()` does nothing.
+and in its listener you call `Emails::make()->sendOrder($event->number)`. With "Asynchronous sending" Magento sends it with its cron, and `sendOrder()` does nothing.
 
 **Cart price rules in Magento 2.4.6, 2.4.7 and 2.4.8 work in another way.** Magento changed the counting in 2.4.8 and again in 2.4.9, and
 Laragento counts as 2.4.9 and Mage-OS do. For example, a rule "20% off from $200" now looks at the sum after the discounts of
@@ -515,7 +529,7 @@ So if your shop has one of these versions and uses cart price rules, do not take
 **Multi-Source Inventory** works by itself when the shop has it. A website sells from its own stock: the quantities of its sources that are
 enabled, together, without the orders that are not shipped yet. An order makes a reservation, as in Magento, and Magento takes the
 products from a warehouse when it ships them. If the modules `Magento_Inventory*` are switched off, their tables are still there:
-call `Inventory::use(false)`.
+call `Inventory::make()->use(false)`.
 
 **What stays in Magento:** other delivery services, refunds,
 bundle, grouped and downloadable products in a cart, and customizable options with a file. Gift cards are a part of Adobe Commerce, and for it, where products have
@@ -551,7 +565,7 @@ use Laragento\Modules\Payments;
 use Laragento\Payments\{AuthorizeNet, BankAccount, Braintree, Flitt, PayPal, Square, Stripe, WayForPay};
 
 // in a service provider; the talk with a provider is the work of its official SDK
-Payments::using(
+Payments::make()->using(
     new Stripe(['secret' => env('STRIPE_SECRET'), 'webhook_secret' => env('STRIPE_WEBHOOK_SECRET')]),   // composer require stripe/stripe-php
     new PayPal(['client_id' => '...', 'secret' => '...', 'test' => true]),                              // composer require paypal/paypal-server-sdk
     new Square(['token' => '...', 'webhook_secret' => '...', 'test' => true]),                          // composer require square/square
@@ -562,12 +576,12 @@ Payments::using(
     new BankAccount(),
 );
 
-$number = Checkout::place($cart, $email, $address, 'flatrate_flatrate', 'stripe');   // "Pending Payment", the products are reserved
-$url = Payments::start($number, $back, $cancel, $notify);                            // send the customer to this page
-Payments::sync($number);                      // when the customer is back: paid, processing, open or canceled
-Payments::notice('stripe', $request);         // a message of the provider (webhook)
-Payments::cancel($number);                    // the customer does not want to pay
-Payments::expire(60);                         // from the scheduler: nobody has paid for an hour
+$number = Checkout::make()->place($cart, $email, $address, 'flatrate_flatrate', 'stripe');   // "Pending Payment", the products are reserved
+$url = Payments::make()->start($number, $back, $cancel, $notify);                            // send the customer to this page
+Payments::make()->sync($number);                      // when the customer is back: paid, processing, open or canceled
+Payments::make()->notice('stripe', $request);         // a message of the provider (webhook)
+Payments::make()->cancel($number);                    // the customer does not want to pay
+Payments::make()->expire(60);                         // from the scheduler: nobody has paid for an hour
 ```
 
 - The customer types the card on the page of the provider, so its number never comes to your server. For Braintree and Authorize.Net the page
@@ -588,13 +602,13 @@ Payments::expire(60);                         // from the scheduler: nobody has 
 process takes the money, in the way your bank wants it:
 
 ```php
-$number = Checkout::place($cart, $email, $address, 'flatrate_flatrate', 'bankaccount',
+$number = Checkout::make()->place($cart, $email, $address, 'flatrate_flatrate', 'bankaccount',
     details: ['holder' => 'Anna Bond', 'type' => 'checking', 'routing' => '021000021', 'account' => '000123456789']);
 
-foreach (Payments::waiting('bankaccount') as $number) {
-    $account = Payments::account($number);          // holder, type, routing, account: for the bank, never for a log
-    Payments::confirm($number, 'ACH-1');            // the money is there: the invoice and "Processing"
-    Payments::decline($number, 'No such account');  // or not: the order is canceled, and the account number is erased
+foreach (Payments::make()->waiting('bankaccount') as $number) {
+    $account = Payments::make()->account($number);          // holder, type, routing, account: for the bank, never for a log
+    Payments::make()->confirm($number, 'ACH-1');            // the money is there: the invoice and "Processing"
+    Payments::make()->decline($number, 'No such account');  // or not: the order is canceled, and the account number is erased
 }
 ```
 
@@ -623,36 +637,36 @@ of the demo store makes about 100 queries instead of 490:
 ```php
 use Laragento\Modules\Cache;
 
-Cache::using(cache()->store('file'));                               // any PSR-16 cache; without this line nothing is kept
-Cache::using(cache()->store('redis'), 3600, ['config', 'data']);    // only some types, for one hour
+Cache::make()->using(cache()->store('file'));                               // any PSR-16 cache; without this line nothing is kept
+Cache::make()->using(cache()->store('redis'), 3600, ['config', 'data']);    // only some types, for one hour
 
-Cache::clearTags(['cat_p_12', 'cat_c_4']);    // the tags of Magento: a product and a category
-Cache::clearType('FPC');                      // all pages; the types are config, data and FPC
-Cache::clearType('FPC', ['cat_p_12']);        // only the pages with this product
-Cache::clear();                               // everything
+Cache::make()->clearTags(['cat_p_12', 'cat_c_4']);    // the tags of Magento: a product and a category
+Cache::make()->clearType('FPC');                      // all pages; the types are config, data and FPC
+Cache::make()->clearType('FPC', ['cat_p_12']);        // only the pages with this product
+Cache::make()->clear();                               // everything
 ```
 
-`FPC` is for ready pages, which your application makes: `Cache::get('FPC', $key)`, `Cache::put('FPC', $key, $html, Cache::tags(), $started)`,
+`FPC` is for ready pages, which your application makes: `Cache::make()->get('FPC', $key)`, `Cache::make()->put('FPC', $key, $html, Cache::make()->tags(), $started)`,
 where `Cache::tags()` are the products, categories and texts that were shown. The [Laravel Storefront](storefront/README.md#cache) does this, and
 Magento clears its pages as it does with Varnish. In Octane or a queue worker call `Cache::newRequest()` before each request or job.
 
 ### Loading together
 
-A list needs the same number of queries for 2 products and for 200: names, prices, stock, pictures and addresses are loaded for all of them at once. If you call several methods for one page, put them in a batch, and what they have in common is loaded once. It works without a cache too. `Products::prepare('MH01')` at the beginning of a batch reads the product and all its related products together.
+A list needs the same number of queries for 2 products and for 200: names, prices, stock, pictures and addresses are loaded for all of them at once. If you call several methods for one page, put them in a batch, and what they have in common is loaded once. It works without a cache too. `Products::make()->prepare('MH01')` at the beginning of a batch reads the product and all its related products together.
 
 ```php
-$page = Cache::batch(fn () => [
-    'product' => Products::get('MH01'),
-    'choices' => Products::configurations('MH01'),
-    'related' => Products::related('MH01'),
+$page = Cache::make()->batch(fn () => [
+    'product' => Products::make()->get('MH01'),
+    'choices' => Products::make()->configurations('MH01'),
+    'related' => Products::make()->related('MH01'),
 ]);
 ```
 
 Galleries, variants, swatches and the other parts are not in a list by default. `load()` adds them to all of its products at once:
 
 ```php
-$items = Categories::products(12)['items'];
-$items = Products::load($items, ['gallery', 'configurations', 'swatches']);
+$items = Categories::make()->products(12)['items'];
+$items = Products::make()->load($items, ['gallery', 'configurations', 'swatches']);
 ```
 
 Everything is forgotten at the end of the batch, so prices and stock are never old. Use it only for reading: a change made inside is not seen until the end.
@@ -708,8 +722,8 @@ GET /api/categories/14/products?fields=total,items.name,items.price
 What a product or a list does not need is not read from the database. The same in PHP:
 
 ```php
-Products::get('MH01', fields: ['name', 'price', 'gallery.image']);
-Categories::products(14, fields: ['items.name', 'items.price']);
+Products::make()->get('MH01', fields: ['name', 'price', 'gallery.image']);
+Categories::make()->products(14, fields: ['items.name', 'items.price']);
 ```
 
 With `include` and `fields` together there are both the fields and the parts. The older names `with=gallery` and `color=49` work too.

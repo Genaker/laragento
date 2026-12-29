@@ -184,7 +184,7 @@ class ToolsTest extends TestCase
     {
         $this->turnOn('');
         config(['store.email_queue' => true]);
-        Customers::register('tools@example.com', 'Password-123', 'Anna', 'Bond', 1);
+        Customers::make()->register('tools@example.com', 'Password-123', 'Anna', 'Bond', 1);
         $sent = fn () => Mail::mailer('array')->getSymfonyTransport()->messages();
         $before = $sent()->count();
         $this->post('/customer/forgot', ['email' => 'tools@example.com'])->assertRedirect('/customer/login');

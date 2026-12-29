@@ -50,7 +50,7 @@ class DB
     {
         $env = static::getMageConfig("{$root}/app/etc/env.php");
         if (is_string($env['crypt']['key'] ?? null)) {
-            Modules\Tokens::useKey($env['crypt']['key']);
+            Modules\Tokens::make()->useKey($env['crypt']['key']);
         }
         if (!array_diff_key($params, self::OPTIONS) && static::isInside($root)) {
             return static::useConnection(ObjectManager::getInstance()->get(ResourceConnection::class), $params);

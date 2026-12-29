@@ -8,7 +8,7 @@ use Psr\SimpleCache\CacheInterface;
 /**
  * Remembers what rarely changes. Without Cache::using() nothing is kept.
  *
- *   Cache::using(cache()->store('file'));   // or any other cache with the PSR-16 interface
+ *   Cache::make()->using(cache()->store('file'));   // or any other cache with the PSR-16 interface
  *
  * As in Magento, it has types, and each of them can be switched off or cleared alone:
  *
@@ -18,14 +18,14 @@ use Psr\SimpleCache\CacheInterface;
  *
  * And everything has the tags of Magento: cat_p_12 is a product, cat_c_4 a category, cms_p_2 a page, cms_b_3 a block.
  *
- *   Cache::clearTags(['cat_p_12']);   // of all types, whatever has this product in it
- *   Cache::clearType('FPC');                 // all pages
- *   Cache::clearType('FPC', ['cat_p_12']);   // only the pages with this product
- *   Cache::clear();
+ *   Cache::make()->clearTags(['cat_p_12']);   // of all types, whatever has this product in it
+ *   Cache::make()->clearType('FPC');                 // all pages
+ *   Cache::make()->clearType('FPC', ['cat_p_12']);   // only the pages with this product
+ *   Cache::make()->clear();
  *
  * The cart, the stock and the prices of an order are never taken from here.
  */
-final class Cache
+class Cache extends Module
 {
     public const CONFIG = 'config';
 
@@ -71,22 +71,22 @@ final class Cache
      * @param  int  $seconds  what nobody has cleared is read again after this time
      * @param  string[]  $types  only these types are on
      */
-    public static function using(?CacheInterface $store, int $seconds = 3600, array $types = self::TYPES): void
+    public function using(?CacheInterface $store, int $seconds = 3600, array $types = self::TYPES): void
     {
-        $types = array_map(self::type(...), $types);
+        $types = array_map($this->type(...), $types);
         self::$store = $store;
         self::$seconds = $seconds;
         self::$types = $store ? $types : [];
-        self::newRequest();
+        $this->newRequest();
     }
 
-    public static function isOn(string $type): bool
+    public function isOn(string $type): bool
     {
-        return in_array(self::type($type), self::$types, true);
+        return in_array($this->type($type), self::$types, true);
     }
 
     /** For applications that serve many requests in one process, such as Octane, and for tests */
-    public static function newRequest(): void
+    public function newRequest(): void
     {
         self::$memory = self::$once = self::$batch = self::$tags = [];
         self::$cleared = null;
@@ -95,9 +95,9 @@ final class Cache
     // clearing
 
     /** Whatever was made with these products, categories or pages, of all types. @param string[] $tags */
-    public static function clearTags(array $tags): void
+    public function clearTags(array $tags): void
     {
-        self::forget(self::withMenu($tags));
+        $this->forget($this->withMenu($tags));
     }
 
     /**
@@ -105,31 +105,31 @@ final class Cache
      *
      * @param  string[]|null  $tags  an empty list clears nothing
      */
-    public static function clearType(string $type, ?array $tags = null): void
+    public function clearType(string $type, ?array $tags = null): void
     {
-        $type = self::type($type);
+        $type = $this->type($type);
         if ($tags === null) {
-            self::change(fn (array $cleared, float $now) => ['types' => [$type => $now] + $cleared['types']] + $cleared);
+            $this->change(fn (array $cleared, float $now) => ['types' => [$type => $now] + $cleared['types']] + $cleared);
         } else {
-            self::forget(array_map(fn ($tag) => "{$type}:{$tag}", self::withMenu($tags)));
+            $this->forget(array_map(fn ($tag) => "{$type}:{$tag}", $this->withMenu($tags)));
         }
     }
 
     /** Everything */
-    public static function clear(): void
+    public function clear(): void
     {
-        self::change(fn (array $cleared, float $now) => ['all' => $now] + self::NOTHING);
+        $this->change(fn (array $cleared, float $now) => ['all' => $now] + self::NOTHING);
     }
 
     // loading together
 
     /**
-     * Whatever is read inside is read once, also when the cache is off: Cache::batch(fn () => ...)
+     * Whatever is read inside is read once, also when the cache is off: Cache::make()->batch(fn () => ...)
      *
      * It is for reading only, such as one page: a product that is needed in ten places is loaded with one query, and all of
      * them see the same stock and price. Everything is forgotten at the end.
      */
-    public static function batch(\Closure $read): mixed
+    public function batch(\Closure $read): mixed
     {
         self::$depth++;
         try {
@@ -141,7 +141,7 @@ final class Cache
         }
     }
 
-    public static function inBatch(): bool
+    public function inBatch(): bool
     {
         return self::$depth > 0;
     }
@@ -154,7 +154,7 @@ final class Cache
      * @param  bool  $isLive  stock and prices: only for the batch, never for the whole request
      * @return array ID => data, without those that $load has not found
      */
-    public static function each(string $name, array $ids, \Closure $load, bool $isLive = false): array
+    public function each(string $name, array $ids, \Closure $load, bool $isLive = false): array
     {
         $ids = array_values(array_unique($ids));
         if ($isLive || ! self::$types) {
@@ -176,7 +176,7 @@ final class Cache
     }
 
     /** What a query for something else has read too, so each() does not ask for it. @param array $found ID => data */
-    public static function know(string $name, array $found): void
+    public function know(string $name, array $found): void
     {
         if (self::$types) {
             self::$once["each.{$name}"] = $found + (self::$once["each.{$name}"] ?? []);
@@ -192,53 +192,53 @@ final class Cache
      *
      * @param  \Closure|null  $version  a short answer of the database that changes together with the data
      */
-    public static function remember(string $type, string $key, \Closure $make, array $tags = [], ?\Closure $version = null): mixed
+    public function remember(string $type, string $key, \Closure $make, array $tags = [], ?\Closure $version = null): mixed
     {
-        $type = self::type($type);
-        if (! self::isOn($type)) {
+        $type = $this->type($type);
+        if (! $this->isOn($type)) {
             if (! self::$depth) {
-                self::tag(...$tags);
+                $this->tag(...$tags);
 
                 return $make();
             }
-            [$value, $found] = self::$batch["{$type}.{$key}"] ??= self::made($make, $tags);
-            self::tag(...$found);
+            [$value, $found] = self::$batch["{$type}.{$key}"] ??= $this->made($make, $tags);
+            $this->tag(...$found);
 
             return $value;
         }
         $name = "{$type}.{$key}";
         if (! array_key_exists($name, self::$memory)) {
             $now = $version ? $version() : null;
-            $entry = self::get($type, $key);
+            $entry = $this->get($type, $key);
             if (! $entry || $entry['value'][0] !== $now) {
                 $started = microtime(true);
-                [$value, $found] = self::made($make, $tags);
+                [$value, $found] = $this->made($make, $tags);
                 $entry = ['value' => [$now, $value], 'tags' => $found];
-                self::put($type, $key, $entry['value'], $found, $started);
+                $this->put($type, $key, $entry['value'], $found, $started);
             }
             self::$memory[$name] = $entry;
         }
-        self::tag(...self::$memory[$name]['tags']);
+        $this->tag(...self::$memory[$name]['tags']);
 
         return self::$memory[$name]['value'][1];
     }
 
     /** @return array{mixed, string[]} the answer and its tags: those of what is inside belong to it too */
-    private static function made(\Closure $make, array $tags): array
+    private function made(\Closure $make, array $tags): array
     {
         [$before, self::$tags] = [self::$tags, []];
-        self::tag(...$tags);
+        $this->tag(...$tags);
         try {
             $value = $make();
 
-            return [$value, self::tags()];
+            return [$value, $this->tags()];
         } finally {
             self::$tags = $before;
         }
     }
 
     /** Only for this request or batch, for what the parts of one page ask again and again */
-    public static function once(string $key, \Closure $make): mixed
+    public function once(string $key, \Closure $make): mixed
     {
         if (! self::$types && ! self::$depth) {
             return $make();
@@ -257,14 +257,14 @@ final class Cache
     }
 
     /** @return array{value: mixed, tags: string[]}|null null when it is not there or something in it has changed */
-    public static function get(string $type, string $key): ?array
+    public function get(string $type, string $key): ?array
     {
-        $type = self::type($type);
-        $entry = self::isOn($type) ? self::$store->get(self::key("{$type}.{$key}")) : null;
+        $type = $this->type($type);
+        $entry = $this->isOn($type) ? self::$store->get($this->key("{$type}.{$key}")) : null;
         if (! is_array($entry) || ! isset($entry['at'], $entry['tags'])) {
             return null;
         }
-        $cleared = self::cleared();
+        $cleared = $this->cleared();
         // "cat_p_12" is cleared in all types, "FPC:cat_p_12" only in one
         $tags = [...$entry['tags'], ...array_map(fn ($tag) => "{$type}:{$tag}", $entry['tags'])];
         $times = array_intersect_key($cleared['tags'], array_flip($tags));
@@ -274,18 +274,18 @@ final class Cache
     }
 
     /** @param float $started when the reading of the data began: a change after this moment makes the entry old */
-    public static function put(string $type, string $key, mixed $value, array $tags, float $started): void
+    public function put(string $type, string $key, mixed $value, array $tags, float $started): void
     {
-        $type = self::type($type);
-        if (self::isOn($type)) {
+        $type = $this->type($type);
+        if ($this->isOn($type)) {
             // the list of what is cleared has to be there before the first entry
-            self::cleared();
-            self::$store->set(self::key("{$type}.{$key}"), ['at' => $started, 'tags' => $tags, 'value' => $value], self::$seconds);
+            $this->cleared();
+            self::$store->set($this->key("{$type}.{$key}"), ['at' => $started, 'tags' => $tags, 'value' => $value], self::$seconds);
         }
     }
 
     /** What is shown now has these things in it */
-    public static function tag(string ...$tags): void
+    public function tag(string ...$tags): void
     {
         foreach ($tags as $tag) {
             self::$tags[$tag] = true;
@@ -293,7 +293,7 @@ final class Cache
     }
 
     /** @return string[] tags of everything that this request has shown, with the names of their kinds: cat_p_12 is also cat_p */
-    public static function tags(): array
+    public function tags(): array
     {
         $tags = self::$tags;
         foreach (array_keys(self::$tags) as $tag) {
@@ -306,17 +306,17 @@ final class Cache
     }
 
     /** The menu has all categories in it */
-    private static function withMenu(array $tags): array
+    private function withMenu(array $tags): array
     {
         return preg_grep('/^cat_c(_\d+)?$/', $tags) ? [...$tags, 'menu'] : $tags;
     }
 
-    private static function forget(array $tags): void
+    private function forget(array $tags): void
     {
-        $tags && self::change(fn (array $cleared, float $now) => ['tags' => array_fill_keys($tags, $now) + $cleared['tags']] + $cleared);
+        $tags && $this->change(fn (array $cleared, float $now) => ['tags' => array_fill_keys($tags, $now) + $cleared['tags']] + $cleared);
     }
 
-    private static function change(\Closure $change): void
+    private function change(\Closure $change): void
     {
         self::$batch = [];
         if (! self::$types) {
@@ -325,29 +325,29 @@ final class Cache
         $save = function () use ($change) {
             self::$cleared = null;
             $now = microtime(true);
-            $cleared = $change(self::cleared(), $now);
+            $cleared = $change($this->cleared(), $now);
             // entries that are older than this are gone by themselves
             $cleared['tags'] = array_filter($cleared['tags'], fn ($at) => $at > $now - self::$seconds);
             if (count($cleared['tags']) > self::TAGS) {
                 $cleared = ['all' => $now] + self::NOTHING;
             }
-            self::$store->set(self::key('cleared'), $cleared);
+            self::$store->set($this->key('cleared'), $cleared);
             self::$cleared = $cleared;
             self::$memory = self::$once = [];
         };
         // two changes at once must not lose each other
         $provider = method_exists(self::$store, 'getStore') ? self::$store->getStore() : null;
-        $provider instanceof LockProvider ? $provider->lock(self::key('lock'), 10)->block(5, $save) : $save();
+        $provider instanceof LockProvider ? $provider->lock($this->key('lock'), 10)->block(5, $save) : $save();
     }
 
-    private static function cleared(): array
+    private function cleared(): array
     {
         if (self::$cleared === null) {
-            $cleared = self::$store->get(self::key('cleared'));
+            $cleared = self::$store->get($this->key('cleared'));
             if (! is_array($cleared)) {
                 // the list is lost, and nobody knows what is old: everything is
                 $cleared = ['all' => microtime(true)] + self::NOTHING;
-                self::$store->set(self::key('cleared'), $cleared);
+                self::$store->set($this->key('cleared'), $cleared);
             }
             self::$cleared = $cleared;
         }
@@ -356,7 +356,7 @@ final class Cache
     }
 
     /** "fpc" is FPC too */
-    private static function type(string $type): string
+    private function type(string $type): string
     {
         foreach (self::TYPES as $one) {
             if (strcasecmp($one, $type) === 0) {
@@ -366,7 +366,7 @@ final class Cache
         throw new ModuleException("There is no cache type \"{$type}\", only ".implode(', ', self::TYPES));
     }
 
-    private static function key(string $key): string
+    private function key(string $key): string
     {
         // PSR-16 does not allow some signs in a key
         return self::PREFIX.(preg_match('/^[\w.]{1,40}$/', $key) ? $key : sha1($key));

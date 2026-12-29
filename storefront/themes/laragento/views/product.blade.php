@@ -4,7 +4,7 @@
 @section('description', (string) ($product['meta_description'] ?: $product['short_description'] ?: $product['description'] ?: $product['name']))
 @section('crumbs')@foreach ($parents as $parent) <span>/</span> <a href="/{{ $parent['url'] }}">{{ $parent['name'] }}</a>@endforeach <span>/</span> <b>{{ $product['name'] }}</b>@endsection
 @php
-    $pictures = array_map(fn ($one) => ['image' => App\Pictures::url($one['image']), 'label' => $one['label'] ?: $product['name']], array_values(array_filter($gallery, fn ($one) => ! $one['video'])));
+    $pictures = array_map(fn ($one) => ['image' => app(App\Pictures::class)->url($one['image']), 'label' => $one['label'] ?: $product['name']], array_values(array_filter($gallery, fn ($one) => ! $one['video'])));
     $main = collect($gallery)->search(fn ($one) => $one['is_main']) ?: 0;
 @endphp
 @section('body', 'pb-20 lg:pb-0')
@@ -32,7 +32,7 @@
             @if ($options)<div x-show="extra" style="display:none" class="text-base" aria-live="polite">{{ __('With your options:') }} <b x-text="withOptions" data-with-options></b></div>@endif
             <a href="#reviews" class="text-sm text-muted">@if ($product['reviews'])<x-stars :percent="$product['rating']" /> {{ trans_choice(':count Review|:count Reviews', $product['reviews']) }}@else{{ __('Be the first to review this product') }}@endif</a></div>
         @slots('product.price')
-        @if ($product['short_description'])<div class="prose mt-4 text-muted">{!! App\Pictures::html($product['short_description']) !!}</div>@endif
+        @if ($product['short_description'])<div class="prose mt-4 text-muted">{!! app(App\Pictures::class)->html($product['short_description']) !!}</div>@endif
         @if ($product['tiers'])<ul class="panel mt-4 p-4 text-sm">@foreach ($product['tiers'] as $tier)<li>{{ __('Buy :qty for :price each', ['qty' => $tier['qty'], 'price' => $shop->money($tier['price'])]) }}</li>@endforeach</ul>@endif
         <form method="post" action="{{ route('cart.add') }}" class="mt-6" x-on:submit.prevent="add($el)" @if ($options) x-on:input="count($el)" @endif id="add-to-cart">
             @csrf<input type="hidden" name="product" value="{{ $product['id'] }}">
@@ -65,7 +65,7 @@
             <dl class="panel mt-4 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 p-4 text-sm" x-show="left?.sources.length" style="display:none" data-warehouses><template x-for="one in left?.sources || []" x-bind:key="one.name"><div class="contents"><dt x-text="one.name"></dt><dd class="text-right font-semibold" x-text="one.qty"></dd></div></template></dl>
         @endif
         <div class="mt-6 border-t border-line">
-            @if ($product['description'])<details class="fold" open><summary>{{ __('Details') }}</summary><div class="prose pb-4">{!! App\Pictures::html($product['description']) !!}</div></details>@endif
+            @if ($product['description'])<details class="fold" open><summary>{{ __('Details') }}</summary><div class="prose pb-4">{!! app(App\Pictures::class)->html($product['description']) !!}</div></details>@endif
             @if ($attributes)<details class="fold"><summary>{{ __('More Information') }}</summary><dl class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 pb-5">@foreach ($attributes as $one)<dt class="text-muted">{{ $one['label'] }}</dt><dd>{{ html_entity_decode($one['value']) }}</dd>@endforeach</dl></details>@endif
             @slots('product.details')
         </div>

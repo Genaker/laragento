@@ -33,7 +33,7 @@ class GroupPriceTest extends TestCase
             ]);
         }
         foreach (['vip' => $this->group, 'usual' => 1] as $name => $group) {
-            $customer = Customers::register("{$name}@example.com", self::PASSWORD, 'Anna', 'Bond');
+            $customer = Customers::make()->register("{$name}@example.com", self::PASSWORD, 'Anna', 'Bond');
             DB::table('customer_entity')->where('entity_id', $customer->entity_id)->update(['group_id' => $group]);
         }
     }

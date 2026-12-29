@@ -5,7 +5,7 @@ namespace Laragento\Modules;
 use Carbon\CarbonImmutable;
 
 /**
- * Settings of the shop, as in Stores > Configuration: Settings::get('general/locale/timezone')
+ * Settings of the shop, as in Stores > Configuration: Settings::make()->get('general/locale/timezone')
  *
  * The value of the store is first, then of its website, then of the whole shop. A setting that nobody has changed is not in
  * the database but in the files of Magento; the ones that the modules need are here, for others give your own default value.
@@ -103,9 +103,9 @@ class Settings extends Module
     ];
 
     /** @param int|string|null $store ID or code; without it the value for the whole shop */
-    public static function get(string $path, mixed $default = null, int|string|null $store = null): mixed
+    public function get(string $path, mixed $default = null, int|string|null $store = null): mixed
     {
-        return static::many([$path], $store)[$path] ?? $default;
+        return $this->many([$path], $store)[$path] ?? $default;
     }
 
     /**
@@ -113,16 +113,16 @@ class Settings extends Module
      *
      * @return array path => value, null when nothing is known about it
      */
-    public static function many(array $paths, int|string|null $store = null): array
+    public function many(array $paths, int|string|null $store = null): array
     {
         $scopes = ['default' => 0];
         if ($store !== null) {
-            $storeId = static::storeId($store);
+            $storeId = $this->storeId($store);
             // the more exact scope comes later and wins
-            $scopes += ['websites' => static::websiteId($storeId), 'stores' => $storeId];
+            $scopes += ['websites' => $this->websiteId($storeId), 'stores' => $storeId];
         }
         $values = array_intersect_key(self::DEFAULTS, array_flip($paths));
-        $rows = Cache::isOn(Cache::CONFIG) || Cache::inBatch() ? static::all() : static::rows($paths);
+        $rows = Cache::make()->isOn(Cache::CONFIG) || Cache::make()->inBatch() ? $this->all() : $this->rows($paths);
         foreach ($scopes as $scope => $id) {
             $values = array_intersect_key($rows["{$scope} {$id}"] ?? [], array_flip($paths)) + $values;
         }
@@ -131,16 +131,16 @@ class Settings extends Module
     }
 
     /** Everything that is set in the shop; one short query tells if something has changed since the last time */
-    private static function all(): array
+    private function all(): array
     {
-        return Cache::remember(Cache::CONFIG, 'settings', fn () => static::rows(), ['config'], fn () => static::version());
+        return Cache::make()->remember(Cache::CONFIG, 'settings', fn () => $this->rows(), ['config'], fn () => $this->version());
     }
 
     /** It is another one after every change of the settings */
-    public static function version(): string
+    public function version(): string
     {
-        return Cache::once('settings.version', function () {
-            $last = static::table('core_config_data')
+        return Cache::make()->once('settings.version', function () {
+            $last = $this->table('core_config_data')
                 ->selectRaw('count(*) as number, max(config_id) as id, max(updated_at) as changed, localtimestamp as now')->first();
             // the time has only seconds: during a change and just after it nothing that is kept can be trusted
             $isNew = $last->changed !== null && strtotime($last->now) - strtotime($last->changed) < 3;
@@ -150,10 +150,10 @@ class Settings extends Module
     }
 
     /** @return array<string, array<string, ?string>> "stores 1" => [path => value] */
-    private static function rows(?array $paths = null): array
+    private function rows(?array $paths = null): array
     {
         $rows = [];
-        foreach (static::table('core_config_data')->when($paths !== null, fn ($some) => $some->whereIn('path', $paths))
+        foreach ($this->table('core_config_data')->when($paths !== null, fn ($some) => $some->whereIn('path', $paths))
             ->get(['path', 'scope', 'scope_id', 'value']) as $row) {
             $rows["{$row->scope} {$row->scope_id}"][$row->path] = $row->value;
         }
@@ -162,14 +162,14 @@ class Settings extends Module
     }
 
     /** For yes/no settings */
-    public static function isOn(string $path, int|string|null $store = null): bool
+    public function isOn(string $path, int|string|null $store = null): bool
     {
-        return ! in_array(static::get($path, null, $store), [null, '', '0', 'false'], true);
+        return ! in_array($this->get($path, null, $store), [null, '', '0', 'false'], true);
     }
 
     /** The time in the shop now; Magento keeps UTC in the database */
-    public static function now(int|string|null $store = null): CarbonImmutable
+    public function now(int|string|null $store = null): CarbonImmutable
     {
-        return CarbonImmutable::now(static::get('general/locale/timezone', null, $store));
+        return CarbonImmutable::now($this->get('general/locale/timezone', null, $store));
     }
 }

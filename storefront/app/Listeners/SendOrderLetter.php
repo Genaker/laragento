@@ -17,6 +17,6 @@ class SendOrderLetter
     {
         $url = url('/');
         // after the answer, so that nobody waits for the mail server
-        app()->terminating(fn () => rescue(fn () => Letters::send(new SendOrderEmail($order->number, $url))));
+        app()->terminating(fn () => rescue(fn () => app(Letters::class)->send(new SendOrderEmail($order->number, $url))));
     }
 }

@@ -24,7 +24,7 @@ class StoreProvider extends ServiceProvider
         $this->app->scoped(Shop::class);
         $this->app->scoped(Widgets::class);
         $this->app->singleton(Slots::class);
-        Overrides::bind($this->app, config('overrides'));
+        (new Overrides)->bind($this->app);
         $root = $this->magento();
         if ($root) {
             $this->useDatabaseOf($root);
@@ -33,7 +33,7 @@ class StoreProvider extends ServiceProvider
         $this->keepConnection();
         $key = config('store.key') ?: ($root ? (DB::getMageConfig("{$root}/app/etc/env.php")['crypt']['key'] ?? null) : null);
         if ($key) {
-            Tokens::useKey($key);
+            Tokens::make()->useKey($key);
         }
     }
 
@@ -67,7 +67,7 @@ class StoreProvider extends ServiceProvider
             $config = $root ? "{$root}/app/etc/config.php" : '';
             $wanted = ! is_file($config) || (DB::getMageConfig($config)['modules']['Magento_InventorySales'] ?? 0);
         }
-        Inventory::use(filter_var($wanted, FILTER_VALIDATE_BOOL));
+        Inventory::make()->use(filter_var($wanted, FILTER_VALIDATE_BOOL));
     }
 
     private function keepConnection(): void
@@ -91,9 +91,9 @@ class StoreProvider extends ServiceProvider
     {
         $this->bootPayments();
         $this->bootCache();
-        View::composer('layout', fn ($view) => $view->with(['shop' => $shop = $this->app->make(Shop::class), 'menu' => Categories::tree($shop->store())]));
+        View::composer('layout', fn ($view) => $view->with(['shop' => $shop = $this->app->make(Shop::class), 'menu' => Categories::make()->tree($shop->store())]));
         // a part of the page that is different for every visitor, see App\Http\Middleware\PageCache
-        Blade::directive('live', fn ($name) => "<?php echo App\Http\Middleware\PageCache::live({$name}); ?>");
+        Blade::directive('live', fn ($name) => "<?php echo app(App\Http\Middleware\PageCache::class)->live({$name}); ?>");
         // a place for your own content, with the variables that the template has
         Blade::directive('slots', fn ($name) => "<?php echo app(App\Slots::class)->show({$name}, array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1])); ?>");
         Blade::directive('money', fn ($price) => "<?php echo e(app(App\Shop::class)->money({$price})); ?>");
@@ -101,15 +101,15 @@ class StoreProvider extends ServiceProvider
 
     private function bootPayments(): void
     {
-        Payments::waitFor(config('payments.minutes'));
+        Payments::make()->waitFor(config('payments.minutes'));
         // in the order of the setting
         $methods = array_filter(array_map(fn (string $code) => config("payments.methods.{$code}"), config('payments.on')));
-        Payments::using(...array_map(fn (array $method) => new $method['class']($method), array_values($methods)));
+        Payments::make()->using(...array_map(fn (array $method) => new $method['class']($method), array_values($methods)));
     }
 
     private function bootCache(): void
     {
         $types = config('store.cache');
-        Cache::using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);
+        Cache::make()->using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);
     }
 }

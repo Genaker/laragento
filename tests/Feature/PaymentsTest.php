@@ -43,18 +43,18 @@ class PaymentsTest extends TestCase
     {
         parent::setUp();
         $this->skipUnlessDatabaseReachable();
-        Tokens::useKey('0123456789abcdef0123456789abcdef');
+        Tokens::make()->useKey('0123456789abcdef0123456789abcdef');
         DB::table('salesrule')->update(['is_active' => 0]);
         DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => 'carriers/tablerate/active'], ['value' => 0]);
         DB::table('cataloginventory_stock_item')->where('product_id', $this->product())->update(['qty' => 10, 'is_in_stock' => 1]);
         TestPay::reset();
         TestForm::reset();
-        Payments::using(new TestPay(['title' => 'Test pay']), new TestForm, new BankAccount);
+        Payments::make()->using(new TestPay(['title' => 'Test pay']), new TestForm, new BankAccount);
     }
 
     protected function tearDown(): void
     {
-        Payments::using();
+        Payments::make()->using();
         parent::tearDown();
     }
 
@@ -63,21 +63,21 @@ class PaymentsTest extends TestCase
         Event::fake([OrderPaid::class]);
         $number = $this->order();
         $this->assertSame(['pending_payment', 0], [$this->row($number)->state, (int) $this->row($number)->send_email]);
-        $url = Payments::start($number, self::BACK, null, 'https://shop.example.com/notify');
+        $url = Payments::make()->start($number, self::BACK, null, 'https://shop.example.com/notify');
         $this->assertStringStartsWith('https://pay.example.com/', $url);
-        $this->assertSame($url, Payments::start($number, self::BACK), 'the second click opens the same page');
+        $this->assertSame($url, Payments::make()->start($number, self::BACK), 'the second click opens the same page');
         $this->assertSame([39.0, 'USD', self::BACK], [TestPay::$started->amount, TestPay::$started->currency, TestPay::$started->cancel]);
-        $this->assertSame('open', Payments::sync($number));
+        $this->assertSame('open', Payments::make()->sync($number));
 
         TestPay::$says = Result::processing();
-        $this->assertSame('processing', Payments::sync($number));
+        $this->assertSame('processing', Payments::make()->sync($number));
         TestPay::$says = Result::paid('T-1', 39, 'usd', ['Card' => 'Visa •••• 4242']);
-        $this->assertSame(['paid', 'paid'], [Payments::sync($number), Payments::sync($number)]);
+        $this->assertSame(['paid', 'paid'], [Payments::make()->sync($number), Payments::make()->sync($number)]);
         $row = $this->row($number);
         $this->assertSame(['processing', 39.0, 0.0], [$row->state, (float) $row->total_paid, (float) $row->total_due]);
         $this->assertSame([1, 1], [DB::table('sales_invoice')->where('order_id', $row->entity_id)->count(), DB::table('sales_payment_transaction')->where('order_id', $row->entity_id)->count()]);
-        $this->assertNull(Payments::start($number, self::BACK), 'nothing to pay any more');
-        $this->assertSame('paid', Payments::cancel($number));
+        $this->assertNull(Payments::make()->start($number, self::BACK), 'nothing to pay any more');
+        $this->assertSame('paid', Payments::make()->cancel($number));
         Event::assertDispatchedTimes(OrderPaid::class, 1);
     }
 
@@ -88,9 +88,9 @@ class PaymentsTest extends TestCase
         $before = $this->stock();
         $number = $this->order(cart: $cart);
         $this->assertSame($before - 1, $this->stock());
-        Payments::start($number, self::BACK);
+        Payments::make()->start($number, self::BACK);
         TestPay::$says = Result::failed('Not enough money');
-        $this->assertSame('canceled', Payments::sync($number));
+        $this->assertSame('canceled', Payments::make()->sync($number));
         $this->assertSame($before, $this->stock());
         $this->assertSame(1, (int) $cart->refresh()->is_active);
         $this->assertStringContainsString('Not enough money', $this->comments($number));
@@ -101,22 +101,22 @@ class PaymentsTest extends TestCase
     public function test_the_customer_leaves(): void
     {
         $number = $this->order();
-        Payments::start($number, self::BACK);
-        $this->assertSame('canceled', Payments::cancel($number));
+        Payments::make()->start($number, self::BACK);
+        $this->assertSame('canceled', Payments::make()->cancel($number));
         $this->assertSame(['start', 'close', 'last check'], TestPay::$asked, 'first nobody can pay, then the last look');
 
         // paid in the last moment
         $number = $this->order();
-        Payments::start($number, self::BACK);
+        Payments::make()->start($number, self::BACK);
         TestPay::$says = Result::paid('T-2', 39, 'USD');
-        $this->assertSame('paid', Payments::cancel($number));
+        $this->assertSame('paid', Payments::make()->cancel($number));
 
         // without an answer nothing is canceled
         $number = $this->order();
-        Payments::start($number, self::BACK);
+        Payments::make()->start($number, self::BACK);
         TestPay::$isBroken = true;
         try {
-            Payments::cancel($number);
+            Payments::make()->cancel($number);
             $this->fail('no exception');
         } catch (GatewayException) {
             $this->assertSame('pending_payment', $this->row($number)->state);
@@ -126,18 +126,18 @@ class PaymentsTest extends TestCase
     public function test_money_that_is_late_or_wrong(): void
     {
         $number = $this->order();
-        Payments::start($number, self::BACK);
-        Payments::cancel($number);
+        Payments::make()->start($number, self::BACK);
+        Payments::make()->cancel($number);
         TestPay::$says = Result::paid('T-3', 39, 'USD');
-        $this->assertSame(['canceled', 'canceled'], [Payments::sync($number), Payments::sync($number)]);
+        $this->assertSame(['canceled', 'canceled'], [Payments::make()->sync($number), Payments::make()->sync($number)]);
         $this->assertSame(['refund 39 USD'], array_values(array_filter(TestPay::$asked, fn ($one) => str_starts_with($one, 'refund'))), 'it goes back once');
 
         foreach ([[1, 'USD'], [39, 'EUR']] as $i => [$amount, $currency]) {
             TestPay::$says = null;
             $number = $this->order();
-            Payments::start($number, self::BACK);
+            Payments::make()->start($number, self::BACK);
             TestPay::$says = Result::paid("T-wrong-{$i}", $amount, $currency);
-            $this->assertSame('processing', Payments::sync($number));
+            $this->assertSame('processing', Payments::make()->sync($number));
             $this->assertSame(['payment_review', 'fraud', 0], [$this->row($number)->state, $this->row($number)->status, DB::table('sales_invoice')->where('order_id', $this->row($number)->entity_id)->count()]);
         }
     }
@@ -145,7 +145,7 @@ class PaymentsTest extends TestCase
     public function test_a_message_of_the_provider(): void
     {
         $number = $this->order();
-        Payments::start($number, self::BACK);
+        Payments::make()->start($number, self::BACK);
         $id = json_decode(DB::table('sales_order_payment')->where('parent_id', $this->row($number)->entity_id)->value('additional_information'), true)['gateway_payment'];
         TestPay::$says = Result::paid('T-4', 39, 'USD');
         $this->postJson('/api/payments/testpay/webhook', ['payment' => $id], ['Signature' => 'bad'])->assertStatus(400);
@@ -161,14 +161,14 @@ class PaymentsTest extends TestCase
     {
         [$old, $new] = [$this->order(), $this->order()];
         DB::table('sales_order')->where('increment_id', $old)->update(['created_at' => gmdate('Y-m-d H:i:s', time() - 7200)]);
-        $result = Payments::expire();
+        $result = Payments::make()->expire();
         $this->assertSame('canceled', $result[$old]);
         $this->assertArrayNotHasKey($new, $result);
     }
 
     public function test_an_order_through_the_api(): void
     {
-        $cart = Carts::maskedId($this->cart());
+        $cart = Carts::make()->maskedId($this->cart());
         $order = ['email' => self::EMAIL, 'address' => self::ADDRESS, 'method' => 'flatrate_flatrate', 'payment' => 'testpay'];
         $this->getJson("/api/carts/{$cart}/payment")->assertNotFound();
         $this->postJson("/api/carts/{$cart}/order", $order)->assertStatus(422)->assertSee('return_url');
@@ -193,7 +193,7 @@ class PaymentsTest extends TestCase
     public function test_a_card_on_our_page(): void
     {
         $number = $this->order('testform');
-        $url = Payments::start($number, self::BACK, 'https://shop.example.com/cart');
+        $url = Payments::make()->start($number, self::BACK, 'https://shop.example.com/cart');
         $this->assertStringContainsString("/api/payments/testform/page/{$number}-", $url);
         $this->get($url)->assertOk()->assertSee('<i>39 USD</i>', false)->assertSee('$39.00')->assertSee('https://shop.example.com/cart')
             ->assertHeader('Referrer-Policy', 'no-referrer');
@@ -203,10 +203,10 @@ class PaymentsTest extends TestCase
 
         $this->postJson($url, ['nonce' => 'bad'])->assertOk()->assertExactJson(['message' => 'The card was declined']);
         $this->postJson($url, ['nonce' => 'bad'], ['Accept-Language' => 'xx'])->assertOk()->assertJsonMissingPath('url');
-        $this->assertSame('open', Payments::known($number), 'another card can be tried');
+        $this->assertSame('open', Payments::make()->known($number), 'another card can be tried');
         $this->postJson($url, ['nonce' => 'good', 'ip' => '203.0.113.9'])->assertOk()->assertExactJson(['url' => self::BACK]);
         $this->assertSame('127.0.0.1', TestForm::$ip, 'the address is the true one, not from the form');
-        $this->assertSame('paid', Payments::known($number));
+        $this->assertSame('paid', Payments::make()->known($number));
         $this->postJson($url, ['nonce' => 'good'])->assertOk()->assertExactJson(['url' => self::BACK]);
         $this->get($url)->assertRedirect(self::BACK);
         $this->assertSame(3, TestForm::$asked, 'the money is taken once');
@@ -215,17 +215,17 @@ class PaymentsTest extends TestCase
 
     public function test_a_card_with_a_lost_answer_and_with_many_attempts(): void
     {
-        $url = Payments::start($number = $this->order('testform'), self::BACK);
+        $url = Payments::make()->start($number = $this->order('testform'), self::BACK);
         $this->postJson($url, ['nonce' => 'lost'])->assertOk()->assertJsonMissingPath('url');
         $this->postJson($url, ['nonce' => 'good'])->assertOk()->assertExactJson(['url' => self::BACK]);
-        $this->assertSame(['paid', 1], [Payments::known($number), TestForm::$asked], 'the first payment is found');
+        $this->assertSame(['paid', 1], [Payments::make()->known($number), TestForm::$asked], 'the first payment is found');
 
-        $url = Payments::start($number = $this->order('testform'), self::BACK, 'https://shop.example.com/cart');
+        $url = Payments::make()->start($number = $this->order('testform'), self::BACK, 'https://shop.example.com/cart');
         foreach (range(1, 4) as $try) {
             $this->postJson($url, ['nonce' => 'bad'])->assertJsonPath('message', 'The card was declined');
         }
         $this->postJson($url, ['nonce' => 'bad'])->assertExactJson(['url' => 'https://shop.example.com/cart']);
-        $this->assertSame('canceled', Payments::known($number));
+        $this->assertSame('canceled', Payments::make()->known($number));
         $this->postJson($url, ['nonce' => 'good'])->assertOk()->assertExactJson(['url' => self::BACK]);
         $this->assertSame(6, TestForm::$asked, 'a canceled order takes no money');
     }
@@ -246,52 +246,52 @@ class PaymentsTest extends TestCase
         }
         $number = $this->order('bankaccount', self::ACCOUNT);
         $this->assertSame(['new', 'pending'], [$this->row($number)->state, $this->row($number)->status]);
-        $this->assertContains($number, Payments::waiting('bankaccount'));
-        $this->assertEquals(self::ACCOUNT, Payments::account($number));
+        $this->assertContains($number, Payments::make()->waiting('bankaccount'));
+        $this->assertEquals(self::ACCOUNT, Payments::make()->account($number));
 
         // the whole number is nowhere, only encrypted
         $row = DB::table('sales_order_payment')->where('parent_id', $this->row($number)->entity_id)->first();
         $this->assertSame('6789', $row->cc_last_4);
         $this->assertStringNotContainsString('123456789', json_encode($row));
-        $this->assertSame('Checking •••• 6789', Orders::get($number, 'payment')['payment']['account']);
+        $this->assertSame('Checking •••• 6789', Orders::make()->get($number, 'payment')['payment']['account']);
 
         // our process has asked the bank
-        $this->assertSame(['paid', 'paid'], [Payments::confirm($number, 'ACH-7'), Payments::confirm($number, 'ACH-7')]);
+        $this->assertSame(['paid', 'paid'], [Payments::make()->confirm($number, 'ACH-7'), Payments::make()->confirm($number, 'ACH-7')]);
         $this->assertSame(1, DB::table('sales_invoice')->where('order_id', $this->row($number)->entity_id)->count());
-        $this->assertNotContains($number, Payments::waiting('bankaccount'));
-        $this->assertSame('paid', Payments::decline($number), 'a paid order is not canceled');
+        $this->assertNotContains($number, Payments::make()->waiting('bankaccount'));
+        $this->assertSame('paid', Payments::make()->decline($number), 'a paid order is not canceled');
 
         $number = $this->order('bankaccount', self::ACCOUNT);
-        $this->assertSame('canceled', Payments::decline($number, 'No such account'));
-        $this->assertNull(Payments::account($number), 'and the number of the account is erased');
+        $this->assertSame('canceled', Payments::make()->decline($number, 'No such account'));
+        $this->assertNull(Payments::make()->account($number), 'and the number of the account is erased');
 
         $number = $this->order('bankaccount', self::ACCOUNT);
-        $this->assertSame(['processing', 'payment_review'], [Payments::confirm($number, 'ACH-8', 10), $this->row($number)->state]);
+        $this->assertSame(['processing', 'payment_review'], [Payments::make()->confirm($number, 'ACH-8', 10), $this->row($number)->state]);
     }
 
     public function test_secrets(): void
     {
-        $old = Secrets::encrypt('text');
+        $old = Secrets::make()->encrypt('text');
         $this->assertStringStartsWith('0:3:', $old);
-        Tokens::useKey("0123456789abcdef0123456789abcdef\nbase64".base64_encode(str_repeat('k', 32)));
-        $this->assertStringStartsWith('1:3:', Secrets::encrypt('text'));
-        $this->assertSame(['text', 'text'], [Secrets::decrypt($old), Secrets::decrypt(Secrets::encrypt('text'))]);
-        $this->assertSame([null, null, null], array_map(Secrets::decrypt(...), ['', 'text', substr($old, 0, -6).'AAAA==']));
+        Tokens::make()->useKey("0123456789abcdef0123456789abcdef\nbase64".base64_encode(str_repeat('k', 32)));
+        $this->assertStringStartsWith('1:3:', Secrets::make()->encrypt('text'));
+        $this->assertSame(['text', 'text'], [Secrets::make()->decrypt($old), Secrets::make()->decrypt(Secrets::make()->encrypt('text'))]);
+        $this->assertSame([null, null, null], array_map(Secrets::make()->decrypt(...), ['', 'text', substr($old, 0, -6).'AAAA==']));
     }
 
     // inside
 
     private function cart(): Quote
     {
-        $cart = Carts::create();
-        Carts::add($cart, '24-MB01', 1);
+        $cart = Carts::make()->create();
+        Carts::make()->add($cart, '24-MB01', 1);
 
         return $cart;
     }
 
     private function order(string $payment = 'testpay', array $details = [], ?Quote $cart = null): string
     {
-        return Checkout::place($cart ?? $this->cart(), self::EMAIL, self::ADDRESS, 'flatrate_flatrate', $payment, details: $details);
+        return Checkout::make()->place($cart ?? $this->cart(), self::EMAIL, self::ADDRESS, 'flatrate_flatrate', $payment, details: $details);
     }
 
     private function row(string $number): object

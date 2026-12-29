@@ -20,7 +20,7 @@ class Choices
             }
         }
         foreach ($choice['variants'] as &$variant) {
-            $variant['image'] = Pictures::url($variant['image']);
+            $variant['image'] = app(Pictures::class)->url($variant['image']);
             $variant['amount'] = $variant['price'];
             foreach (['price', 'old_price'] as $field) {
                 $variant[$field] = $variant[$field] === null ? null : $this->shop->money($variant[$field]);

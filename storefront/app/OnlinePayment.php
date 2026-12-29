@@ -11,7 +11,7 @@ use Laragento\Payments\GatewayException;
 /** The order of this visitor that waits for the money on the page of a provider */
 class OnlinePayment
 {
-    public function __construct(private Session $session, private Shop $shop) {}
+    public function __construct(private Session $session, private Shop $shop, private Payments $payments) {}
 
     public function wait(string $number): void
     {
@@ -31,10 +31,10 @@ class OnlinePayment
             return null;
         }
         try {
-            $url = Payments::start($number, route('checkout.paid'), route('checkout.canceled'), route('laragento.payment', Payments::methodOf($number)));
+            $url = $this->payments->start($number, route('checkout.paid'), route('checkout.canceled'), route('laragento.payment', $this->payments->methodOf($number)));
         } catch (GatewayException $e) {
             report($e);
-            rescue(fn () => $this->settle(fn () => Payments::cancel($number, 'The payment could not be opened')));
+            rescue(fn () => $this->settle(fn () => $this->payments->cancel($number, 'The payment could not be opened')));
             throw new ModuleException(__('The payment does not work now, try again or choose another way to pay'));
         }
         $url ?? $this->session->forget('paying');
@@ -45,7 +45,7 @@ class OnlinePayment
     /**
      * Asks the provider: the truth is what it says, not that the customer came back
      *
-     * @param  Closure  $question  Payments::sync(...) or Payments::cancel(...)
+     * @param  Closure  $question  $this->payments->sync(...) or $this->payments->cancel(...)
      * @return string the state of the payment: paid, canceled, open...
      *
      * @throws GatewayException when the provider does not answer

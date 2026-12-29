@@ -37,7 +37,7 @@ class ThemesTest extends TestCase
         mkdir(dirname($file), recursive: true);
         touch($file);
         try {
-            $this->assertSame(['/themes/forest/css/store.css', '/js/store.js'], [Theme::url('css/store.css'), Theme::url('js/store.js')]);
+            $this->assertSame(['/themes/forest/css/store.css', '/js/store.js'], [app(Theme::class)->url('css/store.css'), app(Theme::class)->url('js/store.js')]);
         } finally {
             unlink($file);
             rmdir(public_path('themes/forest/css'));

@@ -25,12 +25,12 @@ class DatabaseEngine extends Engine
         if (mb_strlen(implode('', $words)) < 2) {
             return [];
         }
-        $attributes = static::table('eav_attribute as a')->join('catalog_eav_attribute as c', 'c.attribute_id', '=', 'a.attribute_id')
+        $attributes = $this->table('eav_attribute as a')->join('catalog_eav_attribute as c', 'c.attribute_id', '=', 'a.attribute_id')
             ->where('c.is_searchable', 1)->whereIn('a.backend_type', ['varchar', 'text'])
             ->whereIn('a.frontend_input', ['text', 'textarea'])->get(['a.attribute_id', 'a.attribute_code', 'a.backend_type']);
         $score = null;
         foreach ($words as $word) {
-            $found = static::withParents(static::find($word, $attributes, $storeId));
+            $found = $this->withParents($this->find($word, $attributes, $storeId));
             // every word must be found
             $score = $score === null ? $found : array_intersect_key($score, $found);
             foreach ($score as $id => $points) {
@@ -44,17 +44,17 @@ class DatabaseEngine extends Engine
     }
 
     /** @return array<int, int> ID => points: a word in the name is worth more than in the description */
-    private static function find(string $word, \Illuminate\Support\Collection $attributes, int $storeId): array
+    private function find(string $word, \Illuminate\Support\Collection $attributes, int $storeId): array
     {
         // "jackets" finds a jacket
         $stem = mb_strlen($word) > 3 && str_ends_with($word, 's') && ! str_ends_with($word, 'ss') ? mb_substr($word, 0, -1) : $word;
         $like = '%'.addcslashes($stem, '%_\\').'%';
-        $points = static::table('catalog_product_entity')->whereRaw('LOWER(sku) LIKE ?', [$like])
+        $points = $this->table('catalog_product_entity')->whereRaw('LOWER(sku) LIKE ?', [$like])
             ->pluck('entity_id')->mapWithKeys(fn ($id) => [(int) $id => 8])->all();
         foreach ($attributes->groupBy('backend_type') as $type => $list) {
             $nameId = $list->firstWhere('attribute_code', 'name')?->attribute_id;
             $table = "catalog_product_entity_{$type}";
-            $rows = static::table("{$table} as v")->whereIntegerInRaw('v.attribute_id', $list->pluck('attribute_id')->all())
+            $rows = $this->table("{$table} as v")->whereIntegerInRaw('v.attribute_id', $list->pluck('attribute_id')->all())
                 ->whereRaw('LOWER(v.value) LIKE ?', [$like])
                 ->where(fn ($own) => $own->where('v.store_id', $storeId)
                     ->orWhere(fn ($default) => $default->where('v.store_id', 0)
@@ -70,10 +70,10 @@ class DatabaseEngine extends Engine
     }
 
     /** A product inside a configurable one has no page, its parent is shown */
-    private static function withParents(array $points): array
+    private function withParents(array $points): array
     {
         foreach (array_chunk(array_keys($points), 5000) as $ids) {
-            foreach (static::table('catalog_product_super_link')->whereIntegerInRaw('product_id', $ids)->get(['product_id', 'parent_id']) as $link) {
+            foreach ($this->table('catalog_product_super_link')->whereIntegerInRaw('product_id', $ids)->get(['product_id', 'parent_id']) as $link) {
                 $points[$link->parent_id] = max($points[$link->parent_id] ?? 0, $points[$link->product_id]);
             }
         }

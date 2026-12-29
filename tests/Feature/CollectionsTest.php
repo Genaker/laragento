@@ -82,13 +82,13 @@ class CollectionsTest extends TestCase
         $none = Product::full()->whereRaw('1 = 0')->get();
         $this->assertCount(0, $none);
         $this->assertCount(0, (new Models())->load(self::PARTS));
-        foreach (Products::parts([], Products::PARTS) as $part => $found) {
+        foreach (Products::make()->parts([], Products::PARTS) as $part => $found) {
             $this->assertSame([], $found, $part);
         }
-        $this->assertSame([], Products::prices([]));
-        $this->assertSame([], Stock::many([]));
-        $this->assertSame([], Categories::parentsOf([]));
-        $this->assertSame([], Categories::childrenOf([]));
+        $this->assertSame([], Products::make()->prices([]));
+        $this->assertSame([], Stock::make()->many([]));
+        $this->assertSame([], Categories::make()->parentsOf([]));
+        $this->assertSame([], Categories::make()->childrenOf([]));
     }
 
     public function test_the_same_product_twice_in_a_list(): void
@@ -115,7 +115,7 @@ class CollectionsTest extends TestCase
         $category = Category::with('products.gallery', 'products.prices')->find($link->category_id);
         $product = $category->products->firstWhere('entity_id', $link->product_id);
         $this->assertTrue($product->relationLoaded('gallery'));
-        $this->assertSame(Products::gallery((int) $link->product_id), $product->gallery->all());
+        $this->assertSame(Products::make()->gallery((int) $link->product_id), $product->gallery->all());
         $this->assertNotNull($product->prices['price']);
     }
 
@@ -156,18 +156,18 @@ class CollectionsTest extends TestCase
     public function test_stock_of_all_types(): void
     {
         $ids = array_map(fn ($type) => $this->id($type), ['simple', 'downloadable', 'configurable', 'grouped', 'bundle']);
-        $many = Stock::many($ids);
-        $sellable = Stock::sellable($ids);
+        $many = Stock::make()->many($ids);
+        $sellable = Stock::make()->sellable($ids);
         foreach ($ids as $place => $id) {
             $this->assertSame(in_array($id, $sellable, true), $many[$id]['in_stock']);
-            $place < 2 ? $this->assertSame(Stock::available($id), $many[$id]['qty']) : $this->assertNull($many[$id]['qty']);
+            $place < 2 ? $this->assertSame(Stock::make()->available($id), $many[$id]['qty']) : $this->assertNull($many[$id]['qty']);
         }
-        $this->assertSame(['in_stock' => false, 'qty' => 0.0], Stock::many([99999999])[99999999]);
+        $this->assertSame(['in_stock' => false, 'qty' => 0.0], Stock::make()->many([99999999])[99999999]);
     }
 
     public function test_unknown_parts(): void
     {
-        foreach ([fn () => Products::get('MH01', with: ['x']), fn () => Products::parts([1], ['x'])] as $call) {
+        foreach ([fn () => Products::make()->get('MH01', with: ['x']), fn () => Products::make()->parts([1], ['x'])] as $call) {
             try {
                 $call();
                 $this->fail('There is no part "x"');
@@ -197,7 +197,7 @@ class CollectionsTest extends TestCase
 
     public function test_full_loads_everything_of_every_model(): void
     {
-        \Laragento\Modules\Carts::create();
+        \Laragento\Modules\Carts::make()->create();
         foreach ([Product::class, Category::class, Customer::class, Order::class, Invoice::class, Shipment::class, Creditmemo::class, Cart::class] as $class) {
             $model = $class::full()->firstOrFail();
             $names = (new \ReflectionProperty($model, 'full'))->getValue($model);
@@ -221,10 +221,10 @@ class CollectionsTest extends TestCase
     public function test_parts_of_a_customer(): void
     {
         $customer = Customer::orderBy('entity_id')->first();
-        $this->assertSame(['is_subscribed'], array_keys(array_diff_key(Customers::get($customer, ['is_subscribed']), Customers::get($customer))));
-        \Laragento\Modules\Newsletter::subscribe($customer);
-        $this->assertTrue(Customers::get($customer, ['is_subscribed'])['is_subscribed']);
-        \Laragento\Modules\Wishlists::add($customer, '24-MB01');
-        $this->assertContains('24-MB01', array_column(Customers::get($customer, ['wishlist'])['wishlist'], 'sku'));
+        $this->assertSame(['is_subscribed'], array_keys(array_diff_key(Customers::make()->get($customer, ['is_subscribed']), Customers::make()->get($customer))));
+        \Laragento\Modules\Newsletter::make()->subscribe($customer);
+        $this->assertTrue(Customers::make()->get($customer, ['is_subscribed'])['is_subscribed']);
+        \Laragento\Modules\Wishlists::make()->add($customer, '24-MB01');
+        $this->assertContains('24-MB01', array_column(Customers::make()->get($customer, ['wishlist'])['wishlist'], 'sku'));
     }
 }

@@ -7,9 +7,9 @@ use Laragento\Models\CustomerEntity;
 /**
  * "My Orders" of a customer, and any order with its documents for the back office. New orders: see Checkout.
  *
- * Orders::get('000000001')                                  any order by its number: check first who asks
- * Orders::get('000000001', ['items', 'invoices'])           with these parts, Orders::full('000000001') has all of them
- * Orders::get($customer, '000000001')                       for the page of a customer: null when it is an order of somebody else
+ * Orders::make()->get('000000001')                                  any order by its number: check first who asks
+ * Orders::make()->get('000000001', ['items', 'invoices'])           with these parts, Orders::make()->full('000000001') has all of them
+ * Orders::make()->get($customer, '000000001')                       for the page of a customer: null when it is an order of somebody else
  */
 class Orders extends Module
 {
@@ -21,20 +21,20 @@ class Orders extends Module
     /**
      * @return array{items: array, total: int, page: int, pages: int}
      */
-    public static function ofCustomer(CustomerEntity $customer, int $page = 1, int $perPage = 10): array
+    public function ofCustomer(CustomerEntity $customer, int $page = 1, int $perPage = 10): array
     {
         if ($perPage < 1 || $perPage > 100) {
             throw new ModuleException('A page has from 1 to 100 orders');
         }
-        $query = static::table('sales_order')->where('customer_id', $customer->entity_id);
+        $query = $this->table('sales_order')->where('customer_id', $customer->entity_id);
         $total = $query->count();
         $pages = max(1, (int) ceil($total / $perPage));
         $page = max(1, min($page, $pages));
         $rows = $query->orderByDesc('created_at')->orderByDesc('entity_id')->forPage($page, $perPage)->get();
-        $statuses = static::statuses($rows->pluck('status')->all());
+        $statuses = $this->statuses($rows->pluck('status')->all());
 
         return [
-            'items' => $rows->map(fn ($row) => static::short($row, $statuses))->all(),
+            'items' => $rows->map(fn ($row) => $this->short($row, $statuses))->all(),
             'total' => $total, 'page' => $page, 'pages' => $pages,
         ];
     }
@@ -45,29 +45,29 @@ class Orders extends Module
      * @param CustomerEntity|int|string $customer the customer, or the number of the order (an integer is its ID)
      * @param string|string[] $number the number when the customer is first, otherwise the parts to add, from PARTS
      */
-    public static function get(CustomerEntity|int|string $customer, string|array $number = []): ?array
+    public function get(CustomerEntity|int|string $customer, string|array $number = []): ?array
     {
         if (! $customer instanceof CustomerEntity) {
-            return static::find($customer, (array) $number);
+            return $this->find($customer, (array) $number);
         }
         if (! is_string($number)) {
             throw new ModuleException('Which order of the customer? Its number is needed');
         }
 
-        $row = static::table('sales_order')->where('customer_id', $customer->entity_id)->where('increment_id', $number)->first();
+        $row = $this->table('sales_order')->where('customer_id', $customer->entity_id)->where('increment_id', $number)->first();
         if (! $row) {
             return null;
         }
-        $addresses = static::addresses((int) $row->entity_id);
+        $addresses = $this->addresses((int) $row->entity_id);
 
-        return static::short($row, static::statuses([$row->status])) + [
-            'items' => static::table('sales_order_item')->where('order_id', $row->entity_id)->whereNull('parent_item_id')
+        return $this->short($row, $this->statuses([$row->status])) + [
+            'items' => $this->table('sales_order_item')->where('order_id', $row->entity_id)->whereNull('parent_item_id')
                 ->orderBy('item_id')->get()->map(fn ($item) => [
                     'sku' => $item->sku, 'name' => $item->name, 'qty' => (float) $item->qty_ordered,
                     'price' => (float) $item->price, 'total' => (float) $item->row_total,
-                    'price_with_tax' => (float) $item->price_incl_tax, 'total_with_tax' => (float) $item->row_total_incl_tax, 'choice' => static::choice($item),
+                    'price_with_tax' => (float) $item->price_incl_tax, 'total_with_tax' => (float) $item->row_total_incl_tax, 'choice' => $this->choice($item),
                 ])->all(),
-        ] + static::sums($row) + [
+        ] + $this->sums($row) + [
             'shipping_method' => $row->shipping_description,
             'shipping_address' => $addresses['shipping'], 'billing_address' => $addresses['billing'],
         ];
@@ -78,20 +78,20 @@ class Orders extends Module
      *
      * @return string[] the names of those that cannot be bought now
      */
-    public static function again(CustomerEntity $customer, string $number, \Laragento\Models\Quote $cart): array
+    public function again(CustomerEntity $customer, string $number, \Laragento\Models\Quote $cart): array
     {
-        $order = static::table('sales_order')->where('customer_id', $customer->entity_id)->where('increment_id', $number)->value('entity_id')
+        $order = $this->table('sales_order')->where('customer_id', $customer->entity_id)->where('increment_id', $number)->value('entity_id')
             ?? throw new ModuleException('There is no such order');
-        $codes = static::table('eav_attribute')->where('entity_type_id', 4)->pluck('attribute_code', 'attribute_id');
+        $codes = $this->table('eav_attribute')->where('entity_type_id', 4)->pluck('attribute_code', 'attribute_id');
         $missed = [];
-        foreach (static::table('sales_order_item')->where('order_id', $order)->whereNull('parent_item_id')->orderBy('item_id')->get() as $item) {
+        foreach ($this->table('sales_order_item')->where('order_id', $order)->whereNull('parent_item_id')->orderBy('item_id')->get() as $item) {
             $choice = [];
             $chosen = json_decode((string) $item->product_options, true) ?: [];
             foreach ($chosen['info_buyRequest']['super_attribute'] ?? [] as $attribute => $option) {
                 $choice[$codes[$attribute] ?? $attribute] = $option;
             }
             try {
-                Carts::add($cart, (int) $item->product_id, (float) $item->qty_ordered, $choice, array_column($chosen['options'] ?? [], 'option_value', 'option_id'));
+                Carts::make()->add($cart, (int) $item->product_id, (float) $item->qty_ordered, $choice, array_column($chosen['options'] ?? [], 'option_value', 'option_id'));
             } catch (ModuleException|\Illuminate\Database\Eloquent\ModelNotFoundException) {
                 $missed[] = $item->name;
             }
@@ -105,9 +105,9 @@ class Orders extends Module
      *
      * @param string[] $with from PARTS
      */
-    public static function find(int|string $order, array $with = []): ?array
+    public function find(int|string $order, array $with = []): ?array
     {
-        $row = static::table('sales_order')->where(is_int($order) ? 'entity_id' : 'increment_id', $order)->orderByDesc('entity_id')->first();
+        $row = $this->table('sales_order')->where(is_int($order) ? 'entity_id' : 'increment_id', $order)->orderByDesc('entity_id')->first();
         if ($unknown = array_diff($with, self::PARTS)) {
             throw new ModuleException('An order has no part "'.reset($unknown).'", there are '.implode(', ', self::PARTS));
         }
@@ -115,22 +115,22 @@ class Orders extends Module
             return null;
         }
         $id = (int) $row->entity_id;
-        $result = ['id' => $id] + static::short($row, static::statuses([$row->status])) + [
+        $result = ['id' => $id] + $this->short($row, $this->statuses([$row->status])) + [
             'state' => $row->state, 'store' => (int) $row->store_id,
             'customer' => $row->customer_id === null ? null : (int) $row->customer_id, 'email' => $row->customer_email,
             'name' => trim("{$row->customer_firstname} {$row->customer_lastname}"), 'coupon' => $row->coupon_code,
-        ] + static::sums($row) + [
+        ] + $this->sums($row) + [
             'paid' => (float) $row->total_paid, 'refunded' => (float) $row->total_refunded, 'shipping_method' => $row->shipping_description,
         ];
         foreach ($with as $part) {
             $result[$part] = match ($part) {
-                'items' => static::items($id),
-                'addresses' => static::addresses($id),
-                'payment' => static::payment($id),
-                'invoices' => static::documents('invoice', 'order_id', $id),
-                'shipments' => static::documents('shipment', 'order_id', $id),
-                'creditmemos' => static::documents('creditmemo', 'order_id', $id),
-                'history' => static::history($id),
+                'items' => $this->items($id),
+                'addresses' => $this->addresses($id),
+                'payment' => $this->payment($id),
+                'invoices' => $this->documents('invoice', 'order_id', $id),
+                'shipments' => $this->documents('shipment', 'order_id', $id),
+                'creditmemos' => $this->documents('creditmemo', 'order_id', $id),
+                'history' => $this->history($id),
             };
         }
 
@@ -138,26 +138,26 @@ class Orders extends Module
     }
 
     /** An order with everything about it */
-    public static function full(int|string $order): ?array
+    public function full(int|string $order): ?array
     {
-        return static::find($order, self::PARTS);
+        return $this->find($order, self::PARTS);
     }
 
     /** One invoice by its number: number, date, state, the sums, items, and 'order' with the number of the order */
-    public static function invoice(string $number): ?array
+    public function invoice(string $number): ?array
     {
-        return static::documents('invoice', 'increment_id', $number)[0] ?? null;
+        return $this->documents('invoice', 'increment_id', $number)[0] ?? null;
     }
 
     /** One shipment by its number, with 'tracks' */
-    public static function shipment(string $number): ?array
+    public function shipment(string $number): ?array
     {
-        return static::documents('shipment', 'increment_id', $number)[0] ?? null;
+        return $this->documents('shipment', 'increment_id', $number)[0] ?? null;
     }
 
-    public static function creditmemo(string $number): ?array
+    public function creditmemo(string $number): ?array
     {
-        return static::documents('creditmemo', 'increment_id', $number)[0] ?? null;
+        return $this->documents('creditmemo', 'increment_id', $number)[0] ?? null;
     }
 
     /**
@@ -165,20 +165,20 @@ class Orders extends Module
      *
      * @return bool false when it cannot be canceled, or is canceled already
      */
-    public static function cancel(string $number, string $comment = ''): bool
+    public function cancel(string $number, string $comment = ''): bool
     {
         $products = [];
-        $order = static::db()->transaction(function () use ($number, $comment, &$products) {
-            $order = static::table('sales_order')->where('increment_id', $number)->orderByDesc('entity_id')->lockForUpdate()->first();
+        $order = $this->db()->transaction(function () use ($number, $comment, &$products) {
+            $order = $this->table('sales_order')->where('increment_id', $number)->orderByDesc('entity_id')->lockForUpdate()->first();
             if (! $order || ! in_array($order->state, ['new', 'pending_payment', 'payment_review'], true) || $order->total_invoiced > 0 || $order->total_paid > 0) {
                 return null;
             }
-            $items = static::table('sales_order_item')->where('order_id', $order->entity_id)->orderBy('item_id')->get();
+            $items = $this->table('sales_order_item')->where('order_id', $order->entity_id)->orderBy('item_id')->get();
             $parents = $items->pluck('parent_item_id')->filter()->flip();
             $sold = [];
             foreach ($items as $item) {
                 // Magento does not count what is inside of a configurable product
-                $item->parent_item_id || static::table('sales_order_item')->where('item_id', $item->item_id)->update([
+                $item->parent_item_id || $this->table('sales_order_item')->where('item_id', $item->item_id)->update([
                     'qty_canceled' => $item->qty_ordered, 'tax_canceled' => $item->base_tax_amount,
                     'discount_tax_compensation_canceled' => $item->discount_tax_compensation_amount,
                 ]);
@@ -194,11 +194,11 @@ class Orders extends Module
                     "{$base}total_canceled" => $order->{"{$base}grand_total"},
                 ];
             }
-            static::table('sales_order')->where('entity_id', $order->entity_id)->update($canceled);
-            static::setState((int) $order->entity_id, 'canceled');
-            $comment === '' || static::comment((int) $order->entity_id, $comment);
-            static::backToStock($sold, $order);
-            static::forgetRules($order);
+            $this->table('sales_order')->where('entity_id', $order->entity_id)->update($canceled);
+            $this->setState((int) $order->entity_id, 'canceled');
+            $comment === '' || $this->comment((int) $order->entity_id, $comment);
+            $this->backToStock($sold, $order);
+            $this->forgetRules($order);
             $products = array_keys($sold);
 
             return $order;
@@ -206,80 +206,80 @@ class Orders extends Module
         if (! $order) {
             return false;
         }
-        Cache::clearTags(array_map(fn ($id) => "cat_p_{$id}", $products));
-        static::tell(new \Laragento\Events\OrderCanceled($order->increment_id, (int) $order->store_id));
+        Cache::make()->clearTags(array_map(fn ($id) => "cat_p_{$id}", $products));
+        $this->tell(new \Laragento\Events\OrderCanceled($order->increment_id, (int) $order->store_id));
 
         return true;
     }
 
     /** A note in the history of an order; the customer does not see it. $about is 'order', 'invoice', 'shipment' or 'creditmemo' */
-    public static function comment(int $order, string $text, string $about = 'order', ?string $status = null): void
+    public function comment(int $order, string $text, string $about = 'order', ?string $status = null): void
     {
-        static::table('sales_order_status_history')->insert([
+        $this->table('sales_order_status_history')->insert([
             'parent_id' => $order, 'is_customer_notified' => 0, 'is_visible_on_front' => 0, 'comment' => $text, 'entity_name' => $about,
-            'status' => $status ?? static::table('sales_order')->where('entity_id', $order)->value('status'), 'created_at' => gmdate('Y-m-d H:i:s'),
+            'status' => $status ?? $this->table('sales_order')->where('entity_id', $order)->value('status'), 'created_at' => gmdate('Y-m-d H:i:s'),
         ]);
     }
 
     /** Only writes it; the sums and the stock are the work of cancel() and Invoices */
-    public static function setState(int $order, string $state, ?string $status = null): void
+    public function setState(int $order, string $state, ?string $status = null): void
     {
-        $status ??= static::statusOf($state);
+        $status ??= $this->statusOf($state);
         $now = gmdate('Y-m-d H:i:s');
-        static::table('sales_order')->where('entity_id', $order)->update(['state' => $state, 'status' => $status, 'updated_at' => $now]);
-        static::table('sales_order_grid')->where('entity_id', $order)->update(['status' => $status, 'updated_at' => $now]);
-        if (static::db()->getSchemaBuilder()->hasTable('sales_order_status_change_history')) {
-            static::table('sales_order_status_change_history')->insert(['order_id' => $order, 'status' => $status, 'created_at' => $now]);
+        $this->table('sales_order')->where('entity_id', $order)->update(['state' => $state, 'status' => $status, 'updated_at' => $now]);
+        $this->table('sales_order_grid')->where('entity_id', $order)->update(['status' => $status, 'updated_at' => $now]);
+        if ($this->db()->getSchemaBuilder()->hasTable('sales_order_status_change_history')) {
+            $this->table('sales_order_status_change_history')->insert(['order_id' => $order, 'status' => $status, 'created_at' => $now]);
         }
     }
 
     /** The status of a state, Stores > Order Status can have another one */
-    public static function statusOf(string $state): string
+    public function statusOf(string $state): string
     {
-        return static::table('sales_order_status_state')->where('state', $state)->where('is_default', 1)->value('status') ?? $state;
+        return $this->table('sales_order_status_state')->where('state', $state)->where('is_default', 1)->value('status') ?? $state;
     }
 
     /** Needs a login to be seen */
-    public static function isOfCustomer(string $number): bool
+    public function isOfCustomer(string $number): bool
     {
-        return static::table('sales_order')->where('increment_id', $number)->whereNotNull('customer_id')->exists();
+        return $this->table('sales_order')->where('increment_id', $number)->whereNotNull('customer_id')->exists();
     }
 
     // inside
 
     /** @param array<int, float> $sold product => quantity */
-    private static function backToStock(array $sold, object $order): void
+    private function backToStock(array $sold, object $order): void
     {
         ksort($sold);
-        if (Inventory::isOn()) {
-            Inventory::reserve($sold, (int) $order->store_id, 'order_canceled', (int) $order->entity_id, (string) $order->increment_id);
-            Stock::follow(array_keys($sold), (int) $order->store_id);
+        if (Inventory::make()->isOn()) {
+            Inventory::make()->reserve($sold, (int) $order->store_id, 'order_canceled', (int) $order->entity_id, (string) $order->increment_id);
+            Stock::make()->follow(array_keys($sold), (int) $order->store_id);
 
             return;
         }
-        if (Settings::isOn('cataloginventory/options/can_back_in_stock')) {
+        if (Settings::make()->isOn('cataloginventory/options/can_back_in_stock')) {
             foreach ($sold as $product => $qty) {
-                Stock::giveBack($product, $qty);
+                Stock::make()->giveBack($product, $qty);
             }
         }
     }
 
     /** The price rules and the coupon were not used */
-    private static function forgetRules(object $order): void
+    private function forgetRules(object $order): void
     {
         $less = fn ($query) => $query->where('times_used', '>', 0)->decrement('times_used');
         $rules = array_filter(array_map('intval', explode(',', (string) $order->applied_rule_ids)));
-        $less(static::table('salesrule')->whereIntegerInRaw('rule_id', $rules));
-        $coupon = $order->coupon_code ? static::table('salesrule_coupon')->where('code', $order->coupon_code)->value('coupon_id') : null;
-        $coupon && $less(static::table('salesrule_coupon')->where('coupon_id', $coupon));
+        $less($this->table('salesrule')->whereIntegerInRaw('rule_id', $rules));
+        $coupon = $order->coupon_code ? $this->table('salesrule_coupon')->where('code', $order->coupon_code)->value('coupon_id') : null;
+        $coupon && $less($this->table('salesrule_coupon')->where('coupon_id', $coupon));
         if ($order->customer_id) {
-            $less(static::table('salesrule_customer')->whereIntegerInRaw('rule_id', $rules)->where('customer_id', $order->customer_id));
-            $coupon && $less(static::table('salesrule_coupon_usage')->where('coupon_id', $coupon)->where('customer_id', $order->customer_id));
+            $less($this->table('salesrule_customer')->whereIntegerInRaw('rule_id', $rules)->where('customer_id', $order->customer_id));
+            $coupon && $less($this->table('salesrule_coupon_usage')->where('coupon_id', $coupon)->where('customer_id', $order->customer_id));
         }
     }
 
     /** The size and the color, and the options that the customer has chosen or written: name => value */
-    private static function choice(object $item): array
+    private function choice(object $item): array
     {
         $options = json_decode((string) $item->product_options, true) ?: [];
 
@@ -288,9 +288,9 @@ class Orders extends Module
             + array_map(fn ($value) => html_entity_decode((string) $value, ENT_QUOTES), array_column($options['options'] ?? [], 'value', 'label'));
     }
 
-    private static function items(int $order): array
+    private function items(int $order): array
     {
-        $rows = static::table('sales_order_item')->where('order_id', $order)->orderBy('item_id')->get();
+        $rows = $this->table('sales_order_item')->where('order_id', $order)->orderBy('item_id')->get();
         $inside = $rows->whereNotNull('parent_item_id')->groupBy('parent_item_id');
         $item = fn (object $row) => [
             'id' => (int) $row->item_id, 'product' => $row->product_id === null ? null : (int) $row->product_id, 'type' => $row->product_type,
@@ -301,21 +301,21 @@ class Orders extends Module
         ];
 
         return $rows->whereNull('parent_item_id')->values()->map(fn ($row) => $item($row) + [
-            'choice' => static::choice($row),
+            'choice' => $this->choice($row),
             // what is in a bundle; a configurable product has its variant here
             'inside' => ($inside[$row->item_id] ?? collect())->map($item)->values()->all(),
         ])->all();
     }
 
     /** @return array{shipping: ?array, billing: ?array} */
-    private static function addresses(int $order): array
+    private function addresses(int $order): array
     {
-        $rows = static::table('sales_order_address')->where('parent_id', $order)->get()->keyBy('address_type');
+        $rows = $this->table('sales_order_address')->where('parent_id', $order)->get()->keyBy('address_type');
 
-        return ['shipping' => static::address($rows['shipping'] ?? null), 'billing' => static::address($rows['billing'] ?? null)];
+        return ['shipping' => $this->address($rows['shipping'] ?? null), 'billing' => $this->address($rows['billing'] ?? null)];
     }
 
-    private static function address(?object $row): ?array
+    private function address(?object $row): ?array
     {
         return $row ? [
             'name' => trim("{$row->firstname} {$row->lastname}"),
@@ -325,9 +325,9 @@ class Orders extends Module
     }
 
     /** Only the method and the sums: the other fields can have data of cards */
-    private static function payment(int $order): ?array
+    private function payment(int $order): ?array
     {
-        $row = static::table('sales_order_payment')->where('parent_id', $order)->orderBy('entity_id')->first();
+        $row = $this->table('sales_order_payment')->where('parent_id', $order)->orderBy('entity_id')->first();
         $about = json_decode((string) $row?->additional_information, true) ?: [];
 
         return $row ? [
@@ -336,10 +336,10 @@ class Orders extends Module
         ] : null;
     }
 
-    private static function history(int $order): array
+    private function history(int $order): array
     {
-        $rows = static::table('sales_order_status_history')->where('parent_id', $order)->orderBy('created_at')->orderBy('entity_id')->get();
-        $statuses = static::statuses($rows->pluck('status')->filter()->unique()->values()->all());
+        $rows = $this->table('sales_order_status_history')->where('parent_id', $order)->orderBy('created_at')->orderBy('entity_id')->get();
+        $statuses = $this->statuses($rows->pluck('status')->filter()->unique()->values()->all());
 
         return $rows->map(fn ($row) => [
             'date' => $row->created_at, 'status' => $statuses[$row->status] ?? $row->status, 'comment' => $row->comment,
@@ -349,15 +349,15 @@ class Orders extends Module
     }
 
     /** @param string $type invoice, shipment or creditmemo */
-    private static function documents(string $type, string $column, int|string $value): array
+    private function documents(string $type, string $column, int|string $value): array
     {
-        $rows = static::table("sales_{$type} as d")->join('sales_order as o', 'o.entity_id', '=', 'd.order_id')
+        $rows = $this->table("sales_{$type} as d")->join('sales_order as o', 'o.entity_id', '=', 'd.order_id')
             ->where("d.{$column}", $value)->orderBy('d.entity_id')->get(['d.*', 'o.increment_id as order_number']);
         $ids = $rows->pluck('entity_id')->all();
         // what is inside of a configurable product or a bundle has a row too
-        $items = $ids ? static::table("sales_{$type}_item as i")->join('sales_order_item as o', 'o.item_id', '=', 'i.order_item_id')
+        $items = $ids ? $this->table("sales_{$type}_item as i")->join('sales_order_item as o', 'o.item_id', '=', 'i.order_item_id')
             ->whereIntegerInRaw('i.parent_id', $ids)->whereNull('o.parent_item_id')->orderBy('i.entity_id')->get(['i.*'])->groupBy('parent_id') : [];
-        $tracks = $ids && $type === 'shipment' ? static::table('sales_shipment_track')->whereIntegerInRaw('parent_id', $ids)->orderBy('entity_id')
+        $tracks = $ids && $type === 'shipment' ? $this->table('sales_shipment_track')->whereIntegerInRaw('parent_id', $ids)->orderBy('entity_id')
             ->get()->groupBy('parent_id') : [];
 
         return $rows->map(fn ($row) => [
@@ -369,7 +369,7 @@ class Orders extends Module
             ])->all(),
         ] : [
             'state' => self::STATES[$type][$row->state] ?? null, 'grand_total' => (float) $row->grand_total, 'currency' => $row->order_currency_code,
-        ] + static::sums($row)) + [
+        ] + $this->sums($row)) + [
             'items' => ($items[$row->entity_id] ?? collect())->map(fn ($item) => [
                 'sku' => $item->sku, 'name' => $item->name, 'qty' => (float) $item->qty,
                 'price' => (float) $item->price, 'total' => (float) $item->row_total,
@@ -377,7 +377,7 @@ class Orders extends Module
         ])->all();
     }
 
-    private static function sums(object $row): array
+    private function sums(object $row): array
     {
         return [
             'subtotal' => (float) $row->subtotal, 'shipping' => (float) $row->shipping_amount,
@@ -387,7 +387,7 @@ class Orders extends Module
         ];
     }
 
-    private static function short(object $row, array $statuses): array
+    private function short(object $row, array $statuses): array
     {
         return [
             'number' => $row->increment_id, 'date' => substr($row->created_at, 0, 10),
@@ -396,8 +396,8 @@ class Orders extends Module
         ];
     }
 
-    private static function statuses(array $codes): array
+    private function statuses(array $codes): array
     {
-        return static::table('sales_order_status')->whereIn('status', $codes)->pluck('label', 'status')->all();
+        return $this->table('sales_order_status')->whereIn('status', $codes)->pluck('label', 'status')->all();
     }
 }

@@ -22,7 +22,15 @@ class CheckoutController
 {
     private const FIELDS = ['firstname', 'lastname', 'company', 'street', 'city', 'region_id', 'region', 'postcode', 'country_id', 'telephone'];
 
-    public function __construct(private Shop $shop, private OnlinePayment $payment) {}
+    public function __construct(
+        private Shop $shop,
+        private OnlinePayment $payment,
+        private Addresses $addresses,
+        private Carts $carts,
+        private Checkout $checkout,
+        private Payments $payments,
+        private Settings $settings,
+    ) {}
 
     public function show(Request $request): View|RedirectResponse
     {
@@ -31,20 +39,20 @@ class CheckoutController
             return redirect()->route('cart');
         }
         $customer = $this->shop->customer();
-        $addresses = $customer ? Addresses::list($customer) : [];
+        $addresses = $customer ? $this->addresses->list($customer) : [];
         $address = collect($addresses)->firstWhere('is_shipping') ?? $addresses[0] ?? [
             'firstname' => $customer?->firstname, 'lastname' => $customer?->lastname,
-            'country_id' => Settings::get('general/country/default', 'US', $this->shop->store()),
+            'country_id' => $this->settings->get('general/country/default', 'US', $this->shop->store()),
         ];
 
         return view('checkout', [
             'addresses' => $addresses,
             'key' => (string) Str::uuid(),
             'address' => $address,
-            'countries' => Addresses::countries($this->shop->store()),
-            'payments' => Checkout::payments($this->shop->store(), config('store.payments'), $cart->quote_currency_code),
+            'countries' => $this->addresses->countries($this->shop->store()),
+            'payments' => $this->checkout->payments($this->shop->store(), config('store.payments'), $cart->quote_currency_code),
             // the card that is always declined shows the form only while there is no real one
-            'isDemo' => ! array_filter(config('payments.on'), Payments::isOnline(...)),
+            'isDemo' => ! array_filter(config('payments.on'), $this->payments->isOnline(...)),
         ] + $this->numbers($request, $cart, $address));
     }
 
@@ -76,17 +84,17 @@ class CheckoutController
         $customer = $this->shop->customer();
         $address = $this->address($request, 'address');
         $billing = $request->boolean('same', true) ? null : $this->address($request, 'billing');
-        $number = Checkout::place(
+        $number = $this->checkout->place(
             $cart, $customer->email ?? $request->string('email')->trim()->toString(), $address, $request->input('method'),
             $request->string('payment')->toString(), $billing, is_numeric($request->input('total')) ? (float) $request->input('total') : null,
             config('store.payments'), $key, (array) $request->input('details', [])
         );
         if ($customer && $request->boolean('save_address')) {
-            Addresses::save($customer, $address);
+            $this->addresses->save($customer, $address);
         }
         $this->shop->closeCart();
         $request->session()->put(['order' => $number, 'order_key' => $key]);
-        if (Payments::isOnline($request->string('payment')->toString())) {
+        if ($this->payments->isOnline($request->string('payment')->toString())) {
             $this->payment->wait($number);
         }
 
@@ -105,7 +113,7 @@ class CheckoutController
     {
         $number = $request->session()->get('order');
 
-        return $number ? view('success', ['number' => $number, 'isPaid' => Payments::known($number) === 'paid']) : redirect()->route('home');
+        return $number ? view('success', ['number' => $number, 'isPaid' => $this->payments->known($number) === 'paid']) : redirect()->route('home');
     }
 
     private function cart(): ?Quote
@@ -120,8 +128,8 @@ class CheckoutController
         $known = array_filter(array_intersect_key($address, array_flip(['country_id', 'region_id', 'region', 'postcode'])));
 
         return [
-            'cart' => $cart, 'items' => Carts::items($cart),
-            'totals' => Checkout::totals($cart, $known, $request->input('method') ?: null, $request->input('payment') ?: null),
+            'cart' => $cart, 'items' => $this->carts->items($cart),
+            'totals' => $this->checkout->totals($cart, $known, $request->input('method') ?: null, $request->input('payment') ?: null),
         ];
     }
 
@@ -130,7 +138,7 @@ class CheckoutController
     {
         $id = $request->integer("{$name}_id");
         if ($id && $this->shop->customer()) {
-            return collect(Addresses::list($this->shop->customer()))->firstWhere('id', $id) ?? throw new ModuleException(__('There is no such address'));
+            return collect($this->addresses->list($this->shop->customer()))->firstWhere('id', $id) ?? throw new ModuleException(__('There is no such address'));
         }
 
         return array_intersect_key((array) $request->input($name), array_flip(self::FIELDS));

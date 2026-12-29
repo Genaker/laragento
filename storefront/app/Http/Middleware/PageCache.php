@@ -32,7 +32,7 @@ class PageCache
         if ($key === null) {
             return $this->mark($next($request), 'SKIP');
         }
-        if ($page = Cache::get(Cache::FPC, $key)) {
+        if ($page = Cache::make()->get(Cache::FPC, $key)) {
             return $this->mark(response($this->open($page['value'])), 'HIT');
         }
         $started = microtime(true);
@@ -42,13 +42,13 @@ class PageCache
         if (! $isPage || $this->query($request) != $request->query->all() || ($closed = $this->close($html)) === null) {
             return $this->mark($response, 'SKIP');
         }
-        Cache::put(Cache::FPC, $key, $closed, Cache::tags(), $started);
+        Cache::make()->put(Cache::FPC, $key, $closed, Cache::make()->tags(), $started);
 
         return $this->mark($response, 'MISS');
     }
 
     /** For the templates: @live('minicart') */
-    public static function live(string $name): string
+    public function live(string $name): string
     {
         return "<!--live:{$name}-->".view("live.{$name}")->render()."<!--/live:{$name}-->";
     }
@@ -57,7 +57,7 @@ class PageCache
     private function key(Request $request): ?string
     {
         $session = $request->session();
-        if (! Cache::isOn(Cache::FPC) || ! $request->isMethod('GET') || ! $request->routeIs('home', 'page')
+        if (! Cache::make()->isOn(Cache::FPC) || ! $request->isMethod('GET') || ! $request->routeIs('home', 'page')
             // a message or a form with mistakes
             || $session->get('_flash.old') || $session->has('errors')) {
             return null;
@@ -72,14 +72,14 @@ class PageCache
         ksort($query);
 
         return json_encode([
-            $request->root(), $request->path(), $query, $this->shop->store(), $this->shop->currency(), $this->shop->group(), Settings::version(), Theme::name(),
+            $request->root(), $request->path(), $query, $this->shop->store(), $this->shop->currency(), $this->shop->group(), Settings::make()->version(), app(Theme::class)->name(),
         ]);
     }
 
     /** Without the parameters of an advertisement: it gets the page that is kept */
     private function query(Request $request): array
     {
-        return array_filter($request->query->all(), fn ($name) => ! Listing::isCampaign((string) $name), ARRAY_FILTER_USE_KEY);
+        return array_filter($request->query->all(), fn ($name) => ! app(Listing::class)->isCampaign((string) $name), ARRAY_FILTER_USE_KEY);
     }
 
     /** Takes out what belongs to this visitor */
@@ -94,7 +94,7 @@ class PageCache
     {
         $parts = [self::TOKEN => csrf_token()];
         foreach (self::LIVE as $name) {
-            $parts["<!--live:{$name}-->"] = static::live($name);
+            $parts["<!--live:{$name}-->"] = $this->live($name);
         }
 
         return strtr($html, $parts);

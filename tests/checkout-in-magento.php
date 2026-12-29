@@ -114,28 +114,28 @@ try {
         WHERE e.type_id = 'simple' AND e.sku LIKE '24-%' AND p.customer_group_id = 0 AND e.required_options = 0 ORDER BY e.entity_id");
     $configurable = $adapter->fetchPairs("SELECT c.sku, p.sku FROM catalog_product_super_link l JOIN catalog_product_entity c ON c.entity_id = l.product_id
         JOIN catalog_product_entity p ON p.entity_id = l.parent_id ORDER BY l.link_id");
-    $customer = Customers::register('laragento-checkout@example.com', 'Strong-pass-1', 'Anna', 'Bond');
+    $customer = Customers::make()->register('laragento-checkout@example.com', 'Strong-pass-1', 'Anna', 'Bond');
     $different = $carts = [];
     $seen = ['discount' => 0, 'tax' => 0, 'coupon' => 0, 'free' => 0];
     $count = (int) (getenv('CARTS') ?: 60);
     for ($i = 0; $i < $count; $i++) {
-        $cart = $i % 3 ? Carts::create() : Carts::create($customer, 1);
+        $cart = $i % 3 ? Carts::make()->create() : Carts::make()->create($customer, 1);
         // every second one is paid in another currency
-        $cart = Carts::moveTo($cart, 1, $i % 2 ? 'EUR' : 'USD');
+        $cart = Carts::make()->moveTo($cart, 1, $i % 2 ? 'EUR' : 'USD');
         foreach (range(1, mt_rand(1, 4)) as $n) {
             $qty = mt_rand(1, 5);
             if (mt_rand(0, 1)) {
                 $sku = array_rand($configurable);
                 $id = $adapter->fetchOne('SELECT entity_id FROM catalog_product_entity WHERE sku = ?', [$configurable[$sku]]);
                 $choice = null;
-                foreach (Laragento\Modules\Catalog::variants((int) $id) as $variant) {
+                foreach (Laragento\Modules\Catalog::make()->variants((int) $id) as $variant) {
                     if ((string) $adapter->fetchOne('SELECT sku FROM catalog_product_entity WHERE entity_id = ?', [$variant['id']]) === (string) $sku) {
                         $choice = array_map(fn ($option) => $option['value'], $variant['choice']);
                     }
                 }
-                $choice && Carts::add($cart, $configurable[$sku], $qty, $choice);
+                $choice && Carts::make()->add($cart, $configurable[$sku], $qty, $choice);
             } else {
-                Carts::add($cart, $simple[array_rand($simple)], $qty);
+                Carts::make()->add($cart, $simple[array_rand($simple)], $qty);
             }
         }
         if (! $cart->items_count) {
@@ -143,14 +143,14 @@ try {
         }
         $coupon = [null, 'JACKET25', 'ALL15', 'TWO33', 'H20'][mt_rand(0, 4)];
         try {
-            $coupon && Checkout::coupon($cart, $coupon);
+            $coupon && Checkout::make()->coupon($cart, $coupon);
             $seen['coupon'] += $coupon ? 1 : 0;
         } catch (ModuleException) {
         }
         $address = $addresses[$i % count($addresses)];
         $method = ['flatrate_flatrate', 'tablerate_bestway'][mt_rand(0, 1)];
         $method = $address['country_id'] === 'US' ? $method : 'flatrate_flatrate';
-        $ours = Checkout::totals($cart, $address, $method, 'checkmo');
+        $ours = Checkout::make()->totals($cart, $address, $method, 'checkmo');
         $quote = $ofMagento($cart, $address, $method, 'checkmo');
         $to = $quote->getShippingAddress();
         $theirs = [
@@ -169,7 +169,7 @@ try {
         $seen[$cart->quote_currency_code] = ($seen[$cart->quote_currency_code] ?? 0) + 1;
         foreach ($theirs as $field => $value) {
             if (abs($value - $ours[$field]) > 0.001) {
-                $lines = implode(' ', array_map(fn ($item) => "{$item['sku']}x{$item['qty']}", Carts::items($cart)));
+                $lines = implode(' ', array_map(fn ($item) => "{$item['sku']}x{$item['qty']}", Carts::make()->items($cart)));
                 $carts[$i] = true;
                 $different[] = "{$field}: {$ours[$field]} and {$value} ({$lines}, {$address['region']}, {$method}, {$cart->coupon_code}, {$cart->quote_currency_code}, rules {$quote->getAppliedRuleIds()})";
             }
@@ -186,7 +186,7 @@ try {
             $code === $method || $rates[$code] = round((float) $ofMagento($cart, $address, $code, 'checkmo')->getShippingAddress()->getBaseShippingAmount(), 2);
         }
         if ($rates != $methods) {
-            $lines = implode(' ', array_map(fn ($item) => "{$item['sku']}x{$item['qty']}", Carts::items($cart)));
+            $lines = implode(' ', array_map(fn ($item) => "{$item['sku']}x{$item['qty']}", Carts::make()->items($cart)));
             $carts[$i] = true;
             $different[] = 'delivery: '.json_encode([$methods, $rates])." ({$lines}, {$address['region']}, {$method}, {$cart->coupon_code})";
         }
@@ -230,7 +230,7 @@ $makeOptions = function (string $sku, array $options) use ($adapter) {
             $adapter->insert('catalog_product_option_type_price', ['option_type_id' => $valueId, 'store_id' => 0, 'price' => $price + $number, 'price_type' => $kind]);
         }
     }
-    Laragento\Modules\Cache::clear();
+    Laragento\Modules\Cache::make()->clear();
 
     return $ids;
 };
@@ -261,7 +261,7 @@ $withOptions = function () use ($makeOptions) {
 };
 $virtual = function (string ...$more) use ($adapter) {
     $adapter->update('catalog_product_entity', ['type_id' => 'virtual'], ['sku = ?' => '24-MB06']);
-    Laragento\Modules\Cache::clear();
+    Laragento\Modules\Cache::make()->clear();
 
     return [['24-MB06', 2, [], [], []], ...array_map(fn ($sku) => [$sku, 1, [], [], []], $more)];
 };
@@ -303,21 +303,21 @@ try {
     };
     $stock = fn () => $adapter->fetchPairs("SELECT p.sku, s.qty FROM cataloginventory_stock_item s JOIN catalog_product_entity p ON p.entity_id = s.product_id
         WHERE p.sku IN ('".implode("', '", $sold)."')");
-    $customer = Customers::register('laragento-checkout@example.com', 'Strong-pass-1', 'Anna', 'Bond');
+    $customer = Customers::make()->register('laragento-checkout@example.com', 'Strong-pass-1', 'Anna', 'Bond');
     $orders = $left = [];
     $address = $addresses[$taxes[$taxName] ? 4 : 1] + $person;
     $lines = $lines();
     $method = $what === ' without a delivery' ? null : 'flatrate_flatrate';
     foreach (['ours', 'theirs'] as $who) {
-        $cart = Carts::moveTo(Carts::create($customer, 1), 1, $currency);
+        $cart = Carts::make()->moveTo(Carts::make()->create($customer, 1), 1, $currency);
         foreach ($lines as [$sku, $qty, $choice, $options, $request]) {
             if ($who === 'ours' || ! $request) {
-                Carts::add($cart, $sku, $qty, $choice, $options);
+                Carts::make()->add($cart, $sku, $qty, $choice, $options);
                 continue;
             }
             // Magento puts it into the cart itself
             $product = $magento->get(Magento\Catalog\Api\ProductRepositoryInterface::class)->get($sku, false, 1, true);
-            $choice = $choice ? ['super_attribute' => array_column(Laragento\Modules\Catalog::findVariant((int) $product->getId(), $choice, 1)['choice'], 'value', 'attribute')] : [];
+            $choice = $choice ? ['super_attribute' => array_column(Laragento\Modules\Catalog::make()->findVariant((int) $product->getId(), $choice, 1)['choice'], 'value', 'attribute')] : [];
             $quote = $magento->create(Magento\Quote\Model\Quote::class)->setStoreId(1)->load($cart->entity_id);
             $added = $quote->addProduct($product, new Magento\Framework\DataObject(['qty' => $qty, 'options' => $request] + $choice));
             is_string($added) && throw new RuntimeException($added);
@@ -326,7 +326,7 @@ try {
         }
         $before = $stock();
         if ($who === 'ours') {
-            $number = Checkout::place($cart, $customer->email, $address, $method, 'checkmo', null, Checkout::totals($cart, $address, $method)['total']);
+            $number = Checkout::make()->place($cart, $customer->email, $address, $method, 'checkmo', null, Checkout::make()->totals($cart, $address, $method)['total']);
         } else {
             $quote = $ofMagento($cart, $address, $method, 'checkmo');
             $quote->getPayment()->importData(['method' => 'checkmo']);

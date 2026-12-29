@@ -20,58 +20,58 @@ class AccountExtrasTest extends TestCase
 
     public function test_a_wish_list(): void
     {
-        $anna = Customers::register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
-        $other = Customers::register('other-'.self::EMAIL, 'Strong-pass-1', 'Other', 'One');
-        $this->assertSame([], Wishlists::items($anna));
-        $item = Wishlists::add($anna, 'MH01');
-        $this->assertSame($item, Wishlists::add($anna, 'MH01', 2));
-        Wishlists::add($anna, '24-MB01');
-        $this->assertEquals(['MH01' => 3, '24-MB01' => 1], array_column(Wishlists::items($anna), 'qty', 'sku'));
-        Wishlists::remove($other, $item);
-        $this->assertCount(2, Wishlists::items($anna));
-        Wishlists::remove($anna, $item);
-        $this->assertSame(['24-MB01'], array_column(Wishlists::items($anna), 'sku'));
+        $anna = Customers::make()->register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
+        $other = Customers::make()->register('other-'.self::EMAIL, 'Strong-pass-1', 'Other', 'One');
+        $this->assertSame([], Wishlists::make()->items($anna));
+        $item = Wishlists::make()->add($anna, 'MH01');
+        $this->assertSame($item, Wishlists::make()->add($anna, 'MH01', 2));
+        Wishlists::make()->add($anna, '24-MB01');
+        $this->assertEquals(['MH01' => 3, '24-MB01' => 1], array_column(Wishlists::make()->items($anna), 'qty', 'sku'));
+        Wishlists::make()->remove($other, $item);
+        $this->assertCount(2, Wishlists::make()->items($anna));
+        Wishlists::make()->remove($anna, $item);
+        $this->assertSame(['24-MB01'], array_column(Wishlists::make()->items($anna), 'sku'));
         $this->expectException(ModuleException::class);
-        Wishlists::add($anna, 'nothing');
+        Wishlists::make()->add($anna, 'nothing');
     }
 
     public function test_a_shared_wish_list(): void
     {
-        $anna = Customers::register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
-        Wishlists::add($anna, '24-MB01', 2);
-        $this->assertNull(Wishlists::code($anna));
+        $anna = Customers::make()->register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
+        Wishlists::make()->add($anna, '24-MB01', 2);
+        $this->assertNull(Wishlists::make()->code($anna));
         // a list has a code from the start, and it opens nothing
         $hidden = DB::table('wishlist')->where('customer_id', $anna->entity_id)->value('sharing_code');
-        $this->assertNull(Wishlists::shared($hidden));
+        $this->assertNull(Wishlists::make()->shared($hidden));
 
-        $code = Wishlists::share($anna);
-        $this->assertSame([$code, $code], [Wishlists::share($anna), Wishlists::code($anna)]);
-        $list = Wishlists::shared($code);
+        $code = Wishlists::make()->share($anna);
+        $this->assertSame([$code, $code], [Wishlists::make()->share($anna), Wishlists::make()->code($anna)]);
+        $list = Wishlists::make()->shared($code);
         $this->assertSame(['Anna', ['24-MB01'], [2.0]], [$list['name'], array_column($list['items'], 'sku'), array_column($list['items'], 'qty')]);
         $this->assertArrayNotHasKey('item', $list['items'][0]);
-        $this->assertNull(Wishlists::shared(strtoupper($code).'x'));
-        $this->assertNull(Wishlists::shared(''));
+        $this->assertNull(Wishlists::make()->shared(strtoupper($code).'x'));
+        $this->assertNull(Wishlists::make()->shared(''));
 
-        Wishlists::unshare($anna);
-        $this->assertNull(Wishlists::code($anna));
-        $this->assertNotSame($code, Wishlists::share($anna));
-        $this->assertNull(Wishlists::shared($code));
+        Wishlists::make()->unshare($anna);
+        $this->assertNull(Wishlists::make()->code($anna));
+        $this->assertNotSame($code, Wishlists::make()->share($anna));
+        $this->assertNull(Wishlists::make()->shared($code));
         // an empty list can be shared before the first product
-        $this->assertSame([], Wishlists::shared(Wishlists::share(Customers::register('other-'.self::EMAIL, 'Strong-pass-1', 'Other', 'One')))['items']);
+        $this->assertSame([], Wishlists::make()->shared(Wishlists::make()->share(Customers::make()->register('other-'.self::EMAIL, 'Strong-pass-1', 'Other', 'One')))['items']);
     }
 
     public function test_a_comparison(): void
     {
-        $anna = Customers::register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
-        $other = Customers::register('other-'.self::EMAIL, 'Strong-pass-1', 'Other', 'One');
-        $this->assertSame(['products' => [], 'attributes' => []], Comparisons::ofCustomer($anna));
+        $anna = Customers::make()->register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
+        $other = Customers::make()->register('other-'.self::EMAIL, 'Strong-pass-1', 'Other', 'One');
+        $this->assertSame(['products' => [], 'attributes' => []], Comparisons::make()->ofCustomer($anna));
         $list = DB::table('catalog_compare_list')->insertGetId(['list_id_mask' => str_repeat('a', 32), 'customer_id' => $anna->entity_id], 'list_id');
         foreach (['24-MB04', 'MH01', '24-MB04'] as $sku) {
-            Comparisons::add($anna, $sku);
+            Comparisons::make()->add($anna, $sku);
         }
         $this->assertEquals([$list, $list], DB::table('catalog_compare_item')->where('customer_id', $anna->entity_id)->pluck('list_id')->all());
 
-        ['products' => $products, 'attributes' => $attributes] = Comparisons::ofCustomer($anna);
+        ['products' => $products, 'attributes' => $attributes] = Comparisons::make()->ofCustomer($anna);
         $this->assertSame(['24-MB04', 'MH01'], array_column($products, 'sku'));
         $rows = array_column($attributes, null, 'code');
         [$bag, $hoodie] = array_column($products, 'id');
@@ -81,51 +81,51 @@ class AccountExtrasTest extends TestCase
         $this->assertStringContainsString(', ', $rows['activity']['values'][$bag]);
         $this->assertTrue($rows['description']['is_html']);
 
-        Comparisons::remove($other, 'MH01');
-        $this->assertCount(2, Comparisons::ids($anna));
-        Comparisons::remove($anna, 'MH01');
+        Comparisons::make()->remove($other, 'MH01');
+        $this->assertCount(2, Comparisons::make()->ids($anna));
+        Comparisons::make()->remove($anna, 'MH01');
         // what a guest had; a product that was deleted meanwhile is left out
-        Comparisons::giveTo($anna, [$bag, $hoodie, 999999999]);
-        $this->assertSame([$bag, $hoodie], Comparisons::ids($anna));
-        Comparisons::clear($anna);
-        $this->assertSame([], Comparisons::ids($anna));
+        Comparisons::make()->giveTo($anna, [$bag, $hoodie, 999999999]);
+        $this->assertSame([$bag, $hoodie], Comparisons::make()->ids($anna));
+        Comparisons::make()->clear($anna);
+        $this->assertSame([], Comparisons::make()->ids($anna));
     }
 
     public function test_a_comparison_has_a_limit(): void
     {
-        $anna = Customers::register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
+        $anna = Customers::make()->register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
         $ids = DB::table('catalog_product_entity')->where('type_id', 'configurable')->orderBy('entity_id')->limit(Comparisons::LIMIT + 2)->pluck('entity_id')->map(fn ($id) => (int) $id)->all();
-        Comparisons::giveTo($anna, $ids);
-        $this->assertSame(array_slice($ids, 0, Comparisons::LIMIT), Comparisons::ids($anna));
+        Comparisons::make()->giveTo($anna, $ids);
+        $this->assertSame(array_slice($ids, 0, Comparisons::LIMIT), Comparisons::make()->ids($anna));
         // it is there already
-        Comparisons::add($anna, $ids[0]);
+        Comparisons::make()->add($anna, $ids[0]);
         $this->expectException(ModuleException::class);
-        Comparisons::add($anna, end($ids));
+        Comparisons::make()->add($anna, end($ids));
     }
 
     public function test_the_newsletter(): void
     {
-        $anna = Customers::register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
-        Newsletter::subscribe($anna);
-        Newsletter::subscribe(self::EMAIL);
-        $this->assertTrue(Newsletter::isSubscribed($anna));
+        $anna = Customers::make()->register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
+        Newsletter::make()->subscribe($anna);
+        Newsletter::make()->subscribe(self::EMAIL);
+        $this->assertTrue(Newsletter::make()->isSubscribed($anna));
         $this->assertEquals([$anna->entity_id], DB::table('newsletter_subscriber')->where('subscriber_email', self::EMAIL)->pluck('customer_id')->all());
-        Customers::change($anna, 'Hanna', 'Bond', 'new-'.self::EMAIL);
-        $this->assertTrue(Newsletter::isSubscribed($anna));
-        Newsletter::unsubscribe($anna);
-        $this->assertFalse(Newsletter::isSubscribed($anna));
+        Customers::make()->change($anna, 'Hanna', 'Bond', 'new-'.self::EMAIL);
+        $this->assertTrue(Newsletter::make()->isSubscribed($anna));
+        Newsletter::make()->unsubscribe($anna);
+        $this->assertFalse(Newsletter::make()->isSubscribed($anna));
         DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => 'newsletter/subscription/confirm'], ['value' => 1]);
         $this->expectException(ModuleException::class);
-        Newsletter::subscribe($anna);
+        Newsletter::make()->subscribe($anna);
     }
 
     public function test_api(): void
     {
-        Tokens::useKey('the-key-of-the-tests');
-        $anna = Customers::register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
+        Tokens::make()->useKey('the-key-of-the-tests');
+        $anna = Customers::make()->register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
         $this->getJson('/api/customer/wishlist')->assertUnauthorized();
         $this->postJson('/api/newsletter', ['email' => 'visitor-'.self::EMAIL])->assertNoContent();
-        $this->withToken(Tokens::issue($anna));
+        $this->withToken(Tokens::make()->issue($anna));
         $this->postJson('/api/customer/compare', ['sku' => '24-MB01'])->assertCreated()->assertJsonPath('products.0.sku', '24-MB01');
         $this->postJson('/api/customer/compare', ['sku' => 'nothing'])->assertStatus(422);
         $this->deleteJson('/api/customer/compare/24-MB01')->assertNoContent();
@@ -140,7 +140,7 @@ class AccountExtrasTest extends TestCase
         $this->deleteJson("/api/customer/wishlist/{$item}")->assertNoContent();
         $this->getJson('/api/customer/wishlist')->assertOk()->assertExactJson([]);
         $this->postJson('/api/newsletter')->assertNoContent();
-        $this->assertTrue(Newsletter::isSubscribed($anna));
+        $this->assertTrue(Newsletter::make()->isSubscribed($anna));
         $this->deleteJson('/api/newsletter')->assertNoContent();
         $this->putJson('/api/customer', ['first_name' => 'Hanna'])->assertOk()->assertJsonPath('first_name', 'Hanna');
         $this->putJson('/api/customer', ['email' => 'new-'.self::EMAIL, 'password' => 'wrong'])->assertStatus(422);

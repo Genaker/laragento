@@ -4,7 +4,7 @@ namespace Laragento\Modules;
 
 use Laragento\Models\CatalogProductEntity;
 
-/** Addresses of products, categories and pages: Urls::find('joust-duffle-bag.html') */
+/** Addresses of products, categories and pages: Urls::make()->find('joust-duffle-bag.html') */
 class Urls extends Module
 {
     private const TYPES = ['product', 'category', 'cms-page'];
@@ -15,11 +15,11 @@ class Urls extends Module
      * @return array{type: string, id: int, category: ?int, redirect: ?string, code: int}|null type is product, category,
      *   cms-page or custom. When redirect is not null, send the visitor there with this code (301 or 302).
      */
-    public static function find(string $path, int|string|null $store = null): ?array
+    public function find(string $path, int|string|null $store = null): ?array
     {
         $path = trim((string) parse_url('/'.ltrim($path, '/'), PHP_URL_PATH), '/');
         // Magento finds the address with and without the last slash, and the exact one is better
-        $row = static::table('url_rewrite')->where('store_id', static::storeId($store))
+        $row = $this->table('url_rewrite')->where('store_id', $this->storeId($store))
             ->whereIn('request_path', [$path, $path.'/'])
             ->get()->sortBy(fn ($row) => $row->request_path === $path ? 0 : 1)->first();
         if ($path === '' || $row === null) {
@@ -37,27 +37,27 @@ class Urls extends Module
     }
 
     /** Address of a product, without the ones that go through a category */
-    public static function product(int|string|CatalogProductEntity $product, int|string|null $store = null): ?string
+    public function product(int|string|CatalogProductEntity $product, int|string|null $store = null): ?string
     {
-        $id = static::productId($product);
+        $id = $this->productId($product);
 
-        return static::many('product', [$id], $store)[$id] ?? null;
+        return $this->many('product', [$id], $store)[$id] ?? null;
     }
 
-    public static function category(int $id, int|string|null $store = null): ?string
+    public function category(int $id, int|string|null $store = null): ?string
     {
-        return static::many('category', [$id], $store)[$id] ?? null;
+        return $this->many('category', [$id], $store)[$id] ?? null;
     }
 
-    public static function page(int $id, int|string|null $store = null): ?string
+    public function page(int $id, int|string|null $store = null): ?string
     {
-        return static::many('cms-page', [$id], $store)[$id] ?? null;
+        return $this->many('cms-page', [$id], $store)[$id] ?? null;
     }
 
-    /** Address of a picture: Urls::media('catalog/product/m/b/mb01.jpg') */
-    public static function media(string $path, int|string|null $store = null): string
+    /** Address of a picture: Urls::make()->media('catalog/product/m/b/mb01.jpg') */
+    public function media(string $path, int|string|null $store = null): string
     {
-        $settings = Settings::many(['web/secure/base_media_url', 'web/secure/base_url'], $store);
+        $settings = Settings::make()->many(['web/secure/base_media_url', 'web/secure/base_url'], $store);
         $base = $settings['web/secure/base_url'];
         // {{base_url}} is "the address that the visitor has opened"
         $base = $base === null || str_contains($base, '{{') ? '/' : rtrim($base, '/').'/';
@@ -73,19 +73,19 @@ class Urls extends Module
      * @param int[] $ids
      * @return array<int, string> ID => address
      */
-    public static function many(string $type, array $ids, int|string|null $store = null): array
+    public function many(string $type, array $ids, int|string|null $store = null): array
     {
         if (! in_array($type, self::TYPES, true)) {
             throw new ModuleException('The type of an address is '.implode(', ', self::TYPES));
         }
 
-        return static::load($type, $ids, static::storeId($store));
+        return $this->load($type, $ids, $this->storeId($store));
     }
 
     /** The same; in a batch it is for reading several lists at once, before they are asked for */
-    public static function load(string $type, array $ids, int $storeId): array
+    public function load(string $type, array $ids, int $storeId): array
     {
-        return Cache::each("urls.{$type}.{$storeId}", $ids, fn ($missing) => static::table('url_rewrite')->where('store_id', $storeId)
+        return Cache::make()->each("urls.{$type}.{$storeId}", $ids, fn ($missing) => $this->table('url_rewrite')->where('store_id', $storeId)
             ->where('entity_type', $type)->whereIntegerInRaw('entity_id', $missing)->where('redirect_type', 0)
             ->whereNull('metadata')->orderByDesc('url_rewrite_id')
             ->pluck('request_path', 'entity_id')->all(), isLive: true);

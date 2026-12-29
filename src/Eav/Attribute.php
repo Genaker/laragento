@@ -48,7 +48,7 @@ class Attribute
         $type = $model->getEavEntityType();
         if (! isset($found[$type][$code])) {
             // the rows of all attributes come with one query
-            $rows = self::$rows[$connection][$type] ?? Cache::remember(
+            $rows = self::$rows[$connection][$type] ?? Cache::make()->remember(
                 Cache::DATA, 'attributes.'.$connection->getName().'.'.$connection->getDatabaseName().'.'.$type, fn () => self::read($model), ['eav']
             );
             // an attribute that is not there can be new

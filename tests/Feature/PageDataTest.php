@@ -24,52 +24,52 @@ class PageDataTest extends TestCase
 
     public function test_product(): void
     {
-        $product = Products::get('MH01');
+        $product = Products::make()->get('MH01');
         $this->assertSame(['MH01', 'configurable', 'Chaz Kangeroo Hoodie', 'chaz-kangeroo-hoodie.html', true],
             [$product['sku'], $product['type'], $product['name'], $product['url'], $product['in_stock']]);
         $this->assertStringEndsWith('.jpg', $product['image']);
-        $this->assertNull(Products::get('nothing'));
-        $this->assertNull(Products::get('MH01-M-Black'), 'it has no page of its own');
+        $this->assertNull(Products::make()->get('nothing'));
+        $this->assertNull(Products::make()->get('MH01-M-Black'), 'it has no page of its own');
         $this->setAttribute('product', $this->id('MH01'), 'status', 2);
-        $this->assertNull(Products::get('MH01'));
+        $this->assertNull(Products::make()->get('MH01'));
     }
 
     public function test_description_without_directives(): void
     {
         $this->setAttribute('product', $this->id('24-MB01'), 'description', '<img src="{{media url="wysiwyg/a.jpg"}}">{{widget type="x"}}!');
-        $this->assertMatchesRegularExpression('~^<img src="[^"{]*/media/wysiwyg/a\.jpg">!$~', Products::get('24-MB01')['description']);
+        $this->assertMatchesRegularExpression('~^<img src="[^"{]*/media/wysiwyg/a\.jpg">!$~', Products::make()->get('24-MB01')['description']);
     }
 
     public function test_configurations(): void
     {
-        $data = Products::configurations('MH01');
+        $data = Products::make()->configurations('MH01');
         $this->assertCount(15, $data['variants']);
         $this->assertSame(['size', 'color'], array_column($data['attributes'], 'code'));
         $this->assertSame(['XS', 'S', 'M', 'L', 'XL'], array_column($data['attributes'][0]['options'], 'label'));
         $black = collect($data['variants'])->firstWhere('sku', 'MH01-M-Black');
-        $this->assertSame([self::BLACK, true, Prices::final('MH01-M-Black')], [$black['options']['color'], $black['in_stock'], $black['price']]);
+        $this->assertSame([self::BLACK, true, Prices::make()->final('MH01-M-Black')], [$black['options']['color'], $black['in_stock'], $black['price']]);
         $this->assertStringContainsString('black', $black['image']);
 
         DB::table('cataloginventory_stock_item')->where('product_id', $black['id'])->update(['is_in_stock' => 0]);
         $this->setAttribute('product', $black['id'], 'special_price', 1);
-        $black = collect(Products::configurations('MH01')['variants'])->firstWhere('sku', 'MH01-M-Black');
+        $black = collect(Products::make()->configurations('MH01')['variants'])->firstWhere('sku', 'MH01-M-Black');
         $this->assertSame([false, 1.0, 52.0], [$black['in_stock'], $black['price'], $black['old_price']]);
-        $this->assertSame(['attributes' => [], 'variants' => []], Products::configurations('24-MB01'));
+        $this->assertSame(['attributes' => [], 'variants' => []], Products::make()->configurations('24-MB01'));
     }
 
     public function test_swatches(): void
     {
-        $swatches = Products::swatches('MH01');
+        $swatches = Products::make()->swatches('MH01');
         $this->assertSame(['type' => 'color', 'value' => '#000000'], $swatches['color'][self::BLACK]);
         $this->assertContains(['type' => 'text', 'value' => 'M'], $swatches['size']);
         DB::table('eav_attribute_option_swatch')->where('option_id', self::BLACK)->update(['type' => 2, 'value' => '/b/black.png']);
-        $this->assertSame('image', Products::swatches('MH01')['color'][self::BLACK]['type']);
-        $this->assertStringEndsWith('/media/attribute/swatch/b/black.png', Products::swatches('MH01')['color'][self::BLACK]['value']);
+        $this->assertSame('image', Products::make()->swatches('MH01')['color'][self::BLACK]['type']);
+        $this->assertStringEndsWith('/media/attribute/swatch/b/black.png', Products::make()->swatches('MH01')['color'][self::BLACK]['value']);
     }
 
     public function test_gallery(): void
     {
-        $gallery = Products::gallery('MH01');
+        $gallery = Products::make()->gallery('MH01');
         $this->assertCount(3, $gallery);
         $this->assertSame([true, false, false], array_column($gallery, 'is_main'));
         $ids = DB::table('catalog_product_entity_media_gallery_value')->where('entity_id', $this->id('MH01'))->orderBy('position')->pluck('value_id');
@@ -78,51 +78,51 @@ class PageDataTest extends TestCase
             ['value_id' => $ids[1], 'store_id' => 1, 'entity_id' => $this->id('MH01'), 'label' => null, 'position' => null, 'disabled' => 1],
             ['value_id' => $ids[0], 'store_id' => 1, 'entity_id' => $this->id('MH01'), 'label' => 'Front', 'position' => 9, 'disabled' => 0],
         ]);
-        $gallery = Products::gallery('MH01');
+        $gallery = Products::make()->gallery('MH01');
         $this->assertSame(['Front', true], [$gallery[1]['label'], $gallery[1]['is_main']], 'it is the last one now');
         $this->assertCount(2, $gallery);
     }
 
     public function test_related_products(): void
     {
-        $related = Products::related('MH01');
+        $related = Products::make()->related('MH01');
         $this->assertNotEmpty($related);
         $this->assertNotNull($related[0]['price']);
         DB::table('cataloginventory_stock_item')->where('product_id', $related[0]['id'])->update(['is_in_stock' => 0]);
-        $this->assertSame(array_slice(array_column($related, 'id'), 1), array_column(Products::related('MH01'), 'id'));
-        $this->assertCount(3, Products::grouped('24-WG085_Group'));
-        $this->assertContains(['code' => 'material', 'label' => 'Material', 'value' => 'Wool'], Products::attributes('MH01'));
+        $this->assertSame(array_slice(array_column($related, 'id'), 1), array_column(Products::make()->related('MH01'), 'id'));
+        $this->assertCount(3, Products::make()->grouped('24-WG085_Group'));
+        $this->assertContains(['code' => 'material', 'label' => 'Material', 'value' => 'Wool'], Products::make()->attributes('MH01'));
     }
 
     // a category
 
     public function test_category_and_menu(): void
     {
-        $category = Categories::get(self::JACKETS);
+        $category = Categories::make()->get(self::JACKETS);
         $this->assertSame(['Jackets', ['Men', 'Tops']], [$category['name'], array_column($category['parents'], 'name')]);
-        $this->assertNull(Categories::get(2), 'the root has no page');
-        $men = collect(Categories::tree())->firstWhere('name', 'Men');
+        $this->assertNull(Categories::make()->get(2), 'the root has no page');
+        $men = collect(Categories::make()->tree())->firstWhere('name', 'Men');
         $this->assertSame(['Tops', 'Bottoms'], array_column($men['children'], 'name'));
         $this->setAttribute('category', self::JACKETS, 'is_active', 0);
-        $this->assertNull(Categories::get(self::JACKETS));
+        $this->assertNull(Categories::make()->get(self::JACKETS));
     }
 
     public function test_products_of_a_category(): void
     {
-        $all = Categories::products(self::JACKETS, perPage: 100);
+        $all = Categories::make()->products(self::JACKETS, perPage: 100);
         $this->assertSame([$all['total'], 1], [count($all['items']), $all['pages']]);
         $ids = array_column($all['items'], 'id');
         $pages = [];
         for ($page = 1; $page <= ceil($all['total'] / 4); $page++) {
-            array_push($pages, ...array_column(Categories::products(self::JACKETS, page: $page, perPage: 4)['items'], 'id'));
+            array_push($pages, ...array_column(Categories::make()->products(self::JACKETS, page: $page, perPage: 4)['items'], 'id'));
         }
         $this->assertSame($ids, $pages, 'every product is on one page');
-        $prices = array_column(Categories::products(self::JACKETS, sort: '-price', perPage: 100)['items'], 'price');
+        $prices = array_column(Categories::make()->products(self::JACKETS, sort: '-price', perPage: 100)['items'], 'price');
         $sorted = $prices;
         rsort($sorted);
         $this->assertSame($sorted, $prices);
         $this->assertSame([min($prices), max($prices)], [$all['price']['min'], $all['price']['max']]);
-        $names = array_column(Categories::products(self::JACKETS, sort: 'name', perPage: 100)['items'], 'name');
+        $names = array_column(Categories::make()->products(self::JACKETS, sort: 'name', perPage: 100)['items'], 'name');
         $sorted = $names;
         usort($sorted, 'strcasecmp');
         $this->assertSame([$sorted[0], end($sorted)], [$names[0], end($names)]);
@@ -130,7 +130,7 @@ class PageDataTest extends TestCase
 
     public function test_numbers_of_the_filters_are_true(): void
     {
-        $filters = fn (array $chosen) => Categories::products(self::JACKETS, $chosen, perPage: 100);
+        $filters = fn (array $chosen) => Categories::make()->products(self::JACKETS, $chosen, perPage: 100);
         $count = 0;
         foreach ($filters([])['filters'] as $filter) {
             foreach ($filter['options'] as $option) {
@@ -142,7 +142,7 @@ class PageDataTest extends TestCase
 
         $black = $filters(['color' => self::BLACK, 'price' => [40, 60]]);
         foreach ($black['items'] as $item) {
-            $this->assertContains(self::BLACK, array_column(Products::configurations($item['id'])['attributes'][1]['options'], 'id'));
+            $this->assertContains(self::BLACK, array_column(Products::make()->configurations($item['id'])['attributes'][1]['options'], 'id'));
             $this->assertTrue($item['price'] >= 40 && $item['price'] <= 60);
         }
         $colors = collect($black['filters'])->firstWhere('code', 'color')['options'];
@@ -155,14 +155,14 @@ class PageDataTest extends TestCase
     public function test_products_from_a_search_engine(): void
     {
         $ids = array_map($this->id(...), ['24-MB04', 'MH01', '24-MB01', 'MH01-M-Black']);
-        $this->assertSame(['24-MB04', 'MH01', '24-MB01'], array_column(Categories::list($ids)['items'], 'sku'));
-        $this->assertSame(['MH01'], array_column(Categories::list($ids, ['color' => self::BLACK])['items'], 'sku'));
-        $this->assertSame(0, Categories::list([])['total']);
+        $this->assertSame(['24-MB04', 'MH01', '24-MB01'], array_column(Categories::make()->list($ids)['items'], 'sku'));
+        $this->assertSame(['MH01'], array_column(Categories::make()->list($ids, ['color' => self::BLACK])['items'], 'sku'));
+        $this->assertSame(0, Categories::make()->list([])['total']);
     }
 
     public function test_wrong_filter_and_order(): void
     {
-        foreach ([fn () => Categories::products(self::JACKETS, ['nothing' => 1]), fn () => Categories::products(self::JACKETS, sort: 'sku; drop')] as $wrong) {
+        foreach ([fn () => Categories::make()->products(self::JACKETS, ['nothing' => 1]), fn () => Categories::make()->products(self::JACKETS, sort: 'sku; drop')] as $wrong) {
             try {
                 $wrong();
                 $this->fail('It was accepted');
@@ -194,7 +194,7 @@ class PageDataTest extends TestCase
     {
         $id = $this->id('MH01');
         $whole = $this->getJson("/api/products/{$id}?with=all")->assertOk()->json();
-        $this->assertSame(array_keys(Products::full('MH01')), array_keys($whole));
+        $this->assertSame(array_keys(Products::make()->full('MH01')), array_keys($whole));
         $this->assertSame($whole, $this->getJson('/api/products/sku/MH01?with=all')->json());
         $this->assertSame($whole, $this->getJson('/api/page/chaz-kangeroo-hoodie.html?with=all')->json('content'));
         $this->getJson('/api/products/sku/nothing')->assertNotFound();
@@ -233,8 +233,8 @@ class PageDataTest extends TestCase
         $this->postJson("/api/carts/{$id}/items", ['sku' => 'MH01'])->assertStatus(422);
         $this->deleteJson("/api/carts/{$id}/items/MH01-M-Black")->assertOk()->assertJsonPath('items', []);
         $this->getJson('/api/carts/nothing')->assertNotFound();
-        $customer = Customers::register('laragento-api@example.com', 'Strong-pass-1', 'Anna', 'Bond');
-        $this->getJson('/api/carts/'.Carts::maskedId(Carts::create($customer)))->assertNotFound();
+        $customer = Customers::make()->register('laragento-api@example.com', 'Strong-pass-1', 'Anna', 'Bond');
+        $this->getJson('/api/carts/'.Carts::make()->maskedId(Carts::make()->create($customer)))->assertNotFound();
     }
 
     private function id(string $sku): int

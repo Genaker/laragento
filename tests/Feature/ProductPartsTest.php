@@ -36,7 +36,7 @@ class ProductPartsTest extends TestCase
         foreach ($products as $product) {
             $this->assertInstanceOf(Gallery::class, $product->gallery);
             $this->assertNotEmpty($product->gallery);
-            $this->assertSame(Products::gallery($product->entity_id), $product->gallery->toArray());
+            $this->assertSame(Products::make()->gallery($product->entity_id), $product->gallery->toArray());
             $this->assertTrue($product->gallery->main()['is_main']);
             $this->assertSame($product->gallery->toArray(), $product->toArray()['gallery']);
         }
@@ -105,10 +105,10 @@ class ProductPartsTest extends TestCase
         }
         $products = CatalogProductEntity::whereIn('entity_id', $ids)->with($names)->get();
         foreach ($products as $product) {
-            $full = Products::full($product->entity_id);
-            $card = Products::cards([$product->entity_id])[0] ?? null;
+            $full = Products::make()->full($product->entity_id);
+            $card = Products::make()->cards([$product->entity_id])[0] ?? null;
             foreach (['gallery', 'configurations', 'related', 'upsell', 'crosssell'] as $name) {
-                $this->assertSame(Products::$name($product->entity_id), $product->$name->toArray(), $name);
+                $this->assertSame(Products::make()->$name($product->entity_id), $product->$name->toArray(), $name);
                 $full && $this->assertSame($full[$name], $product->$name->toArray(), $name);
             }
             $this->assertSame($product->configurations['variants'], $product->variants->all());
@@ -124,7 +124,7 @@ class ProductPartsTest extends TestCase
             }
         }
         $simple = $products->firstWhere('type_id', 'simple');
-        $this->assertSame(Stock::available($simple->entity_id), $simple->stock['qty']);
+        $this->assertSame(Stock::make()->available($simple->entity_id), $simple->stock['qty']);
         $this->assertNull($products->firstWhere('type_id', 'configurable')->stock['qty']);
     }
 
@@ -150,12 +150,12 @@ class ProductPartsTest extends TestCase
     public function test_get_with_parts(): void
     {
         $id = $this->products(1)[0]->entity_id;
-        $main = Products::get($id);
-        $this->assertSame($main + ['gallery' => Products::gallery($id), 'related' => Products::related($id)], Products::get($id, with: ['gallery', 'related']));
-        $this->assertSame([...array_keys($main), ...Products::PARTS], array_keys(Products::full($id)));
-        $this->assertNull(Products::full('no such product'));
+        $main = Products::make()->get($id);
+        $this->assertSame($main + ['gallery' => Products::make()->gallery($id), 'related' => Products::make()->related($id)], Products::make()->get($id, with: ['gallery', 'related']));
+        $this->assertSame([...array_keys($main), ...Products::PARTS], array_keys(Products::make()->full($id)));
+        $this->assertNull(Products::make()->full('no such product'));
         $this->assertLessThan(
-            $this->queriesOf(fn () => array_map(fn ($part) => Products::$part($id), Products::PARTS)) / 2, $this->queriesOf(fn () => Products::full($id))
+            $this->queriesOf(fn () => array_map(fn ($part) => Products::make()->$part($id), Products::PARTS)) / 2, $this->queriesOf(fn () => Products::make()->full($id))
         );
         $this->assertTrue(CatalogProductEntity::whereKey($id)->has('variants')->exists());
         $this->expectException(\LogicException::class);

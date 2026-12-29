@@ -26,7 +26,7 @@
         "laragento": { "type": "path", "url": "..", "options": { "symlink": true } }
     },
     "extra": { "laravel": { "dont-discover": ["laravel/pulse", "laravel/telescope", "livewire/livewire"] } },
-    "autoload": { "psr-4": { "App\\": "app/" } },
+    "autoload": { "psr-4": { "App\\": "app/", "Overrides\\": "overrides/" } },
     "autoload-dev": { "psr-4": { "Tests\\": "tests/" }, "classmap": ["../tests/SecondStoreView.php", "../tests/CustomOptions.php", "../tests/TestPay.php"] },
     "scripts": {
         "env": [

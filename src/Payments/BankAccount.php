@@ -68,7 +68,7 @@ class BankAccount extends Manual
         return [
             'row' => [
                 'echeck_account_name' => $holder, 'echeck_account_type' => $type, 'echeck_routing_number' => $routing,
-                'cc_number_enc' => Secrets::encrypt($account), 'cc_last_4' => $last,
+                'cc_number_enc' => Secrets::make()->encrypt($account), 'cc_last_4' => $last,
             ],
             'about' => ['account' => self::TYPES[$type]." •••• {$last}"],
         ];

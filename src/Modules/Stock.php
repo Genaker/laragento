@@ -5,7 +5,7 @@ namespace Laragento\Modules;
 use Laragento\Models\CatalogProductEntity;
 
 /**
- * Can this quantity be bought: Stock::check('24-MB01', 3) is null when it can, otherwise the reason
+ * Can this quantity be bought: Stock::make()->check('24-MB01', 3) is null when it can, otherwise the reason
  *
  * Everything is for a store, without it for the default one. With Multi-Source Inventory it is the stock of its website: all of its
  * sources together, without the orders that are not shipped yet. See Laragento\Modules\Inventory.
@@ -30,10 +30,10 @@ class Stock extends Module
      *
      * @return string|null qty_min, qty_max, qty_increments, qty_decimal, out_stock or qty_available
      */
-    public static function check(int|string|CatalogProductEntity $product, float $qty = 1, int $group = 0, int|string|null $store = null): ?string
+    public function check(int|string|CatalogProductEntity $product, float $qty = 1, int $group = 0, int|string|null $store = null): ?string
     {
-        $id = static::productId($product);
-        $item = static::items([$id], static::storeId($store), $group)[$id] ?? null;
+        $id = $this->productId($product);
+        $item = $this->items([$id], $this->storeId($store), $group)[$id] ?? null;
         if ($item === null) {
             return 'out_stock';
         }
@@ -62,11 +62,11 @@ class Stock extends Module
     }
 
     /** How many can be sold now; null means that nobody counts them, or it can be ordered in advance */
-    public static function available(int|string|CatalogProductEntity $product, int|string|null $store = null): ?float
+    public function available(int|string|CatalogProductEntity $product, int|string|null $store = null): ?float
     {
-        $id = static::productId($product);
+        $id = $this->productId($product);
 
-        return static::rest(static::items([$id], static::storeId($store))[$id] ?? null);
+        return $this->rest($this->items([$id], $this->storeId($store))[$id] ?? null);
     }
 
     /**
@@ -76,18 +76,18 @@ class Stock extends Module
      * @return array<int, array{in_stock: bool, qty: ?float}> "qty" as in available(); for a configurable, grouped or bundle product it
      *   is null, its products have it
      */
-    public static function many(array $ids, int|string|null $store = null): array
+    public function many(array $ids, int|string|null $store = null): array
     {
-        $storeId = static::storeId($store);
+        $storeId = $this->storeId($store);
 
-        return Cache::batch(function () use ($ids, $storeId) {
-            $sellable = array_flip(static::sellable($ids, $storeId));
-            $types = static::types($ids);
-            $items = static::items($ids, $storeId);
+        return Cache::make()->batch(function () use ($ids, $storeId) {
+            $sellable = array_flip($this->sellable($ids, $storeId));
+            $types = $this->types($ids);
+            $items = $this->items($ids, $storeId);
 
             return array_combine($ids, array_map(fn ($id) => [
                 'in_stock' => isset($sellable[$id]),
-                'qty' => in_array($types[$id] ?? '', self::PARENTS, true) ? null : static::rest($items[$id] ?? null),
+                'qty' => in_array($types[$id] ?? '', self::PARENTS, true) ? null : $this->rest($items[$id] ?? null),
             ], $ids));
         });
     }
@@ -98,12 +98,12 @@ class Stock extends Module
      * @param int[] $ids
      * @return array<int, array> ID => list of ['code', 'name', 'qty']; the orders that are not shipped yet are still in these numbers
      */
-    public static function sources(array $ids, int|string|null $store = null): array
+    public function sources(array $ids, int|string|null $store = null): array
     {
-        return Inventory::bySource($ids, Inventory::stockOf(static::storeId($store)));
+        return Inventory::make()->bySource($ids, Inventory::make()->stockOf($this->storeId($store)));
     }
 
-    private static function rest(?object $item): ?float
+    private function rest(?object $item): ?float
     {
         if ($item === null || ($item->manage_stock && ! $item->is_in_stock)) {
             return 0.0;
@@ -118,20 +118,20 @@ class Stock extends Module
      * @param int[] $ids
      * @return int[]
      */
-    public static function sellable(array $ids, int|string|null $store = null): array
+    public function sellable(array $ids, int|string|null $store = null): array
     {
-        return Cache::batch(fn () => static::inStock($ids, static::storeId($store)));
+        return Cache::make()->batch(fn () => $this->inStock($ids, $this->storeId($store)));
     }
 
-    private static function inStock(array $ids, int $storeId): array
+    private function inStock(array $ids, int $storeId): array
     {
         $result = [];
         foreach (array_chunk($ids, 1000) as $part) {
-            $types = static::types($part);
+            $types = $this->types($part);
             $parents = ['configurable' => [], 'grouped' => []];
             // the stock of what is inside is read with the same query
-            static::items(array_merge($part, ...Catalog::children($part), ...Catalog::children($part, 'grouped')), $storeId);
-            foreach (static::items($part, $storeId) as $id => $item) {
+            $this->items(array_merge($part, ...Catalog::make()->children($part), ...Catalog::make()->children($part, 'grouped')), $storeId);
+            foreach ($this->items($part, $storeId) as $id => $item) {
                 $isAlone = in_array($types[$id] ?? '', ['simple', 'virtual', 'downloadable'], true);
                 if ($item->manage_stock && (! $item->is_in_stock || ($isAlone && ! $item->backorders && $item->qty <= $item->min_qty))) {
                     continue;
@@ -139,8 +139,8 @@ class Stock extends Module
                 isset($parents[$types[$id] ?? '']) ? $parents[$types[$id]][] = $id : $result[] = $id;
             }
             foreach (array_filter($parents) as $type => $list) {
-                $children = Catalog::children($list, $type);
-                $sellable = array_flip(static::inStock(array_values(array_unique(array_merge([], ...array_values($children)))), $storeId));
+                $children = Catalog::make()->children($list, $type);
+                $sellable = array_flip($this->inStock(array_values(array_unique(array_merge([], ...array_values($children)))), $storeId));
                 foreach ($children as $id => $inside) {
                     if (array_intersect_key(array_flip($inside), $sellable)) {
                         $result[] = $id;
@@ -157,35 +157,35 @@ class Stock extends Module
      *
      * @return bool was it the last one
      */
-    public static function subtract(int $product, float $qty): bool
+    public function subtract(int $product, float $qty): bool
     {
-        $item = static::readItems([$product], Inventory::DEFAULT_STOCK, 0, true)[$product] ?? null;
+        $item = $this->readItems([$product], Inventory::DEFAULT_STOCK, 0, true)[$product] ?? null;
         if (! $item?->manage_stock) {
             return false;
         }
         $left = $item->qty - $qty;
         $isOver = $left <= $item->min_qty && ! $item->backorders;
-        static::table('cataloginventory_stock_item')->where('product_id', $product)->where('stock_id', 1)
+        $this->table('cataloginventory_stock_item')->where('product_id', $product)->where('stock_id', 1)
             ->update(['qty' => $left] + ($isOver ? ['is_in_stock' => 0, 'stock_status_changed_auto' => 1] : []));
         // the index: other products are counted by the cron of Magento
-        static::table('cataloginventory_stock_status')->where('product_id', $product)
+        $this->table('cataloginventory_stock_status')->where('product_id', $product)
             ->update(['qty' => $left] + ($isOver ? ['stock_status' => 0] : []));
 
         return $isOver;
     }
 
     /** After a canceled order, in a shop without Multi-Source Inventory */
-    public static function giveBack(int $product, float $qty): void
+    public function giveBack(int $product, float $qty): void
     {
-        $item = static::readItems([$product], Inventory::DEFAULT_STOCK, 0, true)[$product] ?? null;
+        $item = $this->readItems([$product], Inventory::DEFAULT_STOCK, 0, true)[$product] ?? null;
         if (! $item?->manage_stock) {
             return;
         }
         $left = $item->qty + $qty;
         $isBack = $left > $item->min_qty;
-        static::table('cataloginventory_stock_item')->where('product_id', $product)->where('stock_id', 1)
+        $this->table('cataloginventory_stock_item')->where('product_id', $product)->where('stock_id', 1)
             ->update(['qty' => $left] + ($isBack ? ['is_in_stock' => 1, 'stock_status_changed_auto' => 1] : []));
-        static::table('cataloginventory_stock_status')->where('product_id', $product)
+        $this->table('cataloginventory_stock_status')->where('product_id', $product)
             ->update(['qty' => $left] + ($isBack ? ['stock_status' => 1] : []));
     }
 
@@ -195,30 +195,30 @@ class Stock extends Module
      * @param int[] $ids
      * @return int[] those that are not in stock now, with the configurable and grouped products around them
      */
-    public static function follow(array $ids, int $storeId): array
+    public function follow(array $ids, int $storeId): array
     {
         $around = array_map('intval', [
-            ...static::table('catalog_product_super_link')->whereIntegerInRaw('product_id', $ids)->pluck('parent_id')->all(),
-            ...static::table('catalog_product_link')->where('link_type_id', 3)->whereIntegerInRaw('linked_product_id', $ids)->pluck('product_id')->all(),
+            ...$this->table('catalog_product_super_link')->whereIntegerInRaw('product_id', $ids)->pluck('parent_id')->all(),
+            ...$this->table('catalog_product_link')->where('link_type_id', 3)->whereIntegerInRaw('linked_product_id', $ids)->pluck('product_id')->all(),
         ]);
         $all = array_values(array_unique([...$ids, ...$around]));
-        $sellable = static::inStock($all, $storeId);
-        Inventory::index($sellable, true, $storeId);
-        Inventory::index($gone = array_values(array_diff($all, $sellable)), false, $storeId);
+        $sellable = $this->inStock($all, $storeId);
+        Inventory::make()->index($sellable, true, $storeId);
+        Inventory::make()->index($gone = array_values(array_diff($all, $sellable)), false, $storeId);
 
         return $gone;
     }
 
     /** Products whose stock is not more than this. @return array SKU => quantity, the smallest first */
-    public static function low(float $qty = 5, int $limit = 100, int|string|null $store = null): array
+    public function low(float $qty = 5, int $limit = 100, int|string|null $store = null): array
     {
-        $stock = Inventory::stockOf(static::storeId($store));
+        $stock = Inventory::make()->stockOf($this->storeId($store));
         // a product that is in no source of the stock is not sold there
-        $sums = $stock === Inventory::DEFAULT_STOCK ? null : Inventory::sources($stock)->groupBy('p.entity_id')->selectRaw('p.entity_id, SUM(i.quantity) AS qty');
+        $sums = $stock === Inventory::DEFAULT_STOCK ? null : Inventory::make()->sources($stock)->groupBy('p.entity_id')->selectRaw('p.entity_id, SUM(i.quantity) AS qty');
         $column = $sums ? 'q.qty' : 's.qty';
-        $isCounted = Settings::isOn('cataloginventory/item_options/manage_stock');
+        $isCounted = Settings::make()->isOn('cataloginventory/item_options/manage_stock');
 
-        return static::table('cataloginventory_stock_item as s')
+        return $this->table('cataloginventory_stock_item as s')
             ->join('catalog_product_entity as p', 'p.entity_id', '=', 's.product_id')
             ->whereIn('p.type_id', ['simple', 'virtual', 'downloadable'])
             ->when($sums, fn ($query) => $query->joinSub($sums, 'q', 'q.entity_id', '=', 'p.entity_id'))
@@ -234,30 +234,30 @@ class Stock extends Module
     }
 
     /** The rows of the stock with the settings of the shop in place of "Use Config Settings" */
-    private static function items(array $ids, int $storeId, int $group = 0): array
+    private function items(array $ids, int $storeId, int $group = 0): array
     {
-        $stock = Inventory::stockOf($storeId);
+        $stock = Inventory::make()->stockOf($storeId);
 
-        return Cache::each("stock.{$stock}.{$group}", $ids, fn ($missing) => static::readItems($missing, $stock, $group), isLive: true);
+        return Cache::make()->each("stock.{$stock}.{$group}", $ids, fn ($missing) => $this->readItems($missing, $stock, $group), isLive: true);
     }
 
     /** @param bool $isLocked the newest quantity, and nobody changes it until the end of the transaction */
-    private static function readItems(array $ids, int $stock, int $group, bool $isLocked = false): array
+    private function readItems(array $ids, int $stock, int $group, bool $isLocked = false): array
     {
         $paths = array_map(fn ($field) => "cataloginventory/item_options/{$field}", array_keys(self::FIELDS));
-        $settings = Settings::many($paths);
-        $rows = static::table('cataloginventory_stock_item')->whereIntegerInRaw('product_id', $ids)->where('stock_id', 1)
+        $settings = Settings::make()->many($paths);
+        $rows = $this->table('cataloginventory_stock_item')->whereIntegerInRaw('product_id', $ids)->where('stock_id', 1)
             ->when($isLocked, fn ($query) => $query->lockForUpdate())->get(['product_id', 'qty', 'is_in_stock', 'is_qty_decimal', ...array_keys(self::FIELDS), ...array_values(self::FIELDS)]);
-        $reserved = Inventory::reserved($ids, $stock);
+        $reserved = Inventory::make()->reserved($ids, $stock);
         // the settings of a product are in the old table for every stock, and its quantity only for the default one
         $isOther = $stock !== Inventory::DEFAULT_STOCK;
-        $types = $isOther ? static::types($ids) : [];
-        $quantities = $isOther ? Inventory::quantities($ids, $stock) : [];
+        $types = $isOther ? $this->types($ids) : [];
+        $quantities = $isOther ? Inventory::make()->quantities($ids, $stock) : [];
         $items = [];
         foreach ($rows as $row) {
             foreach (self::FIELDS as $field => $flag) {
                 $value = $row->$flag ? $settings["cataloginventory/item_options/{$field}"] : $row->$field;
-                $row->$field = $field === 'min_sale_qty' ? static::ofGroup($value, $group) : (float) $value;
+                $row->$field = $field === 'min_sale_qty' ? $this->ofGroup($value, $group) : (float) $value;
             }
             if ($isOther && ! in_array($types[$row->product_id] ?? '', self::PARENTS, true)) {
                 $row->qty = $quantities[$row->product_id] ?? 0;
@@ -271,7 +271,7 @@ class Stock extends Module
     }
 
     /** The smallest quantity can be different for groups: {"0":1,"2":10}, where 32000 is all groups */
-    private static function ofGroup(mixed $value, int $group): float
+    private function ofGroup(mixed $value, int $group): float
     {
         $groups = is_string($value) && str_starts_with($value, '{') ? json_decode($value, true) : null;
 

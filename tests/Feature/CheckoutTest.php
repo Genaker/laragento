@@ -31,14 +31,14 @@ class CheckoutTest extends TestCase
     {
         parent::setUp();
         $this->skipUnlessDatabaseReachable();
-        Tokens::useKey('the-key-of-the-tests');
+        Tokens::make()->useKey('the-key-of-the-tests');
         // only the rules of the tests
         DB::table('salesrule')->update(['is_active' => 0]);
         $this->setting('carriers/tablerate/active', 0);
         DB::table('cataloginventory_stock_item')->whereIn('product_id', $this->ids(['24-MB01', '24-MB04', 'MH01-M-Black']))
             ->update(['qty' => 10, 'is_in_stock' => 1]);
         foreach (['24-MB01' => 34, '24-MB04' => 32] as $sku => $price) {
-            $this->assertEquals($price, \Laragento\Modules\Prices::final($sku), 'the prices of the demo store');
+            $this->assertEquals($price, \Laragento\Modules\Prices::make()->final($sku), 'the prices of the demo store');
         }
     }
 
@@ -66,28 +66,28 @@ class CheckoutTest extends TestCase
     public function test_totals(): void
     {
         $cart = $this->cart(['24-MB01' => 2, '24-MB04' => 1]);
-        $totals = Checkout::totals($cart);
+        $totals = Checkout::make()->totals($cart);
         $this->assertEquals([100, 0, 15, 0, 115, 'flatrate_flatrate'], $this->numbers($totals));
         // 8.25% of 24-MB04; the other bag has no tax class, and the delivery has no tax
-        $this->assertEquals([100, 0, 15, 2.64, 117.64, 'flatrate_flatrate'], $this->numbers(Checkout::totals($cart, self::MICHIGAN)));
-        $this->assertEquals([0], [Checkout::totals($cart, ['country_id' => 'DE'])['tax']]);
+        $this->assertEquals([100, 0, 15, 2.64, 117.64, 'flatrate_flatrate'], $this->numbers(Checkout::make()->totals($cart, self::MICHIGAN)));
+        $this->assertEquals([0], [Checkout::make()->totals($cart, ['country_id' => 'DE'])['tax']]);
 
         $this->setting('carriers/flatrate/type', 'O');
         $this->setting('carriers/flatrate/handling_fee', 2);
-        $this->assertEquals(7, Checkout::totals($cart)['shipping']);
+        $this->assertEquals(7, Checkout::make()->totals($cart)['shipping']);
         $this->setting('carriers/flatrate/sallowspecific', 1);
         $this->setting('carriers/flatrate/specificcountry', 'DE,FR');
-        $this->assertSame([[], null], [Checkout::totals($cart)['methods'], Checkout::totals($cart)['method']]);
-        $this->assertCount(1, Checkout::totals($cart, ['country_id' => 'FR'])['methods']);
+        $this->assertSame([[], null], [Checkout::make()->totals($cart)['methods'], Checkout::make()->totals($cart)['method']]);
+        $this->assertCount(1, Checkout::make()->totals($cart, ['country_id' => 'FR'])['methods']);
     }
 
     public function test_discounts(): void
     {
         $cart = $this->cart(['24-MB01' => 2, '24-MB04' => 1]);
-        $discount = fn () => Checkout::totals($cart)['discount'];
+        $discount = fn () => Checkout::make()->totals($cart)['discount'];
         $id = $this->rule('by_percent', 10);
         $this->assertEquals(10, $discount());
-        $this->assertEquals([100, 10, 15, 2.38, 107.38, 'flatrate_flatrate'], $this->numbers(Checkout::totals($cart, self::MICHIGAN)), 'the tax is after the discount');
+        $this->assertEquals([100, 10, 15, 2.38, 107.38, 'flatrate_flatrate'], $this->numbers(Checkout::make()->totals($cart, self::MICHIGAN)), 'the tax is after the discount');
         $change = fn (array $values) => DB::table('salesrule')->where('rule_id', $id)->update($values);
         $change(['simple_action' => 'by_fixed', 'discount_amount' => 5]);
         $this->assertEquals(15, $discount());
@@ -123,7 +123,7 @@ class CheckoutTest extends TestCase
         $discount = function (?array $conditions, ?array $actions = null, array $address = []) use ($cart, $id) {
             DB::table('salesrule')->where('rule_id', $id)->update(['conditions_serialized' => json_encode($conditions), 'actions_serialized' => json_encode($actions)]);
 
-            return Checkout::totals($cart, $address)['discount'];
+            return Checkout::make()->totals($cart, $address)['discount'];
         };
         $this->assertEquals(10, $discount($all('Combine', $one('Address', 'base_subtotal', '>=', '100'))));
         $this->assertEquals(0, $discount($all('Combine', $one('Address', 'base_subtotal', '>', '100'))));
@@ -145,17 +145,17 @@ class CheckoutTest extends TestCase
         $id = $this->rule('by_percent', 10, ['coupon_type' => 2]);
         $coupon = DB::table('salesrule_coupon')->insertGetId(['rule_id' => $id, 'code' => 'TEN', 'is_primary' => 1, 'type' => 0], 'coupon_id');
         $cart = $this->cart(['24-MB01' => 1]);
-        $this->assertEquals(0, Checkout::totals($cart)['discount']);
-        $this->assertSame('TEN', Checkout::coupon($cart, ' TEN ')->coupon_code);
-        $totals = Checkout::totals($cart);
+        $this->assertEquals(0, Checkout::make()->totals($cart)['discount']);
+        $this->assertSame('TEN', Checkout::make()->coupon($cart, ' TEN ')->coupon_code);
+        $totals = Checkout::make()->totals($cart);
         $this->assertEquals([3.4, ['TEN'], 'TEN'], [$totals['discount'], $totals['discount_labels'], $totals['coupon']]);
-        $this->assertNull(Checkout::coupon($cart, '')->coupon_code);
+        $this->assertNull(Checkout::make()->coupon($cart, '')->coupon_code);
 
         $isWrong = function (array $values) use ($cart, $coupon) {
             DB::table('salesrule_coupon')->where('coupon_id', $coupon)->update($values);
-            $this->assertRefused('coupon', fn () => Checkout::coupon($cart, 'TEN'));
+            $this->assertRefused('coupon', fn () => Checkout::make()->coupon($cart, 'TEN'));
         };
-        $this->assertRefused('coupon', fn () => Checkout::coupon($cart, 'NOTHING'));
+        $this->assertRefused('coupon', fn () => Checkout::make()->coupon($cart, 'NOTHING'));
         $isWrong(['usage_limit' => 3, 'times_used' => 3]);
         $isWrong(['usage_limit' => null, 'expiration_date' => gmdate('Y-m-d H:i:s', time() - 3 * 86400)]);
         DB::table('salesrule_coupon')->where('coupon_id', $coupon)->update(['expiration_date' => null, 'usage_per_customer' => 1, 'times_used' => 0]);
@@ -165,7 +165,7 @@ class CheckoutTest extends TestCase
         $customer = $this->customer();
         $order = function () use ($customer) {
             $cart = $this->cart(['24-MB01' => 1], $customer);
-            Checkout::coupon($cart, 'TEN');
+            Checkout::make()->coupon($cart, 'TEN');
 
             return $this->place($cart);
         };
@@ -178,13 +178,13 @@ class CheckoutTest extends TestCase
     {
         $cart = $this->cart(['24-MB01' => 2]);
         $id = $this->rule('by_percent', 0, ['simple_free_shipping' => 1]);
-        $this->assertEquals([68, 0, 0, 0, 68, 'flatrate_flatrate'], $this->numbers(Checkout::totals($cart)));
+        $this->assertEquals([68, 0, 0, 0, 68, 'flatrate_flatrate'], $this->numbers(Checkout::make()->totals($cart)));
         DB::table('salesrule')->where('rule_id', $id)->update(['is_active' => 0]);
         $this->setting('carriers/freeshipping/active', 1);
         $this->setting('carriers/freeshipping/free_shipping_subtotal', 69);
-        $this->assertCount(1, Checkout::totals($cart)['methods']);
+        $this->assertCount(1, Checkout::make()->totals($cart)['methods']);
         $this->setting('carriers/freeshipping/free_shipping_subtotal', 68);
-        $this->assertEquals(0, Checkout::totals($cart, [], 'freeshipping_freeshipping')['shipping']);
+        $this->assertEquals(0, Checkout::make()->totals($cart, [], 'freeshipping_freeshipping')['shipping']);
     }
 
     // the order
@@ -192,8 +192,8 @@ class CheckoutTest extends TestCase
     public function test_order(): void
     {
         $cart = $this->cart(['24-MB01' => 2]);
-        Carts::add($cart, 'MH01', 1, ['color' => 'Black', 'size' => 'M']);
-        $total = Checkout::totals($cart, self::MICHIGAN, 'flatrate_flatrate')['total'];
+        Carts::make()->add($cart, 'MH01', 1, ['color' => 'Black', 'size' => 'M']);
+        $total = Checkout::make()->totals($cart, self::MICHIGAN, 'flatrate_flatrate')['total'];
         $number = $this->place($cart, self::MICHIGAN, $total);
         $order = DB::table('sales_order')->where('increment_id', $number)->first();
         $this->assertEquals([$total, 'new', 'pending', 1, 3, self::EMAIL],
@@ -213,7 +213,7 @@ class CheckoutTest extends TestCase
     public function test_order_that_is_not_possible(): void
     {
         $cart = $this->cart(['24-MB01' => 2]);
-        $place = fn (array $change = [], array $address = []) => Checkout::place(...$change + [
+        $place = fn (array $change = [], array $address = []) => Checkout::make()->place(...$change + [
             'cart' => $cart, 'email' => self::EMAIL, 'address' => $address + self::CALIFORNIA, 'method' => 'flatrate_flatrate', 'payment' => 'checkmo',
         ]);
         $this->assertRefused('e-mail', fn () => $place(['email' => 'nothing']));
@@ -245,26 +245,26 @@ class CheckoutTest extends TestCase
         $order = DB::table('sales_order')->where('increment_id', $number)->first();
         $this->assertSame('banktransfer', DB::table('sales_order_payment')->where('parent_id', $order->entity_id)->value('method'));
         $this->assertEquals(['billing' => 'Fresno', 'shipping' => 'Los Angeles'], DB::table('sales_order_address')->where('parent_id', $order->entity_id)->pluck('city', 'address_type')->all());
-        $this->assertRefused('empty', fn () => $place(['cart' => Carts::create()]));
+        $this->assertRefused('empty', fn () => $place(['cart' => Carts::make()->create()]));
     }
 
     public function test_address_book(): void
     {
         $customer = $this->customer();
-        $first = Addresses::save($customer, self::CALIFORNIA);
-        $second = Addresses::save($customer, self::MICHIGAN);
+        $first = Addresses::make()->save($customer, self::CALIFORNIA);
+        $second = Addresses::make()->save($customer, self::MICHIGAN);
         $this->assertSame([[$first, true, 'California', 12], [$second, false, 'Michigan', 33]],
-            array_map(fn ($one) => [$one['id'], $one['is_shipping'], $one['region'], (int) $one['region_id']], Addresses::list($customer)));
-        Addresses::save($customer, ['city' => 'Detroit'] + self::MICHIGAN, $second, true);
-        $this->assertSame([[false, 'Los Angeles'], [true, 'Detroit']], array_map(fn ($one) => [$one['is_shipping'], $one['city']], Addresses::list($customer)));
+            array_map(fn ($one) => [$one['id'], $one['is_shipping'], $one['region'], (int) $one['region_id']], Addresses::make()->list($customer)));
+        Addresses::make()->save($customer, ['city' => 'Detroit'] + self::MICHIGAN, $second, true);
+        $this->assertSame([[false, 'Los Angeles'], [true, 'Detroit']], array_map(fn ($one) => [$one['is_shipping'], $one['city']], Addresses::make()->list($customer)));
 
-        $other = Customers::register('laragento-other@example.com', 'Strong-pass-1', 'Eve', 'Other');
-        $this->assertRefused('address', fn () => Addresses::save($other, self::CALIFORNIA, $first));
-        Addresses::delete($other, $first);
-        $this->assertCount(2, Addresses::list($customer), 'of another customer');
-        Addresses::delete($customer, $second);
+        $other = Customers::make()->register('laragento-other@example.com', 'Strong-pass-1', 'Eve', 'Other');
+        $this->assertRefused('address', fn () => Addresses::make()->save($other, self::CALIFORNIA, $first));
+        Addresses::make()->delete($other, $first);
+        $this->assertCount(2, Addresses::make()->list($customer), 'of another customer');
+        Addresses::make()->delete($customer, $second);
         $this->assertNull($customer->default_shipping);
-        $countries = Addresses::countries();
+        $countries = Addresses::make()->countries();
         $this->assertSame('California', $countries['US']['regions'][12]);
         $this->assertSame('Ukraine', $countries['UA']['name']);
     }
@@ -299,14 +299,14 @@ class CheckoutTest extends TestCase
     {
         $customer = $this->customer();
         $this->getJson('/api/customer/addresses')->assertUnauthorized();
-        $this->withToken(Tokens::issue($customer));
+        $this->withToken(Tokens::make()->issue($customer));
         $id = $this->postJson('/api/customer/addresses', self::CALIFORNIA)->assertCreated()->json('0.id');
         $this->postJson('/api/customer/addresses', ['city' => ''] + self::CALIFORNIA)->assertStatus(422);
         $this->putJson("/api/customer/addresses/{$id}", ['city' => 'Fresno'] + self::CALIFORNIA)->assertOk()->assertJsonPath('0.city', 'Fresno');
         $address = $this->getJson('/api/customer/addresses')->assertOk()->json('0');
         $this->postJson('/api/carts/mine/items', ['sku' => '24-MB01', 'qty' => 2])->assertOk();
         $number = $this->postJson('/api/carts/mine/order', ['address' => $address, 'method' => 'flatrate_flatrate', 'payment' => 'checkmo'])->assertCreated()->json('number');
-        $this->assertSame($number, Orders::ofCustomer($customer)['items'][0]['number']);
+        $this->assertSame($number, Orders::make()->ofCustomer($customer)['items'][0]['number']);
         $this->getJson("/api/customer/orders/{$number}")->assertOk()->assertJsonPath('shipping_address.city', 'Fresno')->assertJsonPath('items.0.qty', 2);
         $this->getJson('/api/carts/mine')->assertOk()->assertJsonPath('items', []);
         $this->deleteJson("/api/customer/addresses/{$id}")->assertNoContent();
@@ -317,9 +317,9 @@ class CheckoutTest extends TestCase
 
     private function cart(array $products, ?CustomerEntity $customer = null): Quote
     {
-        $cart = Carts::create($customer);
+        $cart = Carts::make()->create($customer);
         foreach ($products as $sku => $qty) {
-            Carts::add($cart, $sku, $qty);
+            Carts::make()->add($cart, $sku, $qty);
         }
 
         return $cart;
@@ -327,7 +327,7 @@ class CheckoutTest extends TestCase
 
     private function place(Quote $cart, array $address = self::CALIFORNIA, ?float $expected = null): string
     {
-        return Checkout::place($cart, self::EMAIL, $address, 'flatrate_flatrate', 'checkmo', null, $expected);
+        return Checkout::make()->place($cart, self::EMAIL, $address, 'flatrate_flatrate', 'checkmo', null, $expected);
     }
 
     private function numbers(array $totals): array
@@ -372,7 +372,7 @@ class CheckoutTest extends TestCase
 
     private function customer(): CustomerEntity
     {
-        return Customers::register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
+        return Customers::make()->register(self::EMAIL, 'Strong-pass-1', 'Anna', 'Bond');
     }
 
     private function setting(string $path, mixed $value): void

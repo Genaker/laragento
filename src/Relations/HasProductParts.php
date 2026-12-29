@@ -46,13 +46,13 @@ trait HasProductParts
     /** What it costs now: price, old_price, is_from */
     public function prices(): Part
     {
-        return new Part($this, fn (...$for) => array_map(fn ($one) => new Collection($one), Products::prices(...$for)));
+        return new Part($this, fn (...$for) => array_map(fn ($one) => new Collection($one), Products::make()->prices(...$for)));
     }
 
     /** in_stock, and qty: how many can be sold, null when nobody counts them or they are counted in the variants */
     public function stock(): Part
     {
-        return new Part($this, fn (array $ids, int $group = 0, int|string|null $store = null) => array_map(fn ($one) => new Collection($one), Stock::many($ids, $store)));
+        return new Part($this, fn (array $ids, int $group = 0, int|string|null $store = null) => array_map(fn ($one) => new Collection($one), Stock::make()->many($ids, $store)));
     }
 
     /** Short data of the related products that a visitor can see, as in Products::cards() */
@@ -78,6 +78,6 @@ trait HasProductParts
 
     private static function readPart(string $name, array $ids, int $group, ?int $storeId): array
     {
-        return Products::parts($ids, [$name], $group, $storeId)[$name];
+        return Products::make()->parts($ids, [$name], $group, $storeId)[$name];
     }
 }

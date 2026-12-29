@@ -11,8 +11,8 @@ use Laragento\Models\Quote;
 /**
  * From a cart to an order, with the discounts, the delivery and the taxes of the shop:
  *
- * Checkout::totals($cart, $address);                                  // and the ways of delivery for this address
- * Checkout::place($cart, $email, $address, 'flatrate_flatrate', 'checkmo'); // the number of the order
+ * Checkout::make()->totals($cart, $address);                                  // and the ways of delivery for this address
+ * Checkout::make()->place($cart, $email, $address, 'flatrate_flatrate', 'checkmo'); // the number of the order
  *
  * For payments that need no answer of a bank: Check / Money Order and Bank Transfer, and for the ones online from Payments. The order is the same as Magento makes:
  * the admin panel shows it, takes the money and ships it. After it there is the event Laragento\Events\OrderPlaced; for the e-mail see Emails.
@@ -30,34 +30,34 @@ class Checkout extends Module
      * @param string|null $currency only those that take this currency
      * @return array code => ['code', 'title', 'text', 'fields' to fill in, only for some]; first the ones from your configuration, see Payments
      */
-    public static function payments(int|string|null $store = null, array $also = [], ?string $currency = null): array
+    public function payments(int|string|null $store = null, array $also = [], ?string $currency = null): array
     {
-        $storeId = static::storeId($store);
-        $methods = Payments::methods($currency);
+        $storeId = $this->storeId($store);
+        $methods = Payments::make()->methods($currency);
         foreach (self::PAYMENTS as $code) {
-            if (in_array($code, $also, true) || Settings::isOn("payment/{$code}/active", $storeId)) {
-                $methods[$code] = static::payment($code, $storeId);
+            if (in_array($code, $also, true) || Settings::make()->isOn("payment/{$code}/active", $storeId)) {
+                $methods[$code] = $this->payment($code, $storeId);
             }
         }
-        static::tell($found = new PaymentsFound($methods, $storeId, $currency));
+        $this->tell($found = new PaymentsFound($methods, $storeId, $currency));
 
         return $found->methods;
     }
 
     /** Puts a coupon on the cart; an empty one takes it off */
-    public static function coupon(Quote $cart, string $code): Quote
+    public function coupon(Quote $cart, string $code): Quote
     {
         $code = trim($code);
         if ($code !== '') {
-            $rule = CartRules::coupon($code, (int) $cart->customer_group_id, $cart->customer_id, (int) $cart->store_id)
+            $rule = CartRules::make()->coupon($code, (int) $cart->customer_group_id, $cart->customer_id, (int) $cart->store_id)
                 ?? throw new ModuleException("The coupon \"{$code}\" is wrong or cannot be used now");
             $code = $rule->code;
-            if (! in_array((int) $rule->rule_id, static::count($cart, [], null, null, $code)['rules'], true)) {
+            if (! in_array((int) $rule->rule_id, $this->count($cart, [], null, null, $code)['rules'], true)) {
                 throw new ModuleException("The coupon \"{$code}\" is not for these products");
             }
         }
-        static::table('quote')->where('entity_id', $cart->entity_id)->update(['coupon_code' => $code ?: null, 'updated_at' => gmdate('Y-m-d H:i:s')]);
-        static::tell(new CouponChanged($cart->refresh(), $code ?: null));
+        $this->table('quote')->where('entity_id', $cart->entity_id)->update(['coupon_code' => $code ?: null, 'updated_at' => gmdate('Y-m-d H:i:s')]);
+        $this->tell(new CouponChanged($cart->refresh(), $code ?: null));
 
         return $cart;
     }
@@ -69,9 +69,9 @@ class Checkout extends Module
      *   method: ?string, methods: array, coupon: ?string, currency: array} the sums are in the base currency of the shop, and in 'currency' they are
      *   in the one of the customer: ['code', 'rate', 'subtotal', 'discount', 'shipping', 'tax', 'total']
      */
-    public static function totals(Quote $cart, array $address = [], ?string $method = null, ?string $payment = null): array
+    public function totals(Quote $cart, array $address = [], ?string $method = null, ?string $payment = null): array
     {
-        $count = static::count($cart, $address, $method, $payment, $cart->coupon_code);
+        $count = $this->count($cart, $address, $method, $payment, $cart->coupon_code);
 
         return array_intersect_key($count, array_flip(['subtotal', 'subtotal_with_tax', 'discount', 'discount_labels', 'shipping', 'shipping_with_tax', 'tax', 'total', 'is_tax_inside', 'method', 'methods']))
             + ['coupon' => $cart->coupon_code, 'currency' => ['code' => $cart->quote_currency_code]
@@ -88,7 +88,7 @@ class Checkout extends Module
      * @param array $details what the customer has filled in for this way to pay, see 'fields' in payments()
      * @return string the number of the order
      */
-    public static function place(
+    public function place(
         Quote $cart, string $email, array $address, ?string $method, string $payment,
         ?array $billing = null, ?float $expected = null, array $payments = [], ?string $key = null, #[\SensitiveParameter] array $details = []
     ): string {
@@ -96,31 +96,31 @@ class Checkout extends Module
             throw new ModuleException('The e-mail is wrong');
         }
         $storeId = (int) $cart->store_id;
-        if (! isset(static::payments($storeId, $payments, $cart->quote_currency_code)[$payment])) {
+        if (! isset($this->payments($storeId, $payments, $cart->quote_currency_code)[$payment])) {
             throw new ModuleException('Choose a way to pay');
         }
-        $details = Payments::read($payment, $details);
-        if (! $cart->customer_id && ! Settings::isOn('checkout/options/guest_checkout', $storeId)) {
+        $details = Payments::make()->read($payment, $details);
+        if (! $cart->customer_id && ! Settings::make()->isOn('checkout/options/guest_checkout', $storeId)) {
             throw new ModuleException('Log in to place an order');
         }
-        $address = Addresses::check($address);
-        $billing = $billing === null ? $address : Addresses::check($billing);
+        $address = Addresses::make()->check($address);
+        $billing = $billing === null ? $address : Addresses::make()->check($billing);
 
         self::$soldOut = [];
         $isNew = true;
-        $order = static::db()->transaction(function () use ($cart, $email, $address, $billing, $method, $payment, $expected, $storeId, $key, $details, &$isNew) {
+        $order = $this->db()->transaction(function () use ($cart, $email, $address, $billing, $method, $payment, $expected, $storeId, $key, $details, &$isNew) {
             // two clicks on the button make one order
-            $row = static::table('quote')->where('entity_id', $cart->entity_id)->lockForUpdate()->first(['is_active']);
+            $row = $this->table('quote')->where('entity_id', $cart->entity_id)->lockForUpdate()->first(['is_active']);
             if (! $row?->is_active) {
-                if ($number = static::orderOf([(int) $cart->entity_id], $key)) {
+                if ($number = $this->orderOf([(int) $cart->entity_id], $key)) {
                     $isNew = false;
 
                     return $number;
                 }
                 throw new ModuleException('This cart is ordered already');
             }
-            $sold = static::reserve($cart);
-            $count = static::count($cart, $address, $method, $payment, $cart->coupon_code, $billing);
+            $sold = $this->reserve($cart);
+            $count = $this->count($cart, $address, $method, $payment, $cart->coupon_code, $billing);
             if ($count['method'] === null && ! $count['is_virtual']) {
                 throw new ModuleException('Choose a way of delivery');
             }
@@ -133,21 +133,21 @@ class Checkout extends Module
             if ($expected !== null && abs($expected - $count['total']) > 0.005) {
                 throw new ModuleException('The prices have changed, look at the order again');
             }
-            $minimum = Settings::isOn('sales/minimum_order/active', $storeId) ? (float) Settings::get('sales/minimum_order/amount', 0, $storeId) : 0;
-            $worth = $count['subtotal'] - (Settings::isOn('sales/minimum_order/include_discount_amount', $storeId) ? $count['discount'] : 0);
-            if (Settings::isOn('sales/minimum_order/tax_including', $storeId)) {
+            $minimum = Settings::make()->isOn('sales/minimum_order/active', $storeId) ? (float) Settings::make()->get('sales/minimum_order/amount', 0, $storeId) : 0;
+            $worth = $count['subtotal'] - (Settings::make()->isOn('sales/minimum_order/include_discount_amount', $storeId) ? $count['discount'] : 0);
+            if (Settings::make()->isOn('sales/minimum_order/tax_including', $storeId)) {
                 $worth += $count['tax'] + array_sum(array_column(array_diff_key($count['taxes'], ['shipping' => 1]), 'inside'));
             }
-            if (static::cents($worth) < $minimum) {
+            if ($this->cents($worth) < $minimum) {
                 throw new ModuleException("The smallest order is {$minimum}");
             }
-            static::tell(new OrderPlacing($cart, $email, $address, $billing, $payment, $count['method'], $count['total']));
+            $this->tell(new OrderPlacing($cart, $email, $address, $billing, $payment, $count['method'], $count['total']));
 
-            return static::save($cart, $email, $address, $billing, $payment, $count, $sold, $key, $details);
+            return $this->save($cart, $email, $address, $billing, $payment, $count, $sold, $key, $details);
         });
         // the pages with the last one of something are old, and only now, when others see the order too
-        Cache::clearTags(self::$soldOut);
-        $isNew && static::tell(new OrderPlaced($order, $storeId));
+        Cache::make()->clearTags(self::$soldOut);
+        $isNew && $this->tell(new OrderPlaced($order, $storeId));
 
         return $order;
     }
@@ -157,76 +157,76 @@ class Checkout extends Module
      *
      * @param string|null $cart the masked ID of the cart of a visitor; for a customer the last carts are looked through
      */
-    public static function repeated(?string $key, ?string $cart, ?\Laragento\Models\CustomerEntity $customer = null): ?string
+    public function repeated(?string $key, ?string $cart, ?\Laragento\Models\CustomerEntity $customer = null): ?string
     {
         if ((string) $key === '') {
             return null;
         }
 
-        return static::orderOf(static::closed($cart, $customer), $key);
+        return $this->orderOf($this->closed($cart, $customer), $key);
     }
 
     /** The last order of a cart, or of a customer, or null: for the questions about its payment */
-    public static function last(?string $cart, ?\Laragento\Models\CustomerEntity $customer = null): ?string
+    public function last(?string $cart, ?\Laragento\Models\CustomerEntity $customer = null): ?string
     {
-        return static::table('sales_order')->whereIntegerInRaw('quote_id', static::closed($cart, $customer))->orderByDesc('entity_id')->value('increment_id');
+        return $this->table('sales_order')->whereIntegerInRaw('quote_id', $this->closed($cart, $customer))->orderByDesc('entity_id')->value('increment_id');
     }
 
     /** @return int[] */
-    private static function closed(?string $cart, ?\Laragento\Models\CustomerEntity $customer): array
+    private function closed(?string $cart, ?\Laragento\Models\CustomerEntity $customer): array
     {
-        return ($customer ? static::table('quote')->where('customer_id', $customer->entity_id)->where('is_active', 0)->orderByDesc('entity_id')->limit(10)->pluck('entity_id')
-            : static::table('quote_id_mask')->where('masked_id', (string) $cart)->pluck('quote_id'))->all();
+        return ($customer ? $this->table('quote')->where('customer_id', $customer->entity_id)->where('is_active', 0)->orderByDesc('entity_id')->limit(10)->pluck('entity_id')
+            : $this->table('quote_id_mask')->where('masked_id', (string) $cart)->pluck('quote_id'))->all();
     }
 
     /** @param int[] $carts */
-    private static function orderOf(array $carts, ?string $key): ?string
+    private function orderOf(array $carts, ?string $key): ?string
     {
         if ((string) $key === '' || ! $carts) {
             return null;
         }
-        $orders = static::table('sales_order as o')->join('sales_order_payment as p', 'p.parent_id', '=', 'o.entity_id')
+        $orders = $this->table('sales_order as o')->join('sales_order_payment as p', 'p.parent_id', '=', 'o.entity_id')
             // after a canceled one the customer goes on with the same cart
             ->whereIntegerInRaw('o.quote_id', $carts)->where('o.state', '!=', 'canceled')->get(['o.increment_id', 'p.additional_information']);
 
-        return $orders->first(fn ($order) => (json_decode((string) $order->additional_information, true)['request'] ?? null) === static::mark($key))->increment_id ?? null;
+        return $orders->first(fn ($order) => (json_decode((string) $order->additional_information, true)['request'] ?? null) === $this->mark($key))->increment_id ?? null;
     }
 
-    private static function mark(string $key): string
+    private function mark(string $key): string
     {
         return hash('sha256', $key);
     }
 
     // the numbers
 
-    private static function count(
+    private function count(
         Quote $cart, array $address, ?string $method, ?string $payment, ?string $coupon, ?array $billing = null
     ): array {
         $storeId = (int) $cart->store_id;
-        Taxes::checkSettings($storeId);
-        $rate = Currencies::rate($cart->quote_currency_code, $storeId);
-        $address += ['country_id' => Settings::get('general/country/default', null, $storeId), 'region_id' => null, 'region' => null, 'postcode' => null];
-        $lines = static::lines($cart, $storeId);
+        Taxes::make()->checkSettings($storeId);
+        $rate = Currencies::make()->rate($cart->quote_currency_code, $storeId);
+        $address += ['country_id' => Settings::make()->get('general/country/default', null, $storeId), 'region_id' => null, 'region' => null, 'postcode' => null];
+        $lines = $this->lines($cart, $storeId);
         if (! $lines) {
             throw new ModuleException('The cart is empty');
         }
         $main = array_filter($lines, fn ($line) => ! $line['parent']);
         $isVirtual = ! array_filter($main, fn ($line) => ! $line['is_virtual']);
-        $isBilling = $isVirtual || Settings::get('tax/calculation/based_on', null, $storeId) === 'billing';
-        $settings = Settings::many([
+        $isBilling = $isVirtual || Settings::make()->get('tax/calculation/based_on', null, $storeId) === 'billing';
+        $settings = Settings::make()->many([
             'tax/calculation/price_includes_tax', 'tax/calculation/shipping_includes_tax', 'tax/calculation/discount_tax', 'tax/classes/shipping_tax_class',
         ], $storeId);
         $deliveryClass = (int) $settings['tax/classes/shipping_tax_class'];
-        $rates = Taxes::forAddress([...array_column($main, 'tax_class'), $deliveryClass], $isBilling && $billing ? $billing : $address, (int) $cart->customer_group_id, $storeId);
+        $rates = Taxes::make()->forAddress([...array_column($main, 'tax_class'), $deliveryClass], $isBilling && $billing ? $billing : $address, (int) $cart->customer_group_id, $storeId);
         // the discounts are from the prices without a tax, or with it
         $priceOf = $settings['tax/calculation/discount_tax'] ? 'price_with_tax' : 'price';
         $shopPrices = array_column($lines, 'price', 'id');
         $sumsOf = fn (float $rate) => array_map(fn ($line) => [
-            'price' => static::cents($shopPrices[$line['id']] * $rate), 'qty' => $line['qty'], 'discount' => 0.0, 'class' => $line['tax_class'],
+            'price' => $this->cents($shopPrices[$line['id']] * $rate), 'qty' => $line['qty'], 'discount' => 0.0, 'class' => $line['tax_class'],
             'is_inside' => (bool) $settings['tax/calculation/price_includes_tax'],
         ], $main);
         foreach (['' => 1.0, 'own_' => $rate] as $own => $times) {
-            $before = Taxes::count($sumsOf($times), $rates, $storeId);
+            $before = Taxes::make()->count($sumsOf($times), $rates, $storeId);
             foreach ($lines as $id => $line) {
                 $lines[$id] = [
                     "{$own}price" => $before[$id]['price'] ?? 0.0, "{$own}row" => $before[$id]['row'] ?? 0.0,
@@ -235,79 +235,79 @@ class Checkout extends Module
             }
         }
         $main = array_intersect_key($lines, $main);
-        $subtotal = static::cents(array_sum(array_column($main, 'row')));
+        $subtotal = $this->cents(array_sum(array_column($main, 'row')));
         // the delivery looks at the sums as they are in the shop
-        $worth = $settings['tax/calculation/price_includes_tax'] ? static::cents(array_sum(array_column($main, 'row_with_tax'))) : $subtotal;
+        $worth = $settings['tax/calculation/price_includes_tax'] ? $this->cents(array_sum(array_column($main, 'row_with_tax'))) : $subtotal;
         $physical = array_filter($main, fn ($line) => ! $line['is_virtual']);
-        $rulesFor = fn (?string $chosen) => CartRules::apply($lines, [
+        $rulesFor = fn (?string $chosen) => CartRules::make()->apply($lines, [
             'base_subtotal' => $subtotal, 'total_qty' => array_sum(array_column($physical, 'qty')),
             'weight' => array_sum(array_column($physical, 'row_weight')), 'shipping_method' => $chosen, 'payment_method' => $payment,
         ] + $address, (int) $cart->customer_group_id, $cart->customer_id, $storeId, $coupon, $rate);
         $rules = $rulesFor($method);
-        $methods = $isVirtual ? [] : static::methods($main, $rules, $worth, $address, $storeId);
+        $methods = $isVirtual ? [] : $this->methods($main, $rules, $worth, $address, $storeId);
         $chosen = $isVirtual ? null : ($method !== null && isset($methods[$method]) ? $method : array_key_first($methods));
         if ($chosen !== $method) {
             // a rule can be about the way of delivery
             $rules = $rulesFor($chosen);
-            $methods = $isVirtual ? [] : static::methods($main, $rules, $worth, $address, $storeId);
+            $methods = $isVirtual ? [] : $this->methods($main, $rules, $worth, $address, $storeId);
             $chosen = isset($methods[$chosen]) ? $chosen : null;
         }
         $shipping = $methods[$chosen]['price'] ?? 0.0;
         $sum = function (string $own, float $shipping, float $rate) use ($main, $rules, $rates, $sumsOf, $settings, $deliveryClass, $priceOf, $storeId): array {
             $delivery = ['price' => $shipping, 'qty' => 1, 'discount' => 0.0, 'class' => $deliveryClass, 'is_inside' => (bool) $settings['tax/calculation/shipping_includes_tax']];
-            $delivery['discount'] = CartRules::ofDelivery($rules['delivery'], Taxes::count([$delivery], $rates, $storeId)[0][$priceOf], $rate);
+            $delivery['discount'] = CartRules::make()->ofDelivery($rules['delivery'], Taxes::make()->count([$delivery], $rates, $storeId)[0][$priceOf], $rate);
             $sums = $sumsOf($rate);
             foreach ($sums as $id => $line) {
                 $sums[$id]['discount'] = $rules['lines'][$id]["{$own}discount"];
             }
-            $taxes = Taxes::count($sums + ['shipping' => $delivery], $rates, $storeId);
+            $taxes = Taxes::make()->count($sums + ['shipping' => $delivery], $rates, $storeId);
             $ofProducts = array_diff_key($taxes, ['shipping' => 1]);
-            $subtotal = static::cents(array_sum(array_column($ofProducts, 'row')));
-            $discount = static::cents(array_sum(array_column($rules['lines'], "{$own}discount")) + $delivery['discount']);
-            $tax = static::cents(array_sum(array_column($taxes, 'tax')));
-            $inside = static::cents(array_sum(array_column($taxes, 'inside')));
+            $subtotal = $this->cents(array_sum(array_column($ofProducts, 'row')));
+            $discount = $this->cents(array_sum(array_column($rules['lines'], "{$own}discount")) + $delivery['discount']);
+            $tax = $this->cents(array_sum(array_column($taxes, 'tax')));
+            $inside = $this->cents(array_sum(array_column($taxes, 'inside')));
 
             return [
                 'subtotal' => $subtotal, 'discount' => $discount, 'shipping' => $taxes['shipping']['row'], 'shipping_discount' => $delivery['discount'], 'tax' => $tax,
-                'subtotal_with_tax' => static::cents(array_sum(array_column($ofProducts, 'row_with_tax'))), 'shipping_with_tax' => $taxes['shipping']['row_with_tax'],
-                'total' => static::cents($subtotal - $discount + $taxes['shipping']['row'] + $tax + $inside), 'taxes' => $taxes, 'rate' => $rate,
+                'subtotal_with_tax' => $this->cents(array_sum(array_column($ofProducts, 'row_with_tax'))), 'shipping_with_tax' => $taxes['shipping']['row_with_tax'],
+                'total' => $this->cents($subtotal - $discount + $taxes['shipping']['row'] + $tax + $inside), 'taxes' => $taxes, 'rate' => $rate,
             ];
         };
         $base = $sum('', $shipping, 1.0);
 
         return [
             // the same in the currency of the customer
-            'own' => $rate === 1.0 ? $base : $sum('own_', static::cents($shipping * $rate), $rate),
+            'own' => $rate === 1.0 ? $base : $sum('own_', $this->cents($shipping * $rate), $rate),
             'lines' => $lines, 'is_free' => $rules['is_free'], 'rules' => $rules['rules'], 'of_lines' => $rules['lines'], 'is_virtual' => $isVirtual,
             'is_tax_inside' => (bool) $settings['tax/calculation/price_includes_tax'], 'discount_labels' => $rules['labels'], 'method' => $chosen, 'methods' => array_values($methods), 'coupons' => $rules['coupons'],
             'weight' => array_sum(array_column($physical, 'row_weight')),
         ] + $base;
     }
 
-    private static function methods(array $lines, array $rules, float $subtotal, array $address, int $storeId): array
+    private function methods(array $lines, array $rules, float $subtotal, array $address, int $storeId): array
     {
         foreach ($lines as $id => $line) {
             $lines[$id]['free'] = $rules['lines'][$id]['free'];
         }
 
-        return Delivery::methods([
+        return Delivery::make()->methods([
             'lines' => $lines, 'subtotal' => $subtotal, 'is_free' => $rules['is_free'],
             'with_discount' => $subtotal - array_sum(array_column($rules['lines'], 'discount')),
         ], $address, $storeId);
     }
 
     /** @return array ID of the item => what the rules, the taxes and the delivery need to know */
-    private static function lines(Quote $cart, int $storeId): array
+    private function lines(Quote $cart, int $storeId): array
     {
         // the prices and the stock of now
-        $items = static::table('quote_item')->where('quote_id', $cart->entity_id)->orderBy('item_id')->get()->keyBy('item_id');
+        $items = $this->table('quote_item')->where('quote_id', $cart->entity_id)->orderBy('item_id')->get()->keyBy('item_id');
         $sold = $items->whereNotNull('parent_item_id')->pluck('product_id', 'parent_item_id');
-        $prices = Carts::prices($items, (int) $cart->customer_group_id, $storeId);
+        $prices = Carts::make()->prices($items, (int) $cart->customer_group_id, $storeId);
         $classes = \Laragento\Models\CatalogProductEntity::forStore($storeId)->select('entity_id')->selectAttributes(['tax_class_id'])
             ->whereIntegerInRaw('entity_id', $items->pluck('product_id')->all())->pluck('tax_class_id', 'entity_id');
-        $chosen = Options::inCart($items->keys()->all());
+        $chosen = Options::make()->inCart($items->keys()->all());
         // without discounts and options
-        $regular = Prices::regular($items->whereNull('parent_item_id')->map(fn ($item) => (int) ($sold[$item->item_id] ?? $item->product_id))->unique()->values()->all(), $storeId);
+        $regular = Prices::make()->regular($items->whereNull('parent_item_id')->map(fn ($item) => (int) ($sold[$item->item_id] ?? $item->product_id))->unique()->values()->all(), $storeId);
         $lines = [];
         foreach ($items as $id => $item) {
             $parent = $item->parent_item_id ? (int) $item->parent_item_id : null;
@@ -327,11 +327,11 @@ class Checkout extends Module
     // the order
 
     /** Takes the products from the stock. @return array of ['product', 'sku', 'qty'] */
-    private static function reserve(Quote $cart): array
+    private function reserve(Quote $cart): array
     {
         // MySQL shows a transaction the data as it was at the first usual SELECT, so until the products are locked every SELECT locks too.
         // Otherwise an order that has waited for another one sees the old quantity, and the last product is sold twice
-        $items = static::table('quote_item')->where('quote_id', $cart->entity_id)->lockForUpdate()->get();
+        $items = $this->table('quote_item')->where('quote_id', $cart->entity_id)->lockForUpdate()->get();
         $quantities = $items->whereNull('parent_item_id')->pluck('qty', 'item_id');
         $parents = $items->pluck('parent_item_id')->filter()->flip();
         $sold = [];
@@ -345,10 +345,10 @@ class Checkout extends Module
         }
         // always in the same order, so two orders do not wait for each other
         ksort($sold);
-        static::table('cataloginventory_stock_item')->whereIntegerInRaw('product_id', array_keys($sold))->orderBy('product_id')->lockForUpdate()->get(['item_id']);
+        $this->table('cataloginventory_stock_item')->whereIntegerInRaw('product_id', array_keys($sold))->orderBy('product_id')->lockForUpdate()->get(['item_id']);
         $cart->refresh();
         // with options the SKU in the cart is longer
-        $skus = static::table('catalog_product_entity')->whereIntegerInRaw('entity_id', array_keys($sold))->pluck('sku', 'entity_id');
+        $skus = $this->table('catalog_product_entity')->whereIntegerInRaw('entity_id', array_keys($sold))->pluck('sku', 'entity_id');
         foreach ($sold as $id => $line) {
             $sold[$id]['sku'] = $skus[$id] ?? $line['sku'];
         }
@@ -360,7 +360,7 @@ class Checkout extends Module
             }
         }
         foreach ($sold as $line) {
-            if (Stock::check($line['product'], $line['qty'], (int) $cart->customer_group_id, (int) $cart->store_id)) {
+            if (Stock::make()->check($line['product'], $line['qty'], (int) $cart->customer_group_id, (int) $cart->store_id)) {
                 throw new ModuleException("There are not enough {$line['sku']}");
             }
         }
@@ -368,22 +368,22 @@ class Checkout extends Module
         return array_values($sold);
     }
 
-    private static function save(
+    private function save(
         Quote $cart, string $email, array $address, array $billing, string $payment, array $count, array $sold, ?string $key, array $details
     ): string {
         $storeId = (int) $cart->store_id;
         $now = gmdate('Y-m-d H:i:s');
-        $number = static::nextNumber('order', $storeId);
-        $store = static::table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
+        $number = $this->nextNumber('order', $storeId);
+        $store = $this->table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
             ->join('store_website as w', 'w.website_id', '=', 's.website_id')->where('s.store_id', $storeId)
             ->first(['s.name as store', 'g.name as group', 'w.name as website', 'w.website_id']);
         $storeName = "{$store->website}\n{$store->group}\n{$store->store}";
         $first = $cart->customer_firstname ?? $billing['firstname'];
         $last = $cart->customer_lastname ?? $billing['lastname'];
         // the money comes later, see Payments; a free order has nothing to wait for
-        $isWaiting = Payments::isOnline($payment) && $count['own']['total'] > 0;
-        [$state, $status] = $isWaiting ? ['pending_payment', Orders::statusOf('pending_payment')]
-            : ['new', Payments::isOnline($payment) ? 'pending' : Settings::get("payment/{$payment}/order_status", 'pending', $storeId)];
+        $isWaiting = Payments::make()->isOnline($payment) && $count['own']['total'] > 0;
+        [$state, $status] = $isWaiting ? ['pending_payment', Orders::make()->statusOf('pending_payment')]
+            : ['new', Payments::make()->isOnline($payment) ? 'pending' : Settings::make()->get("payment/{$payment}/order_status", 'pending', $storeId)];
         $methodTitle = array_column($count['methods'], 'title', 'code')[$count['method']] ?? null;
         $labels = implode(', ', $count['discount_labels']);
         $main = array_filter($count['lines'], fn ($line) => ! $line['parent']);
@@ -399,7 +399,7 @@ class Checkout extends Module
             ];
         };
         $own = $count['own'];
-        $orderId = (int) static::table('sales_order')->insertGetId($sums($own) + static::base($sums($count)) + [
+        $orderId = (int) $this->table('sales_order')->insertGetId($sums($own) + $this->base($sums($count)) + [
             'shipping_discount_tax_compensation_amount' => $own['taxes']['shipping']['inside'],
             'base_shipping_discount_tax_compensation_amnt' => $count['taxes']['shipping']['inside'],
             'state' => $state, 'status' => $status, 'increment_id' => $number, 'protect_code' => bin2hex(random_bytes(16)),
@@ -413,50 +413,50 @@ class Checkout extends Module
             'store_currency_code' => $cart->base_currency_code, 'global_currency_code' => $cart->global_currency_code,
             'base_to_global_rate' => 1, 'base_to_order_rate' => $own['rate'], 'store_to_base_rate' => 0, 'store_to_order_rate' => 0,
             // with asynchronous sending Magento sends the e-mail; without the money it is too early
-            'send_email' => ! $isWaiting && Settings::isOn('sales_email/order/enabled', $storeId) ? 1 : 0, 'created_at' => $now, 'updated_at' => $now,
+            'send_email' => ! $isWaiting && Settings::make()->isOn('sales_email/order/enabled', $storeId) ? 1 : 0, 'created_at' => $now, 'updated_at' => $now,
         ], 'entity_id');
 
         $addresses = [];
         foreach (($count['is_virtual'] ? [] : ['shipping' => $address]) + ['billing' => $billing] as $type => $fields) {
-            $addresses["{$type}_address_id"] = static::table('sales_order_address')->insertGetId(
+            $addresses["{$type}_address_id"] = $this->table('sales_order_address')->insertGetId(
                 $fields + ['parent_id' => $orderId, 'address_type' => $type, 'email' => $email], 'entity_id'
             );
         }
-        static::table('sales_order')->where('entity_id', $orderId)->update($addresses);
-        $itemIds = Cache::batch(fn () => static::saveItems($orderId, $storeId, $count, $now));
-        static::saveTaxes($orderId, $count['taxes'], $own['taxes'], $itemIds);
-        $about = Payments::methods()[$payment] ?? static::payment($payment, $storeId);
+        $this->table('sales_order')->where('entity_id', $orderId)->update($addresses);
+        $itemIds = Cache::make()->batch(fn () => $this->saveItems($orderId, $storeId, $count, $now));
+        $this->saveTaxes($orderId, $count['taxes'], $own['taxes'], $itemIds);
+        $about = Payments::make()->methods()[$payment] ?? $this->payment($payment, $storeId);
         $text = ['checkmo' => 'mailing_address', 'banktransfer' => 'instructions'][$payment] ?? null;
-        static::table('sales_order_payment')->insert($details['row'] + [
+        $this->table('sales_order_payment')->insert($details['row'] + [
             'parent_id' => $orderId, 'method' => $payment, 'amount_ordered' => $own['total'], 'base_amount_ordered' => $count['total'],
             'shipping_amount' => $own['shipping'], 'base_shipping_amount' => $count['shipping'],
             'additional_information' => json_encode(['method_title' => $about['title']] + $details['about'] + array_filter([
-                'payable_to' => $payment === 'checkmo' ? Settings::get('payment/checkmo/payable_to', null, $storeId) : null,
-                (string) $text => $text ? Settings::get("payment/{$payment}/{$text}", null, $storeId) : null,
-                'request' => (string) $key === '' ? null : static::mark($key),
+                'payable_to' => $payment === 'checkmo' ? Settings::make()->get('payment/checkmo/payable_to', null, $storeId) : null,
+                (string) $text => $text ? Settings::make()->get("payment/{$payment}/{$text}", null, $storeId) : null,
+                'request' => (string) $key === '' ? null : $this->mark($key),
             ])),
         ]);
-        if (static::db()->getSchemaBuilder()->hasTable('sales_order_status_change_history')) {
-            static::table('sales_order_status_change_history')->insert(['order_id' => $orderId, 'status' => $status, 'created_at' => $now]);
+        if ($this->db()->getSchemaBuilder()->hasTable('sales_order_status_change_history')) {
+            $this->table('sales_order_status_change_history')->insert(['order_id' => $orderId, 'status' => $status, 'created_at' => $now]);
         }
-        static::saveToGrid($orderId, $address, $billing, $payment, $count, $labels);
-        static::subtract($sold, $storeId, $number, $orderId);
-        static::useRules($cart, $count['rules']);
-        static::closeCart($cart, $email, $first, $last, $number, $count, $now);
+        $this->saveToGrid($orderId, $address, $billing, $payment, $count, $labels);
+        $this->subtract($sold, $storeId, $number, $orderId);
+        $this->useRules($cart, $count['rules']);
+        $this->closeCart($cart, $email, $first, $last, $number, $count, $now);
 
         return $number;
     }
 
     /** @return array ID of the item in the cart => in the order */
-    private static function saveItems(int $orderId, int $storeId, array $count, string $now): array
+    private function saveItems(int $orderId, int $storeId, array $count, string $now): array
     {
         $withOptions = array_filter($count['lines'], fn ($line) => $line['chosen']);
-        Options::many(array_column($withOptions, 'product'), $storeId);
-        $options = static::table('quote_item_option')->whereIntegerInRaw('item_id', array_keys($count['lines']))->get()->groupBy('item_id');
+        Options::make()->many(array_column($withOptions, 'product'), $storeId);
+        $options = $this->table('quote_item_option')->whereIntegerInRaw('item_id', array_keys($count['lines']))->get()->groupBy('item_id');
         $names = array_column(array_map(fn ($line) => (array) $line['item'], array_filter($count['lines'], fn ($line) => $line['parent'])), 'name', 'parent_item_id');
         // with options the SKU in the cart is longer
         $inside = array_column(array_filter($count['lines'], fn ($line) => $line['parent']), 'product', 'parent');
-        $skus = $inside ? static::table('catalog_product_entity')->whereIntegerInRaw('entity_id', $inside)->pluck('sku', 'entity_id') : [];
+        $skus = $inside ? $this->table('catalog_product_entity')->whereIntegerInRaw('entity_id', $inside)->pluck('sku', 'entity_id') : [];
         $ids = [];
         foreach ($count['lines'] as $id => $line) {
             $of = $count['of_lines'][$id];
@@ -468,7 +468,7 @@ class Checkout extends Module
             $qty = $line['parent'] ? $count['lines'][$line['parent']]['qty'] * $line['qty'] : $line['qty'];
             if ($line['type'] === 'configurable') {
                 $product += [
-                    'attributes_info' => static::chosen(json_decode($own['attributes'] ?? '{}', true), $storeId),
+                    'attributes_info' => $this->chosen(json_decode($own['attributes'] ?? '{}', true), $storeId),
                     'simple_name' => $names[$id] ?? $line['item']->name, 'simple_sku' => $skus[$inside[$id] ?? 0] ?? $line['sku'], 'product_calculations' => 1, 'shipment_type' => 0,
                 ];
             }
@@ -476,7 +476,7 @@ class Checkout extends Module
                 $product['options'] = array_map(fn ($one) => [
                     'label' => $one['label'], 'value' => htmlspecialchars($one['value'], ENT_QUOTES | ENT_SUBSTITUTE), 'print_value' => in_array($one['type'], ['field', 'area'], true) ? $one['raw'] : htmlspecialchars($one['value'], ENT_QUOTES | ENT_SUBSTITUTE),
                     'option_id' => (string) $one['id'], 'option_type' => $one['type'], 'option_value' => $one['raw'], 'custom_view' => false,
-                ], Options::words($line['product'], $line['chosen'], $storeId));
+                ], Options::make()->words($line['product'], $line['chosen'], $storeId));
             }
             // what is delivered free weighs nothing for the delivery
             $free = $count['is_free'] || $of['free'] === true ? $line['qty'] : (float) $of['free'];
@@ -484,8 +484,8 @@ class Checkout extends Module
                 'price' => $tax['price'], 'tax_amount' => $tax['tax'], 'discount_amount' => $discount, 'row_total' => $tax['row'],
                 'price_incl_tax' => $tax['price_with_tax'], 'row_total_incl_tax' => $tax['row_with_tax'], 'discount_tax_compensation_amount' => $tax['inside'],
             ];
-            $ids[$id] = (int) static::table('sales_order_item')->insertGetId($sums($of['own_discount'], $ownTax)
-                + static::base($sums($of['discount'], $tax)) + [
+            $ids[$id] = (int) $this->table('sales_order_item')->insertGetId($sums($of['own_discount'], $ownTax)
+                + $this->base($sums($of['discount'], $tax)) + [
                 'base_original_price' => $line['shop_price'], 'original_price' => round($line['shop_price'] * $count['own']['rate'], 4),
                 'order_id' => $orderId, 'parent_item_id' => $line['parent'] ? $ids[$line['parent']] : null, 'quote_item_id' => $id,
                 'store_id' => $storeId, 'product_id' => $line['product'], 'product_type' => $line['type'], 'product_options' => json_encode($product),
@@ -500,17 +500,17 @@ class Checkout extends Module
     }
 
     /** What the customer has chosen in a configurable product, in words */
-    private static function chosen(array $options, int $storeId): array
+    private function chosen(array $options, int $storeId): array
     {
-        $attributes = Products::attributeLabels(array_keys($options), $storeId);
-        $labels = Products::optionLabels(array_values($options), $storeId);
+        $attributes = Products::make()->attributeLabels(array_keys($options), $storeId);
+        $labels = Products::make()->optionLabels(array_values($options), $storeId);
 
         return array_map(fn ($attribute, $option) => [
             'label' => $attributes[$attribute] ?? '', 'value' => $labels[$option] ?? '', 'option_id' => (int) $attribute, 'option_value' => (string) $option,
         ], array_keys($options), $options);
     }
 
-    private static function saveTaxes(int $orderId, array $taxes, array $ownTaxes, array $itemIds): void
+    private function saveTaxes(int $orderId, array $taxes, array $ownTaxes, array $itemIds): void
     {
         $rows = [];
         foreach ($taxes as $line => $tax) {
@@ -525,14 +525,14 @@ class Checkout extends Module
         foreach ($rows as $row) {
             foreach ($row['rates'] as $rate) {
                 $part = $row['percent'] ? $rate['percent'] / $row['percent'] : 0;
-                $taxId = static::table('sales_order_tax')->insertGetId([
+                $taxId = $this->table('sales_order_tax')->insertGetId([
                     'order_id' => $orderId, 'code' => $rate['code'], 'title' => $rate['title'], 'percent' => $rate['percent'],
                     'amount' => $row['own'], // Magento has columns for the order of the rates too, and leaves zeros there
                     'priority' => 0, 'position' => 0, 'process' => 0,
                     'base_amount' => $row['total'], 'base_real_amount' => $row['total'] * $part,
                 ], 'tax_id');
                 foreach ($row['items'] as $line => [$amount, $own]) {
-                    static::table('sales_order_tax_item')->insert([
+                    $this->table('sales_order_tax_item')->insert([
                         'tax_id' => $taxId, 'item_id' => $itemIds[$line] ?? null, 'tax_percent' => $rate['percent'], 'amount' => $own,
                         'base_amount' => $amount, 'real_amount' => $own * $part, 'real_base_amount' => $amount * $part,
                         'taxable_item_type' => $line === 'shipping' ? 'shipping' : 'product',
@@ -543,9 +543,9 @@ class Checkout extends Module
     }
 
     /** The list of orders in the admin panel */
-    private static function saveToGrid(int $orderId, array $address, array $billing, string $payment, array $count, string $labels): void
+    private function saveToGrid(int $orderId, array $address, array $billing, string $payment, array $count, string $labels): void
     {
-        $order = static::table('sales_order')->where('entity_id', $orderId)->first();
+        $order = $this->table('sales_order')->where('entity_id', $orderId)->first();
         $line = fn (array $fields) => implode(',', array_filter(array_map(fn ($field) => $fields[$field] ?? null, ['street', 'city', 'region', 'postcode', 'country_id'])));
         $row = [
             'shipping_name' => $count['is_virtual'] ? null : "{$address['firstname']} {$address['lastname']}",
@@ -558,43 +558,43 @@ class Checkout extends Module
             'base_currency_code', 'order_currency_code', 'created_at', 'updated_at', 'customer_email'] as $field) {
             $row[$field] = $order->$field;
         }
-        static::table('sales_order_grid')->insert($row);
+        $this->table('sales_order_grid')->insert($row);
     }
 
     /** The stock: with Multi-Source Inventory a sold product is reserved until it is shipped */
-    private static function subtract(array $sold, int $storeId, string $number, int $orderId): void
+    private function subtract(array $sold, int $storeId, string $number, int $orderId): void
     {
-        if (Inventory::isOn()) {
+        if (Inventory::make()->isOn()) {
             $changes = array_map(fn ($line) => -$line['qty'], array_column($sold, null, 'product'));
-            Inventory::reserve($changes, $storeId, 'order_placed', $orderId, $number);
-            array_push(self::$soldOut, ...array_map(fn ($id) => "cat_p_{$id}", Stock::follow(array_keys($changes), $storeId)));
+            Inventory::make()->reserve($changes, $storeId, 'order_placed', $orderId, $number);
+            array_push(self::$soldOut, ...array_map(fn ($id) => "cat_p_{$id}", Stock::make()->follow(array_keys($changes), $storeId)));
 
             return;
         }
-        if (! Settings::isOn('cataloginventory/options/can_subtract')) {
+        if (! Settings::make()->isOn('cataloginventory/options/can_subtract')) {
             return;
         }
         foreach ($sold as $line) {
             // null is a product that nobody counts
-            if (Stock::subtract($line['product'], $line['qty'])) {
+            if (Stock::make()->subtract($line['product'], $line['qty'])) {
                 self::$soldOut[] = "cat_p_{$line['product']}";
             }
         }
     }
 
-    private static function useRules(Quote $cart, array $rules): void
+    private function useRules(Quote $cart, array $rules): void
     {
-        static::table('salesrule')->whereIntegerInRaw('rule_id', $rules)->increment('times_used');
-        $coupon = $cart->coupon_code ? static::table('salesrule_coupon')->where('code', $cart->coupon_code)->first() : null;
+        $this->table('salesrule')->whereIntegerInRaw('rule_id', $rules)->increment('times_used');
+        $coupon = $cart->coupon_code ? $this->table('salesrule_coupon')->where('code', $cart->coupon_code)->first() : null;
         if ($coupon) {
-            static::table('salesrule_coupon')->where('coupon_id', $coupon->coupon_id)->increment('times_used');
+            $this->table('salesrule_coupon')->where('coupon_id', $coupon->coupon_id)->increment('times_used');
         }
         if (! $cart->customer_id) {
             return;
         }
         $add = function (string $table, array $key): void {
-            if (! static::table($table)->where($key)->increment('times_used')) {
-                static::table($table)->insert($key + ['times_used' => 1]);
+            if (! $this->table($table)->where($key)->increment('times_used')) {
+                $this->table($table)->insert($key + ['times_used' => 1]);
             }
         };
         foreach ($rules as $rule) {
@@ -605,10 +605,10 @@ class Checkout extends Module
         }
     }
 
-    private static function closeCart(Quote $cart, string $email, string $first, string $last, string $number, array $count, string $now): void
+    private function closeCart(Quote $cart, string $email, string $first, string $last, string $number, array $count, string $now): void
     {
         $own = $count['own'];
-        static::table('quote')->where('entity_id', $cart->entity_id)->update([
+        $this->table('quote')->where('entity_id', $cart->entity_id)->update([
             'is_active' => 0, 'reserved_order_id' => $number, 'customer_email' => $email, 'customer_firstname' => $first, 'customer_lastname' => $last,
             'subtotal' => $own['subtotal'], 'base_subtotal' => $count['subtotal'], 'subtotal_with_discount' => $own['subtotal'] - $own['discount'],
             'base_subtotal_with_discount' => $count['subtotal'] - $count['discount'], 'grand_total' => $own['total'], 'base_grand_total' => $count['total'],
@@ -617,20 +617,20 @@ class Checkout extends Module
         $cart->refresh();
     }
 
-    private static function payment(string $code, int $storeId): array
+    private function payment(string $code, int $storeId): array
     {
         $texts = $code === 'checkmo' ? ['payable_to' => 'Make Check payable to: ', 'mailing_address' => 'Send Check to: '] : ['instructions' => ''];
         $lines = [];
         foreach ($texts as $field => $label) {
-            $text = Settings::get("payment/{$code}/{$field}", null, $storeId);
+            $text = Settings::make()->get("payment/{$code}/{$field}", null, $storeId);
             $lines[] = $text ? $label.$text : null;
         }
 
-        return ['code' => $code, 'title' => Settings::get("payment/{$code}/title", null, $storeId), 'text' => implode("\n", array_filter($lines))];
+        return ['code' => $code, 'title' => Settings::make()->get("payment/{$code}/title", null, $storeId), 'text' => implode("\n", array_filter($lines))];
     }
 
     /** The same sums in the main currency of the shop */
-    private static function base(array $sums): array
+    private function base(array $sums): array
     {
         return array_combine(array_map(fn ($key) => "base_{$key}", array_keys($sums)), $sums);
     }

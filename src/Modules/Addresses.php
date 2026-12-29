@@ -10,9 +10,9 @@ class Addresses extends Module
     private const FIELDS = ['firstname', 'lastname', 'company', 'street', 'city', 'region_id', 'region', 'postcode', 'country_id', 'telephone'];
 
     /** @return array of the fields with 'id', 'is_billing' and 'is_shipping' for the default ones */
-    public static function list(CustomerEntity $customer): array
+    public function list(CustomerEntity $customer): array
     {
-        return static::table('customer_address_entity')->where('parent_id', $customer->entity_id)->where('is_active', 1)
+        return $this->table('customer_address_entity')->where('parent_id', $customer->entity_id)->where('is_active', 1)
             ->orderBy('entity_id')->get()->map(fn ($row) => ['id' => (int) $row->entity_id]
                 + array_intersect_key((array) $row, array_flip(self::FIELDS)) + [
                     'is_billing' => (int) $row->entity_id === (int) $customer->default_billing,
@@ -21,24 +21,24 @@ class Addresses extends Module
     }
 
     /** @param int|null $id of an address of this customer to change; the first address of a customer is the default one */
-    public static function save(CustomerEntity $customer, array $address, ?int $id = null, bool $isDefault = false): int
+    public function save(CustomerEntity $customer, array $address, ?int $id = null, bool $isDefault = false): int
     {
-        $fields = static::check($address);
-        if ($id !== null && ! static::table('customer_address_entity')->where('entity_id', $id)->where('parent_id', $customer->entity_id)->exists()) {
+        $fields = $this->check($address);
+        if ($id !== null && ! $this->table('customer_address_entity')->where('entity_id', $id)->where('parent_id', $customer->entity_id)->exists()) {
             throw new ModuleException('There is no such address');
         }
-        $id = static::db()->transaction(function () use ($customer, $fields, $id, $isDefault) {
+        $id = $this->db()->transaction(function () use ($customer, $fields, $id, $isDefault) {
             $fields['updated_at'] = gmdate('Y-m-d H:i:s');
             if ($id !== null) {
-                static::table('customer_address_entity')->where('entity_id', $id)->update($fields);
+                $this->table('customer_address_entity')->where('entity_id', $id)->update($fields);
             } else {
-                $id = (int) static::table('customer_address_entity')->insertGetId(
+                $id = (int) $this->table('customer_address_entity')->insertGetId(
                     $fields + ['parent_id' => $customer->entity_id, 'is_active' => 1, 'created_at' => $fields['updated_at']], 'entity_id'
                 );
             }
             foreach (['default_billing', 'default_shipping'] as $default) {
                 if ($isDefault || ! $customer->$default) {
-                    static::table('customer_entity')->where('entity_id', $customer->entity_id)->update([$default => $id]);
+                    $this->table('customer_entity')->where('entity_id', $customer->entity_id)->update([$default => $id]);
                 }
             }
 
@@ -49,11 +49,11 @@ class Addresses extends Module
         return $id;
     }
 
-    public static function delete(CustomerEntity $customer, int $id): void
+    public function delete(CustomerEntity $customer, int $id): void
     {
-        static::table('customer_address_entity')->where('entity_id', $id)->where('parent_id', $customer->entity_id)->delete();
+        $this->table('customer_address_entity')->where('entity_id', $id)->where('parent_id', $customer->entity_id)->delete();
         foreach (['default_billing', 'default_shipping'] as $default) {
-            static::table('customer_entity')->where('entity_id', $customer->entity_id)->where($default, $id)->update([$default => null]);
+            $this->table('customer_entity')->where('entity_id', $customer->entity_id)->where($default, $id)->update([$default => null]);
         }
         $customer->refresh();
     }
@@ -63,7 +63,7 @@ class Addresses extends Module
      *
      * @return array the fields for a table of addresses
      */
-    public static function check(array $address): array
+    public function check(array $address): array
     {
         $fields = [];
         foreach (self::FIELDS as $field) {
@@ -77,18 +77,18 @@ class Addresses extends Module
             }
         }
         $country = $fields['country_id'];
-        if (! static::table('directory_country')->where('country_id', $country)->exists() || ! static::isAllowed($country)) {
+        if (! $this->table('directory_country')->where('country_id', $country)->exists() || ! $this->isAllowed($country)) {
             throw new ModuleException('The shop does not deliver to this country');
         }
-        if ($fields['postcode'] === null && ! in_array($country, explode(',', (string) Settings::get('general/country/optional_zip_countries')), true)) {
+        if ($fields['postcode'] === null && ! in_array($country, explode(',', (string) Settings::make()->get('general/country/optional_zip_countries')), true)) {
             throw new ModuleException('The address needs a postcode');
         }
         $wanted = $fields['region_id'] ?? $fields['region'];
-        $region = $wanted === null ? null : static::table('directory_country_region')->where('country_id', $country)
+        $region = $wanted === null ? null : $this->table('directory_country_region')->where('country_id', $country)
             ->where(fn ($one) => $one->when(ctype_digit($wanted), fn ($id) => $id->where('region_id', $wanted),
                 fn ($text) => $text->where('code', strtoupper($wanted))->orWhere('default_name', $wanted)))->first(['region_id', 'default_name']);
-        if ($region === null && in_array($country, explode(',', (string) Settings::get('general/region/state_required')), true)
-            && static::table('directory_country_region')->where('country_id', $country)->exists()
+        if ($region === null && in_array($country, explode(',', (string) Settings::make()->get('general/region/state_required')), true)
+            && $this->table('directory_country_region')->where('country_id', $country)->exists()
         ) {
             throw new ModuleException('Choose a state or a region');
         }
@@ -99,14 +99,14 @@ class Addresses extends Module
     }
 
     /** In the language of the store. @return array code => ['name', 'regions' => [ID => name]] */
-    public static function countries(int|string|null $store = null): array
+    public function countries(int|string|null $store = null): array
     {
-        $settings = Settings::many(['general/locale/code', 'general/country/allow'], $store);
+        $settings = Settings::make()->many(['general/locale/code', 'general/country/allow'], $store);
         $locale = $settings['general/locale/code'];
-        $regions = static::table('directory_country_region as r')
+        $regions = $this->table('directory_country_region as r')
             ->leftJoin('directory_country_region_name as n', fn ($join) => $join->on('n.region_id', '=', 'r.region_id')->where('n.locale', $locale))
             ->orderBy('r.default_name')->get(['r.region_id', 'r.country_id', 'r.default_name', 'n.name'])->groupBy('country_id');
-        $codes = static::table('directory_country')->pluck('country_id')->all();
+        $codes = $this->table('directory_country')->pluck('country_id')->all();
         // without a setting all countries are allowed
         if ($settings['general/country/allow']) {
             $codes = array_intersect($codes, explode(',', $settings['general/country/allow']));
@@ -124,10 +124,10 @@ class Addresses extends Module
         return $countries;
     }
 
-    private static function isAllowed(string $country): bool
+    private function isAllowed(string $country): bool
     {
         // without a setting all countries are allowed
-        $allowed = Settings::get('general/country/allow');
+        $allowed = Settings::make()->get('general/country/allow');
 
         return ! $allowed || in_array($country, explode(',', $allowed), true);
     }

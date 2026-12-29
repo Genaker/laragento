@@ -13,17 +13,17 @@ class SeoController
 {
     private const RULES = "User-agent: *\nDisallow: /checkout\nDisallow: /customer/\nDisallow: /wishlist\nDisallow: /catalog/product_compare\nDisallow: /search/suggest\nDisallow: /swatches\nDisallow: /stock/\nDisallow: /api/";
 
-    public function __construct(private Shop $shop) {}
+    public function __construct(private Shop $shop, private Cache $cache, private Seo $seo, private Sitemap $sitemap) {}
 
     public function robots(): Response
     {
-        return response(Seo::robotsFile(self::RULES, url('sitemap.xml'), $this->shop->store()))->header('Content-Type', 'text/plain; charset=utf-8');
+        return response($this->seo->robotsFile(self::RULES, url('sitemap.xml'), $this->shop->store()))->header('Content-Type', 'text/plain; charset=utf-8');
     }
 
     public function index(): Response
     {
         $store = $this->shop->store();
-        $parts = Cache::remember(Cache::DATA, "sitemap.{$store}", fn () => Sitemap::parts($store), ['sitemap']);
+        $parts = $this->cache->remember(Cache::DATA, "sitemap.{$store}", fn () => $this->sitemap->parts($store), ['sitemap']);
 
         return $this->xml('sitemap.index', ['addresses' => array_map(fn ($part) => $this->shop->address("sitemap-{$part}.xml"), $parts)]);
     }
@@ -31,7 +31,7 @@ class SeoController
     public function part(string $part): Response
     {
         $store = $this->shop->store();
-        $urls = Cache::remember(Cache::DATA, "sitemap.{$store}.{$part}", fn () => Sitemap::urls($part, $store), ['sitemap']) ?? abort(404);
+        $urls = $this->cache->remember(Cache::DATA, "sitemap.{$store}.{$part}", fn () => $this->sitemap->urls($part, $store), ['sitemap']) ?? abort(404);
 
         return $this->xml('sitemap.part', ['urls' => $urls]);
     }

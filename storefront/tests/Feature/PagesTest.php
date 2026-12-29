@@ -24,7 +24,7 @@ class PagesTest extends TestCase
     {
         $id = $this->id('24-MB01');
         $this->get('/joust-duffle-bag.html')->assertSee('data-left', false)->assertDontSee('data-warehouses', false);
-        $this->assertSame([['id' => $id, 'qty' => (int) Stock::available('24-MB01'), 'sources' => []]], $this->getJson("/stock/{$id}")->assertOk()->json());
+        $this->assertSame([['id' => $id, 'qty' => (int) Stock::make()->available('24-MB01'), 'sources' => []]], $this->getJson("/stock/{$id}")->assertOk()->json());
         // with every variant
         $this->assertGreaterThan(10, count($this->getJson('/stock/'.$this->id('MH01'))->assertOk()->json()));
         $this->getJson('/stock/999999')->assertNotFound();
@@ -99,7 +99,7 @@ class PagesTest extends TestCase
     public function test_a_review_waits_for_an_approval(): void
     {
         $this->from('/joust-duffle-bag.html')->post('/review/'.$this->id('24-MB01'), [
-            'title' => 'A test of the store', 'text' => 'Good', 'nickname' => 'Anna', 'stars' => array_fill_keys(array_column(Reviews::ratings(), 'code'), 5),
+            'title' => 'A test of the store', 'text' => 'Good', 'nickname' => 'Anna', 'stars' => array_fill_keys(array_column(Reviews::make()->ratings(), 'code'), 5),
         ])->assertRedirect('/joust-duffle-bag.html')->assertSessionHas('message');
         $this->assertSame(1, DB::table('review_detail')->where('title', 'A test of the store')->count());
         $this->get('/joust-duffle-bag.html')->assertDontSee('A test of the store');
@@ -114,10 +114,10 @@ class PagesTest extends TestCase
         file_put_contents("{$media}/test-pictures/b.php", 'x');
         try {
             // the width and the format are parameters of the function
-            $this->assertSame('/img/480/test-pictures/b.jpg.webp', Pictures::url('/media/test-pictures/b.jpg', width: 480));
-            $this->assertSame('/img/480/test-pictures/b.jpg.avif', Pictures::url('https://shop.example.com/media/test-pictures/b.jpg', width: 480, format: 'avif'));
-            $this->assertSame('/media/test-pictures/b.jpg', Pictures::url('/media/test-pictures/b.jpg'));
-            $this->assertSame('/media/test-pictures/b.gif', Pictures::url('/media/test-pictures/b.gif', width: 480));
+            $this->assertSame('/img/480/test-pictures/b.jpg.webp', app(Pictures::class)->url('/media/test-pictures/b.jpg', width: 480));
+            $this->assertSame('/img/480/test-pictures/b.jpg.avif', app(Pictures::class)->url('https://shop.example.com/media/test-pictures/b.jpg', width: 480, format: 'avif'));
+            $this->assertSame('/media/test-pictures/b.jpg', app(Pictures::class)->url('/media/test-pictures/b.jpg'));
+            $this->assertSame('/media/test-pictures/b.gif', app(Pictures::class)->url('/media/test-pictures/b.gif', width: 480));
 
             foreach (['webp', 'avif'] as $format) {
                 $answer = $this->get("/img/480/test-pictures/b.jpg.{$format}")->assertOk()->assertHeader('Content-Type', "image/{$format}");
@@ -132,7 +132,7 @@ class PagesTest extends TestCase
             }
             config(['store.pictures' => false]);
             $this->get('/img/480/test-pictures/b.jpg.webp')->assertNotFound();
-            $this->assertSame('/media/test-pictures/b.jpg', Pictures::url('/media/test-pictures/b.jpg', width: 480));
+            $this->assertSame('/media/test-pictures/b.jpg', app(Pictures::class)->url('/media/test-pictures/b.jpg', width: 480));
         } finally {
             $files = new Filesystem;
             $files->deleteDirectory(config('store.root'));
@@ -151,11 +151,11 @@ class PagesTest extends TestCase
         foreach (['/', '/men/tops-men.html', '/joust-duffle-bag.html', '/catalogsearch/result?q=bag'] as $address) {
             $this->assertMatchesRegularExpression('/<meta name="description" content="[^"]+">/', $this->get($address)->assertOk()->getContent(), $address);
         }
-        $this->assertStringContainsString('<picture><source type="image/avif" srcset="/img/480/a/b.jpg.avif 480w', Pictures::html('<p><img src="/media/a/b.jpg" alt=""></p>'));
+        $this->assertStringContainsString('<picture><source type="image/avif" srcset="/img/480/a/b.jpg.avif 480w', app(Pictures::class)->html('<p><img src="/media/a/b.jpg" alt=""></p>'));
         // only the first picture of a page of the admin panel is loaded at once, the others wait
-        $this->assertSame('<img loading="lazy" decoding="async" src="/media/a/b.gif">', Pictures::html('<img src="/media/a/b.gif">'));
+        $this->assertSame('<img loading="lazy" decoding="async" src="/media/a/b.gif">', app(Pictures::class)->html('<img src="/media/a/b.gif">'));
         $this->assertSame('<img fetchpriority="high" src="/media/a/b.gif"><img loading="lazy" decoding="async" src="/media/a/c.gif"><img loading="eager" src="/media/a/d.gif">',
-            Pictures::html('<img src="/media/a/b.gif"><img src="/media/a/c.gif"><img loading="eager" src="/media/a/d.gif">', first: true));
+            app(Pictures::class)->html('<img src="/media/a/b.gif"><img src="/media/a/c.gif"><img loading="eager" src="/media/a/d.gif">', first: true));
         $home = $this->get('/')->assertOk()->getContent();
         $this->assertSame(1, preg_match_all('~<img\b(?![^>]*\sloading="lazy")[^>]*>~', $home), 'one picture of the home page does not wait');
 
@@ -186,7 +186,7 @@ class PagesTest extends TestCase
     {
         $this->assertStringContainsString('href="/customer-service"', Blade::render('<x-block id="footer_links_block" />'));
         DB::table('cms_block')->where('identifier', 'footer_links_block')->update(['is_active' => 0]);
-        Cache::newRequest();
+        Cache::make()->newRequest();
         $this->assertSame('', trim(Blade::render('<x-block id="footer_links_block" />')));
         $this->assertSame('', trim(Blade::render('<x-block id="there_is_no_such_block" />')));
     }

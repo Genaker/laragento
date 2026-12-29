@@ -1,8 +1,11 @@
 <?php
 
 use App\Letters;
+use App\Overrides;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Str;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Payments;
 use Laravel\Pulse\PulseServiceProvider;
@@ -12,20 +15,47 @@ use Laravel\Telescope\TelescopeServiceProvider;
 Artisan::command('laragento:cache:clean {types?* : config, data, FPC} {--tag=* : cat_p_12 is a product, cat_c_4 a category, cms_p_2 a page}', function (array $types) {
     $tags = $this->option('tag');
     foreach ($types as $type) {
-        Cache::clearType($type, $tags ?: null);
+        Cache::make()->clearType($type, $tags ?: null);
     }
     if (! $types) {
-        $tags ? Cache::clearTags($tags) : Cache::clear();
+        $tags ? Cache::make()->clearTags($tags) : Cache::make()->clear();
     }
     $this->info('Cleaned: '.(implode(', ', $types) ?: 'everything').($tags ? ' with '.implode(', ', $tags) : ''));
 })->purpose('Clean the cache of the store by types or by the tags of Magento');
 
 Artisan::command('laragento:cache:status', function () {
-    $this->table(['type', 'is on'], array_map(fn ($type) => [$type, Cache::isOn($type) ? 'yes' : 'no'], Cache::TYPES));
+    $this->table(['type', 'is on'], array_map(fn ($type) => [$type, Cache::make()->isOn($type) ? 'yes' : 'no'], Cache::TYPES));
 })->purpose('Which types of the cache are on, see STORE_CACHE in .env');
 
+// a class of your own instead of the one of the store
+Artisan::command('laragento:override {class? : Prices, ProductController or a full name; without it the list}', function (?string $class = null) {
+    $overrides = app(Overrides::class);
+    if ($class === null) {
+        $this->table(['class of the store', 'your class'], collect($overrides->all())->map(fn ($own, $original) => [$original, $own])->values());
+
+        return 0;
+    }
+    if (! $original = $overrides->find($class)) {
+        $this->error("There is no class {$class}");
+
+        return 1;
+    }
+    $file = base_path(Overrides::FOLDER.'/'.str_replace('\\', '/', $original).'.php');
+    if (is_file($file)) {
+        $this->error("{$file} is there already");
+
+        return 1;
+    }
+    [$namespace, $name] = [Str::beforeLast($original, '\\'), class_basename($original)];
+    File::ensureDirectoryExists(dirname($file));
+    File::put($file, "<?php\n\nnamespace Overrides\\{$namespace};\n\nuse {$original} as Original;\n\nclass {$name} extends Original\n{\n    // only the functions that are different\n}\n");
+    $this->info("{$file} is used from now on");
+
+    return 0;
+})->purpose('Make a class of your own that extends one of the store, or list them');
+
 Artisan::command('laragento:payments:expire', function () {
-    foreach (Payments::expire() as $number => $state) {
+    foreach (Payments::make()->expire() as $number => $state) {
         $this->line("{$number}: {$state}");
     }
 })->purpose('Cancel the orders that nobody has paid for in time, see PAYMENTS_MINUTES in .env');
@@ -33,18 +63,18 @@ Schedule::command('laragento:payments:expire')->everyTenMinutes()->withoutOverla
 
 // a payment without a provider, such as a bank account: your own process can call these, or Payments::confirm() and decline() in PHP
 Artisan::command('laragento:payments:waiting {method=bankaccount}', function (string $method) {
-    foreach (Payments::waiting($method) as $number) {
+    foreach (Payments::make()->waiting($method) as $number) {
         $this->line($number);
     }
 })->purpose('Numbers of the orders that wait for the money');
 
 Artisan::command('laragento:payments:confirm {number} {transaction : from the bank} {--amount= : what has come, when it can be another sum}', function (string $number, string $transaction) {
     $amount = $this->option('amount');
-    $this->line(Payments::confirm($number, $transaction, $amount === null ? null : (float) $amount));
+    $this->line(Payments::make()->confirm($number, $transaction, $amount === null ? null : (float) $amount));
 })->purpose('The money for an order has come');
 
 Artisan::command('laragento:payments:decline {number} {why=The payment was declined}', function (string $number, string $why) {
-    $this->line(Payments::decline($number, $why));
+    $this->line(Payments::make()->decline($number, $why));
 })->purpose('The bank has not given the money: the order is canceled');
 
 // Pulse, Telescope and the queue have their own file of SQLite: "php artisan migrate" would write to the database of Magento
@@ -65,7 +95,7 @@ if (app()->providerIsLoaded(PulseServiceProvider::class)) {
 if (app()->providerIsLoaded(TelescopeServiceProvider::class)) {
     Schedule::command('telescope:prune', ['--hours' => config('tools.telescope_hours')])->hourly();
 }
-if (config('store.email_queue') && Letters::connection() === 'database') {
+if (config('store.email_queue') && app(Letters::class)->connection() === 'database') {
     // the scheduler does the work of the queue and stops
     Schedule::command('queue:work database --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping(5);
 }

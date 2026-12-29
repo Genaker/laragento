@@ -19,7 +19,7 @@ class EagerLoadingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Cache::using(null);
+        Cache::make()->using(null);
         DB::table('cataloginventory_stock_item')->whereIn('product_id', array_map($this->id(...), self::SKUS))->update(['qty' => 10, 'is_in_stock' => 1]);
         DB::listen(function () {
             $this->queries++;
@@ -42,13 +42,13 @@ class EagerLoadingTest extends TestCase
 
     public function test_the_wish_list(): void
     {
-        Customers::register('eager@example.com', 'Secret-123', 'Anna', 'Bond');
+        Customers::make()->register('eager@example.com', 'Secret-123', 'Anna', 'Bond');
         $this->post('/customer/login', ['email' => 'eager@example.com', 'password' => 'Secret-123']);
         $customer = CustomerEntity::where('email', 'eager@example.com')->firstOrFail();
-        Wishlists::add($customer, self::SKUS[0]);
+        Wishlists::make()->add($customer, self::SKUS[0]);
         $one = $this->queriesOf('/wishlist');
         foreach (array_slice(self::SKUS, 1) as $sku) {
-            Wishlists::add($customer, $sku);
+            Wishlists::make()->add($customer, $sku);
         }
         $this->assertSame($one, $this->queriesOf('/wishlist'));
         $this->get('/wishlist')->assertSee('Strive Shoulder Pack');

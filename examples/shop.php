@@ -29,7 +29,7 @@ $path = rawurldecode((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
 
 // the parts that a page of a product asks for later
 if (preg_match('~^/data/(\d+)/(configurations|swatches|gallery|related|attributes)$~', $path, $match)) {
-    $isOpen = Products::get((int) $match[1]) !== null;
+    $isOpen = Products::make()->get((int) $match[1]) !== null;
     http_response_code($isOpen ? 200 : 404);
     header('Content-Type: application/json');
     echo json_encode($isOpen ? Products::{$match[2]}((int) $match[1]) : null);
@@ -37,21 +37,21 @@ if (preg_match('~^/data/(\d+)/(configurations|swatches|gallery|related|attribute
     return;
 }
 
-$found = $path === '/' ? ['type' => 'home', 'id' => 0, 'redirect' => null] : Urls::find($path);
+$found = $path === '/' ? ['type' => 'home', 'id' => 0, 'redirect' => null] : Urls::make()->find($path);
 if ($found && $found['redirect'] !== null) {
     $isOutside = preg_match('~^https?://~i', $found['redirect']);
     header('Location: '.($isOutside ? '' : '/').$found['redirect'], true, $found['code']);
 
     return;
 }
-$product = $found && $found['type'] === 'product' ? Products::get($found['id']) : null;
-$category = $found && $found['type'] === 'category' ? Categories::get($found['id']) : null;
+$product = $found && $found['type'] === 'product' ? Products::make()->get($found['id']) : null;
+$category = $found && $found['type'] === 'category' ? Categories::make()->get($found['id']) : null;
 $list = null;
 if ($category) {
     $filters = array_filter(array_diff_key($_GET, ['page' => 1, 'sort' => 1]));
     $sort = is_string($_GET['sort'] ?? null) ? $_GET['sort'] : 'position';
     try {
-        $list = Categories::products($category['id'], $filters, $sort, (int) ($_GET['page'] ?? 1));
+        $list = Categories::make()->products($category['id'], $filters, $sort, (int) ($_GET['page'] ?? 1));
     } catch (ModuleException $wrong) {
         $category = null; // a filter or an order that does not exist
     }
@@ -96,7 +96,7 @@ $menu = function (array $categories, int $levels = 2) use (&$menu, $e) { ?>
     </style>
 </head>
 <body>
-<nav aria-label="Categories"><?php $menu(Categories::tree()) ?></nav>
+<nav aria-label="Categories"><?php $menu(Categories::make()->tree()) ?></nav>
 
 <?php if ($category) { ?>
     <p><?php foreach ($category['parents'] as $one) { ?><a href="/<?= $e($one['url']) ?>"><?= $e($one['name']) ?></a> / <?php } ?></p>

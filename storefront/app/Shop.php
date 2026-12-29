@@ -19,25 +19,32 @@ class Shop
 {
     private ?array $views = null;
 
-    private ?array $currencies = null;
+    private ?array $allowed = null;
 
     private CustomerEntity|false|null $customer = false;
 
     private Quote|false|null $cart = false;
 
-    public function __construct(private Session $session) {}
+    public function __construct(
+        private Session $session,
+        private Carts $carts,
+        private Comparisons $comparisons,
+        private Currencies $currencies,
+        private Stores $stores,
+        private Urls $urls,
+    ) {}
 
     // the store view and the currency
 
     /** @return array of the views of this website, see Laragento\Modules\Stores */
     public function views(): array
     {
-        return $this->views ??= Stores::views(Stores::first(config('store.website'))['id']);
+        return $this->views ??= $this->stores->views($this->stores->first(config('store.website'))['id']);
     }
 
     public function view(): array
     {
-        return $this->views()[$this->session->get('store')] ?? Stores::first(config('store.website'));
+        return $this->views()[$this->session->get('store')] ?? $this->stores->first(config('store.website'));
     }
 
     public function store(): int
@@ -52,7 +59,7 @@ class Shop
     public function address(string $path, array $query = [], ?array $view = null): string
     {
         $view ??= $this->view();
-        $query += $view['id'] === Stores::first(config('store.website'))['id'] ? [] : ['___store' => $view['code']];
+        $query += $view['id'] === $this->stores->first(config('store.website'))['id'] ? [] : ['___store' => $view['code']];
 
         return url($path === '' ? '/' : $path).($query ? '?'.http_build_query($query) : '');
     }
@@ -67,7 +74,7 @@ class Shop
     {
         $found = [];
         foreach (count($this->views()) > 1 ? $this->views() : [] as $view) {
-            $path = $type === null ? '' : Urls::many($type, [$id], $view['id'])[$id] ?? null;
+            $path = $type === null ? '' : $this->urls->many($type, [$id], $view['id'])[$id] ?? null;
             if ($path !== null) {
                 // two views can have the same language, the first one is enough
                 $found[str_replace('_', '-', $view['locale'])] ??= $this->address($path, [], $view);
@@ -80,14 +87,14 @@ class Shop
     /** @return array<string, float> code => rate */
     public function currencies(): array
     {
-        return $this->currencies ??= Currencies::allowed($this->store());
+        return $this->allowed ??= $this->currencies->allowed($this->store());
     }
 
     public function currency(): string
     {
         $chosen = $this->session->get('currency', $this->view()['currency']);
 
-        return isset($this->currencies()[$chosen]) ? $chosen : Currencies::base($this->store());
+        return isset($this->currencies()[$chosen]) ? $chosen : $this->currencies->base($this->store());
     }
 
     public function rate(): float
@@ -107,13 +114,13 @@ class Shop
         $this->session->put('store', $code);
         // a view with its own currency shows it, until the visitor chooses another one
         $this->session->forget('currency');
-        $this->currencies = null;
+        $this->allowed = null;
         if ($cart) {
-            $this->cart = Carts::moveTo($cart, $view['id'], $this->currency());
+            $this->cart = $this->carts->moveTo($cart, $view['id'], $this->currency());
         }
         $isOurs = $path === '' || preg_match('#^(checkout|customer|catalogsearch|catalog/product_compare|wishlist)(/|$)#', $path);
 
-        return $isOurs ? $path : (string) Stores::translate($path, $old, $view['id']);
+        return $isOurs ? $path : (string) $this->stores->translate($path, $old, $view['id']);
     }
 
     public function changeCurrency(string $code): void
@@ -121,7 +128,7 @@ class Shop
         if (isset($this->currencies()[$code])) {
             $this->session->put('currency', $code);
             if ($this->cart()) {
-                $this->cart = Carts::moveTo($this->cart(), $this->store(), $code);
+                $this->cart = $this->carts->moveTo($this->cart(), $this->store(), $code);
             }
         }
     }
@@ -135,7 +142,7 @@ class Shop
     /** A sum that is in this currency already */
     public function sum(float|string|null $sum, string $currency): string
     {
-        return $sum === null ? '' : Currencies::format((float) $sum, $currency, $this->view()['locale']);
+        return $sum === null ? '' : $this->currencies->format((float) $sum, $currency, $this->view()['locale']);
     }
 
     // the customer
@@ -164,9 +171,9 @@ class Shop
         $this->session->regenerate();
         $this->remember($customer);
         if ($cart && $cart->items_count) {
-            Carts::giveTo($cart, $customer);
+            $this->carts->giveTo($cart, $customer);
         }
-        Comparisons::giveTo($customer, $this->session->pull('compare', []), $this->store());
+        $this->comparisons->giveTo($customer, $this->session->pull('compare', []), $this->store());
         $this->session->forget('cart');
         $this->cart = false;
     }
@@ -194,7 +201,7 @@ class Shop
     {
         if ($this->cart === false) {
             $this->cart = $this->customer()
-                ? Carts::ofCustomer($this->customer(), $this->store()) : Carts::find((string) $this->session->get('cart'));
+                ? $this->carts->ofCustomer($this->customer(), $this->store()) : $this->carts->find((string) $this->session->get('cart'));
         }
 
         return $this->cart;
@@ -204,9 +211,9 @@ class Shop
     public function openCart(): Quote
     {
         if (! $this->cart()) {
-            $cart = Carts::create($this->customer(), $this->store());
-            $this->cart = $cart->quote_currency_code === $this->currency() ? $cart : Carts::moveTo($cart, $this->store(), $this->currency());
-            $this->customer() || $this->session->put('cart', Carts::maskedId($this->cart));
+            $cart = $this->carts->create($this->customer(), $this->store());
+            $this->cart = $cart->quote_currency_code === $this->currency() ? $cart : $this->carts->moveTo($cart, $this->store(), $this->currency());
+            $this->customer() || $this->session->put('cart', $this->carts->maskedId($this->cart));
         }
 
         return $this->cart;
@@ -222,9 +229,9 @@ class Shop
     /** The order was not paid, and its cart is open again */
     public function reopenCart(string $number): void
     {
-        $cart = $this->customer() || $this->cart() ? null : Carts::ofOrder($number);
+        $cart = $this->customer() || $this->cart() ? null : $this->carts->ofOrder($number);
         if ($cart) {
-            $this->session->put('cart', Carts::maskedId($cart));
+            $this->session->put('cart', $this->carts->maskedId($cart));
         }
         $this->cart = false;
     }

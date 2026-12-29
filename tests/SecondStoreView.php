@@ -37,7 +37,7 @@ trait SecondStoreView
         unset($meta['meta_id'], $profile['profile_id']);
         $profile['meta_id'] = DB::table('sales_sequence_meta')->insertGetId(['store_id' => $id] + $meta, 'meta_id');
         DB::table('sales_sequence_profile')->insert($profile);
-        Cache::clear();
+        Cache::make()->clear();
 
         return $id;
     }
@@ -46,6 +46,6 @@ trait SecondStoreView
     {
         DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => 'currency/options/allow'], ['value' => 'USD,EUR']);
         DB::table('directory_currency_rate')->updateOrInsert(['currency_from' => 'USD', 'currency_to' => 'EUR'], ['rate' => $rate]);
-        Cache::clear();
+        Cache::make()->clear();
     }
 }

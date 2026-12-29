@@ -18,39 +18,39 @@ class SearchEngineTest extends TestCase
 
     protected function tearDown(): void
     {
-        Search::using(null);
+        Search::make()->using(null);
         parent::tearDown();
     }
 
     public function test_your_own_engine(): void
     {
-        Search::using($own = $this->ownEngine());
+        Search::make()->using($own = $this->ownEngine());
 
-        $found = Search::products('anything');
+        $found = Search::make()->products('anything');
 
         $this->assertSame([['anything', 1]], $own->asked);
         $this->assertSame([3, 1], array_column($found['items'], 'id'), 'the order of the engine, without what is not in the shop');
         $this->assertSame(2, $found['total']);
         $this->assertNotEmpty($found['filters']);
-        $this->assertSame($own, Search::engine());
+        $this->assertSame($own, Search::make()->engine());
     }
 
     public function test_an_engine_that_is_not_ready_leaves_it_to_the_next_one(): void
     {
-        $simple = Search::ids('hoodie');
+        $simple = Search::make()->ids('hoodie');
         $this->assertNotEmpty($simple);
-        $this->assertInstanceOf(DatabaseEngine::class, Search::engine());
+        $this->assertInstanceOf(DatabaseEngine::class, Search::make()->engine());
 
-        Search::using($own = $this->ownEngine());
+        Search::make()->using($own = $this->ownEngine());
         $own->isReady = false;
 
-        $this->assertSame($simple, Search::ids('hoodie'));
+        $this->assertSame($simple, Search::make()->ids('hoodie'));
         $this->assertSame([], $own->asked);
     }
 
     public function test_an_engine_can_do_everything_itself(): void
     {
-        Search::using(new class extends Engine
+        Search::make()->using(new class extends Engine
         {
             public function isReady(int $storeId): bool
             {
@@ -68,7 +68,7 @@ class SearchEngineTest extends TestCase
             }
         });
 
-        $query = Search::products('bag', ['color' => [49]], '-price', 2, 5, 3)['query'];
+        $query = Search::make()->products('bag', ['color' => [49]], '-price', 2, 5, 3)['query'];
 
         $this->assertEquals(new SearchQuery('bag', 1, ['color' => [49]], '-price', 2, 5, 3), $query);
     }
@@ -90,7 +90,7 @@ class SearchEngineTest extends TestCase
         $this->assertFalse($engine->isReady(1), 'the index is there but the shop does not use it');
         $this->useEngine('postgres');
 
-        $this->assertInstanceOf(PostgresEngine::class, Search::engine());
+        $this->assertInstanceOf(PostgresEngine::class, Search::make()->engine());
         $this->assertSame([1, 2], $engine->ids('Joust', 1), 'a better place in the text is first, a hidden product is not found');
         $this->assertSame([1], $engine->ids('joust, DUFFLE!', 1), 'all the words');
         $this->assertSame([3], $engine->ids('crème', 1));
@@ -98,7 +98,7 @@ class SearchEngineTest extends TestCase
         $this->assertSame([], $engine->ids("' | ! & (", 1));
         $this->assertSame([], $engine->ids('the', 1), 'only a word that the index leaves out');
         $this->assertFalse($engine->isReady(2), 'there is no index of this store view');
-        $this->assertSame([1, 2], array_column(Search::products('joust')['items'], 'id'));
+        $this->assertSame([1, 2], array_column(Search::make()->products('joust')['items'], 'id'));
     }
 
     private function ownEngine(): Engine

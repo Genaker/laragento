@@ -13,11 +13,11 @@ class CompareController
 {
     use AnswersWithSaved;
 
-    public function __construct(private Shop $shop, private Saved $saved) {}
+    public function __construct(private Shop $shop, private Saved $saved, private Comparisons $comparisons) {}
 
     public function show(): View
     {
-        return view('compare', Comparisons::of($this->saved->compared(), $this->shop->group(), $this->shop->store()));
+        return view('compare', $this->comparisons->of($this->saved->compared(), $this->shop->group(), $this->shop->store()));
     }
 
     public function add(int $product): JsonResponse|RedirectResponse

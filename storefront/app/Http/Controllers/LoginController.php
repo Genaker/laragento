@@ -13,7 +13,7 @@ use Laragento\Modules\ModuleException;
 /** Login, registration and logout */
 class LoginController
 {
-    public function __construct(private Shop $shop) {}
+    public function __construct(private Shop $shop, private Customers $customers) {}
 
     public function show(Request $request): View|RedirectResponse
     {
@@ -26,7 +26,7 @@ class LoginController
 
     public function login(Request $request): RedirectResponse
     {
-        $customer = Customers::login($request->string('email')->trim()->toString(), $request->string('password')->toString(), $this->shop->store())
+        $customer = $this->customers->login($request->string('email')->trim()->toString(), $request->string('password')->toString(), $this->shop->store())
             ?? throw new ModuleException(__('The account sign-in was incorrect or your account is disabled temporarily. Please wait and try again later.'));
         $this->shop->login($customer);
 
@@ -40,7 +40,7 @@ class LoginController
 
     public function register(NewPasswordRequest $request): RedirectResponse
     {
-        $this->shop->login(Customers::register(
+        $this->shop->login($this->customers->register(
             $request->string('email')->trim()->toString(), $request->password(),
             $request->string('firstname')->trim()->toString(), $request->string('lastname')->trim()->toString(), $this->shop->store()
         ));

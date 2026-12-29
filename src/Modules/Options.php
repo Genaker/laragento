@@ -8,8 +8,8 @@ use Laragento\Models\CatalogProductEntity;
  * "Customizable Options" of a product: an engraving, a gift wrapping, the date of a ticket. Any simple, virtual or configurable
  * product can have them:
  *
- * Options::of('TICKET');                                             // what to show, with the prices
- * Carts::add($cart, 'TICKET', 1, [], ['Date' => '2027-01-15', 'Seat' => 'A1']);  // by the title or by the ID
+ * Options::make()->of('TICKET');                                             // what to show, with the prices
+ * Carts::make()->add($cart, 'TICKET', 1, [], ['Date' => '2027-01-15', 'Seat' => 'A1']);  // by the title or by the ID
  *
  * A file cannot be sent from here: a product where it is required is sold only in Magento.
  */
@@ -26,19 +26,19 @@ class Options extends Module
      *   The type is field, area, drop_down, radio, checkbox, multiple, date, date_time or time. A list has 'values' (of ['id', 'title',
      *   'price', 'percent', 'sku']), and its own price is null. With 'percent' the price depends on the one of the product, see cost()
      */
-    public static function of(int|string|CatalogProductEntity $product, int|string|null $store = null): array
+    public function of(int|string|CatalogProductEntity $product, int|string|null $store = null): array
     {
-        $id = static::productId($product);
+        $id = $this->productId($product);
 
-        return static::many([$id], $store)[$id] ?? [];
+        return $this->many([$id], $store)[$id] ?? [];
     }
 
     /** @param int[] $ids @return array ID of the product => the same as of(), without the products that have no options */
-    public static function many(array $ids, int|string|null $store = null): array
+    public function many(array $ids, int|string|null $store = null): array
     {
-        $storeId = static::storeId($store);
+        $storeId = $this->storeId($store);
 
-        return array_filter(Cache::each("custom.{$storeId}", $ids, fn ($missing) => static::read($missing, $storeId)));
+        return array_filter(Cache::make()->each("custom.{$storeId}", $ids, fn ($missing) => $this->read($missing, $storeId)));
     }
 
     /**
@@ -46,7 +46,7 @@ class Options extends Module
      *
      * @param array $one an option or one of its values
      */
-    public static function cost(array $one, float $price): float
+    public function cost(array $one, float $price): float
     {
         return $one['percent'] === null ? (float) $one['price'] : $price * $one['percent'] / 100;
     }
@@ -57,11 +57,11 @@ class Options extends Module
      * @param array $input ID or title => a text, a date ("2027-01-15", "2027-01-15 18:30", "18:30"), an ID or a title of a value, or several of them
      * @return array<int, string> ID of the option => value, as Magento keeps it in the cart
      */
-    public static function check(int $product, array $input, int|string|null $store = null): array
+    public function check(int $product, array $input, int|string|null $store = null): array
     {
         $chosen = [];
         $wrong = $input;
-        foreach (static::of($product, $store) as $option) {
+        foreach ($this->of($product, $store) as $option) {
             $key = array_key_exists($option['id'], $input) ? $option['id'] : $option['title'];
             $value = $input[$key] ?? null;
             unset($wrong[$key]);
@@ -76,10 +76,10 @@ class Options extends Module
                 throw new ModuleException("\"{$option['title']}\" has only one value");
             }
             $chosen[$option['id']] = match (true) {
-                in_array($option['type'], self::LISTS, true) => static::choose($option, $value),
-                in_array($option['type'], self::DATES, true) => static::date($option, $value),
+                in_array($option['type'], self::LISTS, true) => $this->choose($option, $value),
+                in_array($option['type'], self::DATES, true) => $this->date($option, $value),
                 $option['type'] === 'file' => throw new ModuleException('A file can be sent only in Magento'),
-                default => static::text($option, $value),
+                default => $this->text($option, $value),
             };
         }
         if ($wrong) {
@@ -94,12 +94,12 @@ class Options extends Module
      *
      * @param array<int, string> $chosen of check()
      */
-    public static function price(int $product, float $price, array $chosen, int|string|null $store = null): float
+    public function price(int $product, float $price, array $chosen, int|string|null $store = null): float
     {
         $sum = $price;
-        foreach (static::parts($product, $chosen, $store) as [$option, , $values]) {
+        foreach ($this->parts($product, $chosen, $store) as [$option, , $values]) {
             foreach ($values ?: [$option] as $one) {
-                $sum += static::cost($one, $price);
+                $sum += $this->cost($one, $price);
             }
         }
 
@@ -107,9 +107,9 @@ class Options extends Module
     }
 
     /** What the chosen options add to the SKU: TICKET-VIP */
-    public static function sku(int $product, string $sku, array $chosen, int|string|null $store = null): string
+    public function sku(int $product, string $sku, array $chosen, int|string|null $store = null): string
     {
-        foreach (static::parts($product, $chosen, $store) as [$option, , $values]) {
+        foreach ($this->parts($product, $chosen, $store) as [$option, , $values]) {
             $own = $values ? implode('-', array_map(fn ($one) => (string) $one['sku'], $values)) : (string) $option['sku'];
             $sku .= $own === '' ? '' : "-{$own}";
         }
@@ -118,28 +118,28 @@ class Options extends Module
     }
 
     /** @return array of ['id', 'type', 'label', 'value' => in words, 'raw' => as it is in the cart] */
-    public static function words(int $product, array $chosen, int|string|null $store = null): array
+    public function words(int $product, array $chosen, int|string|null $store = null): array
     {
         if (! $chosen) {
             return [];
         }
-        $locale = (string) Settings::get('general/locale/code', 'en_US', $store);
+        $locale = (string) Settings::make()->get('general/locale/code', 'en_US', $store);
 
         return array_map(fn ($part) => [
             'id' => $part[0]['id'], 'type' => $part[0]['type'], 'label' => $part[0]['title'], 'raw' => $part[1],
             'value' => match (true) {
                 (bool) $part[2] => implode(', ', array_column($part[2], 'title')),
-                in_array($part[0]['type'], self::DATES, true) => static::dateInWords($part[0]['type'], $part[1], $locale),
+                in_array($part[0]['type'], self::DATES, true) => $this->dateInWords($part[0]['type'], $part[1], $locale),
                 default => $part[1],
             },
-        ], static::parts($product, $chosen, $store));
+        ], $this->parts($product, $chosen, $store));
     }
 
     /** What Magento keeps as the request of the customer: a date is there in parts */
-    public static function request(int $product, array $chosen, int|string|null $store = null): array
+    public function request(int $product, array $chosen, int|string|null $store = null): array
     {
         $request = [];
-        foreach (static::parts($product, $chosen, $store) as [$option, $value]) {
+        foreach ($this->parts($product, $chosen, $store) as [$option, $value]) {
             if (in_array($option['type'], self::DATES, true)) {
                 $time = new \DateTimeImmutable($value);
                 $request[$option['id']] = ($option['type'] === 'time' ? [] : ['month' => $time->format('n'), 'day' => $time->format('j'), 'year' => $time->format('Y')])
@@ -159,9 +159,9 @@ class Options extends Module
      * @param int[] $items IDs from quote_item
      * @return array<int, array<int, string>> ID of the line => ID of the option => value
      */
-    public static function inCart(array $items): array
+    public function inCart(array $items): array
     {
-        $rows = static::table('quote_item_option')->whereIntegerInRaw('item_id', $items)->where('code', 'like', 'option%')->orderBy('option_id')->get(['item_id', 'code', 'value']);
+        $rows = $this->table('quote_item_option')->whereIntegerInRaw('item_id', $items)->where('code', 'like', 'option%')->orderBy('option_id')->get(['item_id', 'code', 'value']);
         $result = [];
         foreach ($rows as $row) {
             if (preg_match('/^option_(\d+)$/', $row->code, $found)) {
@@ -175,10 +175,10 @@ class Options extends Module
     // inside
 
     /** @return array of [option, value, the chosen ones from its list], in the order of the options; what is not in the shop any more is left out */
-    private static function parts(int $product, array $chosen, int|string|null $store): array
+    private function parts(int $product, array $chosen, int|string|null $store): array
     {
         $parts = [];
-        foreach ($chosen ? static::of($product, $store) : [] as $option) {
+        foreach ($chosen ? $this->of($product, $store) : [] as $option) {
             if (isset($chosen[$option['id']])) {
                 $values = array_column($option['values'], null, 'id');
                 $ids = $values ? array_filter(explode(',', $chosen[$option['id']]), fn ($id) => isset($values[$id])) : [];
@@ -192,7 +192,7 @@ class Options extends Module
         return $parts;
     }
 
-    private static function choose(array $option, mixed $value): string
+    private function choose(array $option, mixed $value): string
     {
         if (! is_array($value)) {
             // "12,13" is how Magento writes several values
@@ -208,7 +208,7 @@ class Options extends Module
         return implode(',', array_unique($ids));
     }
 
-    private static function text(array $option, string $value): string
+    private function text(array $option, string $value): string
     {
         $value = str_replace(["\r\n", "\n\r", "\r"], "\n", $value);
         if ($option['max'] && mb_strlen($value) > $option['max']) {
@@ -218,7 +218,7 @@ class Options extends Module
         return $value;
     }
 
-    private static function date(array $option, string $value): string
+    private function date(array $option, string $value): string
     {
         $date = '(\d{4})-(\d{1,2})-(\d{1,2})';
         $time = '(\d{1,2}):(\d{2})(?::\d{2})?';
@@ -237,7 +237,7 @@ class Options extends Module
         return sprintf('%04d-%02d-%02d %02d:%02d:00', $year, $month, $day, $hour, $minute);
     }
 
-    private static function dateInWords(string $type, string $value, string $locale): string
+    private function dateInWords(string $type, string $value, string $locale): string
     {
         $time = new \DateTimeImmutable($value, new \DateTimeZone('UTC'));
         if (! class_exists(\IntlDateFormatter::class)) {
@@ -251,27 +251,27 @@ class Options extends Module
         return str_replace("\u{202F}", ' ', (string) (new \IntlDateFormatter($locale, $date, $clock, 'UTC'))->format($time));
     }
 
-    private static function read(array $ids, int $storeId): array
+    private function read(array $ids, int $storeId): array
     {
-        $options = static::table('catalog_product_option as o')->join('catalog_product_entity as p', 'p.entity_id', '=', 'o.product_id')
+        $options = $this->table('catalog_product_option as o')->join('catalog_product_entity as p', 'p.entity_id', '=', 'o.product_id')
             ->whereIntegerInRaw('o.product_id', $ids)->where('p.has_options', 1)->get(['o.*'])->all();
         if (! $options) {
             return [];
         }
-        $lists = static::table('catalog_product_option_type_value')->whereIntegerInRaw('option_id', array_column($options, 'option_id'))->get()->all();
-        $own = static::texts('catalog_product_option', 'option_id', array_column($options, 'option_id'), $storeId);
-        $ofValues = static::texts('catalog_product_option_type', 'option_type_id', array_column($lists, 'option_type_id'), $storeId);
+        $lists = $this->table('catalog_product_option_type_value')->whereIntegerInRaw('option_id', array_column($options, 'option_id'))->get()->all();
+        $own = $this->texts('catalog_product_option', 'option_id', array_column($options, 'option_id'), $storeId);
+        $ofValues = $this->texts('catalog_product_option_type', 'option_type_id', array_column($lists, 'option_type_id'), $storeId);
         $price = fn (?array $text) => [
             'price' => ($text['price_type'] ?? null) === 'percent' ? null : (float) ($text['price'] ?? 0),
             'percent' => ($text['price_type'] ?? null) === 'percent' ? (float) $text['price'] : null,
         ];
         $values = [];
-        foreach (static::sorted($lists, 'option_type_id', $ofValues) as $row) {
+        foreach ($this->sorted($lists, 'option_type_id', $ofValues) as $row) {
             $text = $ofValues[$row->option_type_id] ?? [];
             $values[$row->option_id][] = ['id' => (int) $row->option_type_id, 'title' => $text['title'] ?? ''] + $price($text) + ['sku' => $row->sku];
         }
         $result = [];
-        foreach (static::sorted($options, 'option_id', $own) as $row) {
+        foreach ($this->sorted($options, 'option_id', $own) as $row) {
             $isList = in_array($row->type, self::LISTS, true);
             $result[(int) $row->product_id][] = [
                 'id' => (int) $row->option_id, 'title' => $own[$row->option_id]['title'] ?? '', 'type' => $row->type, 'is_required' => (bool) $row->is_require,
@@ -284,11 +284,11 @@ class Options extends Module
     }
 
     /** @return array ID => ['title', 'price', 'price_type'], of this store or the common ones */
-    private static function texts(string $table, string $key, array $ids, int $storeId): array
+    private function texts(string $table, string $key, array $ids, int $storeId): array
     {
         $result = [];
         foreach (['title' => ['title'], 'price' => ['price', 'price_type']] as $kind => $fields) {
-            $rows = static::table("{$table}_{$kind}")->whereIntegerInRaw($key, $ids)->whereIn('store_id', [0, $storeId])->orderBy('store_id')->get();
+            $rows = $this->table("{$table}_{$kind}")->whereIntegerInRaw($key, $ids)->whereIn('store_id', [0, $storeId])->orderBy('store_id')->get();
             foreach ($rows as $row) {
                 foreach ($fields as $field) {
                     $result[$row->$key][$field] = $row->$field;
@@ -299,7 +299,7 @@ class Options extends Module
         return $result;
     }
 
-    private static function sorted(array $rows, string $key, array $texts): array
+    private function sorted(array $rows, string $key, array $texts): array
     {
         usort($rows, fn ($a, $b) => [(int) $a->sort_order, mb_strtolower($texts[$a->$key]['title'] ?? ''), (int) $a->$key]
             <=> [(int) $b->sort_order, mb_strtolower($texts[$b->$key]['title'] ?? ''), (int) $b->$key]);

@@ -6,95 +6,62 @@ use App\Http\Controllers\ProductController;
 use App\Overrides;
 use App\Shop;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Process;
-use Laragento\Modules\Currencies;
+use Laragento\Modules\Newsletter;
+use Laragento\Modules\Prices;
 use LogicException;
 use Tests\TestCase;
 
 /** Your classes instead of the ones of the store; for templates see ThemesTest and SlotsTest */
 class OverridesTest extends TestCase
 {
-    public function test_a_class_that_extends_the_original(): void
+    public function test_a_controller_and_the_shop(): void
     {
-        $overrides = [ProductController::class => MyProductController::class, Shop::class => MyShop::class];
-        Overrides::replace($overrides, base_path());
-        Overrides::bind($this->app, $overrides);
+        config(['overrides' => [ProductController::class => MyProductController::class, Shop::class => MyShop::class]]);
+        (new Overrides)->bind($this->app);
         $this->get('/stock/1')->assertOk()->assertExactJson(['mine' => 1]);
         $this->assertSame(3, app(Shop::class)->group());
         $this->assertSame(app(Shop::class), app(Shop::class));
     }
 
-    public function test_static_functions_in_the_configuration(): void
+    public function test_a_module_is_replaced_everywhere(): void
     {
-        $file = 'class Currencies extends \Laragento\Modules\Module { public static function base($store = null): string { return "UAH"; } }';
-        $check = 'echo Laragento\Modules\Currencies::base();';
-        $this->assertSame('UAH', $this->inProcess(['own.php' => "<?php namespace My\\Shop; {$file}"],
-            'require "$folder/own.php"; App\Overrides::replace([Laragento\Modules\Currencies::class => My\Shop\Currencies::class], $folder);'.$check));
-        $this->assertSame('UAH', $this->inProcess(['any/place.php' => "<?php namespace Laragento\\Modules; {$file}"],
-            'App\Overrides::replace([Laragento\Modules\Currencies::class => "any/place.php"], $folder);'.$check), 'a path');
+        config(['overrides' => [Prices::class => MyPrices::class]]);
+        (new Overrides)->bind($this->app);
+        $this->assertInstanceOf(MyPrices::class, Prices::make());
+        $this->assertSame(Prices::make(), app(Prices::class));
+        $this->get('/joust-duffle-bag.html')->assertOk()->assertSee('$134.00');
+        $this->post('/checkout/cart', ['product' => 1, 'qty' => 2])->assertRedirect();
+        $this->get('/checkout/cart')->assertOk()->assertSee('$268.00');
+        $this->getJson('/api/products/1')->assertOk()->assertJsonPath('price', 134);
     }
 
-    public function test_the_folder_needs_no_configuration(): void
+    public function test_a_file_in_the_folder_needs_no_configuration(): void
     {
-        $this->assertSame('UAH laragento none', $this->inProcess(
-            ['Laragento/Modules/Currencies.php' => '<?php namespace Laragento\Modules; class Currencies extends Module { public static function base($store = null): string { return "UAH"; } }'],
-            'App\Overrides::from($folder, "$folder/cache"); echo Laragento\Modules\Currencies::base(), " ", App\Theme::DEFAULT, " ", class_exists("App\None") ? "wrong" : "none";'));
-    }
-
-    /** The agreement: the class that was there has "Original" at the end of its name */
-    public function test_the_original_has_another_name(): void
-    {
-        // "convert" of the original uses the new "rate"
-        $body = 'extends \Laragento\Modules\CurrenciesOriginal { public static function rate(string $code, $store = null): float { return 3; } }';
-        $check = 'echo Laragento\Modules\Currencies::convert(2, "UAH"), " ", get_parent_class(Laragento\Modules\Currencies::class);';
-        $from = 'App\Overrides::from($folder, "$folder/cache");';
-        $answer = '6 Laragento\Modules\CurrenciesOriginal';
-        $this->assertSame($answer, $this->inProcess(['Laragento/Modules/Currencies.php' => "<?php namespace Laragento\\Modules; class Currencies {$body}"], $from.$check));
-        $this->assertSame($answer, $this->inProcess(['own.php' => "<?php namespace My\\Shop; class Money {$body}"],
-            $from.'spl_autoload_register(fn ($class) => $class === "My\Shop\Money" && require "$folder/own.php");'
-            .'App\Overrides::replace([Laragento\Modules\Currencies::class => My\Shop\Money::class], $folder);'.$check), 'in the configuration');
-    }
-
-    public function test_mistakes_in_the_configuration(): void
-    {
-        foreach ([
-            'There is no class App\None' => [ProductController::class => 'App\None'],
-            'is used already' => [ProductController::class => Shop::class],
-            'its functions are static' => [Currencies::class => MyCurrencies::class],
-        ] as $text => $overrides) {
-            try {
-                Overrides::replace($overrides, base_path());
-                $this->fail("Nothing was said: {$text}");
-            } catch (LogicException $e) {
-                $this->assertStringContainsString($text, $e->getMessage());
-            }
-        }
-    }
-
-    /** In a process of its own, because a class that is loaded cannot be replaced */
-    private function inProcess(array $files, string $code): string
-    {
-        $folder = sys_get_temp_dir().'/overrides-'.bin2hex(random_bytes(6));
-        foreach ($files as $name => $text) {
-            File::ensureDirectoryExists(dirname("{$folder}/{$name}"));
-            File::put("{$folder}/{$name}", $text);
-        }
+        $file = base_path('overrides/Laragento/Modules/Newsletter.php');
         try {
-            $answer = Process::run([PHP_BINARY, '-r', 'require $argv[1]; $folder = $argv[2]; '.$code, base_path('vendor/autoload.php'), $folder]);
+            $this->assertSame(0, Artisan::call('laragento:override', ['class' => 'Newsletter']));
+            $this->assertStringContainsString('class Newsletter extends Original', File::get($file));
+            $this->assertSame(1, Artisan::call('laragento:override', ['class' => 'Newsletter']), 'your file is not written again');
+            (new Overrides)->bind($this->app);
+            $this->assertSame('Overrides\Laragento\Modules\Newsletter', Newsletter::make()::class);
+            Artisan::call('laragento:override');
+            $this->assertStringContainsString('Overrides\Laragento\Modules\Newsletter', Artisan::output());
         } finally {
-            File::deleteDirectory($folder);
+            File::delete($file);
+            @rmdir(dirname($file));
+            @rmdir(dirname($file, 2));
         }
-
-        return $answer->output().$answer->errorOutput();
+        $this->assertSame(1, Artisan::call('laragento:override', ['class' => 'ThereIsNone']));
     }
 
-    public function test_the_store_uses_the_folder(): void
+    public function test_a_wrong_class(): void
     {
-        $this->assertDirectoryExists(base_path('overrides'));
-        $loaders = array_filter(spl_autoload_functions(), fn ($loader) => $loader instanceof \Closure
-            && (new \ReflectionFunction($loader))->getClosureScopeClass()?->name === Overrides::class);
-        $this->assertNotEmpty($loaders);
+        config(['overrides' => [ProductController::class => Shop::class]]);
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('App\Shop has to be a class that extends App\Http\Controllers\ProductController');
+        (new Overrides)->bind($this->app);
     }
 }
 
@@ -114,4 +81,10 @@ class MyShop extends Shop
     }
 }
 
-class MyCurrencies extends Currencies {}
+class MyPrices extends Prices
+{
+    public function many(array $ids, int $group = 0, float|array $qty = 1, int|string|null $store = null): array
+    {
+        return array_map(fn ($price) => $price + 100, parent::many($ids, $group, $qty, $store));
+    }
+}

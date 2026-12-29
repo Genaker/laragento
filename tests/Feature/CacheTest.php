@@ -23,7 +23,7 @@ class CacheTest extends TestCase
 
     protected function tearDown(): void
     {
-        Cache::using(null);
+        Cache::make()->using(null);
         parent::tearDown();
     }
 
@@ -33,9 +33,9 @@ class CacheTest extends TestCase
         $make = function () use (&$calls) {
             return ++$calls;
         };
-        $this->assertSame([1, 2, 3], [Cache::remember(Cache::DATA, 'a', $make), Cache::remember(Cache::DATA, 'a', $make), Cache::once('a', $make)]);
-        Cache::clear();
-        $this->assertNull(Cache::get(Cache::FPC, 'a'));
+        $this->assertSame([1, 2, 3], [Cache::make()->remember(Cache::DATA, 'a', $make), Cache::make()->remember(Cache::DATA, 'a', $make), Cache::make()->once('a', $make)]);
+        Cache::make()->clear();
+        $this->assertNull(Cache::make()->get(Cache::FPC, 'a'));
     }
 
     public function test_it_is_kept_until_its_tag_is_cleared(): void
@@ -43,24 +43,24 @@ class CacheTest extends TestCase
         $this->on();
         $calls = 0;
         $read = function (bool $isNew = true) use (&$calls) {
-            $isNew && Cache::newRequest();
+            $isNew && Cache::make()->newRequest();
 
-            return Cache::remember(Cache::DATA, 'outside', function () use (&$calls) {
-                return Cache::remember(Cache::DATA, 'inside', function () use (&$calls) {
+            return Cache::make()->remember(Cache::DATA, 'outside', function () use (&$calls) {
+                return Cache::make()->remember(Cache::DATA, 'inside', function () use (&$calls) {
                     return ++$calls;
                 }, ['cat_p_1']);
             }, ['cat_c_2']);
         };
         $this->assertSame([1, 1, 1], [$read(), $read(), $read(false)]);
-        $this->assertEqualsCanonicalizing(['cat_p_1', 'cat_p', 'cat_c_2', 'cat_c'], Cache::tags());
-        Cache::clearTags(['cat_p_11', 'cat_c_1']);
+        $this->assertEqualsCanonicalizing(['cat_p_1', 'cat_p', 'cat_c_2', 'cat_c'], Cache::make()->tags());
+        Cache::make()->clearTags(['cat_p_11', 'cat_c_1']);
         $this->assertSame(1, $read());
         // a tag of the part inside, all of one kind, and everything
         foreach ([['cat_p_1'], ['cat_p'], null] as $i => $tags) {
-            $tags ? Cache::clearTags($tags) : Cache::clear();
+            $tags ? Cache::make()->clearTags($tags) : Cache::make()->clear();
             $this->assertSame($i + 2, $read());
         }
-        Cache::clearTags([]);
+        Cache::make()->clearTags([]);
         $this->assertSame(4, $read());
     }
 
@@ -68,25 +68,25 @@ class CacheTest extends TestCase
     {
         $this->on();
         $started = microtime(true);
-        Cache::clearTags(['cat_p_1']);
-        Cache::put(Cache::FPC, 'page', 'old', ['cat_p_1'], $started);
-        $this->assertNull(Cache::get(Cache::FPC, 'page'));
-        Cache::put(Cache::FPC, 'page', 'new', ['cat_p_1'], microtime(true));
-        $this->assertSame('new', Cache::get(Cache::FPC, 'page')['value']);
+        Cache::make()->clearTags(['cat_p_1']);
+        Cache::make()->put(Cache::FPC, 'page', 'old', ['cat_p_1'], $started);
+        $this->assertNull(Cache::make()->get(Cache::FPC, 'page'));
+        Cache::make()->put(Cache::FPC, 'page', 'new', ['cat_p_1'], microtime(true));
+        $this->assertSame('new', Cache::make()->get(Cache::FPC, 'page')['value']);
     }
 
     public function test_the_list_of_cleared_tags_is_lost_or_too_long(): void
     {
         $this->on();
-        Cache::put(Cache::FPC, 'page', 'text', ['cat_p_1'], microtime(true));
-        $this->assertNotNull(Cache::get(Cache::FPC, 'page'));
-        Cache::clearTags(array_map(fn ($id) => "cat_p_{$id}", range(10, 4000)));
-        $this->assertNull(Cache::get(Cache::FPC, 'page'));
+        Cache::make()->put(Cache::FPC, 'page', 'text', ['cat_p_1'], microtime(true));
+        $this->assertNotNull(Cache::make()->get(Cache::FPC, 'page'));
+        Cache::make()->clearTags(array_map(fn ($id) => "cat_p_{$id}", range(10, 4000)));
+        $this->assertNull(Cache::make()->get(Cache::FPC, 'page'));
 
-        Cache::put(Cache::FPC, 'page', 'text', [], microtime(true));
+        Cache::make()->put(Cache::FPC, 'page', 'text', [], microtime(true));
         cache()->store('array')->forget('laragento.cleared');
-        Cache::newRequest();
-        $this->assertNull(Cache::get(Cache::FPC, 'page'));
+        Cache::make()->newRequest();
+        $this->assertNull(Cache::make()->get(Cache::FPC, 'page'));
     }
 
     public function test_types_are_cleared_and_switched_off_alone(): void
@@ -94,49 +94,49 @@ class CacheTest extends TestCase
         $this->on();
         $put = function () {
             foreach (Cache::TYPES as $type) {
-                Cache::put($type, 'a', $type, ['cat_p_1'], microtime(true));
+                Cache::make()->put($type, 'a', $type, ['cat_p_1'], microtime(true));
             }
         };
-        $kept = fn () => array_values(array_filter(Cache::TYPES, fn ($type) => Cache::get($type, 'a') !== null));
+        $kept = fn () => array_values(array_filter(Cache::TYPES, fn ($type) => Cache::make()->get($type, 'a') !== null));
         $put();
         $this->assertSame(['config', 'data', 'FPC'], $kept());
-        Cache::clearType('fpc');
+        Cache::make()->clearType('fpc');
         $this->assertSame(['config', 'data'], $kept());
         $put();
-        Cache::clearType('config');
-        Cache::clearType('data');
-        Cache::newRequest();
+        Cache::make()->clearType('config');
+        Cache::make()->clearType('data');
+        Cache::make()->newRequest();
         $this->assertSame(['FPC'], $kept());
         // only one type with this tag
         $put();
-        Cache::clearType('FPC', ['cat_p_2']);
-        Cache::clearType('FPC', []);
+        Cache::make()->clearType('FPC', ['cat_p_2']);
+        Cache::make()->clearType('FPC', []);
         $this->assertSame(['config', 'data', 'FPC'], $kept());
-        Cache::clearType('FPC', ['cat_p_1']);
+        Cache::make()->clearType('FPC', ['cat_p_1']);
         $this->assertSame(['config', 'data'], $kept());
         $put();
-        Cache::clearTags(['cat_p_1']);
+        Cache::make()->clearTags(['cat_p_1']);
         $this->assertSame([], $kept());
 
-        Cache::using(cache()->store('array'), 60, ['config', 'data']);
+        Cache::make()->using(cache()->store('array'), 60, ['config', 'data']);
         $put();
         $this->assertSame(['config', 'data'], $kept());
-        $this->assertFalse(Cache::isOn('FPC'));
-        $this->assertTrue(Cache::isOn('Config'));
+        $this->assertFalse(Cache::make()->isOn('FPC'));
+        $this->assertTrue(Cache::make()->isOn('Config'));
         $this->expectExceptionMessage('There is no cache type "pages", only config, data, FPC');
-        Cache::clearType('pages');
+        Cache::make()->clearType('pages');
     }
 
     public function test_the_answers_are_the_same_with_it(): void
     {
         $read = fn () => [
-            Products::get('MH01'), Products::configurations('MH01'), Products::related('24-MB01'), Categories::tree(), Categories::get(14),
-            Categories::products(14, ['color' => 49]), Stores::views(), Stores::first(), Settings::many(['currency/options/allow', 'general/locale/code'], 1),
+            Products::make()->get('MH01'), Products::make()->configurations('MH01'), Products::make()->related('24-MB01'), Categories::make()->tree(), Categories::make()->get(14),
+            Categories::make()->products(14, ['color' => 49]), Stores::make()->views(), Stores::make()->first(), Settings::make()->many(['currency/options/allow', 'general/locale/code'], 1),
         ];
         $without = $read();
         $this->on();
         foreach (['first', 'kept'] as $time) {
-            Cache::newRequest();
+            Cache::make()->newRequest();
             $this->assertEquals($without, $read(), $time);
         }
     }
@@ -148,12 +148,12 @@ class CacheTest extends TestCase
             $count++;
         });
         $read = function () use (&$count) {
-            Cache::newRequest();
+            Cache::make()->newRequest();
             $count = 0;
-            Products::get('MH01');
-            Products::configurations('MH01');
-            Categories::tree();
-            Stores::views();
+            Products::make()->get('MH01');
+            Products::make()->configurations('MH01');
+            Categories::make()->tree();
+            Stores::make()->views();
 
             return $count;
         };
@@ -167,21 +167,21 @@ class CacheTest extends TestCase
     {
         $this->on();
         $path = 'general/locale/code';
-        $this->assertSame('en_US', Settings::get($path));
+        $this->assertSame('en_US', Settings::make()->get($path));
         foreach (['uk_UA', 'de_DE'] as $value) {
             DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => $path], ['value' => $value]);
-            Cache::newRequest();
-            $this->assertSame($value, Settings::get($path));
+            Cache::make()->newRequest();
+            $this->assertSame($value, Settings::make()->get($path));
         }
         DB::table('core_config_data')->where(['scope' => 'default', 'path' => $path])->delete();
-        Cache::newRequest();
-        $this->assertSame('en_US', Settings::get($path));
+        Cache::make()->newRequest();
+        $this->assertSame('en_US', Settings::make()->get($path));
     }
 
     private function on(): void
     {
-        Cache::using(cache()->store('array'));
-        Cache::clear();
+        Cache::make()->using(cache()->store('array'));
+        Cache::make()->clear();
         // the clock goes on after the clearing
         usleep(1000);
     }

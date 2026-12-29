@@ -16,7 +16,7 @@ use Laragento\Modules\Customers;
 /** A letter with a link, and a new password at that link */
 class ForgottenPasswordController
 {
-    public function __construct(private Shop $shop) {}
+    public function __construct(private Shop $shop, private Customers $customers) {}
 
     public function show(): View
     {
@@ -27,9 +27,9 @@ class ForgottenPasswordController
     public function send(Request $request): RedirectResponse
     {
         $email = $request->string('email')->trim()->toString();
-        $customer = Customers::find($email, $this->shop->store());
+        $customer = $this->customers->find($email, $this->shop->store());
         if ($customer && $customer->is_active) {
-            Letters::send(new SendLetter($customer->email, __('Set a New Password'),
+            app(Letters::class)->send(new SendLetter($customer->email, __('Set a New Password'),
                 __('To set a new password, open this link: :link', ['link' => $this->link($customer)])."\n\n".__('It works for two hours and only once. If it was not you, do nothing.')));
         }
 
@@ -45,7 +45,7 @@ class ForgottenPasswordController
 
     public function update(NewPasswordRequest $request, int $id, string $mark): RedirectResponse
     {
-        Customers::setPassword($this->owner($id, $mark), $request->password());
+        $this->customers->setPassword($this->owner($id, $mark), $request->password());
 
         return redirect()->route('login')->with('message', __('You updated your password.'));
     }

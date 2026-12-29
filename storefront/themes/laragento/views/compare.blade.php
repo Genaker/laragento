@@ -25,7 +25,7 @@
                 @if (array_filter(array_column($products, 'reviews')))<tr><th scope="row">{{ __('Reviews') }}</th>@foreach ($products as $one)<td>@if ($one['reviews'])<x-stars :percent="$one['rating']" /> {{ $one['reviews'] }}@else&mdash;@endif</td>@endforeach</tr>@endif
                 @foreach ($attributes as $row)
                     <tr @if (count($row['values']) === count($products) && count(array_unique($row['values'])) === 1) x-show="!isShort" @endif><th scope="row">{{ $row['label'] }}</th>
-                        @foreach ($products as $one)<td>@if (! isset($row['values'][$one['id']]))&mdash;@elseif ($row['is_html'])<div class="prose">{!! App\Pictures::html($row['values'][$one['id']]) !!}</div>@else{{ __(html_entity_decode($row['values'][$one['id']])) }}@endif</td>@endforeach</tr>
+                        @foreach ($products as $one)<td>@if (! isset($row['values'][$one['id']]))&mdash;@elseif ($row['is_html'])<div class="prose">{!! app(App\Pictures::class)->html($row['values'][$one['id']]) !!}</div>@else{{ __(html_entity_decode($row['values'][$one['id']])) }}@endif</td>@endforeach</tr>
                 @endforeach
             </tbody>
         </table>

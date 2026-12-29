@@ -60,7 +60,7 @@ class OptionsTest extends TestCase
         $this->setting('tax/calculation/price_includes_tax', 1);
         // the taxes of the shop are the ones of the customer
         $this->setting('tax/calculation/cross_border_trade_enabled', 1);
-        Cache::clear();
+        Cache::make()->clear();
         $this->add('24-MB04')->assertOk();
         // 32 with 8.25% inside
         $numbers = $this->postJson('/checkout/totals', ['address' => self::ADDRESS, 'method' => 'flatrate_flatrate'])->assertOk()->json();

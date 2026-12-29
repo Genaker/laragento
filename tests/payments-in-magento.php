@@ -55,7 +55,7 @@ class TestGateway extends Gateway
         return "refund-{$transaction}";
     }
 }
-Payments::using(new TestGateway(['title' => 'Card online']));
+Payments::make()->using(new TestGateway(['title' => 'Card online']));
 
 $tables = ['sales_order' => 'entity_id', 'sales_order_item' => 'order_id', 'sales_order_payment' => 'parent_id', 'sales_order_grid' => 'entity_id',
     'sales_payment_transaction' => 'order_id', 'sales_invoice' => 'order_id', 'sales_invoice_grid' => 'order_id', 'sales_order_status_history' => 'parent_id'];
@@ -90,28 +90,28 @@ foreach ([['is paid', 'flatrate_flatrate', false], ['is paid', null, true], ['is
     $adapter->beginTransaction();
     try {
         $isVirtual && $adapter->update('catalog_product_entity', ['type_id' => 'virtual'], ['sku = ?' => '24-MB06']);
-        Laragento\Modules\Cache::clear();
+        Laragento\Modules\Cache::make()->clear();
         $rows = $left = $ids = [];
         foreach (['ours', 'theirs'] as $who) {
             TestGateway::$says = null;
             $before = $count();
-            $customer = Customers::register("laragento-{$who}@example.com", 'Strong-pass-1', 'Anna', 'Bond');
-            $cart = Carts::create($customer, 1);
+            $customer = Customers::make()->register("laragento-{$who}@example.com", 'Strong-pass-1', 'Anna', 'Bond');
+            $cart = Carts::make()->create($customer, 1);
             foreach ($isVirtual ? [['24-MB06', 2, []]] : [['24-UG06', 3, []], ['MH01', 2, ['color' => 'Black', 'size' => 'M']]] as [$sku, $qty, $choice]) {
-                Carts::add($cart, $sku, $qty, $choice);
+                Carts::make()->add($cart, $sku, $qty, $choice);
             }
             // this coupon of the demo shop is for bottles of water
-            $isVirtual || Checkout::coupon($cart, 'H20');
-            $number = Checkout::place($cart, $customer->email, $address, $method, 'testpay');
+            $isVirtual || Checkout::make()->coupon($cart, 'H20');
+            $number = Checkout::make()->place($cart, $customer->email, $address, $method, 'testpay');
             $id = $ids[$who] = (int) $adapter->fetchOne($adapter->select()->from('sales_order', 'entity_id')->where('increment_id = ?', $number));
-            $url = Payments::start($number, 'https://shop.example.com/back');
+            $url = Payments::make()->start($number, 'https://shop.example.com/back');
             if ($who === 'ours') {
-                $check("an online order waits for the money: {$url}", $load($id)->getState() === 'pending_payment' && Payments::start($number, 'https://shop.example.com/back') === $url);
+                $check("an online order waits for the money: {$url}", $load($id)->getState() === 'pending_payment' && Payments::make()->start($number, 'https://shop.example.com/back') === $url);
             }
             $total = (float) $load($id)->getGrandTotal();
             if ($who === 'ours') {
                 TestGateway::$says = $what === 'is paid' ? Result::paid('pay-1', $total, 'USD', ['Card' => 'Visa •••• 4242']) : Result::failed('Declined');
-                $states = [Payments::sync($number), Payments::sync($number)];
+                $states = [Payments::make()->sync($number), Payments::make()->sync($number)];
                 $check('the answer is the same for the second time '.json_encode($states), $states === array_fill(0, 2, $what === 'is paid' ? 'paid' : 'canceled'));
             } elseif ($what === 'is paid') {
                 $order = $load($id);
@@ -166,33 +166,33 @@ foreach ([['is paid', 'flatrate_flatrate', false], ['is paid', null, true], ['is
         } else {
             TestGateway::$says = Result::paid('late-1', $total, 'USD');
             $number = $order->getIncrementId();
-            $check('money for a canceled order goes back', Payments::sync($number) === 'canceled'
+            $check('money for a canceled order goes back', Payments::make()->sync($number) === 'canceled'
                 && $adapter->fetchCol($adapter->select()->from('sales_payment_transaction', 'txn_type')->where('order_id = ?', $ids['ours'])->order('transaction_id')) === ['capture', 'refund']);
         }
     } finally {
         $adapter->rollBack();
-        Laragento\Modules\Cache::clear();
+        Laragento\Modules\Cache::make()->clear();
     }
 }
 
 // a bank account: the order is pending, the bank answers later
-Payments::using(new Laragento\Payments\BankAccount());
+Payments::make()->using(new Laragento\Payments\BankAccount());
 $adapter->beginTransaction();
 try {
-    $cart = Carts::create(null, 1);
-    Carts::add($cart, '24-MB01', 1);
-    $number = Checkout::place($cart, 'laragento-bank@example.com', $address, 'flatrate_flatrate', 'bankaccount',
+    $cart = Carts::make()->create(null, 1);
+    Carts::make()->add($cart, '24-MB01', 1);
+    $number = Checkout::make()->place($cart, 'laragento-bank@example.com', $address, 'flatrate_flatrate', 'bankaccount',
         details: ['holder' => 'Anna Bond', 'type' => 'savings', 'routing' => '021000021', 'account' => '000123456789']);
     $order = $load((int) $adapter->fetchOne($adapter->select()->from('sales_order', 'entity_id')->where('increment_id = ?', $number)));
     $payment = $order->getPayment();
     $check('an order from a bank account is "'.$order->getStatusLabel().'", method "'.$payment->getMethodInstance()->getTitle().'"', $order->getStatus() === 'pending' && $order->canInvoice() && $order->canCancel());
     $check('Magento reads the number of the account with its own key', $magento->get(Magento\Framework\Encryption\EncryptorInterface::class)->decrypt($payment->getData('cc_number_enc')) === '000123456789');
     $check('and nothing else in the order has it', ! str_contains(json_encode([$order->getData(), array_diff_key($payment->getData(), ['cc_number_enc' => 1])], JSON_PARTIAL_OUTPUT_ON_ERROR), '123456789'));
-    $check('the bank has paid', Payments::confirm($number, 'ACH-1') === 'paid' && Payments::confirm($number, 'ACH-1') === 'paid');
+    $check('the bank has paid', Payments::make()->confirm($number, 'ACH-1') === 'paid' && Payments::make()->confirm($number, 'ACH-1') === 'paid');
     $order = $load((int) $order->getId());
     $check('and Magento can ship it: '.$order->getStatusLabel(), $order->getState() === 'processing' && $order->canShip() && $order->canCreditmemo() && (float) $order->getTotalDue() === 0.0);
 } finally {
     $adapter->rollBack();
-    Laragento\Modules\Cache::clear();
+    Laragento\Modules\Cache::make()->clear();
 }
-Payments::using();
+Payments::make()->using();

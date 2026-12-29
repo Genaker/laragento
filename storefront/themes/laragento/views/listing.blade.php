@@ -9,7 +9,7 @@
 @endphp
 @section('content')
 <div class="mb-6 max-w-3xl"><h1 class="title">{{ $title }}</h1>
-    @if ($category['description'] ?? null)<div class="prose mt-3 text-muted">{!! App\Pictures::html($category['description']) !!}</div>@endif</div>
+    @if ($category['description'] ?? null)<div class="prose mt-3 text-muted">{!! app(App\Pictures::class)->html($category['description']) !!}</div>@endif</div>
 @if ($category['image'] ?? null)<x-picture :url="$category['image']" :widths="[640, 1200, 1600]" sizes="100vw" alt="" class="mb-8 max-h-96 w-full rounded-3xl object-cover" />@endif
 @if ($top ?? [])<x-content :parts="$top" />@endif
 @if ($category['children'] ?? [])<ul class="mb-8 flex flex-wrap gap-2">@foreach ($category['children'] as $child)<li><a class="button-2 px-4 py-2 text-sm" href="/{{ $child['url'] }}">{{ $child['name'] }}</a></li>@endforeach</ul>@endif

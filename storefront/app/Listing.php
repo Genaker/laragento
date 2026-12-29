@@ -19,7 +19,7 @@ class Listing
     public function __construct(private Request $request, private Shop $shop) {}
 
     /** Is it a parameter of an advertisement? */
-    public static function isCampaign(string $name): bool
+    public function isCampaign(string $name): bool
     {
         return (bool) preg_match(self::CAMPAIGN, $name);
     }
@@ -38,7 +38,7 @@ class Listing
 
     public function isFiltered(): bool
     {
-        return (bool) array_filter(array_keys($this->request->query()), fn ($name) => ! in_array($name, ['p', 'sort'], true) && ! self::isCampaign((string) $name));
+        return (bool) array_filter(array_keys($this->request->query()), fn ($name) => ! in_array($name, ['p', 'sort'], true) && ! $this->isCampaign((string) $name));
     }
 
     /**

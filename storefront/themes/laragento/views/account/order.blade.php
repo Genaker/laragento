@@ -2,7 +2,7 @@
 @inject('shop', 'App\Shop')
 @section('title', __('Order # :number', ['number' => $order['number']]))
 {{-- the prices are with or without the tax as in the settings of the store view --}}
-@php($inside = Laragento\Modules\Taxes::isInside($shop->store()) ? '_with_tax' : '')
+@php($inside = Laragento\Modules\Taxes::make()->isInside($shop->store()) ? '_with_tax' : '')
 @php($sums = $inside
     ? ['subtotal_with_tax' => __('Subtotal'), 'discount' => __('Discount'), 'shipping_with_tax' => __('Shipping'), 'grand_total' => __('Total'), 'tax' => __('Including tax')]
     : ['subtotal' => __('Subtotal'), 'discount' => __('Discount'), 'shipping' => __('Shipping'), 'tax' => __('Tax'), 'grand_total' => __('Total')])

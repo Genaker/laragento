@@ -12,25 +12,25 @@ class Stores extends Module
      * @return array code => ['id', 'code', 'name', 'group' => ID, 'store' => name, 'website' => code, 'locale' => 'en_US',
      *   'currency' => 'USD', 'is_default' => is it the first one of its store]
      */
-    public static function views(int|string|null $like = null): array
+    public function views(int|string|null $like = null): array
     {
-        $websiteId = $like === null ? null : static::websiteId(static::storeId($like));
+        $websiteId = $like === null ? null : $this->websiteId($this->storeId($like));
 
-        $views = Cache::remember(Cache::CONFIG, 'views', fn () => Cache::batch(fn () => static::list()), ['stores'], fn () => Settings::version());
+        $views = Cache::make()->remember(Cache::CONFIG, 'views', fn () => Cache::make()->batch(fn () => $this->list()), ['stores'], fn () => Settings::make()->version());
 
-        return $websiteId === null ? $views : array_filter($views, fn ($view) => static::websiteId($view['id']) === $websiteId);
+        return $websiteId === null ? $views : array_filter($views, fn ($view) => $this->websiteId($view['id']) === $websiteId);
     }
 
-    private static function list(): array
+    private function list(): array
     {
-        $rows = static::table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
+        $rows = $this->table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
             ->join('store_website as w', 'w.website_id', '=', 's.website_id')
             ->where('s.store_id', '>', 0)->where('s.is_active', 1)
             ->orderBy('w.sort_order')->orderBy('s.group_id')->orderBy('s.sort_order')->orderBy('s.store_id')
             ->get(['s.store_id', 's.code', 's.name', 's.group_id', 'g.name as store', 'g.default_store_id', 'w.code as website']);
         $views = [];
         foreach ($rows as $row) {
-            $settings = Settings::many(['general/locale/code', 'currency/options/default'], (int) $row->store_id);
+            $settings = Settings::make()->many(['general/locale/code', 'currency/options/default'], (int) $row->store_id);
             $views[$row->code] = [
                 'id' => (int) $row->store_id, 'code' => $row->code, 'name' => $row->name, 'group' => (int) $row->group_id, 'store' => $row->store,
                 'website' => $row->website, 'locale' => $settings['general/locale/code'], 'currency' => $settings['currency/options/default'],
@@ -42,10 +42,10 @@ class Stores extends Module
     }
 
     /** The view that a visitor sees first, of a website by its code or of the main one. @return array as in views() */
-    public static function first(?string $website = null): array
+    public function first(?string $website = null): array
     {
-        $id = $website ? static::stores()['first'][$website] ?? null : static::stores()['default'];
-        foreach (static::views() as $view) {
+        $id = $website ? $this->stores()['first'][$website] ?? null : $this->stores()['default'];
+        foreach ($this->views() as $view) {
             if ($view['id'] === (int) $id) {
                 return $view;
             }
@@ -58,10 +58,10 @@ class Stores extends Module
      *
      * @return string|null null when the other view does not have this page
      */
-    public static function translate(string $path, int|string $from, int|string $to): ?string
+    public function translate(string $path, int|string $from, int|string $to): ?string
     {
-        $found = Urls::find($path, $from);
+        $found = Urls::make()->find($path, $from);
 
-        return $found === null || $found['redirect'] !== null ? null : Urls::many($found['type'], [$found['id']], $to)[$found['id']] ?? null;
+        return $found === null || $found['redirect'] !== null ? null : Urls::make()->many($found['type'], [$found['id']], $to)[$found['id']] ?? null;
     }
 }

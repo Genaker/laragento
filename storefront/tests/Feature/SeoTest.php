@@ -21,7 +21,7 @@ class SeoTest extends TestCase
     public function test_a_product(): void
     {
         $this->setting('design/head/title_suffix', '| Bags');
-        Cache::clear();
+        Cache::make()->clear();
         $page = $this->get('/joust-duffle-bag.html')->assertOk()->assertSee('<title>Joust Duffle Bag | Bags</title>', false)
             ->assertSee('<link rel="canonical" href="'.self::URL.'/joust-duffle-bag.html">', false)->assertSee('content="INDEX,FOLLOW"', false)
             ->assertSee('<meta property="og:type" content="product">', false)->assertDontSee('hreflang', false);
@@ -55,7 +55,7 @@ class SeoTest extends TestCase
             $this->get($url)->assertSee('NOINDEX,FOLLOW')->assertDontSee('rel="canonical"', false);
         }
         $this->setting('design/search_engine_robots/default_robots', 'NOINDEX,NOFOLLOW');
-        Cache::clear();
+        Cache::make()->clear();
         $this->get('/')->assertSee('NOINDEX,NOFOLLOW');
         $this->assertSame('Organization', $this->data('/')[0]['@type']);
     }

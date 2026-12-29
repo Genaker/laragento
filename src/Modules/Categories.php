@@ -9,7 +9,7 @@ use Laragento\Models\CatalogProductEntity;
 use Laragento\Models\CatalogCategoryEntity;
 
 /**
- * Everything for the page of a category: Categories::products(4, ['color' => [49], 'price' => [20, 50]], sort: 'price')
+ * Everything for the page of a category: Categories::make()->products(4, ['color' => [49], 'price' => [20, 50]], sort: 'price')
  *
  * No search engine is needed: the products, prices and options are read from the database, and the filters are counted for all
  * products of the category. That is good for thousands of products in it; for more, cache the answer or let a search engine
@@ -21,13 +21,13 @@ class Categories extends Module
     private const VISIBLE_IN_SEARCH = [3, 4];
 
     /** @return array{id: int, name: string, url: ?string, description: ?string, image: ?string, parents: array, children: array}|null */
-    public static function get(int $id, int|string|null $store = null): ?array
+    public function get(int $id, int|string|null $store = null): ?array
     {
-        $storeId = static::storeId($store);
-        Cache::tag("cat_c_{$id}");
+        $storeId = $this->storeId($store);
+        Cache::make()->tag("cat_c_{$id}");
         $category = CatalogCategoryEntity::forStore($storeId)->select(['entity_id', 'path'])
             ->selectAttributes(['name', 'is_active', 'description', 'image', 'meta_title', 'meta_description', 'display_mode', 'landing_page'])->find($id);
-        $root = static::root($storeId);
+        $root = $this->root($storeId);
         $path = array_map('intval', explode('/', (string) $category?->path));
         if (! $category || ! $category->is_active || $id === $root || ! in_array($root, $path, true)) {
             return null;
@@ -35,17 +35,17 @@ class Categories extends Module
         $image = $category->image;
         // the categories above and right under this one, with one query for all of them
         $above = array_slice($path, array_search($root, $path, true) + 1, -1);
-        $under = static::under($id);
-        Urls::load('category', [$id, ...$above, ...$under], $storeId);
-        $names = array_column(static::names([...$above, ...$under], $storeId), null, 'id');
+        $under = $this->under($id);
+        Urls::make()->load('category', [$id, ...$above, ...$under], $storeId);
+        $names = array_column($this->names([...$above, ...$under], $storeId), null, 'id');
 
         return [
             'id' => $id,
             'name' => $category->name,
-            'url' => Urls::category($id, $storeId),
-            'description' => Content::html($category->description, $storeId),
+            'url' => Urls::make()->category($id, $storeId),
+            'description' => Content::make()->html($category->description, $storeId),
             // new versions keep the whole path, old ones only the name of the file
-            'image' => $image ? Urls::media(preg_replace('~^/?(media/)?~', '', str_contains($image, '/') ? $image : "catalog/category/{$image}"), $storeId) : null,
+            'image' => $image ? Urls::make()->media(preg_replace('~^/?(media/)?~', '', str_contains($image, '/') ? $image : "catalog/category/{$image}"), $storeId) : null,
             'meta_title' => $category->meta_title ?: $category->name,
             'meta_description' => $category->meta_description,
             // PRODUCTS, PAGE (only the block and the widgets) or PRODUCTS_AND_PAGE
@@ -62,21 +62,21 @@ class Categories extends Module
      *
      * @return array of ['id', 'name', 'url', 'children' => the same]
      */
-    public static function tree(int|string|null $store = null, ?int $from = null): array
+    public function tree(int|string|null $store = null, ?int $from = null): array
     {
-        $storeId = static::storeId($store);
+        $storeId = $this->storeId($store);
 
-        return Cache::remember(Cache::DATA, "menu.{$storeId}.{$from}", fn () => static::branch($from ?? static::root($storeId), $storeId), ['menu']);
+        return Cache::make()->remember(Cache::DATA, "menu.{$storeId}.{$from}", fn () => $this->branch($from ?? $this->root($storeId), $storeId), ['menu']);
     }
 
-    private static function branch(int $root, int $storeId): array
+    private function branch(int $root, int $storeId): array
     {
         $rows = CatalogCategoryEntity::forStore($storeId)->select(['entity_id', 'parent_id', 'position'])
             ->selectAttributes(['name'])
-            ->where('path', 'like', static::table('catalog_category_entity')->where('entity_id', $root)->value('path').'/%')
+            ->where('path', 'like', $this->table('catalog_category_entity')->where('entity_id', $root)->value('path').'/%')
             ->whereAttribute('is_active', 1)->whereAttribute('include_in_menu', 1)
             ->orderBy('position')->orderBy('entity_id')->get();
-        $urls = Urls::many('category', $rows->pluck('entity_id')->all(), $storeId);
+        $urls = Urls::make()->many('category', $rows->pluck('entity_id')->all(), $storeId);
         $children = $rows->groupBy('parent_id');
         $branch = function (int $parent) use (&$branch, $children, $urls): array {
             return ($children[$parent] ?? collect())->map(fn ($row) => [
@@ -87,51 +87,51 @@ class Categories extends Module
         return $branch($root);
     }
 
-    /** The categories above, from the top one: the breadcrumbs. For the nearest one: Categories::parent($id) */
-    public static function parents(int $id, int|string|null $store = null): array
+    /** The categories above, from the top one: the breadcrumbs. For the nearest one: Categories::make()->parent($id) */
+    public function parents(int $id, int|string|null $store = null): array
     {
-        return static::parentsOf([$id], $store)[$id];
+        return $this->parentsOf([$id], $store)[$id];
     }
 
     /** @param int[] $ids @return array<int, array> ID => the same as parents(), for many categories */
-    public static function parentsOf(array $ids, int|string|null $store = null): array
+    public function parentsOf(array $ids, int|string|null $store = null): array
     {
-        $storeId = static::storeId($store);
-        $root = static::root($storeId);
+        $storeId = $this->storeId($store);
+        $root = $this->root($storeId);
         $above = array_fill_keys($ids, []);
-        foreach (static::table('catalog_category_entity')->whereIntegerInRaw('entity_id', $ids)->pluck('path', 'entity_id') as $id => $path) {
+        foreach ($this->table('catalog_category_entity')->whereIntegerInRaw('entity_id', $ids)->pluck('path', 'entity_id') as $id => $path) {
             $path = array_map('intval', explode('/', $path));
             $place = array_search($root, $path, true);
             $above[$id] = $place === false ? [] : array_slice($path, $place + 1, -1);
         }
 
-        return static::withNames($above, $storeId);
+        return $this->withNames($above, $storeId);
     }
 
     /** @param int[] $ids @return array<int, array> ID => the same as children(), for many categories */
-    public static function childrenOf(array $ids, int|string|null $store = null): array
+    public function childrenOf(array $ids, int|string|null $store = null): array
     {
         $under = array_fill_keys($ids, []);
-        foreach (static::table('catalog_category_entity')->whereIntegerInRaw('parent_id', $ids)->orderBy('position')->orderBy('entity_id')
+        foreach ($this->table('catalog_category_entity')->whereIntegerInRaw('parent_id', $ids)->orderBy('position')->orderBy('entity_id')
             ->get(['entity_id', 'parent_id']) as $row) {
             $under[$row->parent_id][] = (int) $row->entity_id;
         }
 
-        return static::withNames($under, static::storeId($store));
+        return $this->withNames($under, $this->storeId($store));
     }
 
     /** @param array<int, int[]> $lists */
-    private static function withNames(array $lists, int $storeId): array
+    private function withNames(array $lists, int $storeId): array
     {
-        $names = array_column(static::names(array_values(array_unique(array_merge([], ...array_values($lists)))), $storeId), null, 'id');
+        $names = array_column($this->names(array_values(array_unique(array_merge([], ...array_values($lists)))), $storeId), null, 'id');
 
         return array_map(fn ($ids) => array_values(array_filter(array_map(fn ($id) => $names[$id] ?? null, $ids))), $lists);
     }
 
     /** @return array{id: int, name: string, url: ?string}|null null for a category of the first level */
-    public static function parent(int $id, int|string|null $store = null): ?array
+    public function parent(int $id, int|string|null $store = null): ?array
     {
-        $parents = static::parents($id, $store);
+        $parents = $this->parents($id, $store);
 
         return $parents ? end($parents) : null;
     }
@@ -141,14 +141,14 @@ class Categories extends Module
      *
      * @return array of ['id', 'name', 'url']
      */
-    public static function children(int $id, int|string|null $store = null): array
+    public function children(int $id, int|string|null $store = null): array
     {
-        return static::childrenOf([$id], $store)[$id];
+        return $this->childrenOf([$id], $store)[$id];
     }
 
-    private static function under(int $id): array
+    private function under(int $id): array
     {
-        return static::table('catalog_category_entity')->where('parent_id', $id)->orderBy('position')->orderBy('entity_id')
+        return $this->table('catalog_category_entity')->where('parent_id', $id)->orderBy('position')->orderBy('entity_id')
             ->pluck('entity_id')->map(fn ($child) => (int) $child)->all();
     }
 
@@ -161,24 +161,24 @@ class Categories extends Module
      * @param string|string[]|Fields|null $fields only these: ['items.name', 'items.price', 'total']; without "filters" they are not counted
      * @return array{items: array, total: int, page: int, pages: int, filters: array, price: array}
      */
-    public static function products(
+    public function products(
         int $categoryId, array $filters = [], string $sort = 'position', int $page = 1, int $perPage = 12,
         int $group = 0, int|string|null $store = null, string|array|Fields|null $fields = null
     ): array {
-        static::checkSize($perPage);
-        $storeId = static::storeId($store);
+        $this->checkSize($perPage);
+        $storeId = $this->storeId($store);
 
-        return Cache::batch(fn () => static::page(static::inCategory($categoryId, $storeId), $filters, $sort, $page, $perPage, $group, $storeId, 'c.position', $fields));
+        return Cache::make()->batch(fn () => $this->page($this->inCategory($categoryId, $storeId), $filters, $sort, $page, $perPage, $group, $storeId, 'c.position', $fields));
     }
 
-    private static function inCategory(int $categoryId, int $storeId): Builder
+    private function inCategory(int $categoryId, int $storeId): Builder
     {
         $index = "catalog_category_product_index_store{$storeId}";
-        $hasOwn = Cache::remember(Cache::CONFIG, "table.{$index}", fn () => static::db()->getSchemaBuilder()->hasTable($index), ['stores']);
+        $hasOwn = Cache::make()->remember(Cache::CONFIG, "table.{$index}", fn () => $this->db()->getSchemaBuilder()->hasTable($index), ['stores']);
         $index = $hasOwn ? $index : 'catalog_category_product_index';
-        Cache::tag("cat_c_p_{$categoryId}");
+        Cache::make()->tag("cat_c_p_{$categoryId}");
 
-        return static::table("{$index} as c")->join('catalog_product_entity as e', 'e.entity_id', '=', 'c.product_id')
+        return $this->table("{$index} as c")->join('catalog_product_entity as e', 'e.entity_id', '=', 'c.product_id')
             ->where('c.category_id', $categoryId)->where('c.store_id', $storeId)
             ->whereIn('c.visibility', self::VISIBLE_IN_CATALOG);
     }
@@ -189,11 +189,11 @@ class Categories extends Module
      * @param array $filters what is chosen already, as in products()
      * @return array{total: int, filters: array, price: array}
      */
-    public static function filters(int $categoryId, array $filters = [], int $group = 0, int|string|null $store = null): array
+    public function filters(int $categoryId, array $filters = [], int $group = 0, int|string|null $store = null): array
     {
-        $storeId = static::storeId($store);
+        $storeId = $this->storeId($store);
         // a page of no products
-        $found = Cache::batch(fn () => static::page(static::inCategory($categoryId, $storeId), $filters, 'position', 1, 0, $group, $storeId, 'c.position'));
+        $found = Cache::make()->batch(fn () => $this->page($this->inCategory($categoryId, $storeId), $filters, 'position', 1, 0, $group, $storeId, 'c.position'));
 
         return ['total' => $found['total'], 'filters' => $found['filters'], 'price' => $found['price']];
     }
@@ -203,12 +203,12 @@ class Categories extends Module
      *
      * @param int[] $ids the order is kept with the sort "position"
      */
-    public static function list(
+    public function list(
         array $ids, array $filters = [], string $sort = 'position', int $page = 1, int $perPage = 12,
         int $group = 0, int|string|null $store = null, string|array|Fields|null $fields = null
     ): array {
-        static::checkSize($perPage);
-        $storeId = static::storeId($store);
+        $this->checkSize($perPage);
+        $storeId = $this->storeId($store);
         $ids = array_values(array_unique(array_map('intval', $ids)));
         $visible = \Laragento\Models\CatalogProductEntity::forStore($storeId)->select('entity_id')
             ->whereIntegerInRaw('entity_id', $ids)
@@ -218,46 +218,46 @@ class Categories extends Module
         foreach ($visible as $id) {
             $order .= ' WHEN '.(int) $id.' THEN '.$places[$id];
         }
-        $query = static::table('catalog_product_entity as e')->whereIntegerInRaw('e.entity_id', $visible);
+        $query = $this->table('catalog_product_entity as e')->whereIntegerInRaw('e.entity_id', $visible);
 
-        return Cache::batch(fn () => static::page($query, $filters, $sort, $page, $perPage, $group, $storeId, $visible ? $order.' END' : '1', $fields));
+        return Cache::make()->batch(fn () => $this->page($query, $filters, $sort, $page, $perPage, $group, $storeId, $visible ? $order.' END' : '1', $fields));
     }
 
     // inside
 
-    private static function checkSize(int $perPage): void
+    private function checkSize(int $perPage): void
     {
         if ($perPage < 1 || $perPage > 200) {
             throw new ModuleException('A page has from 1 to 200 products');
         }
     }
 
-    private static function page(
+    private function page(
         Builder $query, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, string $position,
         string|array|Fields|null $fields = null
     ): array {
         $fields = Fields::of($fields);
         $fields->check(['items', 'total', 'page', 'pages', 'filters', 'price']);
-        $attributes = static::filterable();
+        $attributes = $this->filterable();
         if ($unknown = array_diff_key($filters, $attributes, ['price' => 1])) {
             throw new ModuleException('There is no filter "'.array_key_first($unknown).'"');
         }
-        $websiteId = static::websiteId($storeId);
+        $websiteId = $this->websiteId($storeId);
         $query->join('catalog_product_index_price as p', fn ($join) => $join->on('p.entity_id', '=', 'e.entity_id')
             ->where('p.customer_group_id', $group)->where('p.website_id', $websiteId));
-        if (! Settings::isOn('cataloginventory/options/show_out_of_stock', $storeId)) {
-            Inventory::onlySalable($query, 'e.entity_id', $storeId);
+        if (! Settings::make()->isOn('cataloginventory/options/show_out_of_stock', $storeId)) {
+            Inventory::make()->onlySalable($query, 'e.entity_id', $storeId);
         }
-        $rows = static::sort($query, $sort, $position, $storeId)
+        $rows = $this->sort($query, $sort, $position, $storeId)
             // many products have the same position; without this one could be on two pages and another on none
             ->orderBy('e.entity_id')->get(['e.entity_id', 'e.type_id', 'p.min_price']);
-        Cache::know('types', $rows->pluck('type_id', 'entity_id')->all());
-        $prices = static::prices($rows, $group, $websiteId);
+        Cache::make()->know('types', $rows->pluck('type_id', 'entity_id')->all());
+        $prices = $this->prices($rows, $group, $websiteId);
         if (ltrim($sort, '-') === 'price') {
             $sort === 'price' ? asort($prices) : arsort($prices);
         }
         // the options of all products of the category are the slowest part, they are only for the filters
-        $values = $fields->needs('filters') || array_diff_key($filters, ['price' => 1]) ? static::values($rows, $attributes, $storeId) : [];
+        $values = $fields->needs('filters') || array_diff_key($filters, ['price' => 1]) ? $this->values($rows, $attributes, $storeId) : [];
 
         // what every filter alone lets through
         $passed = [];
@@ -280,19 +280,19 @@ class Categories extends Module
 
         return $fields->pick([
             'items' => $fields->needs('items')
-                ? Products::cards(array_slice(array_keys($found), ($page - 1) * $perPage, $perPage), $group, $storeId, $fields->under('items')) : [],
+                ? Products::make()->cards(array_slice(array_keys($found), ($page - 1) * $perPage, $perPage), $group, $storeId, $fields->under('items')) : [],
             'total' => count($found),
             'page' => $page,
             'pages' => $pages,
-            'filters' => $fields->needs('filters') ? static::facets($attributes, $values, $filters, $found, $without, $storeId) : [],
+            'filters' => $fields->needs('filters') ? $this->facets($attributes, $values, $filters, $found, $without, $storeId) : [],
             'price' => ['min' => $range ? min($range) : null, 'max' => $range ? max($range) : null],
         ]);
     }
 
     /** @return array code => ['id', 'table' => int, varchar or text, 'is_yes_no'], attributes with "Use in Layered Navigation" */
-    private static function filterable(): array
+    private function filterable(): array
     {
-        return Cache::remember(Cache::DATA, 'filters', fn () => static::table('catalog_eav_attribute as c')
+        return Cache::make()->remember(Cache::DATA, 'filters', fn () => $this->table('catalog_eav_attribute as c')
             ->join('eav_attribute as a', 'a.attribute_id', '=', 'c.attribute_id')
             ->where('c.is_filterable', '>', 0)->whereIn('a.frontend_input', ['select', 'multiselect', 'boolean'])
             ->whereIn('a.backend_type', ['int', 'varchar', 'text'])
@@ -303,12 +303,12 @@ class Categories extends Module
     }
 
     /** @return array<int, float> ID => price, in the order of the rows */
-    private static function prices(\Illuminate\Support\Collection $rows, int $group, int $websiteId): array
+    private function prices(\Illuminate\Support\Collection $rows, int $group, int $websiteId): array
     {
         // "min_price" of a configurable product can be old after a change of a price rule; the prices of its products are right
         $cheapest = [];
         foreach ($rows->where('type_id', 'configurable')->pluck('entity_id')->chunk(5000) as $ids) {
-            $cheapest += static::table('catalog_product_super_link as l')
+            $cheapest += $this->table('catalog_product_super_link as l')
                 ->join('catalog_product_index_price as c', 'c.entity_id', '=', 'l.product_id')
                 ->whereIntegerInRaw('l.parent_id', $ids)->where('c.customer_group_id', $group)->where('c.website_id', $websiteId)
                 ->groupBy('l.parent_id')->selectRaw('l.parent_id, MIN(c.final_price) AS price')->pluck('price', 'parent_id')->all();
@@ -327,11 +327,11 @@ class Categories extends Module
      *
      * @return array code => [ID of the product => [ID of the option => true]]
      */
-    private static function values(\Illuminate\Support\Collection $rows, array $attributes, int $storeId): array
+    private function values(\Illuminate\Support\Collection $rows, array $attributes, int $storeId): array
     {
         $parents = [];
         foreach ($rows->where('type_id', 'configurable')->pluck('entity_id')->chunk(5000) as $ids) {
-            foreach (Catalog::children($ids->all(), 'configurable', $storeId) as $parent => $children) {
+            foreach (Catalog::make()->children($ids->all(), 'configurable', $storeId) as $parent => $children) {
                 foreach ($children as $child) {
                     $parents[$child][] = $parent;
                 }
@@ -361,7 +361,7 @@ class Categories extends Module
      *
      * @return array of ['code', 'label', 'options' => ['id', 'label', 'count', 'is_chosen', 'swatch']]
      */
-    private static function facets(
+    private function facets(
         array $attributes, array $values, array $filters, array $found, \Closure $without, int $storeId
     ): array {
         $counts = [];
@@ -373,10 +373,10 @@ class Categories extends Module
             }
         }
         $optionIds = array_merge([], ...array_map('array_keys', array_values($counts)));
-        $options = Products::optionLabels($optionIds, $storeId);
-        $order = Products::optionOrder($optionIds, $storeId);
-        $swatches = Products::swatchesOf($optionIds, $storeId);
-        $labels = Products::attributeLabels(array_column($attributes, 'id'), $storeId);
+        $options = Products::make()->optionLabels($optionIds, $storeId);
+        $order = Products::make()->optionOrder($optionIds, $storeId);
+        $swatches = Products::make()->swatchesOf($optionIds, $storeId);
+        $labels = Products::make()->attributeLabels(array_column($attributes, 'id'), $storeId);
         $facets = [];
         foreach ($attributes as $code => ['id' => $id, 'is_yes_no' => $isYesNo]) {
             $list = [];
@@ -399,7 +399,7 @@ class Categories extends Module
         return $facets;
     }
 
-    private static function sort(Builder $query, string $sort, string $position, int $storeId): Builder
+    private function sort(Builder $query, string $sort, string $position, int $storeId): Builder
     {
         $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
         $sort = ltrim($sort, '-');
@@ -412,7 +412,7 @@ class Categories extends Module
                 'new' => $query->orderBy('e.created_at', $direction === 'asc' ? 'desc' : 'asc'),
             };
         }
-        $attribute = static::table('eav_attribute as a')->join('catalog_eav_attribute as c', 'c.attribute_id', '=', 'a.attribute_id')
+        $attribute = $this->table('eav_attribute as a')->join('catalog_eav_attribute as c', 'c.attribute_id', '=', 'a.attribute_id')
             ->where('a.attribute_code', $sort)->where('c.used_for_sort_by', 1)
             ->whereIn('a.backend_type', ['varchar', 'int', 'decimal', 'datetime'])->first(['a.attribute_id', 'a.backend_type'])
             ?? throw new ModuleException("The products cannot be sorted by \"{$sort}\"");
@@ -422,17 +422,17 @@ class Categories extends Module
             ->whereIn('v.store_id', [0, $storeId])->orderByDesc('v.store_id')->limit(1)->select('v.value'), $direction);
     }
 
-    private static function root(int $storeId): int
+    private function root(int $storeId): int
     {
-        return (int) Cache::once("root.{$storeId}", fn () => static::table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
+        return (int) Cache::make()->once("root.{$storeId}", fn () => $this->table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
             ->where('s.store_id', $storeId)->value('g.root_category_id'));
     }
 
-    private static function names(array $ids, int $storeId): array
+    private function names(array $ids, int $storeId): array
     {
         $names = CatalogCategoryEntity::forStore($storeId)->select('entity_id')->selectAttributes(['name'])
             ->whereIntegerInRaw('entity_id', $ids)->whereAttribute('is_active', 1)->pluck('name', 'entity_id');
-        $urls = Urls::many('category', $ids, $storeId);
+        $urls = Urls::make()->many('category', $ids, $storeId);
 
         return array_values(array_map(
             fn ($id) => ['id' => $id, 'name' => $names[$id], 'url' => $urls[$id] ?? null],

@@ -204,9 +204,9 @@ class CompanyInvoice extends Manual
 ```
 
 - `row` is columns of `sales_order_payment`, `about` is what everybody may see. A mistake of the customer is a `ModuleException`.
-- Anything secret goes only into `row`, encrypted with `Laragento\Modules\Secrets::encrypt()`, and only its last digits into `about`.
-- The order is "Pending". Your own process ends it: `Payments::waiting('companyinvoice')`, then `Payments::confirm($number, $transaction)` or
-  `Payments::decline($number, $why)`. In the store also `php artisan laragento:payments:confirm` and `laragento:payments:decline`.
+- Anything secret goes only into `row`, encrypted with `Laragento\Modules\Secrets::make()->encrypt()`, and only its last digits into `about`.
+- The order is "Pending". Your own process ends it: `Payments::make()->waiting('companyinvoice')`, then `Payments::make()->confirm($number, $transaction)` or
+  `Payments::make()->decline($number, $why)`. In the store also `php artisan laragento:payments:confirm` and `laragento:payments:decline`.
 - `Payments::account()` is only for a bank account. Read your own columns yourself.
 
 ## 6. Switch it on
@@ -220,8 +220,8 @@ In the Laravel Storefront add it to `config/payments.php`, under `methods`. The 
 In `.env` add `ACME_SECRET=...` and `acme` to `PAYMENTS`. Put the names of the keys without values into `.env.example`. Without all the keys from
 `needs()` the method is not shown. After a change on a server run `php artisan config:cache`.
 
-In another project call `Payments::using(new Acme([...]))` in a service provider. The webhook route is one of `Laragento\Api::routes()`; without
-them write a route that calls `Payments::notice('acme', $request)`.
+In another project call `Payments::make()->using(new Acme([...]))` in a service provider. The webhook route is one of `Laragento\Api::routes()`; without
+them write a route that calls `Payments::make()->notice('acme', $request)`.
 
 The webhook is `https://your-store/api/payments/acme/webhook`, there is no route to write. The scheduler (`php artisan schedule:run` in cron)
 asks about the orders whose customers have closed the browser.

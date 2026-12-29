@@ -20,25 +20,25 @@ class Inventory extends Module
     private static bool $isWanted = true;
 
     /** A shop that has switched the modules Magento_Inventory* off still has their tables: use(false) */
-    public static function use(bool $isWanted): void
+    public function use(bool $isWanted): void
     {
         self::$isWanted = $isWanted;
     }
 
-    public static function isOn(): bool
+    public function isOn(): bool
     {
         return self::$isWanted
-            && (self::$isOn[static::db()->getName().static::db()->getDatabaseName()] ??= static::db()->getSchemaBuilder()->hasTable('inventory_reservation'));
+            && (self::$isOn[$this->db()->getName().$this->db()->getDatabaseName()] ??= $this->db()->getSchemaBuilder()->hasTable('inventory_reservation'));
     }
 
     /** The stock that the website of this store sells from */
-    public static function stockOf(int $storeId): int
+    public function stockOf(int $storeId): int
     {
-        if (! static::isOn()) {
+        if (! $this->isOn()) {
             return self::DEFAULT_STOCK;
         }
 
-        return Cache::once("stock.of.{$storeId}", fn () => (int) (static::table('inventory_stock_sales_channel as c')
+        return Cache::make()->once("stock.of.{$storeId}", fn () => (int) ($this->table('inventory_stock_sales_channel as c')
             ->join('store_website as w', 'w.code', '=', 'c.code')->join('store as s', 's.website_id', '=', 'w.website_id')
             ->where('c.type', 'website')->where('s.store_id', $storeId)->value('c.stock_id') ?? self::DEFAULT_STOCK));
     }
@@ -49,9 +49,9 @@ class Inventory extends Module
      * @param int[] $ids
      * @return array<int, float> ID of the product => quantity; a product that is in no source is not here
      */
-    public static function quantities(array $ids, int $stock): array
+    public function quantities(array $ids, int $stock): array
     {
-        return static::sums(static::sources($stock)->whereIntegerInRaw('p.entity_id', $ids));
+        return $this->sums($this->sources($stock)->whereIntegerInRaw('p.entity_id', $ids));
     }
 
     /**
@@ -60,10 +60,10 @@ class Inventory extends Module
      * @param int[] $ids
      * @return array<int, array> ID of the product => list of ['code', 'name', 'qty'], in the order of the sources in the stock
      */
-    public static function bySource(array $ids, int $stock): array
+    public function bySource(array $ids, int $stock): array
     {
         $found = [];
-        foreach (static::isOn() ? static::sources($stock)->whereIntegerInRaw('p.entity_id', $ids)->orderBy('l.priority')->orderBy('s.source_code')
+        foreach ($this->isOn() ? $this->sources($stock)->whereIntegerInRaw('p.entity_id', $ids)->orderBy('l.priority')->orderBy('s.source_code')
             ->get(['p.entity_id', 's.source_code', 's.name', 'i.quantity']) : [] as $row) {
             $found[(int) $row->entity_id][] = ['code' => $row->source_code, 'name' => $row->name, 'qty' => (float) $row->quantity];
         }
@@ -77,9 +77,9 @@ class Inventory extends Module
      * @param int[] $ids
      * @return array<int, float> ID of the product => a negative number
      */
-    public static function reserved(array $ids, int $stock): array
+    public function reserved(array $ids, int $stock): array
     {
-        return ! static::isOn() ? [] : static::sums(static::table('inventory_reservation as i')->join('catalog_product_entity as p', 'p.sku', '=', 'i.sku')
+        return ! $this->isOn() ? [] : $this->sums($this->table('inventory_reservation as i')->join('catalog_product_entity as p', 'p.sku', '=', 'i.sku')
             ->where('i.stock_id', $stock)->whereIntegerInRaw('p.entity_id', $ids));
     }
 
@@ -89,48 +89,48 @@ class Inventory extends Module
      * @param array<int, float> $changes ID of the product => quantity
      * @param string $event order_placed or order_canceled
      */
-    public static function reserve(array $changes, int $storeId, string $event, int $orderId, string $number): void
+    public function reserve(array $changes, int $storeId, string $event, int $orderId, string $number): void
     {
-        $skus = static::table('catalog_product_entity')->whereIntegerInRaw('entity_id', array_keys($changes))->pluck('sku', 'entity_id')->all();
-        $stock = static::stockOf($storeId);
+        $skus = $this->table('catalog_product_entity')->whereIntegerInRaw('entity_id', array_keys($changes))->pluck('sku', 'entity_id')->all();
+        $stock = $this->stockOf($storeId);
         $metadata = json_encode(['event_type' => $event, 'object_type' => 'order', 'object_id' => (string) $orderId, 'object_increment_id' => $number]);
-        static::table('inventory_reservation')->insert(array_values(array_map(fn ($id) => [
+        $this->table('inventory_reservation')->insert(array_values(array_map(fn ($id) => [
             'stock_id' => $stock, 'sku' => $skus[$id], 'quantity' => $changes[$id], 'metadata' => $metadata,
         ], array_keys(array_intersect_key($changes, $skus)))));
     }
 
     /** Leaves the products that can be bought, as the index of Magento says. @param string $id the column with the ID */
-    public static function onlySalable(Builder $query, string $id, int $storeId): void
+    public function onlySalable(Builder $query, string $id, int $storeId): void
     {
-        $stock = static::stockOf($storeId);
+        $stock = $this->stockOf($storeId);
         $query->whereExists(fn ($exists) => $stock === self::DEFAULT_STOCK
             ? $exists->from('cataloginventory_stock_status as s')->whereColumn('s.product_id', $id)->where('s.stock_status', 1)
             : $exists->from("inventory_stock_{$stock} as s")->join('catalog_product_entity as sp', 'sp.sku', '=', 's.sku')->whereColumn('sp.entity_id', $id)->where('s.is_salable', 1));
     }
 
     /** Writes into the index that the products are in stock or not. Magento does it with its queue, and it does not know about our orders */
-    public static function index(array $ids, bool $isSalable, int $storeId): void
+    public function index(array $ids, bool $isSalable, int $storeId): void
     {
         if (! $ids) {
             return;
         }
-        $stock = static::stockOf($storeId);
+        $stock = $this->stockOf($storeId);
         $stock === self::DEFAULT_STOCK
-            ? static::table('cataloginventory_stock_status')->whereIntegerInRaw('product_id', $ids)->update(['stock_status' => (int) $isSalable])
-            : static::table("inventory_stock_{$stock}")->whereIn('sku', static::table('catalog_product_entity')->whereIntegerInRaw('entity_id', $ids)->pluck('sku')->all())
+            ? $this->table('cataloginventory_stock_status')->whereIntegerInRaw('product_id', $ids)->update(['stock_status' => (int) $isSalable])
+            : $this->table("inventory_stock_{$stock}")->whereIn('sku', $this->table('catalog_product_entity')->whereIntegerInRaw('entity_id', $ids)->pluck('sku')->all())
                 ->update(['is_salable' => (int) $isSalable]);
     }
 
     /** The products of a stock with their rows in its sources. For the other modules */
-    public static function sources(int $stock): Builder
+    public function sources(int $stock): Builder
     {
-        return static::table('inventory_source_item as i')->join('catalog_product_entity as p', 'p.sku', '=', 'i.sku')
+        return $this->table('inventory_source_item as i')->join('catalog_product_entity as p', 'p.sku', '=', 'i.sku')
             ->join('inventory_source as s', 's.source_code', '=', 'i.source_code')
             ->join('inventory_source_stock_link as l', 'l.source_code', '=', 'i.source_code')
             ->where('l.stock_id', $stock)->where('s.enabled', 1)->where('i.status', 1);
     }
 
-    private static function sums(Builder $query): array
+    private function sums(Builder $query): array
     {
         return $query->groupBy('p.entity_id')->selectRaw('p.entity_id, SUM(i.quantity) AS total')->pluck('total', 'entity_id')->map(fn ($qty) => (float) $qty)->all();
     }

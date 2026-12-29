@@ -12,13 +12,13 @@ trait HasCategoryParts
     /** From the top one: the breadcrumbs. Each has id, name, url */
     public function parents(): Part
     {
-        return $this->categories(fn (array $ids, int $group, ?int $storeId) => Categories::parentsOf($ids, $storeId));
+        return $this->categories(fn (array $ids, int $group, ?int $storeId) => Categories::make()->parentsOf($ids, $storeId));
     }
 
     /** Right under this one */
     public function children(): Part
     {
-        return $this->categories(fn (array $ids, int $group, ?int $storeId) => Categories::childrenOf($ids, $storeId));
+        return $this->categories(fn (array $ids, int $group, ?int $storeId) => Categories::make()->childrenOf($ids, $storeId));
     }
 
     private function categories(Closure $read): Part

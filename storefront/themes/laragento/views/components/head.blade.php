@@ -20,11 +20,11 @@
 @if ($seo['image'])<meta property="og:image" content="{{ $seo['image'] }}">@endif
 @endif
 @foreach ($seo['data'] as $data)
-<script type="application/ld+json">{!! Laragento\Modules\Seo::json($data) !!}</script>
+<script type="application/ld+json">{!! Laragento\Modules\Seo::make()->json($data) !!}</script>
 @endforeach
 <link rel="preload" href="/fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{ App\Theme::url('css/store.css') }}">
-{{ App\Theme::css() }}
-<script defer src="{{ App\Theme::url('js/store.js') }}"></script>
+<link rel="stylesheet" href="{{ app(App\Theme::class)->url('css/store.css') }}">
+{{ app(App\Theme::class)->css() }}
+<script defer src="{{ app(App\Theme::class)->url('js/store.js') }}"></script>
 <script defer src="/js/alpine-3.17.6.min.js"></script>
 @slots('head')

@@ -8,11 +8,11 @@ use Laragento\Models\CustomerEntity;
  * The tokens of customers for the REST and GraphQL of Magento 2.4.4 and newer. A token from here is good there, and a token
  * from there is good here:
  *
- * $token = Tokens::issue(Customers::login($email, $password));
- * $customer = Tokens::customer($token); // null when it is wrong, old or revoked
+ * $token = Tokens::make()->issue(Customers::make()->login($email, $password));
+ * $customer = Tokens::make()->customer($token); // null when it is wrong, old or revoked
  *
  * They are signed with the key of the shop. DB::connectMagento() reads it from env.php; in a Laravel project give it once,
- * in a service provider: Tokens::useKey(env('MAGENTO_CRYPT_KEY')). Whoever has this key can log in as any customer.
+ * in a service provider: Tokens::make()->useKey(env('MAGENTO_CRYPT_KEY')). Whoever has this key can log in as any customer.
  */
 class Tokens extends Module
 {
@@ -23,48 +23,48 @@ class Tokens extends Module
     private static array $keys = [];
 
     /** @param string $key 'crypt' => 'key' of app/etc/env.php; after a change of the key there are several, the last one is used */
-    public static function useKey(#[\SensitiveParameter] string $key): void
+    public function useKey(#[\SensitiveParameter] string $key): void
     {
         static::$keys = preg_split('/\s+/', trim($key), -1, PREG_SPLIT_NO_EMPTY);
     }
 
     /** @return string[] from the oldest one, for Secrets */
-    public static function keys(): array
+    public function keys(): array
     {
-        return static::$keys ?: throw new ModuleException('Give the key of the shop first: Tokens::useKey()');
+        return static::$keys ?: throw new ModuleException('Give the key of the shop first: Tokens::make()->useKey()');
     }
 
-    public static function issue(CustomerEntity $customer): string
+    public function issue(CustomerEntity $customer): string
     {
-        $algorithm = static::algorithm();
+        $algorithm = $this->algorithm();
         $now = time();
-        $minutes = (int) Settings::get('webapi/jwtauth/customer_expiration');
-        $body = static::encode(json_encode(['kid' => '1', 'alg' => $algorithm])).'.'.static::encode(json_encode([
+        $minutes = (int) Settings::make()->get('webapi/jwtauth/customer_expiration');
+        $body = $this->encode(json_encode(['kid' => '1', 'alg' => $algorithm])).'.'.$this->encode(json_encode([
             'uid' => (int) $customer->entity_id, 'utypid' => self::CUSTOMER, 'iat' => $now, 'exp' => $now + $minutes * 60,
         ]));
 
-        return $body.'.'.static::encode(static::sign($body, $algorithm));
+        return $body.'.'.$this->encode($this->sign($body, $algorithm));
     }
 
-    public static function customer(?string $token): ?CustomerEntity
+    public function customer(?string $token): ?CustomerEntity
     {
         $parts = explode('.', (string) $token);
         if (count($parts) !== 3) {
             return null;
         }
         // the algorithm is of the shop, not the one that the token names
-        $algorithm = static::algorithm();
-        $header = static::decode($parts[0]);
+        $algorithm = $this->algorithm();
+        $header = $this->decode($parts[0]);
         if (($header['alg'] ?? null) !== $algorithm
-            || ! hash_equals(static::encode(static::sign("{$parts[0]}.{$parts[1]}", $algorithm)), $parts[2])
+            || ! hash_equals($this->encode($this->sign("{$parts[0]}.{$parts[1]}", $algorithm)), $parts[2])
         ) {
             return null;
         }
-        $claims = static::decode($parts[1]) + ['uid' => 0, 'utypid' => 0, 'iat' => 0, 'exp' => 0];
+        $claims = $this->decode($parts[1]) + ['uid' => 0, 'utypid' => 0, 'iat' => 0, 'exp' => 0];
         if ($claims['utypid'] !== self::CUSTOMER || $claims['exp'] <= time()) {
             return null;
         }
-        $revoked = static::table('jwt_auth_revoked')->where('user_type_id', self::CUSTOMER)->where('user_id', $claims['uid'])
+        $revoked = $this->table('jwt_auth_revoked')->where('user_type_id', self::CUSTOMER)->where('user_id', $claims['uid'])
             ->value('revoke_before');
         if ($revoked !== null && $claims['iat'] <= $revoked) {
             return null;
@@ -74,36 +74,36 @@ class Tokens extends Module
     }
 
     /** Log out everywhere: all tokens of the customer until now are not good any more, in Magento too */
-    public static function revoke(CustomerEntity $customer): void
+    public function revoke(CustomerEntity $customer): void
     {
-        static::table('jwt_auth_revoked')->upsert(
+        $this->table('jwt_auth_revoked')->upsert(
             [['user_type_id' => self::CUSTOMER, 'user_id' => $customer->entity_id, 'revoke_before' => time()]],
             ['user_type_id', 'user_id'], ['revoke_before']
         );
     }
 
-    private static function algorithm(): string
+    private function algorithm(): string
     {
-        $algorithm = (string) Settings::get('webapi/jwtauth/jwt_alg');
+        $algorithm = (string) Settings::make()->get('webapi/jwtauth/jwt_alg');
 
         return isset(self::HASHES[$algorithm]) ? $algorithm
             : throw new ModuleException("Tokens with the algorithm {$algorithm} are only for Magento");
     }
 
-    private static function sign(string $body, string $algorithm): string
+    private function sign(string $body, string $algorithm): string
     {
-        $keys = static::keys();
+        $keys = $this->keys();
 
         // as Magento makes a short key longer
         return hash_hmac(self::HASHES[$algorithm], $body, str_pad(end($keys), 2048, '&', STR_PAD_BOTH), true);
     }
 
-    private static function encode(string $data): string
+    private function encode(string $data): string
     {
         return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
     }
 
-    private static function decode(string $data): array
+    private function decode(string $data): array
     {
         $values = json_decode((string) base64_decode(strtr($data, '-_', '+/')), true);
 

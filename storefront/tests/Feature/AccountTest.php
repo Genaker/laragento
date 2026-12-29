@@ -41,7 +41,7 @@ class AccountTest extends TestCase
 
     public function test_the_cart_of_a_guest_goes_to_the_customer(): void
     {
-        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
         $this->add('24-MB01', 2);
         $this->login();
         $this->get('/checkout/cart')->assertSee('$68.00');
@@ -53,20 +53,20 @@ class AccountTest extends TestCase
 
     public function test_a_new_password_closes_other_sessions(): void
     {
-        $customer = Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        $customer = Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
         $this->login();
         $form = ['password' => 'Another-pass-2', 'password_confirmation' => 'Another-pass-2'];
         $this->put('/customer/password', ['current_password' => 'wrong'] + $form)->assertSessionHasErrors();
         $this->put('/customer/password', ['current_password' => self::PASSWORD] + $form)->assertSessionHas('message');
         $this->get('/customer/account')->assertOk();
         // the same from another computer
-        Customers::setPassword($customer->refresh(), 'Third-pass-3');
+        Customers::make()->setPassword($customer->refresh(), 'Third-pass-3');
         $this->get('/customer/account')->assertRedirect('/customer/login');
     }
 
     public function test_addresses(): void
     {
-        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
         $this->login();
         $this->post('/customer/addresses', ['address' => ['city' => ''] + self::ADDRESS])->assertSessionHasErrors();
         $this->post('/customer/addresses', ['address' => self::ADDRESS, 'is_default' => 1])->assertRedirect('/customer/addresses');
@@ -82,7 +82,7 @@ class AccountTest extends TestCase
 
     public function test_orders(): void
     {
-        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
         $this->login();
         $this->get('/customer/orders')->assertSee('You have placed no orders.');
         $this->add('24-MB01');
@@ -101,7 +101,7 @@ class AccountTest extends TestCase
 
     public function test_a_forgotten_password(): void
     {
-        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
         $letters = $this->app['mailer']->getSymfonyTransport();
         $answer = fn (string $email) => str_replace($email, '', $this->post('/customer/forgot', ['email' => $email])->assertRedirect('/customer/login')->getSession()->get('message'));
         $this->assertSame($answer('nobody@example.com'), $answer(self::EMAIL));
@@ -127,25 +127,25 @@ class AccountTest extends TestCase
 
     public function test_the_name_and_the_email(): void
     {
-        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
-        Customers::register('other-'.self::EMAIL, self::PASSWORD, 'Other', 'One');
+        Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        Customers::make()->register('other-'.self::EMAIL, self::PASSWORD, 'Other', 'One');
         $this->login();
         $this->put('/customer/profile', ['firstname' => 'Hanna', 'lastname' => 'Bond', 'email' => self::EMAIL])->assertSessionHas('message');
         $this->get('/customer/account')->assertSee('Hanna Bond');
         $new = ['firstname' => 'Hanna', 'lastname' => 'Bond', 'email' => 'new-'.self::EMAIL];
         $this->put('/customer/profile', $new)->assertSessionHasErrors();
         $this->put('/customer/profile', ['email' => 'other-'.self::EMAIL, 'current_password' => self::PASSWORD] + $new)->assertSessionHasErrors();
-        $this->assertNotNull(Customers::find(self::EMAIL));
+        $this->assertNotNull(Customers::make()->find(self::EMAIL));
         $this->put('/customer/profile', ['current_password' => self::PASSWORD] + $new);
         $this->get('/customer/account')->assertOk()->assertSee('new-'.self::EMAIL);
-        $this->assertNull(Customers::find(self::EMAIL));
+        $this->assertNull(Customers::make()->find(self::EMAIL));
     }
 
     public function test_a_wish_list(): void
     {
         $id = $this->id('MH01');
         $this->from('/chaz-kangeroo-hoodie.html')->post("/wishlist/{$id}")->assertRedirect('/customer/login');
-        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
         $this->post('/customer/login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertRedirect('/chaz-kangeroo-hoodie.html');
         $this->post("/wishlist/{$id}")->assertSessionHas('message');
         $this->get('/wishlist')->assertOk()->assertSee('Chaz Kangeroo Hoodie');
@@ -161,7 +161,7 @@ class AccountTest extends TestCase
         $this->post('/newsletter', ['email' => self::EMAIL])->assertSessionHas('message');
         $this->assertSame(1, $status());
         $this->post('/newsletter', ['off' => 1])->assertSessionHasErrors();
-        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
         $this->login();
         $this->get('/customer/account')->assertSee('You are subscribed');
         $this->post('/newsletter', ['off' => 1]);
@@ -172,7 +172,7 @@ class AccountTest extends TestCase
 
     public function test_the_same_order_once_more(): void
     {
-        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
         $this->login();
         $options = DB::table('eav_attribute as a')->join('catalog_product_entity_int as v', 'v.attribute_id', '=', 'a.attribute_id')
             ->where('v.entity_id', $this->id('MH01-M-Black'))->where('v.store_id', 0)->whereIn('a.attribute_code', ['color', 'size'])->pluck('v.value', 'a.attribute_code')->all();
@@ -191,7 +191,7 @@ class AccountTest extends TestCase
 
     public function test_the_api_is_the_same_store(): void
     {
-        Customers::register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
         $token = $this->postJson('/api/customer/token', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertOk()->json('token');
         $this->getJson('/api/customer')->assertUnauthorized();
         $this->withToken($token)->getJson('/api/customer')->assertOk()->assertJsonPath('email', self::EMAIL);

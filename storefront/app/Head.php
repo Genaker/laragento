@@ -17,7 +17,7 @@ class Head
     public function of(string $path, ?string $type = null, int $id = 0, array $more = [], array $query = []): array
     {
         return $more + [
-            'robots' => Seo::robots($this->shop->store()), 'canonical' => $this->shop->address($path, $query), 'languages' => $query ? [] : $this->shop->languages($type, $id),
+            'robots' => Seo::make()->robots($this->shop->store()), 'canonical' => $this->shop->address($path, $query), 'languages' => $query ? [] : $this->shop->languages($type, $id),
         ];
     }
 
@@ -29,6 +29,6 @@ class Head
             $names[$this->shop->address((string) $place['url'])] = $place['name'];
         }
 
-        return Seo::breadcrumbs($names);
+        return Seo::make()->breadcrumbs($names);
     }
 }

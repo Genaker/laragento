@@ -14,14 +14,14 @@ class WishlistController
 {
     use AnswersWithSaved;
 
-    public function __construct(private Shop $shop, private Saved $saved) {}
+    public function __construct(private Shop $shop, private Saved $saved, private Wishlists $wishlists) {}
 
     public function show(): View
     {
-        $code = Wishlists::code($this->shop->customer());
+        $code = $this->wishlists->code($this->shop->customer());
 
         return view('account.wishlist', [
-            'items' => Wishlists::items($this->shop->customer(), $this->shop->store()),
+            'items' => $this->wishlists->items($this->shop->customer(), $this->shop->store()),
             'link' => $code ? $this->shop->address("wishlist/shared/index/code/{$code}") : null,
         ]);
     }
@@ -29,19 +29,19 @@ class WishlistController
     /** For everybody who has the link: a list of presents */
     public function shared(string $code): View
     {
-        return view('wishlist', Wishlists::shared($code, $this->shop->group(), $this->shop->store()) ?? abort(404));
+        return view('wishlist', $this->wishlists->shared($code, $this->shop->group(), $this->shop->store()) ?? abort(404));
     }
 
     public function share(): RedirectResponse
     {
-        Wishlists::share($this->shop->customer());
+        $this->wishlists->share($this->shop->customer());
 
         return redirect()->route('wishlist');
     }
 
     public function unshare(): RedirectResponse
     {
-        Wishlists::unshare($this->shop->customer());
+        $this->wishlists->unshare($this->shop->customer());
 
         return redirect()->route('wishlist')->with('message', __('Only you see your wish list now. The old link does not work any more.'));
     }
@@ -54,7 +54,7 @@ class WishlistController
 
             return redirect()->route('login')->withErrors(__('You must login or register to add items to your wishlist.'));
         }
-        Wishlists::add($this->shop->customer(), $product, 1, $this->shop->store());
+        $this->wishlists->add($this->shop->customer(), $product, 1, $this->shop->store());
 
         return $this->done('The product is in your wish list.');
     }
@@ -62,7 +62,7 @@ class WishlistController
     public function remove(int $item): JsonResponse|RedirectResponse
     {
         if ($this->shop->customer()) {
-            Wishlists::remove($this->shop->customer(), $item);
+            $this->wishlists->remove($this->shop->customer(), $item);
         }
 
         return $this->done('The product is not in your wish list any more.');
