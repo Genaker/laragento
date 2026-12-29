@@ -39,6 +39,7 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
 - Languages are the store views of Magento, as always: the switcher shows the views of the website, and a product opens at its address
   in the other language. The words of the pages are in `lang/`, there is English and Ukrainian; for German add `lang/de.json`
 - Currencies from Stores > Currency, with their rates. The order is in the currency of the customer
+- Pulse and Telescope to see slow pages, queries and errors, see [below](#pulse-and-telescope)
 - For search engines: titles and descriptions of Magento, canonical addresses, links between languages, structured data, `robots.txt` and `sitemap.xml`
 - The same as JSON at `/api`, with the tokens of Magento, see [JSON API](../README.md#json-api)
 
@@ -109,6 +110,10 @@ The e-mail about an order goes out after the payment. An order from a bank accou
 Letters are written to `storage/logs` until you set `MAIL_MAILER` in `.env`, see [Laravel](https://laravel.com/docs/mail). The e-mail about an order has the
 settings of Magento, Stores > Configuration > Sales > Sales Emails: whether it is sent, the sender, the copies and the template. It leaves after the page is
 shown, and a mistake of the mail server never stops an order. With "Asynchronous sending" it is sent by Magento.
+
+The store needs no queue. With `QUEUE_CONNECTION=database` a letter that the mail server has not taken is sent again: in a minute, in five, in half an hour
+and in two hours. Run `php artisan laragento:tools:install` once and have the [scheduler](https://laravel.com/docs/scheduling#running-the-scheduler) in cron: it
+does the work every minute, so no `queue:work` has to run all the time. With Redis or another queue you start the worker yourself.
 
 ## Search engines
 
@@ -182,6 +187,32 @@ php artisan laragento:cache:status
 ```
 
 What nobody has cleared is counted again after an hour, `STORE_CACHE_SECONDS`.
+
+## Pulse and Telescope
+
+Two panels of Laravel for the developer. They are off, and what is off is not even loaded.
+
+| | Address | What it shows |
+|---|---|---|
+| [Pulse](https://laravel.com/docs/pulse) | `/pulse` | Slow pages and queries, errors, the cache, the queue, the server. It is made for a working store |
+| [Telescope](https://laravel.com/docs/telescope) | `/telescope` | Every request with all its queries, their time and place in the code. It is for development, or for an hour when you look for a mistake |
+
+```
+# .env
+STORE_TOOLS=pulse,telescope
+STORE_TOOLS_USER=admin
+STORE_TOOLS_PASSWORD=a-long-password
+
+php artisan laragento:tools:install
+```
+
+- The browser asks for the name and the password. Without a password in `.env` nobody comes in, and after ten wrong ones the address waits a minute. Use `https://`.
+- Their tables are in `storage/app/tools.sqlite`, or in the file of `STORE_TOOLS_DATABASE`. Nothing is added to the database of Magento. PHP needs `pdo_sqlite`.
+- With `APP_ENV=local` Telescope keeps everything except passwords and payment details. With any other value it keeps no forms, sessions, letters, search words or
+  values in queries. So set `APP_ENV=production` in a working store.
+- Slow is a page over 500 ms and a query over 100 ms: `PULSE_SLOW_REQUESTS_THRESHOLD`, `PULSE_SLOW_QUERIES_THRESHOLD`.
+- The scheduler measures the server every minute and deletes the records of Telescope after a day, `STORE_TELESCOPE_HOURS`. Pulse keeps a week.
+- After a change of `STORE_TOOLS` run `php artisan optimize:clear` if you cache the configuration or the routes.
 
 ## Tests
 

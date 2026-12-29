@@ -10,6 +10,8 @@
         "flittpayments/php-sdk": "^2.1",
         "genaker/laragento": "@dev",
         "laravel/framework": "^13.0",
+        "laravel/pulse": "^1.12",
+        "laravel/telescope": "^5.29",
         "paypal/paypal-server-sdk": "^2.4",
         "square/square": "^48.0",
         "stripe/stripe-php": "^24.0",
@@ -21,6 +23,7 @@
     "repositories": {
         "laragento": { "type": "path", "url": "..", "options": { "symlink": true } }
     },
+    "extra": { "laravel": { "dont-discover": ["laravel/pulse", "laravel/telescope", "livewire/livewire"] } },
     "autoload": { "psr-4": { "App\\": "app/" } },
     "autoload-dev": { "psr-4": { "Tests\\": "tests/" }, "classmap": ["../tests/SecondStoreView.php", "../tests/CustomOptions.php", "../tests/TestPay.php"] },
     "scripts": {

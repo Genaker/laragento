@@ -4,6 +4,8 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Payments;
+use Laravel\Pulse\PulseServiceProvider;
+use Laravel\Telescope\TelescopeServiceProvider;
 
 // as "bin/magento cache:clean": "FPC" is all pages, "FPC --tag=cat_p_12" the pages with this product, without a type it cleans all types
 Artisan::command('laragento:cache:clean {types?* : config, data, FPC} {--tag=* : cat_p_12 is a product, cat_c_4 a category, cms_p_2 a page}', function (array $types) {
@@ -43,3 +45,26 @@ Artisan::command('laragento:payments:confirm {number} {transaction : from the ba
 Artisan::command('laragento:payments:decline {number} {why=The payment was declined}', function (string $number, string $why) {
     $this->line(Payments::decline($number, $why));
 })->purpose('The bank has not given the money: the order is canceled');
+
+// Pulse, Telescope and the queue have their own file of SQLite: "php artisan migrate" would write to the database of Magento
+Artisan::command('laragento:tools:install', function () {
+    $file = config('tools.database');
+    is_file($file) || touch($file);
+    config(['pulse.storage.database.connection' => 'tools', 'telescope.storage.database.connection' => 'tools']);
+
+    return $this->call('migrate', ['--database' => 'tools', '--force' => true, '--realpath' => true, '--path' => [
+        base_path('vendor/laravel/pulse/database/migrations'), base_path('vendor/laravel/telescope/database/migrations'), database_path('tools'),
+    ]]);
+})->purpose('Make the tables of Pulse, Telescope and the queue, see STORE_TOOLS in .env');
+
+if (app()->providerIsLoaded(PulseServiceProvider::class)) {
+    // the processor, the memory and the disk, without a program that always runs
+    Schedule::command('pulse:check --once')->everyMinute()->withoutOverlapping();
+}
+if (app()->providerIsLoaded(TelescopeServiceProvider::class)) {
+    Schedule::command('telescope:prune', ['--hours' => config('tools.telescope_hours')])->hourly();
+}
+if (config('queue.default') === 'database') {
+    // the scheduler does the work of the queue and stops
+    Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping(5);
+}
