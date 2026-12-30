@@ -106,7 +106,11 @@ Open http://localhost:8000. When Magento is on another computer, `.env` has sett
 - Registration, login with the passwords of Magento, orders that can be repeated, address book, newsletter, a link for a
   forgotten password
 - Languages are the store views of Magento, as always: the switcher shows the views of the website, and a product opens at its address
-  in the other language. The words of the pages are in `lang/`, there is English and Ukrainian; for German add `lang/de.json`
+  in the other language. The words of the pages are in `lang/`, as in Laravel; there is English and Ukrainian. For German add `lang/de.json`, or take
+  what the shop on Magento has already: `php artisan laragento:translations:import de_DE /var/www/magento` reads the language packs, the
+  `i18n/de_DE.csv` of modules and themes and the inline translations of the admin panel, and writes the texts of the store to `lang/de.json`
+  (`%1` of Magento becomes `:name`). About a third of the texts are texts of Magento too; `--missing` lists the rest, and the skill
+  `laragento-translation` in `.claude/skills` tells Claude how to translate them
 - Currencies from Stores > Currency, with their rates. The order is in the currency of the customer
 - Pictures in the size of their place, as AVIF and WebP in `<picture>`: `<x-picture :url="$item['image']" :widths="[240, 480]" />` or
   `Pictures::url($url, width: 480, format: 'avif')`. A picture is made at its first request and kept in `public/img`; delete the folder to

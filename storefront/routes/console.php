@@ -2,6 +2,7 @@
 
 use App\Letters;
 use App\Overrides;
+use App\Translations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schedule;
@@ -27,6 +28,30 @@ Artisan::command('laragento:cache:clean {types?* : config, data, FPC} {--tag=* :
 Artisan::command('laragento:cache:status', function () {
     $this->table(['type', 'is on'], array_map(fn ($type) => [$type, Cache::make()->isOn($type) ? 'yes' : 'no'], Cache::TYPES));
 })->purpose('Which types of the cache are on, see STORE_CACHE in .env');
+
+// the words of the store from the translations that the shop on Magento has: laragento:translations:import de_DE /var/www/magento
+Artisan::command('laragento:translations:import {locale : of Magento, such as uk_UA or de_DE} {from?* : folders with i18n/<locale>.csv (the root of Magento, a language pack) or .csv files; without it MAGENTO_ROOT}
+    {--to= : the file to write, by default lang/<the first two letters>.json} {--force : also change the texts that are translated already}
+    {--no-database : without the inline translations of the admin panel} {--missing : list the texts that Magento has no translation for}', function (Translations $translations) {
+    $locale = $this->argument('locale');
+    $from = $this->argument('from') ?: array_filter([config('store.root')]);
+    foreach ($from as $path) {
+        if (! file_exists($path)) {
+            return $this->fail("There is no {$path}");
+        }
+    }
+    $texts = $translations->texts();
+    $found = $translations->translate($texts, $translations->ofMagento($locale, $from, ! $this->option('no-database')));
+    $file = $this->option('to') ?: lang_path(substr($locale, 0, 2).'.json');
+    $changed = $translations->write($file, $found, $this->option('force'));
+    $have = json_decode(file_get_contents($file), true);
+    $missing = array_values(array_filter($texts, fn ($text) => ! isset($have[$text])));
+    $this->info(count($found).' of '.count($texts)." texts of the store are translated in Magento, {$changed} are written to {$file}");
+    $this->line(count($missing).' are left without a translation'.($this->option('missing') ? ':' : '; --missing lists them'));
+    if ($this->option('missing')) {
+        array_map(fn ($text) => $this->line($text), $missing);
+    }
+})->purpose('Translate the store with the translations of Magento: language packs, modules, themes and the admin panel');
 
 // a class of your own instead of the one of the store
 Artisan::command('laragento:override {class? : Prices, ProductController or a full name; without it the list}', function (?string $class = null) {
