@@ -544,13 +544,19 @@ and no pages from the cache and puts none there, so it shows what is in the data
 `STORE_CACHE=config,data` is without ready pages, an empty value is without everything. The name of the customer, the cart and the token of
 the forms are never kept. Search, filters, the cart and the checkout are counted each time. The header `X-Laragento-Cache` says `HIT`, `MISS` or `SKIP`.
 
-Pages have the tags of Magento, so Magento can clear exactly what was changed in its admin panel. It does so when it thinks that
-the store is its Varnish:
+Pages have the tags of Magento, so Magento can clear exactly what was changed in its admin panel. Nothing is installed in Magento for
+this: its own module for Varnish (`Magento_CacheInvalidate`) sends the tags of whatever was saved, with the HTTP method `PURGE`, and the
+store answers as a Varnish would and clears its own cache, wherever that is kept (Redis on any server, or files). So when this store is
+the storefront, choose Varnish in Magento, also when there is no Varnish at all:
 
 ```
 bin/magento setup:config:set --http-cache-hosts=shop.example.com:80
 # and Stores > Configuration > Advanced > System > Full Page Cache > Caching Application: Varnish Cache
 ```
+
+This switches off only the cache of ready pages of Magento itself, which nobody visits then. The rest of its cache (configuration, blocks,
+collections) works as before, so its admin panel is not slower. If customers still see the storefront of Magento too, and it has no real
+Varnish, its pages would lose their cache: put a Varnish in front of it and list both hosts.
 
 Write the address of the server of Magento to `STORE_PURGE_FROM`. This needs nginx or Apache: `php artisan serve` does not know the method
 `PURGE`. If Magento has a real Varnish too, list both hosts, separated by a comma. By hand:
