@@ -561,7 +561,11 @@ php artisan laragento:cache:clean --tag=cat_p_12         # this product in all t
 php artisan laragento:cache:status
 ```
 
-What nobody has cleared is counted again after an hour, `STORE_CACHE_SECONDS`.
+Magento also says when a rating is saved (`review_block`: the names of the stars are read again) and when a website, a store or a store
+view is saved (`website`, `store_group`, `store`: the list of stores and the root category are read again).
+
+What nobody has cleared is counted again after an hour, `STORE_CACHE_SECONDS`. That is also so for what is written into the database
+without Magento, such as imported reviews: clear the cache after it.
 
 ### Commands
 

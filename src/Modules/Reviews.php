@@ -15,6 +15,9 @@ class Reviews extends Module
     private const APPROVED = 1;
     private const PENDING = 2;
 
+    /** The tag of Magento for a changed rating */
+    private const RATINGS = 'review_block';
+
     /**
      * The total is the number that Magento keeps ready in the summary, so many reviews are never counted, and a product without them
      * costs no query for a list.
@@ -94,7 +97,8 @@ class Reviews extends Module
     }
 
     /**
-     * What a visitor gives stars to. These are settings, so they are kept in the cache
+     * What a visitor gives stars to. These are settings, so they are kept in the cache, until Magento clears its tag "review_block":
+     * it does when a rating is saved in Stores > Rating
      *
      * @return array of ['id', 'code', 'label']
      */
@@ -109,7 +113,7 @@ class Reviews extends Module
             ->orderBy('r.position')->orderBy('r.rating_id')->get(['r.rating_id', 'r.rating_code', 't.value'])
             ->map(fn ($row) => [
                 'id' => (int) $row->rating_id, 'code' => $row->rating_code, 'label' => $row->value ?: $row->rating_code,
-            ])->all());
+            ])->all(), [self::RATINGS]);
     }
 
     /**
