@@ -41,6 +41,9 @@ return [
     // types of the cache that are on, see Laragento\Modules\Cache
     'cache' => array_values(array_filter(array_map('trim', explode(',', (string) env('STORE_CACHE', 'config,data,FPC'))))),
     'cache_seconds' => (int) env('STORE_CACHE_SECONDS', 3600),
+    // for Cloudflare or Varnish in front of the store: how long they keep the page of a guest, and how long they may show an old one
+    // while they ask for a new one. 0: the pages do not say that they can be kept there
+    'edge' => ['seconds' => (int) env('STORE_EDGE_SECONDS', 0), 'stale' => (int) env('STORE_EDGE_STALE_SECONDS', 30)],
     // the products in the widgets of CMS pages and blocks, with their prices and stock: "all" keeps one copy for everybody of a customer group, also for
     // customers with own prices (those are on the page of a product); "not-personal" reads them each time for such customers; "none" for everybody
     'cache_cms_products' => env('STORE_CACHE_CMS_PRODUCTS', 'all'),

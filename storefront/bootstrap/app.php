@@ -6,12 +6,14 @@ use App\Http\Middleware\ClearCache;
 use App\Http\Middleware\Compress;
 use App\Http\Middleware\PageCache;
 use App\Http\Middleware\UseStoreView;
+use App\Http\Middleware\VisitorSession;
 use App\Shop;
 use App\Widgets;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Laragento\Modules\Content;
 use Laragento\Modules\ModuleException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -20,7 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(web: __DIR__.'/../routes/web.php', api: __DIR__.'/../routes/api.php', commands: __DIR__.'/../routes/console.php')
     ->withMiddleware(fn (Middleware $middleware) => $middleware
         ->prepend([Compress::class, ClearCache::class])
-        ->web(append: [UseStoreView::class, AskPage::class, PageCache::class])
+        ->web(append: [UseStoreView::class, AskPage::class, PageCache::class], replace: [StartSession::class => VisitorSession::class])
+        ->encryptCookies(except: [VisitorSession::COOKIE])
         ->alias(['captcha' => CheckCaptcha::class]))
     ->withExceptions(function (Exceptions $exceptions): void {
         // the API answers with JSON also about mistakes, whatever the client accepts

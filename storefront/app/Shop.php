@@ -2,6 +2,7 @@
 
 namespace App;
 
+use Closure;
 use Illuminate\Contracts\Session\Session;
 use Laragento\Models\CustomerEntity;
 use Laragento\Models\Quote;
@@ -24,6 +25,8 @@ class Shop
     protected CustomerEntity|false|null $customer = false;
 
     protected Quote|false|null $cart = false;
+
+    protected bool $isNobody = false;
 
     public function __construct(
         protected Session $session,
@@ -92,9 +95,39 @@ class Shop
 
     public function currency(): string
     {
-        $chosen = $this->session->get('currency', $this->view()['currency']);
+        return $this->allowedCurrency($this->session->get('currency', $this->view()['currency']));
+    }
 
-        return isset($this->currencies()[$chosen]) ? $chosen : $this->currencies->base($this->store());
+    private function allowedCurrency(mixed $chosen): string
+    {
+        return is_string($chosen) && isset($this->currencies()[$chosen]) ? $chosen : $this->currencies->base($this->store());
+    }
+
+    /**
+     * A guest in the main store view with its currency. The pages of such visitors are the same, so they can be kept
+     * also in front of the store, by Cloudflare or Varnish.
+     */
+    public function isUsual(): bool
+    {
+        return ! $this->customer() && $this->store() === $this->stores->first(config('store.website'))['id']
+            && $this->currency() === $this->allowedCurrency($this->view()['currency']);
+    }
+
+    /** Shows something as a new visitor sees it: nobody is logged in and the cart is empty */
+    public function asNobody(Closure $show): mixed
+    {
+        [$customer, $cart] = [$this->customer, $this->cart];
+        [$this->customer, $this->cart, $this->isNobody] = [null, null, true];
+        try {
+            return $show();
+        } finally {
+            [$this->customer, $this->cart, $this->isNobody] = [$customer, $cart, false];
+        }
+    }
+
+    public function isNobody(): bool
+    {
+        return $this->isNobody;
     }
 
     public function rate(): float

@@ -544,6 +544,39 @@ and no pages from the cache and puts none there, so it shows what is in the data
 `STORE_CACHE=config,data` is without ready pages, an empty value is without everything. The name of the customer, the cart and the token of
 the forms are never kept. Search, filters, the cart and the checkout are counted each time. The header `X-Laragento-Cache` says `HIT`, `MISS` or `SKIP`.
 
+### The page of a guest and `/parts`
+
+A guest in the main store view with its currency gets a kept page that is the same for everybody, byte for byte: the header and the cart
+are the ones of a new visitor and the forms have no token. What belongs to the visitor comes with one request of the browser, `/parts`
+(Magento calls it customer sections): the token, the cart, the wish list, the comparison, the name and a message. See `PartsController`
+and "parts" in `public/js/store.js`.
+
+- A new visitor gets no session and no cookie while he only looks at pages; also the stock, the swatches, the search hints and the
+  pictures begin none. The browser does not ask `/parts` either.
+- The session begins with the first thing that needs it: a cart, a login, a form. The browser asks `/parts` before it sends the first form,
+  and then once for every kept page.
+- Who has a session gets the cookie `store_visitor`, which JavaScript can read: `guest`, or `own` for a customer and for another store
+  view or currency. Those have pages of their own, kept by customer group as before, with their parts already inside.
+
+### Cloudflare or Varnish in front of the store
+
+Because the page of a guest has no cookie and nothing of the visitor, a cache in front of the store can keep it. `STORE_EDGE_SECONDS=600`
+makes these pages say so:
+
+```
+Cache-Control: public, max-age=0, s-maxage=600, stale-while-revalidate=30
+Cache-Tag: cat_p_12,cat_c_4,cms_b_footer,...
+```
+
+Other answers (a customer, the cart, the checkout, `/parts`) stay private. In Cloudflare two things are set:
+
+- a cache rule that makes HTML eligible for the cache, because Cloudflare keeps no HTML by itself;
+- in the same rule, bypass when the cookie says that the visitor has own pages: `http.cookie contains "store_visitor=own"`.
+  Without it a customer would get the page of a guest.
+
+`Cache-Tag` has the tags of Magento, so the page can be cleared at Cloudflare by tag. Without clearing, keep `STORE_EDGE_SECONDS` short
+(30 to 60) and let `STORE_EDGE_STALE_SECONDS` show the old page while a new one is made.
+
 Pages have the tags of Magento, so Magento can clear exactly what was changed in its admin panel. Nothing is installed in Magento for
 this: its own module for Varnish (`Magento_CacheInvalidate`) sends the tags of whatever was saved, with the HTTP method `PURGE`, and the
 store answers as a Varnish would and clears its own cache, wherever that is kept (Redis on any server, or files). So when this store is
