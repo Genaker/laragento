@@ -16,14 +16,17 @@ class MagentoCacheTest extends TestCase
         parent::tearDown();
     }
 
-    /** What Magento does in Redis when it clears a tag: it takes the entries that have this tag and its own one, and deletes them */
+    /**
+     * What Magento does in Redis when it clears a tag: it takes the entries that have this tag and its own ones, and deletes them.
+     * Its general cache asks for MAGE, its cache of pages for MAGE and FPC
+     */
     protected function magentoClears(Connection $redis, string $format, string $tag): void
     {
         if ($format === MagentoCache::ZEND) {
-            $ids = array_intersect($redis->smembers("zc:ti:m1_{$tag}"), $redis->smembers('zc:ti:m1_MAGE'));
+            $ids = array_intersect($redis->smembers("zc:ti:m1_{$tag}"), $redis->smembers('zc:ti:m1_MAGE'), $redis->smembers('zc:ti:m1_FPC'));
             $ids && $redis->del(array_map(fn ($id) => "zc:k:{$id}", $ids));
         } else {
-            $ids = array_intersect($redis->smembers("cache:tags:m1_{$tag}"), $redis->smembers('cache:tags:m1_MAGE'));
+            $ids = array_intersect($redis->smembers("cache:tags:m1_{$tag}"), $redis->smembers('cache:tags:m1_MAGE'), $redis->smembers('cache:tags:m1_FPC'));
             $ids && $redis->del(array_map(fn ($id) => "m1_:{$id}", $ids));
         }
     }

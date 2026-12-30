@@ -564,14 +564,18 @@ entries of the store too. This needs no Varnish setting, so Magento can keep its
 
 | | `PURGE` (above) | `STORE_CACHE_SHARED=true` |
 |---|---|---|
-| Needs | Varnish chosen in Magento, the address of the store | The same Redis, the same database of it and the cache prefix of Magento |
+| Needs | Varnish chosen in Magento, the address of the store | The Redis of Magento, the database and the prefix of its cache of pages |
 | The cache of the store | Anywhere: any Redis, or files | Only in the Redis of Magento |
 | A saved product, category (also a new or a deleted one: the whole menu), CMS page or block, store | Cleared | Cleared |
-| A saved rating (the names of the stars) | Cleared | After `STORE_CACHE_SECONDS`: Magento clears nothing in Redis for it |
+| A review or a rating (the names of the stars) | Cleared | Cleared in the cache of pages of Magento; in its general cache after `STORE_CACHE_SECONDS` |
 | `cache:flush` of Magento | Does not touch the store | Empties the cache of the store too |
 
+Magento has two caches in Redis. Its cache of pages (`page_cache`, the built-in "Full Page Cache", database 1 as a rule) hears about
+everything that is saved, also a review and a rating. Its general cache (`default`, database 0) hears only about products, categories, CMS
+and stores. So the store takes the first one when Magento has it switched on in Redis, and the second one otherwise.
+
 With `MAGENTO_ROOT` the server, the database, the prefix and the format are read from `app/etc/env.php`. Without it the server is
-`REDIS_HOST`, and `STORE_CACHE_SHARED_PREFIX` (`id_prefix` of `cache/frontend/default` in `env.php`), `STORE_CACHE_SHARED_DB` (0 as a rule)
+`REDIS_HOST`, and `STORE_CACHE_SHARED_PREFIX` (`id_prefix` of `cache/frontend/default` in `env.php`), `STORE_CACHE_SHARED_DB` (the database of the cache of pages, or 0)
 and `STORE_CACHE_SHARED_FORMAT` say the rest: `symfony` for the new cache of Magento (keys like `cache:tags:...`), `zend` for the older
 one (keys like `zc:ti:...`). Both ways can be on together. `REDIS_CACHE_DB` is not used then; sessions stay in `REDIS_DB`.
 

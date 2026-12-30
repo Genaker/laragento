@@ -18,8 +18,11 @@ class MagentoCache implements CacheInterface
 
     public const ZEND = 'zend';
 
-    /** Magento looks for what has the tag it clears and this one, which all its entries have */
-    private const OF_MAGENTO = 'MAGE';
+    /**
+     * Magento looks for what has the tag it clears and its own general tags, which all its entries have: MAGE in the general cache,
+     * MAGE and FPC in its cache of pages
+     */
+    private const OF_MAGENTO = ['MAGE', 'FPC'];
 
     /** Tags of the store that Magento does not know => the tags that Magento clears then: a saved store, a new category */
     private const ALSO = ['stores' => ['website', 'store_group', 'store']];
@@ -97,7 +100,7 @@ class MagentoCache implements CacheInterface
                 // the list of what was cleared has "tags" too, with times in it
                 $tags = is_array($value) && is_array($value['tags'] ?? null) && array_is_list($value['tags']) ? array_filter($value['tags'], 'is_string') : [];
                 $tags = array_map($this->tag(...), [...$tags, ...array_merge([], ...array_values(array_intersect_key(self::ALSO, array_flip($tags))))]);
-                $this->write($redis, (string) $key, serialize($value), array_values(array_unique([...$tags, $this->prefix.self::OF_MAGENTO])), $seconds);
+                $this->write($redis, (string) $key, serialize($value), array_values(array_unique([...$tags, ...array_map(fn ($tag) => $this->prefix.$tag, self::OF_MAGENTO)])), $seconds);
             }
         });
 

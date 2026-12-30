@@ -176,7 +176,11 @@ class StoreProvider extends ServiceProvider
     protected function sharedCache(): MagentoCache
     {
         $root = $this->magento();
-        $ofMagento = $root ? (DB::getMageConfig("{$root}/app/etc/env.php")['cache']['frontend']['default'] ?? []) : [];
+        $env = $root ? DB::getMageConfig("{$root}/app/etc/env.php") : [];
+        // Its cache of pages hears about everything that is saved, also a review and a rating; the general cache only about a part of it
+        $pages = $env['cache']['frontend']['page_cache'] ?? [];
+        $hasPages = ($env['cache_types']['full_page'] ?? 0) && stripos((string) ($pages['backend'] ?? ''), 'redis') !== false;
+        $ofMagento = $hasPages ? $pages : ($env['cache']['frontend']['default'] ?? []);
         $options = $ofMagento['backend_options'] ?? [];
         $prefix = config('store.cache_shared.prefix') ?? $ofMagento['id_prefix'] ?? null;
         if ($prefix === null || $prefix === '') {
