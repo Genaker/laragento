@@ -23,12 +23,12 @@ class OneClickProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/one-click.php', 'one_click');
         $this->app->scoped(OneClick::class);
         config([
-            'enterprise.features' => [...config('enterprise.features'), self::FEATURE],
-            'store.module_namespaces' => [...config('store.module_namespaces', []), 'Laragento\\OneClick\\', 'Laragento\\OneClick\\Http\\'],
+            'enterprise.features' => array_values(array_unique([...config('enterprise.features'), self::FEATURE])),
+            'store.module_namespaces' => array_values(array_unique([...config('store.module_namespaces', []), 'Laragento\\OneClick\\', 'Laragento\\OneClick\\Http\\'])),
         ]);
         // the own way to pay, only when it is chosen in place of a usual one of Magento
         if ($this->app->make(Features::class)->isOn(self::FEATURE) && config('one_click.payment') === CallToOrder::CODE) {
-            config(['payments.on' => [...config('payments.on'), CallToOrder::CODE], 'payments.methods.'.CallToOrder::CODE => ['class' => CallToOrder::class]]);
+            config(['payments.on' => array_values(array_unique([...config('payments.on'), CallToOrder::CODE])), 'payments.methods.'.CallToOrder::CODE => ['class' => CallToOrder::class]]);
         }
     }
 

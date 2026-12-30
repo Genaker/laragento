@@ -22,10 +22,10 @@ class BlogProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/blog.php', 'blog');
         $this->app->scoped(Blog::class);
         config([
-            'enterprise.features' => [...config('enterprise.features'), self::FEATURE],
+            'enterprise.features' => array_values(array_unique([...config('enterprise.features'), self::FEATURE])),
             // the pages of the blog are the same for everybody: they are in the cache of whole pages
-            'store.cached_routes' => [...config('store.cached_routes', []), 'blog', 'blog.category', 'blog.tag', 'blog.archive', 'blog.post'],
-            'store.module_namespaces' => [...config('store.module_namespaces', []), 'Laragento\\Blog\\', 'Laragento\\Blog\\Http\\'],
+            'store.cached_routes' => array_values(array_unique([...config('store.cached_routes', []), 'blog', 'blog.category', 'blog.tag', 'blog.archive', 'blog.post'])),
+            'store.module_namespaces' => array_values(array_unique([...config('store.module_namespaces', []), 'Laragento\\Blog\\', 'Laragento\\Blog\\Http\\'])),
         ]);
     }
 

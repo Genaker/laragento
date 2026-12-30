@@ -14,8 +14,8 @@ class ShoppingListsProvider extends ServiceProvider
     public function register(): void
     {
         config([
-            'enterprise.features' => [...config('enterprise.features'), 'shopping-lists'],
-            'store.module_namespaces' => [...config('store.module_namespaces', []), 'Laragento\\ShoppingLists\\'],
+            'enterprise.features' => array_values(array_unique([...config('enterprise.features'), 'shopping-lists'])),
+            'store.module_namespaces' => array_values(array_unique([...config('store.module_namespaces', []), 'Laragento\\ShoppingLists\\'])),
         ]);
     }
 

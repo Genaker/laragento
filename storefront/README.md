@@ -62,6 +62,23 @@ It is one laptop, the built-in PHP server and a catalog of 2,000 products; Luma 
 compression. How it was measured, every number and the limits are in the report:
 [Magento Luma and Laragento Storefront: performance and functions (PDF)](docs/performance/laragento-storefront-vs-luma-performance.pdf).
 
+### A working store
+
+Three things make PHP itself fast, and all of them belong to the deployment:
+
+```
+composer install --no-dev --classmap-authoritative   # every class from one list, no looking for files
+php artisan optimize                                 # the config, the routes, the events and the templates are made once
+```
+
+- OPcache is on, with `opcache.validate_timestamps=0`, `opcache.memory_consumption=256` or more and `opcache.max_accelerated_files=20000`.
+  Then PHP does not look whether a file has changed, so restart PHP-FPM after every deployment.
+- After a change of `.env` or of a file in `config/` run `php artisan optimize` again; `php artisan optimize:clear` goes back to reading the files.
+- A module adds its settings to the config in `register()`. With a cached config that runs again on every request, so it adds a value only once
+  (`array_unique`), as the modules of the store do.
+
+Where the time of a page goes, in PHP and in SQL, is shown by Telescope (see "Pulse and Telescope").
+
 ## Start
 
 PHP 8.3 or newer with `intl`, and a Magento 2.4 with the database on MySQL, MariaDB or PostgreSQL ([PostGento](https://github.com/Genaker/postgento)).

@@ -280,12 +280,13 @@ class Categories extends Module
         $shown = array_flip(Catalog::make()->shown($rows->pluck('entity_id')->map(fn ($id) => (int) $id)->all(), $storeId));
         $rows = $rows->filter(fn ($row) => isset($shown[$row->entity_id]))->values();
         Cache::make()->know('types', $rows->pluck('type_id', 'entity_id')->all());
-        $prices = $this->prices($rows, $group, $websiteId);
+        $inside = $this->inside($rows, $group, $websiteId);
+        $prices = $this->prices($rows, $inside);
         if (ltrim($sort, '-') === 'price') {
             $sort === 'price' ? asort($prices) : arsort($prices);
         }
         // the options of all products of the category are the slowest part, they are only for the filters
-        $values = $fields->needs('filters') || array_diff_key($filters, ['price' => 1]) ? $this->values($rows, $attributes, $storeId) : [];
+        $values = $fields->needs('filters') || array_diff_key($filters, ['price' => 1]) ? $this->values($rows, $inside, $attributes, $storeId) : [];
 
         // what every filter alone lets through
         $passed = [];
@@ -330,20 +331,40 @@ class Categories extends Module
             ]])->all(), ['eav']);
     }
 
+    /**
+     * What is inside the configurable products of the list, with one query for the prices and for the filters
+     *
+     * @return object[] with parent, child, type_id, is_here (is it on this website) and price, null when it is not in the index
+     */
+    protected function inside(\Illuminate\Support\Collection $rows, int $group, int $websiteId): array
+    {
+        $inside = [];
+        foreach ($rows->where('type_id', 'configurable')->pluck('entity_id')->chunk(5000) as $ids) {
+            array_push($inside, ...$this->table('catalog_product_super_link as l')
+                ->join('catalog_product_entity as e', 'e.entity_id', '=', 'l.product_id')
+                ->leftJoin('catalog_product_website as w', fn ($join) => $join->on('w.product_id', '=', 'l.product_id')->where('w.website_id', $websiteId))
+                ->leftJoin('catalog_product_index_price as c', fn ($join) => $join->on('c.entity_id', '=', 'l.product_id')
+                    ->where('c.customer_group_id', $group)->where('c.website_id', $websiteId))
+                ->whereIntegerInRaw('l.parent_id', $ids)->orderBy('l.link_id')
+                ->get(['l.parent_id as parent', 'l.product_id as child', 'e.type_id', 'w.website_id as is_here', 'c.final_price as price'])->all());
+        }
+
+        return $inside;
+    }
+
     /** @return array<int, float> ID => price, in the order of the rows */
-    protected function prices(\Illuminate\Support\Collection $rows, int $group, int $websiteId): array
+    protected function prices(\Illuminate\Support\Collection $rows, array $inside): array
     {
         // "min_price" of a configurable product can be old after a change of a price rule; the prices of its products are right
         $cheapest = [];
-        foreach ($rows->where('type_id', 'configurable')->pluck('entity_id')->chunk(5000) as $ids) {
-            $cheapest += $this->table('catalog_product_super_link as l')
-                ->join('catalog_product_index_price as c', 'c.entity_id', '=', 'l.product_id')
-                ->whereIntegerInRaw('l.parent_id', $ids)->where('c.customer_group_id', $group)->where('c.website_id', $websiteId)
-                ->groupBy('l.parent_id')->selectRaw('l.parent_id, MIN(c.final_price) AS price')->pluck('price', 'parent_id')->all();
+        foreach ($inside as $one) {
+            if ($one->price !== null) {
+                $cheapest[$one->parent] = min($cheapest[$one->parent] ?? INF, (float) $one->price);
+            }
         }
         $prices = [];
         foreach ($rows as $row) {
-            $prices[(int) $row->entity_id] = (float) ($cheapest[$row->entity_id] ?? $row->min_price);
+            $prices[(int) $row->entity_id] = $cheapest[$row->entity_id] ?? (float) $row->min_price;
         }
 
         return $prices;
@@ -353,30 +374,42 @@ class Categories extends Module
      * Options of the products and of what is inside the configurable ones. They are read from the values themselves: the
      * attribute index of Magento can be switched off, and it does not have the colors and sizes of configurable products.
      *
+     * @param  object[]  $inside  see inside()
      * @return array code => [ID of the product => [ID of the option => true]]
      */
-    protected function values(\Illuminate\Support\Collection $rows, array $attributes, int $storeId): array
+    protected function values(\Illuminate\Support\Collection $rows, array $inside, array $attributes, int $storeId): array
     {
-        $parents = [];
-        foreach ($rows->where('type_id', 'configurable')->pluck('entity_id')->chunk(5000) as $ids) {
-            foreach (Catalog::make()->children($ids->all(), 'configurable', $storeId) as $parent => $children) {
-                foreach ($children as $child) {
-                    $parents[$child][] = $parent;
-                }
+        $inside = array_filter($inside, fn ($one) => $one->is_here !== null);
+        $own = $rows->pluck('entity_id')->map(fn ($id) => (int) $id)->flip()->all();
+        // the status comes with the options: a query for it alone would read the same table once more
+        $found = [];
+        foreach (array_chunk(array_keys($own + array_column($inside, 'child', 'child')), 5000) as $ids) {
+            $found += Values::read(new CatalogProductEntity(), $ids, [...array_keys($attributes), 'status'], $storeId);
+        }
+        $children = array_fill_keys($rows->where('type_id', 'configurable')->pluck('entity_id')->all(), null);
+        foreach ($inside as $one) {
+            if ($found[$one->child]['status'] === 1) {
+                $children[$one->parent][] = (int) $one->child;
             }
         }
-        $own = $rows->pluck('entity_id')->map(fn ($id) => (int) $id)->flip()->all();
+        Cache::make()->know('types', array_column($inside, 'type_id', 'child'));
+        // the cards of these products do not ask for it again
+        Cache::make()->know("children.configurable.{$storeId}", $children);
+        $parents = [];
+        foreach (Catalog::make()->children(array_keys($children), 'configurable', $storeId) as $parent => $shown) {
+            foreach ($shown as $child) {
+                $parents[$child][] = $parent;
+            }
+        }
         $values = [];
-        foreach (array_chunk(array_keys($own + $parents), 5000) as $ids) {
-            foreach (Values::read(new CatalogProductEntity(), $ids, array_keys($attributes), $storeId) as $id => $found) {
-                foreach ($found as $code => $value) {
-                    if ($value === null || $value === '') {
-                        continue;
-                    }
-                    $options = array_fill_keys(array_map('intval', explode(',', (string) $value)), true);
-                    foreach (array_merge(isset($own[$id]) ? [$id] : [], $parents[$id] ?? []) as $product) {
-                        $values[$code][$product] = ($values[$code][$product] ?? []) + $options;
-                    }
+        foreach (array_keys($own + $parents) as $id) {
+            foreach (array_intersect_key($found[$id], $attributes) as $code => $value) {
+                if ($value === null || $value === '') {
+                    continue;
+                }
+                $options = array_fill_keys(array_map('intval', explode(',', (string) $value)), true);
+                foreach (array_merge(isset($own[$id]) ? [$id] : [], $parents[$id] ?? []) as $product) {
+                    $values[$code][$product] = ($values[$code][$product] ?? []) + $options;
                 }
             }
         }

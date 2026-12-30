@@ -55,15 +55,15 @@ class B2BProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/b2b.php', 'b2b');
         config([
-            'enterprise.features' => [...config('enterprise.features'), ...self::FEATURES],
+            'enterprise.features' => array_values(array_unique([...config('enterprise.features'), ...self::FEATURES])),
             'enterprise.groups' => config('enterprise.groups') + self::GROUPS,
-            'store.module_namespaces' => [...config('store.module_namespaces', []), 'Laragento\\B2B\\', 'Laragento\\B2B\\Http\\'],
+            'store.module_namespaces' => array_values(array_unique([...config('store.module_namespaces', []), 'Laragento\\B2B\\', 'Laragento\\B2B\\Http\\'])),
         ]);
         foreach ([Buyer::class, CustomerPrices::class, CustomerCatalog::class, AccountRequests::class] as $class) {
             $this->app->scoped($class);
         }
         if ($this->isOn('payment-terms')) {
-            config(['payments.on' => [...config('payments.on'), PurchaseOrder::CODE], 'payments.methods.'.PurchaseOrder::CODE => ['class' => PurchaseOrder::class, 'title' => 'Pay later by invoice']]);
+            config(['payments.on' => array_values(array_unique([...config('payments.on'), PurchaseOrder::CODE])), 'payments.methods.'.PurchaseOrder::CODE => ['class' => PurchaseOrder::class, 'title' => 'Pay later by invoice']]);
         }
     }
 

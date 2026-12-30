@@ -3,6 +3,7 @@
 namespace App;
 
 use Closure;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -18,7 +19,7 @@ class Slots
     /** @var array<string, array<string|Closure>> */
     protected array $added = [];
 
-    /** @var array<string, string[]> the file of the theme, when there is one: it is looked for once, a list of products has the same slots many times */
+    /** @var array<string, array<string, true>> folder of templates => the slots that have a file in it. Read once: a page has dozens of slots, and most themes no files for them */
     protected array $files = [];
 
     public function add(string $slot, string|Closure $content): void
@@ -29,13 +30,33 @@ class Slots
     /** @param  array  $variables  of the template around */
     public function show(string $slot, array $variables = []): HtmlString
     {
-        $file = "slots.{$slot}";
-        $this->files[$slot] ??= view()->exists($file) ? [$file] : [];
         $html = '';
-        foreach ([...$this->files[$slot], ...$this->added[$slot] ?? []] as $content) {
+        foreach ([...$this->hasFile($slot) ? ["slots.{$slot}"] : [], ...$this->added[$slot] ?? []] as $content) {
             $html .= $content instanceof Closure ? $content($variables) : view($content, $variables)->render();
         }
 
         return new HtmlString($html);
+    }
+
+    protected function hasFile(string $slot): bool
+    {
+        foreach (view()->getFinder()->getPaths() as $folder) {
+            if (isset(($this->files[$folder] ??= $this->filesIn("{$folder}/slots"))[$slot])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return array<string, true> "product/price.blade.php" is the slot "product.price" */
+    protected function filesIn(string $folder): array
+    {
+        $slots = [];
+        foreach (is_dir($folder) ? File::allFiles($folder) : [] as $file) {
+            $slots[str_replace(['/', '\\'], '.', preg_replace('/\.(blade\.php|php|html|css)$/', '', $file->getRelativePathname()))] = true;
+        }
+
+        return $slots;
     }
 }

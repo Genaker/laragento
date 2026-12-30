@@ -77,7 +77,7 @@ class SeoTest extends TestCase
     {
         $this->assertStringStartsWith('text/plain', $this->get('/robots.txt')->assertOk()->assertSee('Disallow: /checkout')->assertSee('Sitemap: '.self::URL.'/sitemap.xml')->headers->get('Content-Type'));
         $index = simplexml_load_string($this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml; charset=utf-8')->getContent());
-        $this->assertSame([self::URL.'/sitemap-pages.xml', self::URL.'/sitemap-categories.xml', self::URL.'/sitemap-products-1.xml'], array_map(fn ($one) => (string) $one->loc, iterator_to_array($index->sitemap, false)));
+        $this->assertSame([self::URL.'/sitemap-pages.xml', self::URL.'/sitemap-categories.xml', self::URL.'/sitemap-products-1.xml'], array_slice(array_map(fn ($one) => (string) $one->loc, iterator_to_array($index->sitemap, false)), 0, 3));   // a module can add its own after them
         $addresses = [];
         foreach ($index->sitemap as $part) {
             $xml = simplexml_load_string($this->get((string) $part->loc)->assertOk()->getContent());

@@ -27,11 +27,11 @@ class NovaPoshtaProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/nova-poshta.php', 'nova_poshta');
         $this->app->scoped(NovaPoshta::class);
         config([
-            'enterprise.features' => [...config('enterprise.features'), self::DELIVERY, self::PAYMENT],
-            'store.module_namespaces' => [...config('store.module_namespaces', []), 'Laragento\\NovaPoshta\\', 'Laragento\\NovaPoshta\\Http\\'],
+            'enterprise.features' => array_values(array_unique([...config('enterprise.features'), self::DELIVERY, self::PAYMENT])),
+            'store.module_namespaces' => array_values(array_unique([...config('store.module_namespaces', []), 'Laragento\\NovaPoshta\\', 'Laragento\\NovaPoshta\\Http\\'])),
         ]);
         if ($this->app->make(Features::class)->isOn(self::PAYMENT)) {
-            config(['payments.on' => [...config('payments.on'), CashOnDelivery::CODE], 'payments.methods.'.CashOnDelivery::CODE => ['class' => CashOnDelivery::class]]);
+            config(['payments.on' => array_values(array_unique([...config('payments.on'), CashOnDelivery::CODE])), 'payments.methods.'.CashOnDelivery::CODE => ['class' => CashOnDelivery::class]]);
         }
     }
 
