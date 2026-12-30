@@ -2,6 +2,7 @@
 
 namespace App\B2B;
 
+use App\Admin\Panel;
 use App\Shop;
 use Laragento\Events\DeliveryFound;
 use Laragento\Events\PaymentsFound;
@@ -14,7 +15,7 @@ use Laragento\Modules\Settings;
  */
 class CompanyMethods
 {
-    public function __construct(protected Buyer $buyer, protected Companies $companies, protected LoginOnly $place, protected Shop $shop, protected Checkout $checkout, protected Settings $settings) {}
+    public function __construct(protected Buyer $buyer, protected Companies $companies, protected Panel $panel, protected Shop $shop, protected Checkout $checkout, protected Settings $settings) {}
 
     public function paymentsFound(PaymentsFound $found): void
     {
@@ -52,7 +53,7 @@ class CompanyMethods
     protected function allowed(string $kind): ?array
     {
         // an admin can be a customer in the same browser
-        $customer = $this->place->isPanel() ? null : $this->buyer->customer();
+        $customer = $this->panel->isAt() ? null : $this->buyer->customer();
         $codes = $customer ? $this->companies->ofCustomer($customer)?->$kind : null;
 
         return $codes === null ? null : json_decode($codes, true);

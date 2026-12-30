@@ -43,105 +43,87 @@ class B2BProvider extends ServiceProvider
         }
     }
 
+    /** What listens to the events of the store: features (one of them is enough), the event, the class, its method. Listeners are called in this order */
+    protected const LISTENERS = [
+        [['customer-prices'], TiersFound::class, CustomerPrices::class, 'found'],
+        [['customer-catalog'], CatalogFound::class, CustomerCatalog::class, 'found'],
+        [Companies::FEATURES, OrderPlacing::class, Companies::class, 'placing'],
+        [Companies::FEATURES, OrderPlaced::class, Companies::class, 'placed'],
+        // before the other listeners of a new order: what they do must not let an order go without approval
+        [['order-approval'], OrderPlaced::class, OrderApprovals::class, 'placed'],
+        [['units'], TiersFound::class, Units::class, 'found'],
+        [['units'], OrderPlaced::class, Units::class, 'placed'],
+        [['shared-lists'], SharingAsked::class, Companies::class, 'sharing'],
+        [['po-number', 'delivery-date'], OrderPlacing::class, OrderDetails::class, 'placing'],
+        [['po-number', 'delivery-date'], OrderPlaced::class, OrderDetails::class, 'placed'],
+        [['company-methods'], PaymentsFound::class, CompanyMethods::class, 'paymentsFound'],
+        [['company-methods'], DeliveryFound::class, CompanyMethods::class, 'deliveryFound'],
+        [['min-order'], OrderPlacing::class, MinimumOrder::class, 'placing'],
+        [['company-addresses'], AddressesFound::class, CompanyAddresses::class, 'found'],
+        [['payment-terms'], PaymentsFound::class, PaymentTerms::class, 'found'],
+        [['payment-terms'], OrderPlacing::class, PaymentTerms::class, 'placing'],
+        [['payment-terms'], OrderPlaced::class, PaymentTerms::class, 'placed'],
+        [['order-approval'], OrderPlacing::class, OrderApprovals::class, 'placing'],
+        [['login-only'], CatalogFound::class, LoginOnly::class, 'found'],
+        [['approval'], CustomerRegistering::class, AccountRequests::class, 'registering'],
+    ];
+
+    /** What is put into the slots of the pages: features, the slot, the template */
+    protected const SLOTS = [
+        [['customer-prices', 'customer-catalog'], 'admin.product', 'b2b.product'],
+        [Companies::FEATURES, 'account.menu', 'b2b.company-menu'],
+        [Companies::FEATURES, 'admin.customer', 'b2b.customer'],
+        [['quick-order'], 'account.menu', 'b2b.quick-order-menu'],
+        [['units'], 'product.form', 'b2b.unit'],
+        [['units'], 'cart.item', 'b2b.cart-unit'],
+        [['units'], 'admin.product', 'b2b.units'],
+        [['matrix'], 'product.buttons', 'b2b.matrix'],
+        [['po-number', 'delivery-date'], 'checkout.payment', 'b2b.order-details-form'],
+        [['po-number', 'delivery-date'], 'account.order', 'b2b.order-details'],
+        [['po-number', 'delivery-date'], 'admin.order', 'b2b.order-details'],
+        [['min-order'], 'cart.totals', 'b2b.min-order'],
+        [['payment-terms'], 'account.order', 'b2b.due'],
+        [['payment-terms'], 'admin.order', 'b2b.admin-due'],
+        [['order-approval'], 'checkout.button', 'b2b.approval-note'],
+        [['order-approval'], 'account.order', 'b2b.approval'],
+        [['order-approval'], 'admin.order', 'b2b.approval'],
+        [['quote-requests'], 'account.menu', 'b2b.quotes-menu'],
+        [['quote-requests'], 'cart.bottom', 'b2b.ask'],
+    ];
+
+    /** The tables of the admin panel: features, the tables */
+    protected const GRIDS = [
+        [['customer-prices'], ['companies' => CompanyGrid::class, 'baskets' => BasketGrid::class, 'customer-prices' => CustomerPriceGrid::class]],
+        [['customer-catalog'], ['companies' => CompanyGrid::class, 'customer-catalog' => CustomerCatalogGrid::class]],
+        [Companies::FEATURES, ['companies' => CompanyGrid::class]],
+        [['units'], ['units' => UnitGrid::class]],
+        [['quote-requests'], ['quote-requests' => QuoteRequestGrid::class]],
+        [['approval'], ['account-requests' => AccountRequestGrid::class]],
+    ];
+
     public function boot(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/migrations');
-        if ($this->isOn('customer-prices')) {
-            Event::listen(TiersFound::class, fn (TiersFound $found) => app(CustomerPrices::class)->found($found));
-            $this->grids(['companies' => CompanyGrid::class, 'baskets' => BasketGrid::class, 'customer-prices' => CustomerPriceGrid::class]);
-        }
-        if ($this->isOn('customer-catalog')) {
-            Event::listen(CatalogFound::class, fn (CatalogFound $found) => app(CustomerCatalog::class)->found($found));
-            $this->grids(['companies' => CompanyGrid::class, 'customer-catalog' => CustomerCatalogGrid::class]);
+        foreach (self::LISTENERS as [$features, $event, $class, $method]) {
+            $this->isOn(...$features) && Event::listen($event, fn ($happened) => $this->app->make($class)->$method($happened));
         }
         $slots = $this->app->make(Slots::class);
-        if ($this->isOn('customer-prices', 'customer-catalog')) {
-            $slots->add('admin.product', 'b2b.product');
+        foreach (self::SLOTS as [$features, $slot, $view]) {
+            $this->isOn(...$features) && $slots->add($slot, $view);
         }
-        if ($this->isOn(...Companies::FEATURES)) {
-            $this->grids(['companies' => CompanyGrid::class]);
-            $slots->add('account.menu', 'b2b.company-menu');
-            $slots->add('admin.customer', 'b2b.customer');
-            Event::listen(OrderPlacing::class, fn (OrderPlacing $placing) => app(Companies::class)->placing($placing));
-            Event::listen(OrderPlaced::class, fn (OrderPlaced $placed) => app(Companies::class)->placed($placed));
-        }
-        // before the other listeners of a new order: what they do must not let an order go without approval
-        if ($this->isOn('order-approval')) {
-            Event::listen(OrderPlaced::class, fn (OrderPlaced $placed) => app(OrderApprovals::class)->placed($placed));
-        }
-        if ($this->isOn('quick-order')) {
-            $slots->add('account.menu', 'b2b.quick-order-menu');
+        foreach (self::GRIDS as [$features, $grids]) {
+            $this->isOn(...$features) && config(['admin.grids' => config('admin.grids') + $grids]);
         }
         if ($this->isOn('units', ...Companies::FEATURES)) {
             $this->commands([ImportList::class]);
         }
         if ($this->isOn('units')) {
             $this->callAfterResolving(Kernel::class, fn (Kernel $kernel) => $kernel->appendMiddlewareToGroup('web', CountInUnits::class));
-            Event::listen(TiersFound::class, fn (TiersFound $found) => app(Units::class)->found($found));
-            Event::listen(OrderPlaced::class, fn (OrderPlaced $placed) => app(Units::class)->placed($placed));
-            $this->grids(['units' => UnitGrid::class]);
-            $slots->add('product.form', 'b2b.unit');
-            $slots->add('cart.item', 'b2b.cart-unit');
-            $slots->add('admin.product', 'b2b.units');
-        }
-        if ($this->isOn('shared-lists')) {
-            Event::listen(SharingAsked::class, fn (SharingAsked $asked) => app(Companies::class)->sharing($asked));
-        }
-        if ($this->isOn('matrix')) {
-            $slots->add('product.buttons', 'b2b.matrix');
-        }
-        if ($this->isOn('po-number', 'delivery-date')) {
-            Event::listen(OrderPlacing::class, fn (OrderPlacing $placing) => app(OrderDetails::class)->placing($placing));
-            Event::listen(OrderPlaced::class, fn (OrderPlaced $placed) => app(OrderDetails::class)->placed($placed));
-            $slots->add('checkout.payment', 'b2b.order-details-form');
-            $slots->add('account.order', 'b2b.order-details');
-            $slots->add('admin.order', 'b2b.order-details');
-        }
-        if ($this->isOn('company-methods')) {
-            Event::listen(PaymentsFound::class, fn (PaymentsFound $found) => app(CompanyMethods::class)->paymentsFound($found));
-            Event::listen(DeliveryFound::class, fn (DeliveryFound $found) => app(CompanyMethods::class)->deliveryFound($found));
-        }
-        if ($this->isOn('min-order')) {
-            Event::listen(OrderPlacing::class, fn (OrderPlacing $placing) => app(MinimumOrder::class)->placing($placing));
-            $slots->add('cart.totals', 'b2b.min-order');
-        }
-        if ($this->isOn('company-addresses')) {
-            Event::listen(AddressesFound::class, fn (AddressesFound $found) => app(CompanyAddresses::class)->found($found));
-        }
-        if ($this->isOn('payment-terms')) {
-            Event::listen(PaymentsFound::class, fn (PaymentsFound $found) => app(PaymentTerms::class)->found($found));
-            Event::listen(OrderPlacing::class, fn (OrderPlacing $placing) => app(PaymentTerms::class)->placing($placing));
-            Event::listen(OrderPlaced::class, fn (OrderPlaced $placed) => app(PaymentTerms::class)->placed($placed));
-            $slots->add('account.order', 'b2b.due');
-            $slots->add('admin.order', 'b2b.admin-due');
-        }
-        if ($this->isOn('order-approval')) {
-            Event::listen(OrderPlacing::class, fn (OrderPlacing $placing) => app(OrderApprovals::class)->placing($placing));
-            $slots->add('checkout.button', 'b2b.approval-note');
-            $slots->add('account.order', 'b2b.approval');
-            $slots->add('admin.order', 'b2b.approval');
-        }
-        if ($this->isOn('quote-requests')) {
-            $this->grids(['quote-requests' => QuoteRequestGrid::class]);
-            $slots->add('account.menu', 'b2b.quotes-menu');
-            $slots->add('cart.bottom', 'b2b.ask');
-        }
-        if ($this->isOn('login-only')) {
-            Event::listen(CatalogFound::class, fn (CatalogFound $found) => app(LoginOnly::class)->found($found));
-        }
-        if ($this->isOn('approval')) {
-            Event::listen(CustomerRegistering::class, fn (CustomerRegistering $registering) => app(AccountRequests::class)->registering($registering));
-            $this->grids(['account-requests' => AccountRequestGrid::class]);
         }
     }
 
     protected function isOn(string ...$features): bool
     {
         return $this->app->make(Features::class)->isOn(...$features);
-    }
-
-    protected function grids(array $grids): void
-    {
-        config(['admin.grids' => config('admin.grids') + $grids]);
     }
 }

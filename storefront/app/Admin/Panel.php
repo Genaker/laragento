@@ -3,6 +3,7 @@
 namespace App\Admin;
 
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Http\Request;
 use Laragento\Models\AdminUser;
 use Laragento\Modules\Admins;
 use Laragento\Modules\Settings;
@@ -11,6 +12,12 @@ use Laragento\Modules\Settings;
 class Panel
 {
     protected AdminUser|false|null $admin = false;
+
+    /** @var array<string, bool> what was asked already in this request */
+    protected array $allowed = [];
+
+    /** @var array<string, Grid>|null */
+    protected ?array $grids = null;
 
     public function __construct(protected Session $session, protected Admins $admins, protected Settings $settings) {}
 
@@ -43,6 +50,7 @@ class Panel
         $this->session->put('admin', ['id' => (int) $admin->user_id, 'mark' => $this->mark($admin), 'seen' => time()]);
         $this->admins->entered($admin);
         $this->admin = $admin;
+        $this->forget();
     }
 
     public function leave(): void
@@ -50,17 +58,34 @@ class Panel
         $this->session->forget('admin');
         $this->session->regenerate();
         $this->admin = null;
+        $this->forget();
     }
 
     public function isAllowed(string $resource): bool
     {
-        return $this->admin() && $this->admins->isAllowed($this->admin(), $resource);
+        return $this->allowed[$resource] ??= $this->admin() && $this->admins->isAllowed($this->admin(), $resource);
     }
 
     /** @return array<string, Grid> the ones that this admin may see */
     public function grids(): array
     {
-        return array_filter(array_map(app(...), config('admin.grids')), fn (Grid $grid) => $this->isAllowed($grid->resource()));
+        return $this->grids ??= array_filter(array_map(app(...), config('admin.grids')), fn (Grid $grid) => $this->isAllowed($grid->resource()));
+    }
+
+    /** By the address: the form of the login has no name of a route */
+    public function isAt(?Request $request = null): bool
+    {
+        $request ??= app('request');
+        $path = trim(config('admin.path'), '/');
+
+        // no address: the panel is off, and "/*" would be the home page
+        return $path !== '' && $request->is($path, "{$path}/*");
+    }
+
+    protected function forget(): void
+    {
+        $this->allowed = [];
+        $this->grids = null;
     }
 
     protected function mark(AdminUser $admin): string

@@ -2,6 +2,7 @@
 
 namespace App\B2B;
 
+use App\Admin\Panel;
 use App\Features;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -53,7 +54,7 @@ class CustomerCatalog
     public function found(CatalogFound $found): void
     {
         // the admin sees everything
-        if (app(LoginOnly::class)->isPanel()) {
+        if (app(Panel::class)->isAt()) {
             return;
         }
         $customer = (int) $this->buyer->customer();
