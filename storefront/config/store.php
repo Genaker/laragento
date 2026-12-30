@@ -47,6 +47,12 @@ return [
     // the page of a product: "version" keeps what the product is while one short query says that it was not saved, and reads
     // the prices and the stock each time with one more call; "none" reads everything each time
     'cache_products' => env('STORE_CACHE_PRODUCTS', 'version'),
+    // The cache inside the Redis cache of Magento, so Magento itself deletes what it has changed, see App\MagentoCache. The server, the database
+    // and the prefix come from app/etc/env.php of MAGENTO_ROOT; without it from REDIS_HOST and these. "format" is symfony or zend
+    'cache_shared' => [
+        'on' => (bool) env('STORE_CACHE_SHARED', false), 'prefix' => env('STORE_CACHE_SHARED_PREFIX'),
+        'database' => env('STORE_CACHE_SHARED_DB'), 'format' => env('STORE_CACHE_SHARED_FORMAT'),
+    ],
     // the products of a category and of search, and the counts of the filters: "tables" of the database, or "search", the index of Magento in
     // Elasticsearch or OpenSearch, as Magento does it, or "json": the tables, and the options of the filters from the JSON index of PostgreSQL (the module Genaker_PgFlatIndex);
     // when the index is not there or does not answer, the tables are read all the same

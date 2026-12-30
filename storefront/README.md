@@ -558,6 +558,24 @@ This switches off only the cache of ready pages of Magento itself, which nobody 
 collections) works as before, so its admin panel is not slower. If customers still see the storefront of Magento too, and it has no real
 Varnish, its pages would lose their cache: put a Varnish in front of it and list both hosts.
 
+**Or the store keeps its cache inside the Redis cache of Magento**, `STORE_CACHE_SHARED=true`. Then nothing is sent at all: every entry
+of the store is written there the way Magento writes its own, under the same tags, and when Magento clears a tag it deletes the
+entries of the store too. This needs no Varnish setting, so Magento can keep its own storefront and its own page cache.
+
+| | `PURGE` (above) | `STORE_CACHE_SHARED=true` |
+|---|---|---|
+| Needs | Varnish chosen in Magento, the address of the store | The same Redis, the same database of it and the cache prefix of Magento |
+| The cache of the store | Anywhere: any Redis, or files | Only in the Redis of Magento |
+| A saved product, category, CMS page or block, store | Cleared | Cleared |
+| A saved rating (the names of the stars) | Cleared | After `STORE_CACHE_SECONDS`: Magento clears nothing in Redis for it |
+| A new category in the menu | Cleared | After `STORE_CACHE_SECONDS` |
+| `cache:flush` of Magento | Does not touch the store | Empties the cache of the store too |
+
+With `MAGENTO_ROOT` the server, the database, the prefix and the format are read from `app/etc/env.php`. Without it the server is
+`REDIS_HOST`, and `STORE_CACHE_SHARED_PREFIX` (`id_prefix` of `cache/frontend/default` in `env.php`), `STORE_CACHE_SHARED_DB` (0 as a rule)
+and `STORE_CACHE_SHARED_FORMAT` say the rest: `symfony` for the new cache of Magento (keys like `cache:tags:...`), `zend` for the older
+one (keys like `zc:ti:...`). Both ways can be on together. `REDIS_CACHE_DB` is not used then; sessions stay in `REDIS_DB`.
+
 Write the address of the server of Magento to `STORE_PURGE_FROM`. This needs nginx or Apache: `php artisan serve` does not know the method
 `PURGE`. If Magento has a real Varnish too, list both hosts, separated by a comma. By hand:
 
