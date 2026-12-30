@@ -2,6 +2,7 @@
 
 namespace App\B2B;
 
+use App\Features;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Laragento\Events\TiersFound;
@@ -45,7 +46,7 @@ class CustomerPrices
 
     public function isOn(): bool
     {
-        return in_array('customer-prices', config('enterprise.on'), true);
+        return app(Features::class)->isOn('customer-prices');
     }
 
     /** The page of this visitor is not for everybody of the group */

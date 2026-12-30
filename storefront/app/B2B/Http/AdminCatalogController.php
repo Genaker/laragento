@@ -36,7 +36,7 @@ class AdminCatalogController
             $rows[] = [CustomerCatalog::PRODUCT, $this->find('catalog_product_entity', 'entity_id', 'sku', $fields['what'], 'what')];
         }
         foreach ($rows as [$scope, $target]) {
-            $this->catalog->save($owner, $id, $scope, $target, (bool) $fields['show'], $this->panel->admin()->username, Websites::chosen($request));
+            $this->catalog->save($owner, $id, $scope, $target, (bool) $fields['show'], $this->panel->admin()->username, app(Websites::class)->chosen($request));
         }
 
         return back()->with('message', __('Saved'));

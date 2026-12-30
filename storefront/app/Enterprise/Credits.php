@@ -2,6 +2,7 @@
 
 namespace App\Enterprise;
 
+use App\Format;
 use App\Jobs\SendLetter;
 use App\Letters;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +12,6 @@ use Laragento\Events\OrderPlaced;
 use Laragento\Events\OrderPlacing;
 use Laragento\Events\TotalsCounted;
 use Laragento\Models\Quote;
-use Laragento\Modules\Currencies;
 use Laragento\Modules\ModuleException;
 
 /**
@@ -63,32 +63,12 @@ class Credits
             ->sortBy(fn ($one) => [array_search($one->kind, [Balances::CARD, Balances::CREDIT, Balances::POINTS], true), $one->expires_at ?? '9999', $one->id])->values()->all();
     }
 
-    public static function label(object $balance): string
-    {
-        return match ($balance->kind) {
-            Balances::CARD => __('Gift card :code', ['code' => '…'.substr($balance->code, -4)]),
-            Balances::CREDIT => __('Store credit'),
-            default => __('Points'),
-        };
-    }
-
-    public static function money(int $cents): string
-    {
-        return Currencies::make()->format($cents / 100, Currencies::make()->base(), str_replace('-', '_', app()->getLocale()));
-    }
-
-    /** Points have no currency */
-    public static function amount(string $kind, int $amount): string
-    {
-        return $kind === Balances::POINTS ? (string) $amount : self::money($amount);
-    }
-
     // the order
 
     public function counted(TotalsCounted $counted): void
     {
         foreach ($this->inCart($counted->cart) as $balance) {
-            $counted->credits[$balance->id] = ['label' => self::label($balance), 'amount' => $this->balances->worth($balance) / 100];
+            $counted->credits[$balance->id] = ['label' => $this->balances->label($balance), 'amount' => $this->balances->worth($balance) / 100];
         }
     }
 
@@ -217,7 +197,7 @@ class Credits
         if (! $card?->email) {
             return;
         }
-        $text = __('Your gift card for :sum', ['sum' => self::money((int) $card->amount)])."\n\n{$card->code}\n\n"
+        $text = __('Your gift card for :sum', ['sum' => app(Format::class)->cents((int) $card->amount)])."\n\n{$card->code}\n\n"
             .($card->expires_at ? __('It can be used until :date.', ['date' => substr($card->expires_at, 0, 10)]).' ' : '')
             .__('Write the code at the checkout:').' '.url('/');
         app()->terminating(fn () => rescue(fn () => $this->letters->send(new SendLetter($card->email, __('Your gift card'), $text))));

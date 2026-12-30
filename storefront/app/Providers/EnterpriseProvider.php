@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Admin\BalanceGrid;
 use App\Admin\GiftCardGrid;
 use App\Enterprise\Credits;
+use App\Features;
 use App\Slots;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -19,7 +20,7 @@ class EnterpriseProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        $on = config('enterprise.on');
+        $on = $this->app->make(Features::class)->all();
         if (array_intersect(['gift-cards', 'store-credit', 'points'], $on)) {
             $this->balances($on);
         }

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Admin\Panel;
+use App\Format;
 use App\Overrides;
 use App\Shop;
 use App\Slots;
@@ -87,7 +88,7 @@ class StoreProvider extends ServiceProvider
     protected function keepConnection(): void
     {
         $connection = 'database.connections.'.config('database.default');
-        if (self::isPersistent((string) config("{$connection}.driver"), config('store.persistent'))) {
+        if ($this->isPersistent((string) config("{$connection}.driver"), config('store.persistent'))) {
             config(["{$connection}.options" => [PDO::ATTR_PERSISTENT => true] + (config("{$connection}.options") ?? [])]);
         }
     }
@@ -96,7 +97,7 @@ class StoreProvider extends ServiceProvider
      * PostgreSQL starts a process for every new connection, so there it is kept for the next request. In MySQL a new one costs almost nothing.
      * PHP itself takes back a transaction that a broken request has left open.
      */
-    public static function isPersistent(string $driver, mixed $wanted): bool
+    public function isPersistent(string $driver, mixed $wanted): bool
     {
         return $wanted === null || $wanted === '' ? $driver === 'pgsql' : filter_var($wanted, FILTER_VALIDATE_BOOL);
     }
@@ -108,6 +109,7 @@ class StoreProvider extends ServiceProvider
         $this->bootCache();
         // a queue worker lives long: every job reads the settings of now, as every request does
         Queue::before(fn () => Cache::make()->newRequest());
+        View::share('format', $this->app->make(Format::class));
         View::composer('layout', fn ($view) => $view->with(['shop' => $shop = $this->app->make(Shop::class), 'menu' => Categories::make()->tree($shop->store())]));
         // a part of the page that is different for every visitor, see App\Http\Middleware\PageCache
         Blade::directive('live', fn ($name) => "<?php echo app(App\Http\Middleware\PageCache::class)->live({$name}); ?>");

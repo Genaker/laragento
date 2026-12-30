@@ -1,5 +1,6 @@
 <?php
 
+use App\Features;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AddressController;
 use App\Http\Controllers\AlertController;
@@ -119,7 +120,7 @@ Route::get('robots.txt', [SeoController::class, 'robots'])->name('robots');
 Route::get('sitemap.xml', [SeoController::class, 'index'])->name('sitemap');
 Route::get('sitemap-{part}.xml', [SeoController::class, 'part'])->where('part', '[a-z]+(-\d+)?')->name('sitemap.part');
 
-if (config('enterprise.on')) {
+if (app(Features::class)->all()) {
     // a code of a gift card cannot be guessed, and nobody has many tries
     Route::put('checkout/credit', [CreditController::class, 'change'])->middleware('throttle:20,1,checkout-credit')->name('credit');
     Route::middleware(SignedIn::class)->controller(CreditController::class)->prefix('customer/balance')->group(function () {

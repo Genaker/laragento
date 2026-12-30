@@ -44,7 +44,7 @@ class BalanceGrid extends Grid
     protected function cell(mixed $value, array $field, array $row): string
     {
         // cents and points are in the same column
-        return $field['label'] === __('Left') && $row['kind'] === Balances::CREDIT ? static::money($value / 100) : parent::cell($value, $field, $row);
+        return $field['label'] === __('Left') && $row['kind'] === Balances::CREDIT ? $this->format()->money($value / 100) : parent::cell($value, $field, $row);
     }
 
     public function find(int $id): ?array

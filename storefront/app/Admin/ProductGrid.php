@@ -61,7 +61,7 @@ class ProductGrid extends Grid
         $row = $this->query()->where('e.entity_id', $id)->first();
 
         return $row ? [
-            'title' => static::text($row->name ?: $row->sku), 'product' => $this->cells((array) $row), 'tone' => $this->fields()['status']['tones'][$row->status] ?? 'gray',
+            'title' => $this->format()->text($row->name ?: $row->sku), 'product' => $this->cells((array) $row), 'tone' => $this->fields()['status']['tones'][$row->status] ?? 'gray',
             'pictures' => array_values(array_filter(array_map(fn ($one) => Products::make()->image($one['file']), Products::make()->media([$id])[$id] ?? []))),
             'attributes' => $this->attributes($id),
             'categories' => $this->categories($id),

@@ -48,7 +48,7 @@ class ToolsProvider extends ServiceProvider
 
     public function boot(): void
     {
-        $this->isOn('pulse') && $this->app->booted(fn () => Gate::define('viewPulse', fn ($user = null) => ToolsLogin::isAllowed(request())));
+        $this->isOn('pulse') && $this->app->booted(fn () => Gate::define('viewPulse', fn ($user = null) => app(ToolsLogin::class)->isAllowed(request())));
     }
 
     protected function isOn(string $tool): bool
@@ -96,16 +96,16 @@ class ToolsProvider extends ServiceProvider
                 Watchers\RedisWatcher::class, Watchers\ClientRequestWatcher::class, Watchers\NotificationWatcher::class, Watchers\DumpWatcher::class, Watchers\GateWatcher::class] as $watcher) {
                 config(["telescope.watchers.{$watcher}" => false]);
             }
-            Telescope::filter(self::withoutCustomers(...));
+            Telescope::filter($this->withoutCustomers(...));
         }
         Telescope::hideRequestHeaders(['cookie', 'set-cookie', 'x-csrf-token', 'x-xsrf-token', 'php-auth-user']);
         Telescope::hideRequestParameters(self::SECRET);
         Telescope::hideResponseParameters(self::SECRET);
-        Telescope::auth(ToolsLogin::isAllowed(...));
+        Telescope::auth(fn ($request) => app(ToolsLogin::class)->isAllowed($request));
     }
 
     /** In a working store the record says what was asked and how long it took, but not by whom and with which data */
-    public static function withoutCustomers(IncomingEntry $entry): bool
+    public function withoutCustomers(IncomingEntry $entry): bool
     {
         foreach (['payload', 'session', 'response', 'headers', 'response_headers', 'context'] as $part) {
             if (isset($entry->content[$part])) {

@@ -14,12 +14,13 @@ use App\B2B\Http\CompanyController;
 use App\B2B\Http\MatrixController;
 use App\B2B\Http\QuickOrderController;
 use App\B2B\Http\QuoteRequestController;
+use App\Features;
 use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\SignedIn;
 use Illuminate\Support\Facades\Route;
 
 // all pages of B2B; routes/web.php has only one line for them, before the address of any page
-$isOn = fn (string ...$features) => (bool) array_intersect($features, config('enterprise.on'));
+$isOn = app(Features::class)->isOn(...);
 
 if ($isOn('approval')) {
     // in place of the usual registration: the form is a request, and an admin opens the account
@@ -30,17 +31,17 @@ if ($isOn('approval')) {
 }
 
 if ($isOn(...Companies::FEATURES)) {
-    Route::middleware(SignedIn::class)->controller(CompanyController::class)->prefix('customer/company')->group(function () {
+    Route::middleware(SignedIn::class)->controller(CompanyController::class)->prefix('customer/company')->group(function () use ($isOn) {
         Route::get('/', 'show')->name('company');
         Route::post('customers', 'add')->middleware('throttle:20,1,b2b-customers')->name('company.add');
         Route::delete('customers/{customer}', 'remove')->whereNumber('customer')->name('company.remove');
         Route::put('customers/{customer}', 'role')->whereNumber('customer')->name('company.role');
         Route::get('customers/{customer}/orders/{number}', 'order')->whereNumber('customer')->name('company.order');
-        if (in_array('order-approval', config('enterprise.on'), true)) {
+        if ($isOn('order-approval')) {
             Route::post('customers/{customer}/orders/{number}/approve', 'approve')->whereNumber('customer')->name('company.approve');
             Route::post('customers/{customer}/orders/{number}/reject', 'reject')->whereNumber('customer')->name('company.reject');
         }
-        if (in_array('company-addresses', config('enterprise.on'), true)) {
+        if ($isOn('company-addresses')) {
             Route::post('addresses', 'addAddress')->name('company.addresses.add');
             Route::delete('addresses/{address}', 'removeAddress')->whereNumber('address')->name('company.addresses.remove');
         }
@@ -111,20 +112,20 @@ Route::prefix(config('admin.path'))->group(function () use ($isOn) {
         });
     }
     if ($isOn(...Companies::FEATURES)) {
-        Route::controller(AdminCompanyController::class)->middleware(AdminOnly::class)->group(function () {
+        Route::controller(AdminCompanyController::class)->middleware(AdminOnly::class)->group(function () use ($isOn) {
             Route::post('companies', 'create')->name('admin.companies.create');
             Route::put('companies/{id}', 'rename')->whereNumber('id')->name('admin.companies.rename');
             Route::delete('companies/{id}', 'remove')->whereNumber('id')->name('admin.companies.remove');
             Route::post('companies/{id}/customers', 'join')->whereNumber('id')->name('admin.companies.join');
             Route::put('companies/{id}/customers/{customer}', 'role')->whereNumber(['id', 'customer'])->name('admin.companies.role');
             Route::put('companies/{id}/rules', 'rules')->whereNumber('id')->name('admin.companies.rules');
-            if (in_array('company-methods', config('enterprise.on'), true)) {
+            if ($isOn('company-methods')) {
                 Route::put('companies/{id}/methods', 'methods')->whereNumber('id')->name('admin.companies.methods');
             }
-            if (in_array('customer-prices', config('enterprise.on'), true)) {
+            if ($isOn('customer-prices')) {
                 Route::put('companies/{id}/prices-from', 'pricesFrom')->whereNumber('id')->name('admin.companies.prices-from');
             }
-            if (in_array('company-addresses', config('enterprise.on'), true)) {
+            if ($isOn('company-addresses')) {
                 Route::post('companies/{id}/addresses', 'addAddress')->whereNumber('id')->name('admin.companies.addresses.add');
                 Route::delete('companies/{id}/addresses/{address}', 'removeAddress')->whereNumber(['id', 'address'])->name('admin.companies.addresses.remove');
             }

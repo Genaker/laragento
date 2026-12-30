@@ -1,6 +1,7 @@
 <?php
 
 use App\Enterprise\Credits;
+use App\Features;
 use App\Letters;
 use App\Overrides;
 use Illuminate\Support\Facades\Artisan;
@@ -77,7 +78,7 @@ Artisan::command('laragento:payments:expire', function () {
 })->purpose('Cancel the orders that nobody has paid for in time, see PAYMENTS_MINUTES in .env');
 Schedule::command('laragento:payments:expire')->everyTenMinutes()->withoutOverlapping();
 
-if (config('enterprise.on')) {
+if (app(Features::class)->all()) {
     Artisan::command('laragento:balances:settle', function () {
         foreach (app(Credits::class)->settle() as $what => $count) {
             $this->line("{$what}: {$count}");

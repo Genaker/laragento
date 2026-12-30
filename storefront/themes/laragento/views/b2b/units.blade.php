@@ -1,6 +1,6 @@
 {{-- in the slot admin.product --}}
 @if (app(App\Admin\Panel::class)->isAllowed('Magento_Catalog::products'))<section class="rounded-2xl bg-white p-6 lg:col-span-3" id="units"><h2 class="mb-3 font-semibold">{{ __('Units of sale') }}</h2>
-    @foreach (app(App\B2B\Units::class)->of((int) $product['entity_id']) as $unit)<div class="flex justify-between gap-4 border-b border-line py-2"><span><b>{{ $unit->name }}</b>, {{ __(':count pcs', ['count' => $unit->qty]) }}@if ($unit->price !== null), {{ __(':price each', ['price' => App\Admin\Grid::money((float) $unit->price)]) }}@endif</span>
+    @foreach (app(App\B2B\Units::class)->of((int) $product['entity_id']) as $unit)<div class="flex justify-between gap-4 border-b border-line py-2"><span><b>{{ $unit->name }}</b>, {{ __(':count pcs', ['count' => $unit->qty]) }}@if ($unit->price !== null), {{ __(':price each', ['price' => $format->money((float) $unit->price)]) }}@endif</span>
         <form method="post" action="{{ route('admin.units.remove', $product['entity_id']) }}">@csrf @method('delete')<button class="link" name="name" value="{{ $unit->name }}">{{ __('Remove') }}</button></form></div>@endforeach
     <form method="post" action="{{ route('admin.units.save', $product['entity_id']) }}" class="mt-4 grid items-end gap-3 md:grid-cols-4">@csrf
         <label>{{ __('Name') }}<input class="field" name="name" maxlength="100" placeholder="{{ __('Box') }}" required></label><label>{{ __('Pieces in it') }}<input class="field" name="qty" type="number" min="0" step="any" required></label>

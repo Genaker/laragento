@@ -2,6 +2,7 @@
 
 namespace App\B2B;
 
+use App\Features;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +41,7 @@ class CustomerCatalog
 
     public function isOn(): bool
     {
-        return in_array('customer-catalog', config('enterprise.on'), true);
+        return app(Features::class)->isOn('customer-catalog');
     }
 
     /** The page of this visitor is not for everybody of the group */

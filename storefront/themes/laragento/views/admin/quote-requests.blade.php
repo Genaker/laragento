@@ -1,12 +1,12 @@
 @extends('admin.layout')
 @section('title', $title)
 @section('content')
-@php($money = fn ($sum) => App\Admin\Grid::money($sum))
+@php($money = fn ($sum) => $format->money($sum))
 <p class="mb-3"><a class="link" href="{{ route('admin.grid', $name) }}">← {{ __('Price requests') }}</a></p>
-<h1 class="mb-5 text-2xl font-bold">{{ $title }} <x-badge :tone="App\B2B\Admin\QuoteRequestGrid::TONES[$quote->state]">{{ App\B2B\Admin\QuoteRequestGrid::states()[$quote->state] }}</x-badge></h1>
+<h1 class="mb-5 text-2xl font-bold">{{ $title }} <x-badge :tone="App\B2B\Admin\QuoteRequestGrid::TONES[$quote->state]">{{ app(App\B2B\Admin\QuoteRequestGrid::class)->states()[$quote->state] }}</x-badge></h1>
 <div class="space-y-5"><section class="rounded-2xl bg-white p-6">
     @if ($customer)<p><a class="link" href="{{ route('admin.show', ['customers', $customer->entity_id]) }}">{{ $customer->firstname }} {{ $customer->lastname }}</a>, {{ $customer->email }}</p>@endif
-    <p class="text-sm text-muted">{{ App\Admin\Grid::time($quote->created_at) }}</p>
+    <p class="text-sm text-muted">{{ $format->time($quote->created_at) }}</p>
     @if ($quote->message)<p class="mt-3 whitespace-pre-line break-words">{{ $quote->message }}</p>@endif
     @if ($quote->answer)<p class="mt-3 whitespace-pre-line break-words"><b>{{ __('Answer') }}:</b> {{ $quote->answer }}</p>@endif
     @if ($quote->valid_until)<p class="mt-3">{{ __('Works until') }}: <b>{{ $quote->valid_until }}</b>, {{ $quote->author }}</p>@endif</section>

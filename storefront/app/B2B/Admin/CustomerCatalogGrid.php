@@ -30,7 +30,7 @@ class CustomerCatalogGrid extends Grid
             'sku' => 'SKU',
             'target_id' => ['label' => __('Category'), 'element' => 'select', 'options' => app(Baskets::class)->allCategories()],
             'is_shown' => ['label' => __('Shown'), 'element' => 'select', 'options' => [1 => __('Yes'), 0 => __('No')]],
-            'website_id' => ['label' => __('Website'), 'element' => 'select', 'options' => Websites::list()],
+            'website_id' => ['label' => __('Website'), 'element' => 'select', 'options' => app(Websites::class)->list()],
             'author' => __('Admin'),
             'updated_at' => ['label' => __('Date'), 'type' => 'datetime'],
         ];

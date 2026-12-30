@@ -14,13 +14,13 @@ class ConnectionTest extends TestCase
     public function test_it_is_on_for_postgres_and_off_for_mysql_until_somebody_decides()
     {
         foreach ([null, ''] as $nothing) {
-            $this->assertTrue(StoreProvider::isPersistent('pgsql', $nothing));
-            $this->assertFalse(StoreProvider::isPersistent('mysql', $nothing));
+            $this->assertTrue((new StoreProvider($this->app))->isPersistent('pgsql', $nothing));
+            $this->assertFalse((new StoreProvider($this->app))->isPersistent('mysql', $nothing));
         }
-        $this->assertFalse(StoreProvider::isPersistent('pgsql', false));
-        $this->assertFalse(StoreProvider::isPersistent('pgsql', 'off'));
-        $this->assertTrue(StoreProvider::isPersistent('mysql', true));
-        $this->assertTrue(StoreProvider::isPersistent('mysql', 'on'));
+        $this->assertFalse((new StoreProvider($this->app))->isPersistent('pgsql', false));
+        $this->assertFalse((new StoreProvider($this->app))->isPersistent('pgsql', 'off'));
+        $this->assertTrue((new StoreProvider($this->app))->isPersistent('mysql', true));
+        $this->assertTrue((new StoreProvider($this->app))->isPersistent('mysql', 'on'));
     }
 
     public function test_the_setting_reaches_the_connection()

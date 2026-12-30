@@ -16,7 +16,7 @@ class ToolsLogin
     {
         $key = 'tools-login:'.$request->ip();
         abort_if(RateLimiter::tooManyAttempts($key, self::TRIES), 429);
-        if (! self::isAllowed($request)) {
+        if (! $this->isAllowed($request)) {
             // the first visit has no password yet, that is not a wrong one
             $request->getPassword() !== null && RateLimiter::hit($key);
 
@@ -26,7 +26,7 @@ class ToolsLogin
         return $next($request);
     }
 
-    public static function isAllowed(Request $request): bool
+    public function isAllowed(Request $request): bool
     {
         $password = config('tools.password');
 

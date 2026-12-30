@@ -2,6 +2,8 @@
 
 namespace App\Enterprise;
 
+use App\Features;
+use App\Format;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Laragento\Modules\ModuleException;
@@ -23,7 +25,22 @@ class Balances
 
     public function isOn(string $kind): bool
     {
-        return in_array($kind, config('enterprise.on'), true);
+        return app(Features::class)->isOn($kind);
+    }
+
+    public function label(object $balance): string
+    {
+        return match ($balance->kind) {
+            self::CARD => __('Gift card :code', ['code' => '…'.substr($balance->code, -4)]),
+            self::CREDIT => __('Store credit'),
+            default => __('Points'),
+        };
+    }
+
+    /** Points have no currency */
+    public function text(string $kind, int $amount): string
+    {
+        return $kind === self::POINTS ? (string) $amount : app(Format::class)->cents($amount);
     }
 
     public function find(int $id): ?object

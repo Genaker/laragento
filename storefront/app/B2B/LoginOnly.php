@@ -2,6 +2,7 @@
 
 namespace App\B2B;
 
+use App\Features;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Laragento\Events\CatalogFound;
@@ -16,7 +17,7 @@ class LoginOnly
 
     public function isOn(): bool
     {
-        return in_array('login-only', config('enterprise.on'), true);
+        return app(Features::class)->isOn('login-only');
     }
 
     public function isOpen(): bool

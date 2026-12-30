@@ -2,6 +2,7 @@
 
 namespace App\B2B;
 
+use App\Features;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ class OrderDetails
 
     public function isOn(string $feature): bool
     {
-        return in_array($feature, config('enterprise.on'), true);
+        return app(Features::class)->isOn($feature);
     }
 
     /** The first day that can be chosen */

@@ -24,7 +24,7 @@ class AccountRequestGrid extends Grid
     protected function describe(): array
     {
         return [
-            'state' => ['label' => __('Status'), 'element' => 'select', 'options' => self::states()],
+            'state' => ['label' => __('Status'), 'element' => 'select', 'options' => $this->states()],
             'email' => __('Email'),
             'firstname' => __('First Name'),
             'lastname' => __('Last Name'),
@@ -36,7 +36,7 @@ class AccountRequestGrid extends Grid
     }
 
     /** @return array<string, string> */
-    public static function states(): array
+    public function states(): array
     {
         return [AccountRequests::WAITING => __('Waiting'), AccountRequests::APPROVED => __('Approved'), AccountRequests::REJECTED => __('Rejected')];
     }

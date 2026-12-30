@@ -10,6 +10,7 @@ use App\B2B\Admin\CustomerPriceGrid;
 use App\B2B\Admin\QuoteRequestGrid;
 use App\B2B\Admin\UnitGrid;
 use App\B2B\Http\CountInUnits;
+use App\Features;
 use App\ShoppingLists\SharingAsked;
 use App\Slots;
 use Illuminate\Contracts\Http\Kernel;
@@ -136,7 +137,7 @@ class B2BProvider extends ServiceProvider
 
     protected function isOn(string ...$features): bool
     {
-        return (bool) array_intersect($features, config('enterprise.on'));
+        return $this->app->make(Features::class)->isOn(...$features);
     }
 
     protected function grids(array $grids): void

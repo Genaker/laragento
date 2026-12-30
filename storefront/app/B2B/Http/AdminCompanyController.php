@@ -9,6 +9,7 @@ use App\B2B\CompanyAddresses;
 use App\B2B\CompanyMethods;
 use App\B2B\OrderApprovals;
 use App\B2B\Role;
+use App\Features;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -83,7 +84,7 @@ class AdminCompanyController
         $this->allow($id);
         $rules = $request->validate(['min_order' => 'nullable|numeric|min:0|max:999999999999', 'payment_days' => 'nullable|integer|min:0|max:3650',
             'credit_limit' => 'nullable|numeric|min:0|max:999999999999', 'approval_from' => 'nullable|numeric|min:0|max:999999999999']);
-        $this->companies->setRules($id, array_filter($rules, fn ($name) => in_array(Companies::RULES[$name], config('enterprise.on'), true), ARRAY_FILTER_USE_KEY));
+        $this->companies->setRules($id, array_filter($rules, fn ($name) => app(Features::class)->isOn(Companies::RULES[$name]), ARRAY_FILTER_USE_KEY));
 
         return back()->with('message', __('Saved'));
     }

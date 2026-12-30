@@ -42,7 +42,7 @@ class AdminPriceController
             CustomerPrices::BASKET => $this->find('laragento_basket', 'id', is_int($what) ? 'id' : 'name', $what, 'what'),
             default => 0,
         };
-        $this->prices->save($owner, $id, $fields['scope'], $target, $price, $percent, $qty, $this->panel->admin()->username, Websites::chosen($request), $fields['from'] ?? null, $fields['to'] ?? null);
+        $this->prices->save($owner, $id, $fields['scope'], $target, $price, $percent, $qty, $this->panel->admin()->username, app(Websites::class)->chosen($request), $fields['from'] ?? null, $fields['to'] ?? null);
 
         return back()->with('message', __('Saved'));
     }

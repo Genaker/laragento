@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enterprise\Balances;
 use App\Enterprise\Credits;
+use App\Format;
 use App\Shop;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -45,6 +46,6 @@ class CreditController
     {
         $card = $this->balances->isOn(Balances::CARD) ? $this->balances->card($request->string('code')->toString()) : null;
 
-        return back()->with('message', $card ? Credits::label($card).': '.Credits::money((int) $card->amount) : __('This gift card is wrong, empty or expired'));
+        return back()->with('message', $card ? $this->balances->label($card).': '.app(Format::class)->cents((int) $card->amount) : __('This gift card is wrong, empty or expired'));
     }
 }

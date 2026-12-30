@@ -1,7 +1,7 @@
 @extends('admin.layout')
 @section('title', $title)
-@php($text = App\Admin\Grid::text(...))
-@php($sum = fn ($value) => App\Admin\Grid::money((float) $value, $invoice['currency']))
+@php($text = $format->text(...))
+@php($sum = fn ($value) => $format->money((float) $value, $invoice['currency']))
 @section('content')
 <p class="mb-3"><a class="link" href="{{ route('admin.grid', $name) }}">← {{ __('Invoices') }}</a></p>
 <h1 class="mb-5 text-2xl font-bold">{{ $title }} <x-badge :tone="['paid' => 'good', 'canceled' => 'bad'][$invoice['state']] ?? 'wait'">{{ __(ucfirst((string) $invoice['state'])) }}</x-badge></h1>

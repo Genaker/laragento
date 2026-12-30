@@ -1,5 +1,5 @@
 {{-- on the page of a company in the admin panel --}}
-@php($isOn = fn ($feature) => in_array($feature, config('enterprise.on'), true))
+@php($isOn = app(App\Features::class)->isOn(...))
 @php($base = Laragento\Modules\Currencies::make()->base())
 @php($rules = array_filter(['min_order' => [__('The smallest order').", {$base}", __('Empty: the general one').', '.config('b2b.min_order')], 'payment_days' => [__('Days to pay later'), __('Empty: no payment terms')], 'credit_limit' => [__('Credit limit').", {$base}", __('Empty: without a limit')],
     'approval_from' => [__('Orders wait for a supervisor from').", {$base}", __('0 is every order. Empty: the general one').', '.config('b2b.approval_from')]], fn ($name) => $isOn(App\B2B\Companies::RULES[$name]), ARRAY_FILTER_USE_KEY))
@@ -7,7 +7,7 @@
     <form method="post" action="{{ route('admin.companies.rules', $company->id) }}" class="grid items-start gap-4 md:grid-cols-4">@csrf @method('put')
         @foreach ($rules as $field => [$label, $hint])<label>{{ $label }}<input class="field" name="{{ $field }}" type="number" min="0" step="{{ $field === 'payment_days' ? 1 : 0.01 }}" value="{{ old($field, $company->$field === null ? '' : (float) $company->$field) }}"><span class="text-sm text-muted">{{ $hint }}</span></label>@endforeach
         <div class="md:col-span-4"><button class="button-2">{{ __('Save') }}</button></div></form>
-    @if ($isOn('payment-terms') && $company->payment_days !== null)<p class="mt-4">{{ __('Not paid yet') }}: <b>{{ App\Admin\Grid::money(app(App\B2B\PaymentTerms::class)->owed($company->id)) }}</b></p><p class="text-sm text-muted">{{ __('When the money has come, press "The money has come" on the page of the order.') }}</p>@endif</section>@endif
+    @if ($isOn('payment-terms') && $company->payment_days !== null)<p class="mt-4">{{ __('Not paid yet') }}: <b>{{ $format->money(app(App\B2B\PaymentTerms::class)->owed($company->id)) }}</b></p><p class="text-sm text-muted">{{ __('When the money has come, press "The money has come" on the page of the order.') }}</p>@endif</section>@endif
 @if ($isOn('company-methods'))<section class="rounded-2xl bg-white p-6 lg:col-span-3"><h2 class="mb-3 font-semibold">{{ __('Ways to pay and of delivery') }}</h2>
     <form method="post" action="{{ route('admin.companies.methods', $company->id) }}" class="grid items-start gap-6 md:grid-cols-2">@csrf @method('put')
         @foreach (['payments' => __('Payment'), 'deliveries' => __('Shipping')] as $kind => $label)<fieldset><legend class="mb-2">{{ $label }}</legend>@php($chosen = $company->$kind === null ? null : json_decode($company->$kind, true))

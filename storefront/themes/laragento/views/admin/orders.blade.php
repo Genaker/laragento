@@ -1,9 +1,9 @@
 @extends('admin.layout')
 @inject('panel', 'App\Admin\Panel')
 @section('title', $title)
-@php($text = App\Admin\Grid::text(...))
-@php($sum = fn ($value) => App\Admin\Grid::money((float) $value, $order['currency']))
-@php($time = App\Admin\Grid::time(...))
+@php($text = $format->text(...))
+@php($sum = fn ($value) => $format->money((float) $value, $order['currency']))
+@php($time = $format->time(...))
 @php($grids = $panel->grids())
 {{-- the same parts, and the same roles for them, as on the page of an order in Magento --}}
 @php($parts = array_filter([
@@ -53,7 +53,7 @@
         <dl class="ml-auto mt-4 grid w-fit grid-cols-[auto_auto] gap-x-10 gap-y-1 text-right">
         @foreach (['subtotal' => __('Subtotal'), 'discount' => __('Discount').($order['coupon'] ? " ({$order['coupon']})" : ''), 'shipping' => __('Shipping'), 'tax' => __('Tax')] as $field => $label)@if ($order[$field] || $field === 'subtotal')<dt class="text-muted">{{ $label }}</dt><dd>{{ $sum($order[$field]) }}</dd>@endif @endforeach
             <dt class="font-bold">{{ __('Total') }}</dt><dd class="font-bold">{{ $sum($order['grand_total']) }}</dd>
-            @if ($about['base_currency_code'] !== $about['order_currency_code'])<dt class="text-muted">{{ __('Total') }}, {{ $about['base_currency_code'] }}</dt><dd>{{ App\Admin\Grid::money((float) $about['base_grand_total'], $about['base_currency_code']) }}</dd>@endif
+            @if ($about['base_currency_code'] !== $about['order_currency_code'])<dt class="text-muted">{{ __('Total') }}, {{ $about['base_currency_code'] }}</dt><dd>{{ $format->money((float) $about['base_grand_total'], $about['base_currency_code']) }}</dd>@endif
             <dt class="text-muted">{{ __('Total Paid') }}</dt><dd>{{ $sum($order['paid']) }}</dd><dt class="text-muted">{{ __('Total Refunded') }}</dt><dd>{{ $sum($order['refunded']) }}</dd>
             <dt class="font-bold">{{ __('Total Due') }}</dt><dd class="font-bold">{{ $sum($about['total_due']) }}</dd></dl></section>
     @foreach (['invoices' => __('Invoice #:number'), 'shipments' => __('Shipment #:number'), 'creditmemos' => __('Refund #:number')] as $part => $label)@isset($parts[$part])

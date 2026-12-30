@@ -2,13 +2,12 @@
 
 namespace App\Admin;
 
+use App\Format;
 use App\Pictures;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Laragento\Models\Store;
-use Laragento\Modules\Currencies;
 use Laragento\Modules\Products;
-use Laragento\Modules\Settings;
 
 /**
  * A table of the panel: which rows and which fields. The fields are described as in the module Mage Grid for Magento
@@ -139,29 +138,17 @@ abstract class Grid
         return match (true) {
             $value === null || $value === '' => '',
             isset($field['options'][$value]) => (string) $field['options'][$value],
-            $field['type'] === 'price' => static::money((float) $value, isset($field['currency']) ? $row[$field['currency']] : null),
+            $field['type'] === 'price' => $this->format()->money((float) $value, isset($field['currency']) ? $row[$field['currency']] : null),
             $field['type'] === 'picture' => (string) app(Pictures::class)->url(Products::make()->image((string) $value), width: 160),
             $field['type'] === 'number' => (string) (float) $value,
-            $field['type'] === 'datetime' => static::time((string) $value),
-            default => static::text((string) $value),
+            $field['type'] === 'datetime' => $this->format()->time((string) $value),
+            default => $this->format()->text((string) $value),
         };
     }
 
-    public static function money(float $sum, ?string $currency = null): string
+    protected function format(): Format
     {
-        return Currencies::make()->format($sum, $currency ?: Currencies::make()->base(), str_replace('-', '_', app()->getLocale()));
-    }
-
-    /** Names of products may have &trade; and other letters of HTML. The page escapes the text again */
-    public static function text(?string $value): string
-    {
-        return html_entity_decode((string) $value, ENT_QUOTES);
-    }
-
-    /** Magento keeps UTC, people see the time of the shop */
-    public static function time(?string $utc): string
-    {
-        return $utc ? (new \DateTimeImmutable($utc, new \DateTimeZone('UTC')))->setTimezone(Settings::make()->now()->getTimezone())->format('Y-m-d H:i') : '';
+        return app(Format::class);
     }
 
     protected function db(): Connection

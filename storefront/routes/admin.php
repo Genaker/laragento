@@ -1,5 +1,6 @@
 <?php
 
+use App\Features;
 use App\Http\Controllers\AdminBalanceController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminLoginController;
@@ -14,7 +15,7 @@ Route::prefix(config('admin.path'))->group(function () {
         Route::post('login', 'login')->middleware('throttle:10,1,admin-login');
         Route::post('logout', 'logout')->name('admin.logout');
     });
-    if (config('enterprise.on')) {
+    if (app(Features::class)->all()) {
         Route::controller(AdminBalanceController::class)->middleware(AdminOnly::class)->group(function () {
             Route::post('gift-cards', 'create')->name('admin.gift-cards.create');
             Route::post('balances/{id}', 'change')->whereNumber('id')->name('admin.balances.change');

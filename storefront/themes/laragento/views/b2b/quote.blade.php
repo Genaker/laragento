@@ -3,7 +3,7 @@
 @inject('shop', 'App\Shop')
 @section('account')
 <p class="mb-4"><a class="link" href="{{ route('quotes') }}">← {{ __('My Price Requests') }}</a></p>
-<p class="mb-4">{{ __('Status') }}: <b>{{ App\B2B\Admin\QuoteRequestGrid::states()[$quote->state] }}</b>@if ($quote->valid_until). {{ __('Works until') }}: <b>{{ $quote->valid_until }}</b>@endif</p>
+<p class="mb-4">{{ __('Status') }}: <b>{{ app(App\B2B\Admin\QuoteRequestGrid::class)->states()[$quote->state] }}</b>@if ($quote->valid_until). {{ __('Works until') }}: <b>{{ $quote->valid_until }}</b>@endif</p>
 @if ($quote->message)<p class="mb-4 whitespace-pre-line break-words text-muted">{{ $quote->message }}</p>@endif
 @if ($quote->answer)<p class="note mb-4 whitespace-pre-line break-words">{{ $quote->answer }}</p>@endif
 <div class="overflow-x-auto"><table class="w-full"><tr class="border-b border-line text-left"><th class="py-2">{{ __('Item') }}</th><th class="text-right">{{ __('Qty') }}</th><th class="text-right">{{ __('Usual price') }}</th><th class="text-right">{{ __('Our offer') }}</th></tr>

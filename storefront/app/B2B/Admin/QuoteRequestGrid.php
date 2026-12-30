@@ -26,7 +26,7 @@ class QuoteRequestGrid extends Grid
     {
         return [
             'id' => ['label' => 'ID', 'type' => 'number'],
-            'state' => ['label' => __('Status'), 'element' => 'select', 'options' => self::states(), 'tones' => self::TONES],
+            'state' => ['label' => __('Status'), 'element' => 'select', 'options' => $this->states(), 'tones' => self::TONES],
             'email' => __('Email'),
             'company' => __('Company'),
             'valid_until' => ['label' => __('Works until')],
@@ -38,7 +38,7 @@ class QuoteRequestGrid extends Grid
     public const TONES = [QuoteRequests::WAITING => 'wait', QuoteRequests::ANSWERED => 'good', QuoteRequests::REJECTED => 'bad'];
 
     /** @return array<string, string> */
-    public static function states(): array
+    public function states(): array
     {
         return [QuoteRequests::WAITING => __('Waiting'), QuoteRequests::ANSWERED => __('Answered'), QuoteRequests::REJECTED => __('Rejected')];
     }
