@@ -27,7 +27,7 @@ class BalancesProvider extends ServiceProvider
 
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__.'/../config/balances.php', 'enterprise');
+        $this->mergeConfigFrom(__DIR__.'/../config/balances.php', 'balances');
         config([
             'enterprise.features' => [...config('enterprise.features'), ...self::FEATURES],
             'store.module_namespaces' => [...config('store.module_namespaces', []), 'Laragento\\Balances\\', 'Laragento\\Balances\\Http\\'],

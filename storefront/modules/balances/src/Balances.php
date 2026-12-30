@@ -143,13 +143,13 @@ class Balances
     /** Cents of the base currency */
     public function worth(object $balance): int
     {
-        return $balance->kind === self::POINTS ? (int) floor(round($balance->amount * config('enterprise.points.worth') * 100, 4)) : (int) $balance->amount;
+        return $balance->kind === self::POINTS ? (int) floor(round($balance->amount * config('balances.points.worth') * 100, 4)) : (int) $balance->amount;
     }
 
     /** How much of the balance is taken for this sum: the same cents, or points */
     public function price(string $kind, int $cents): int
     {
-        return $kind === self::POINTS ? (int) ceil(round($cents / (config('enterprise.points.worth') * 100), 4)) : $cents;
+        return $kind === self::POINTS ? (int) ceil(round($cents / (config('balances.points.worth') * 100), 4)) : $cents;
     }
 
     /** AAAA-BBBB-CCCC-DDDD, without letters that look like numbers: 80 bits, nobody guesses it */

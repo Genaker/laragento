@@ -135,7 +135,7 @@ class Credits
             $complete = DB::table('sales_order as o')->where('o.state', 'complete')->where('o.updated_at', '>=', $since)->whereNotNull('o.customer_id')
                 ->where('o.base_total_paid', '>', 0)->whereNotExists($without('earned'))->orderBy('o.entity_id')->get(['o.entity_id', 'o.customer_id', 'o.base_total_paid', 'o.base_total_refunded']);
             foreach ($complete as $order) {
-                $points = (int) floor(round(($order->base_total_paid - $order->base_total_refunded) * config('enterprise.points.earn'), 4));
+                $points = (int) floor(round(($order->base_total_paid - $order->base_total_refunded) * config('balances.points.earn'), 4));
                 $points > 0 && $done['earned'] += (int) $this->balances->change((int) $this->balances->ofCustomer(Balances::POINTS, (int) $order->customer_id)->id, $points, 'earned', (int) $order->entity_id);
             }
             $refunded = DB::table('laragento_balance_change as c')->join('sales_order as o', 'o.entity_id', '=', 'c.order_id')->where('c.reason', 'earned')
@@ -153,7 +153,7 @@ class Credits
     /** Makes the gift cards that are bought and paid for, and sends them */
     protected function sell(?int $order = null): int
     {
-        $skus = config('enterprise.gift_cards.skus');
+        $skus = config('balances.gift_cards.skus');
         if (! $skus || ! $this->balances->isOn(Balances::CARD)) {
             return 0;
         }
@@ -167,7 +167,7 @@ class Credits
             ->whereIn('o.state', ['processing', 'complete'])->where('o.total_due', '<=', 0)->whereNotNull('o.total_paid')
             ->when($order, fn ($query) => $query->where('o.entity_id', $order), fn ($query) => $query->where('o.updated_at', '>=', gmdate('Y-m-d H:i:s', time() - self::DAYS * 86400)))
             ->get(['i.item_id', 'i.qty_ordered', 'i.base_price', 'i.base_original_price', 'o.customer_email', 'o.increment_id']);
-        $days = config('enterprise.gift_cards.days');
+        $days = config('balances.gift_cards.days');
         $sold = 0;
         foreach ($items as $item) {
             $made = DB::table('laragento_balance')->whereIn('source', $this->sources($item))->pluck('source')->all();
