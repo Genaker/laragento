@@ -85,6 +85,7 @@ class Products extends Module
         }
 
         return Cache::make()->batch(function () use ($kept, $id, $links, $group, $storeId) {
+            Cache::make()->know('types', [$id => $kept['type']]);
             if ($links) {
                 // the prices and the stock of all products of the page are asked for together
                 $all = [$id, ...array_merge([], ...array_values($this->linkedIds([$id])[$id] ?? []))];
@@ -881,9 +882,13 @@ class Products extends Module
     {
         return Cache::make()->each('links', $ids, function ($missing) {
             $links = [];
-            foreach ($this->links($missing, array_values(self::LINKS))->get(['l.product_id', 'l.link_type_id', 'l.linked_product_id']) as $row) {
+            $rows = $this->links($missing, array_values(self::LINKS))->join('catalog_product_entity as e', 'e.entity_id', '=', 'l.linked_product_id')
+                ->get(['l.product_id', 'l.link_type_id', 'l.linked_product_id', 'e.type_id']);
+            foreach ($rows as $row) {
                 $links[(int) $row->product_id][(int) $row->link_type_id][] = (int) $row->linked_product_id;
             }
+            // the prices ask for the types next
+            Cache::make()->know('types', $rows->pluck('type_id', 'linked_product_id')->all());
 
             return $links;
         });

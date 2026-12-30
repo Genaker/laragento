@@ -46,7 +46,7 @@ class ProductPage
             'options' => $product['options'],
             // to count the price with the options in the browser
             'money' => ['price' => (float) $product['price'], 'rate' => $this->shop->rate(), 'currency' => $this->shop->currency(), 'locale' => str_replace('_', '-', $this->shop->view()['locale'])],
-            'reviews' => $this->reviews->list($id, store: $store),
+            'reviews' => $this->reviews->list($id, store: $store, summary: ['count' => $product['reviews'], 'percent' => (int) $product['rating']]),
             'ratings' => $this->reviews->ratings($store),
             'related' => $product['related'],
             'upsell' => $product['upsell'],

@@ -16,10 +16,14 @@ class Reviews extends Module
     private const PENDING = 2;
 
     /**
+     * The total is the number that Magento keeps ready in the summary, so many reviews are never counted, and a product without them
+     * costs no query for a list.
+     *
+     * @param array{count: int, percent: int}|null $summary when the page knows it already, from "reviews" and "rating" of the product
      * @return array{items: array, total: int, page: int, pages: int, summary: array}
      */
     public function list(
-        int|string|CatalogProductEntity $product, int $page = 1, int $perPage = 10, int|string|null $store = null
+        int|string|CatalogProductEntity $product, int $page = 1, int $perPage = 10, int|string|null $store = null, ?array $summary = null
     ): array {
         if ($perPage < 1 || $perPage > 100) {
             throw new ModuleException('A page has from 1 to 100 reviews');
@@ -31,13 +35,14 @@ class Reviews extends Module
             ->join('review_entity as t', 't.entity_id', '=', 'r.entity_id')
             ->where('t.entity_code', 'product')->where('r.entity_pk_value', $id)
             ->where('r.status_id', self::APPROVED)->where('s.store_id', $storeId);
-        $total = $query->count();
+        $summary ??= $this->summary($id, $storeId);
+        $total = $summary['count'];
         $pages = max(1, (int) ceil($total / $perPage));
         $page = max(1, min($page, $pages));
         $rows = $total === 0 ? collect() : $query->orderByDesc('r.created_at')->orderByDesc('r.review_id')->forPage($page, $perPage)
             ->get(['r.review_id', 'r.created_at', 'd.title', 'd.detail', 'd.nickname']);
-        $names = array_column($this->ratings($storeId), 'label', 'id');
-        $votes = $total === 0 ? collect() : $this->table('rating_option_vote')->whereIntegerInRaw('review_id', $rows->pluck('review_id')->all())
+        $names = $rows->isEmpty() ? [] : array_column($this->ratings($storeId), 'label', 'id');
+        $votes = $rows->isEmpty() ? collect() : $this->table('rating_option_vote')->whereIntegerInRaw('review_id', $rows->pluck('review_id')->all())
             ->orderBy('rating_id')->get(['review_id', 'rating_id', 'value'])->groupBy('review_id');
 
         return [
@@ -53,7 +58,7 @@ class Reviews extends Module
             'total' => $total,
             'page' => $page,
             'pages' => $pages,
-            'summary' => $this->summary($id, $storeId),
+            'summary' => $summary,
         ];
     }
 
@@ -89,7 +94,7 @@ class Reviews extends Module
     }
 
     /**
-     * What a visitor gives stars to
+     * What a visitor gives stars to. These are settings, so they are kept in the cache
      *
      * @return array of ['id', 'code', 'label']
      */
@@ -97,7 +102,7 @@ class Reviews extends Module
     {
         $storeId = $this->storeId($store);
 
-        return Cache::make()->once("stars.{$storeId}", fn () => $this->table('rating as r')->join('rating_store as s', 's.rating_id', '=', 'r.rating_id')
+        return Cache::make()->remember(Cache::DATA, "stars.{$storeId}", fn () => $this->table('rating as r')->join('rating_store as s', 's.rating_id', '=', 'r.rating_id')
             ->join('rating_entity as e', 'e.entity_id', '=', 'r.entity_id')
             ->leftJoin('rating_title as t', fn ($join) => $join->on('t.rating_id', '=', 'r.rating_id')->where('t.store_id', $storeId))
             ->where('e.entity_code', 'product')->where('r.is_active', 1)->where('s.store_id', $storeId)

@@ -87,6 +87,27 @@ class CustomerApiTest extends TestCase
         $this->assertSame(['count' => 0, 'percent' => 0], Reviews::make()->summaries([99999])[99999]);
     }
 
+    public function test_reviews_are_not_counted_and_not_asked_for_when_there_are_none(): void
+    {
+        $asked = [];
+        DB::listen(function ($query) use (&$asked) {
+            $asked[] = $query->sql;
+        });
+        $id = (int) DB::table('catalog_product_entity')->where('sku', '24-MB01')->value('entity_id');
+        $known = Reviews::make()->summary($id);
+
+        $asked = [];
+        $list = Reviews::make()->list($id, summary: $known);
+        $this->assertSame($known['count'], $list['total']);
+        $this->assertNotEmpty($list['items']);
+        $this->assertSame([], preg_grep('/count\\(|review_entity_summary/i', $asked));
+
+        $asked = [];
+        $none = Reviews::make()->list($id, summary: ['count' => 0, 'percent' => 0]);
+        $this->assertSame([[], 0, 1], [$none['items'], $none['total'], $none['pages']]);
+        $this->assertSame([], preg_grep('/review/i', $asked));
+    }
+
     public function test_wrong_reviews(): void
     {
         $count = DB::table('review')->count();
