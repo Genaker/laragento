@@ -152,6 +152,7 @@ Listen in `boot()` of a provider. The classes are in `Laragento\Events`, and the
 | `CatalogFound` | `hiddenProducts`, `hiddenCategories`, with `hideProducts([ID])`, `hideCategories([ID])`. It is not in lists, search, the menu and the sitemap, and cannot be bought | `products`, `categories` (IDs that are asked for), `store`, `website` |
 | `TiersFound` | `rows`, with `add($product, $qty, $price)` or `add($product, $qty, percent: 10)`: a price from a quantity, the lowest one wins | `ids`, `group`, `website` |
 | `TotalsCounted` | `credits`: code => `label`, `amount`; money that the shop owes, such as a gift card, pays a part of the total | `cart`, `total` |
+| `App\Events\SitemapAsked` (of the store) | `parts`: a name of your own part of `sitemap.xml`; `urls`: its addresses when `part` is yours | `store`, `part` |
 | `DeliveryFound` | `methods`: code => `code`, `title`, `price`, and `price_text` to show a text in place of the price | `cart` (the sums and lines), `address`, `store` |
 | `AddressesFound` | `addresses`: what a customer chooses from at the checkout, each with an `id` and the fields | `customer` |
 | `PaymentsFound` | `methods`: code => `code`, `title`, `text`, `fields` | `store`, `currency` |

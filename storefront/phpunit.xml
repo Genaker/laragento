@@ -6,6 +6,7 @@
         <!-- the tests of the modules that are installed; only the store: the option testsuite with "Store" -->
         <testsuite name="B2B"><directory>modules/b2b/tests</directory></testsuite>
         <testsuite name="Balances"><directory>modules/balances/tests</directory></testsuite>
+        <testsuite name="Blog"><directory>modules/blog/tests</directory></testsuite>
         <testsuite name="OneClick"><directory>modules/one-click/tests</directory></testsuite>
         <testsuite name="NovaPoshta"><directory>modules/nova-poshta/tests</directory></testsuite>
         <testsuite name="ShoppingLists"><directory>modules/shopping-lists/tests</directory></testsuite>

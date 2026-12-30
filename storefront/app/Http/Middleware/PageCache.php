@@ -57,7 +57,7 @@ class PageCache
     protected function key(Request $request): ?string
     {
         $session = $request->session();
-        if (! Cache::make()->isOn(Cache::FPC) || ! $request->isMethod('GET') || ! $request->routeIs('home', 'page')
+        if (! Cache::make()->isOn(Cache::FPC) || ! $request->isMethod('GET') || ! $request->routeIs('home', 'page', ...config('store.cached_routes', []))
             // a message or a form with mistakes
             || $session->get('_flash.old') || $session->has('errors')
             // somebody before has said that this page is only for one customer

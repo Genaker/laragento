@@ -4,3 +4,5 @@
 /node_modules
 composer.lock
 /public/img
+/public/storage
+/storage/framework/testing

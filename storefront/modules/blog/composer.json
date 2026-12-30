@@ -1,0 +1,11 @@
+{
+    "name": "genaker/laragento-blog",
+    "type": "library",
+    "description": "A blog for the Laragento Storefront: posts, categories, tags, products of a post, search, RSS and the sitemap, edited in the admin panel of the store",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3"
+    },
+    "autoload": { "psr-4": { "Laragento\\Blog\\": "src/" } },
+    "extra": { "laravel": { "providers": ["Laragento\\Blog\\BlogProvider"] } }
+}

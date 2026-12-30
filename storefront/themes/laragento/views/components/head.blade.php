@@ -28,3 +28,4 @@
 <script defer src="{{ app(App\Theme::class)->url('js/store.js') }}"></script>
 <script defer src="/js/alpine-3.17.6.min.js"></script>
 @slots('head')
+@stack('head')
