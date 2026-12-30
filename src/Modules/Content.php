@@ -27,7 +27,7 @@ class Content extends Module
 
     private const PRODUCTS = 'Magento\CatalogWidget\Block\Product\ProductsList';
 
-    private ?\Closure $who = null;
+    private ?\Closure $fills = null;
 
     /** @return array{id: int, identifier: string, title: string, heading: ?string, meta_title: string, meta_description: ?string, parts: array}|null */
     public function page(int|string $page, int|string|null $store = null, int $group = 0): ?array
@@ -166,14 +166,14 @@ class Content extends Module
     }
 
     /**
-     * The products of widgets, with their prices and stock, are kept too, as the texts are: Content::make()->keepProducts(fn () => 'all')
+     * The products of widgets, with their prices and stock, are kept too, as the texts are: Content::make()->keepProducts(fn () => true)
      *
-     * @param  (\Closure(): ?string)|null  $who  a name for the visitors who see the same products and prices (the customer group and the store view are
-     *                                           added to it), null for a visitor with own prices: for that one they are read now
+     * @param  (\Closure(): ?bool)|null  $fills  true: this visitor sees what everybody of the customer group sees, and it is kept for them;
+     *                                           false: a visitor with own prices, who gets the kept products and never puts own ones there; null: read now
      */
-    public function keepProducts(?\Closure $who): void
+    public function keepProducts(?\Closure $fills): void
     {
-        $this->who = $who;
+        $this->fills = $fills;
     }
 
     /** The widgets of products get what is in the shop, with the prices of the customer group */
@@ -181,9 +181,17 @@ class Content extends Module
     {
         $ids = array_values(array_unique(array_merge([], ...array_column($parts, 'ids'))));
         $read = fn () => array_column(Products::make()->cards($ids, $group, $storeId), null, 'id');
-        $who = $ids && $this->who ? ($this->who)() : null;
-        // a kept card has the tag of its product: it is new when Magento says that the product has changed
-        $cards = $ids ? ($who === null ? $read() : Cache::make()->remember(Cache::DATA, 'cms.products.'.md5(implode(',', $ids)).".{$storeId}.{$group}.{$who}", $read)) : [];
+        $fills = $ids && $this->fills ? ($this->fills)() : null;
+        $key = 'cms.products.'.md5(implode(',', $ids)).".{$storeId}.{$group}";
+        if ($fills === false) {
+            // own prices are seen on the page of a product; here are the ones of everybody, when somebody has put them there
+            $kept = Cache::make()->get(Cache::DATA, $key);
+            $kept && Cache::make()->tag(...$kept['tags']);
+            $cards = $kept ? $kept['value'][1] : $read();
+        } else {
+            // a kept card has the tag of its product: it is new when Magento says that the product has changed
+            $cards = $ids ? ($fills ? Cache::make()->remember(Cache::DATA, $key, $read) : $read()) : [];
+        }
         $shown = [];
         foreach ($parts as $part) {
             if ($part['type'] === 'products') {

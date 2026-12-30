@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Providers\StoreProvider;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Laragento\B2B\Baskets;
@@ -36,19 +37,38 @@ class CustomerPriceTest extends TestCase
         // right after a change of the settings nothing is kept
         DB::table('core_config_data')->update(['updated_at' => '2020-01-01 00:00:00']);
         $this->price('24-MB01', 24.37);
+        // this one is in a widget of the home page: a CMS block is kept with its products, one for all; the own price is on the page of the product
+        $this->price('24-MB02', 51.23);
+        // nothing is kept yet: the customer sees the own price and does not put it there for the others
+        $this->login('vip');
+        $this->get('/')->assertSee('$51.23');
+        $this->post('/customer/logout');
+        $this->login('usual');
+        $this->get('/')->assertSee('$59.00')->assertDontSee('$51.23');
+        $this->post('/customer/logout');
         // twice: at first the page is counted, then it comes from the cache
         foreach ([1, 2] as $time) {
             $this->bag()->assertSee('$34.00')->assertDontSee('$24.37');
+            $this->get('/')->assertSee('$59.00')->assertDontSee('$51.23');
             $this->login('vip');
+            $this->get('/')->assertSee('$59.00')->assertDontSee('$51.23');
+            $this->get('/fusion-backpack.html')->assertSee('$51.23');
             $this->bag()->assertSee('$24.37')->assertHeader('X-Laragento-Cache', 'SKIP');
             $this->get('/gear/bags.html')->assertSee('$24.37');
             $this->get('/catalogsearch/result?q=joust')->assertSee('$24.37');
             $this->post('/customer/logout');
             $this->login('usual');
+            $this->get('/')->assertSee('$59.00')->assertDontSee('$51.23');
             $this->bag()->assertDontSee('$24.37');
             $this->post('/customer/logout');
         }
         $this->bag()->assertHeader('X-Laragento-Cache', 'HIT')->assertDontSee('$24.37');
+
+        // STORE_CACHE_CMS_PRODUCTS=not-personal: the own price is in the block too
+        config(['store.cache_cms_products' => 'not-personal']);
+        (fn () => $this->bootCache())->call(new StoreProvider($this->app));
+        $this->login('vip');
+        $this->get('/')->assertSee('$51.23');
     }
 
     public function test_the_cart_and_the_order(): void

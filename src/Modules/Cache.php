@@ -13,7 +13,7 @@ use Psr\SimpleCache\CacheInterface;
  * As in Magento, it has types, and each of them can be switched off or cleared alone:
  *
  *   config   settings, websites and store views, currencies
- *   data     the menu, the attributes for the filters, the texts of pages, blocks and widgets (the products in them after Content::keepProducts()),
+ *   data     the menu, the attributes for the filters, the texts of pages, blocks and widgets (with the products in them after Content::keepProducts()),
  *            the lines of a cart until the cart changes
  *   FPC      whole pages; the library does not make pages, the application puts them here
  *

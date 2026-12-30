@@ -39,6 +39,9 @@ return [
     // types of the cache that are on, see Laragento\Modules\Cache
     'cache' => array_values(array_filter(array_map('trim', explode(',', (string) env('STORE_CACHE', 'config,data,FPC'))))),
     'cache_seconds' => (int) env('STORE_CACHE_SECONDS', 3600),
+    // the products in the widgets of CMS pages and blocks, with their prices and stock: "all" keeps one copy for everybody of a customer group, also for
+    // customers with own prices (those are on the page of a product); "not-personal" reads them each time for such customers; "none" for everybody
+    'cache_cms_products' => env('STORE_CACHE_CMS_PRODUCTS', 'all'),
     // load balancers or a CDN in front of the store, whose X-Forwarded-For is believed: addresses, or * for all. Without it every visitor has the address of the proxy
     'proxies' => env('STORE_PROXIES') === '*' ? '*' : array_values(array_filter(array_map('trim', explode(',', (string) env('STORE_PROXIES', ''))))),
     // computers that may clear it, as Magento does for Varnish

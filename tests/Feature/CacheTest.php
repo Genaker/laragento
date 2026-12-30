@@ -192,7 +192,7 @@ class CacheTest extends TestCase
         $this->assertGreaterThan(0, $about('catalog_product_index_price'));
 
         // the products of the widgets are kept too when the application says so, until their tag is cleared; not for a visitor with own prices
-        Content::make()->keepProducts(fn () => 'all');
+        Content::make()->keepProducts(fn () => true);
         $this->assertEquals($without, $read());
         $this->assertEquals($without, $read());
         $this->assertSame(0, $about('catalog_product_index_price') + $about('cataloginventory_stock'));
@@ -200,7 +200,12 @@ class CacheTest extends TestCase
         Cache::make()->clearTags(["cat_p_{$product}"]);
         $read();
         $this->assertGreaterThan(0, $about('catalog_product_index_price'));
-        Content::make()->keepProducts(fn () => null);
+        // a visitor with own prices takes what is kept and puts nothing there
+        Content::make()->keepProducts(fn () => false);
+        $this->assertEquals($without, $read());
+        $this->assertSame(0, $about('catalog_product_index_price'));
+        Cache::make()->clearTags(["cat_p_{$product}"]);
+        $read();
         $read();
         $this->assertGreaterThan(0, $about('catalog_product_index_price'));
         Content::make()->keepProducts(null);

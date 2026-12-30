@@ -142,8 +142,15 @@ class StoreProvider extends ServiceProvider
     protected function bootCache(): void
     {
         $types = config('store.cache');
-        // a CMS page or block is kept whole, with the products of its widgets; a customer with own prices or an own catalog gets them read now
-        Content::make()->keepProducts(fn () => $this->app->make('request')->attributes->get('personal') ? null : 'all');
+        // the products in the widgets of a CMS page or block, see STORE_CACHE_CMS_PRODUCTS
+        $isPersonal = fn () => (bool) $this->app->make('request')->attributes->get('personal');
+        Content::make()->keepProducts(match (config('store.cache_cms_products')) {
+            // one copy for all; own prices are on the page of a product, and a customer who has them never fills the copy of the others
+            'all' => fn () => ! $isPersonal(),
+            // a customer with own prices or an own catalog gets them read each time
+            'not-personal' => fn () => $isPersonal() ? null : true,
+            default => null,
+        });
         Cache::make()->using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);
     }
 }

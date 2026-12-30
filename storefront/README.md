@@ -491,8 +491,9 @@ of them, set `DB_PERSISTENT=false` and put PgBouncer in front of the database. A
 | `FPC` | Ready pages: home, products, categories, texts. Every customer group, language and currency has its own |
 
 The type `data` also keeps CMS pages, blocks and widgets whole: their texts and the products inside them, with prices and stock. A product
-there is new when Magento says that it has changed (see below) or after `STORE_CACHE_SECONDS`; a customer with own prices or an own catalog gets them
-read each time. The pages of products and categories are always read from the database. A text that is saved in the admin panel of Magento is shown at once: one short query a page
+there is new when Magento says that it has changed (see below) or after `STORE_CACHE_SECONDS`; they are the same for everybody of a customer group, so a customer
+with own prices (B2B) sees those on the page of a product. `STORE_CACHE_CMS_PRODUCTS` changes it: `all` is this, `not-personal` reads the products of a block
+each time for a customer with own prices or an own catalog, `none` for everybody. The pages of products and categories are always read from the database. A text that is saved in the admin panel of Magento is shown at once: one short query a page
 looks whether something has changed. A visitor without a login and without a cart costs no query for a customer or a cart.
 The lines of a cart (the small cart of each page) are kept until the cart changes, here or in Magento; the sums and the stock of the checkout are counted each time.
 
