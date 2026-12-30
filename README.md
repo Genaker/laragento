@@ -818,10 +818,10 @@ the pages that have to be built.
 
 | | Magento Luma | Laragento Storefront |
 |---|---|---|
-| Category page, server time (MySQL / PostgreSQL) | 237 ms / 283 ms | 66 ms / 57 ms |
-| Product page, server time (MySQL / PostgreSQL) | 138 ms / 213 ms | 46 ms / 43 ms |
-| Database queries for a category page | 158 | 31 |
-| Category pages per second, 6 PHP workers (MySQL / PostgreSQL) | 13.5 / 9.3 | 58.6 / 60.6 |
+| Category page, server time (MySQL / PostgreSQL) | 239 ms / 234 ms | 60 ms / 53 ms |
+| Product page, server time (MySQL / PostgreSQL) | 129 ms / 130 ms | 36 ms / 37 ms |
+| Database queries for a category page | 158 | 19 |
+| Category pages per second, 8 PHP workers (MySQL / PostgreSQL) | 18.0 / 15.5 | 51.9 / 59.5 |
 | Requests and weight of a category page in the browser | 236 requests, 3.33 MB | 30 requests, 0.32 MB |
 | JavaScript | 2.5–2.9 MB | 67 KB |
 
@@ -845,9 +845,9 @@ Web Vitals on a phone, Luma → Storefront (medians of three Lighthouse runs):
   <img src="storefront/docs/performance/pages-per-second.png" width="100%" alt="Pages per second: Laragento Storefront and Magento Luma">
 </p>
 
-It is one laptop, the built-in PHP server and a catalog of 2,000 products; Luma was measured as installed, without minification and
-compression. How it was measured, every number and the limits are in the report:
-[Magento Luma and Laragento Storefront: performance and functions (PDF)](storefront/docs/performance/laragento-storefront-vs-luma-performance.pdf).
+It is one laptop, Apache with PHP-FPM, lists from OpenSearch, and a catalog of 2,000 products; Luma was measured as installed, without minification and
+compression. All numbers, the features and how it was measured are in the report:
+[Laragento Storefront: performance and features (PDF)](storefront/docs/performance/laragento-storefront-vs-luma-performance.pdf).
 
 # A model for another table
 
