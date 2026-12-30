@@ -4,6 +4,7 @@ namespace Laragento\Blog\Admin;
 
 use App\Admin\Grid;
 use Illuminate\Database\Query\Builder;
+use Laragento\Blog\Checklist;
 
 class PostGrid extends Grid
 {
@@ -46,7 +47,7 @@ class PostGrid extends Grid
         $of = fn (string $what) => $this->db()->table("laragento_blog_post_{$what}")->where('post_id', $id)->pluck("{$what}_id")->all();
 
         return $post ? [
-            'title' => $post->title, 'post' => $post, 'stores' => [0 => __('All Store Views')] + $this->stores(), 'chosen' => $of('category'),
+            'title' => $post->title, 'post' => $post, 'checks' => app(Checklist::class)->of($post, count($of('category')), count($of('product'))), 'stores' => [0 => __('All Store Views')] + $this->stores(), 'chosen' => $of('category'),
             'categories' => $this->db()->table('laragento_blog_category')->orderBy('position')->orderBy('name')->pluck('name', 'id')->all(),
             'tags' => $this->db()->table('laragento_blog_tag')->whereIn('id', $of('tag'))->orderBy('name')->pluck('name')->implode(', '),
             'skus' => $this->db()->table('catalog_product_entity')->whereIn('entity_id', $of('product'))->orderBy('sku')->pluck('sku')->implode(', '),

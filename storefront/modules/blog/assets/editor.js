@@ -8,8 +8,11 @@ document.addEventListener('DOMContentLoaded', () => {
         height: '34rem',
         buttonList: [
             ['undo', 'redo'], ['blockStyle'], ['bold', 'italic', 'underline', 'strike'], ['fontColor', 'backgroundColor'],
-            ['align', 'list_bulleted', 'list_numbered', 'blockquote', 'hr'], ['link', 'image', 'video', 'table'], ['removeFormat'], ['codeView', 'fullScreen'],
+            ['align', 'list_bulleted', 'list_numbered', 'blockquote', 'hr'], ['link', 'image', 'video', 'table', 'template'], ['removeFormat'], ['codeView', 'fullScreen'],
         ],
+        // the ready blocks and the classes that they use
+        template: { items: config.blocks },
+        allowedClassName: 'blog-columns|blog-note|blog-button',
         image: { uploadUrl: config.upload, uploadHeaders: { 'X-CSRF-TOKEN': config.token, Accept: 'application/json' }, createUrlInput: true },
     });
     area.form.addEventListener('submit', () => { area.value = editor.$.html.get(); });

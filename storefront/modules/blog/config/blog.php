@@ -12,6 +12,10 @@ return [
     'recent' => (int) env('STORE_BLOG_RECENT', 5),
     // posts about a product on its page; 0 hides the block
     'on_product' => (int) env('STORE_BLOG_ON_PRODUCT', 3),
+    // the list "In this post" from the headings of the text, when there are this many of them; 0 is never
+    'contents' => (int) env('STORE_BLOG_CONTENTS', 3),
+    // "5 min read" next to the date, counted with this many words in a minute; 0 hides it
+    'words_in_minute' => (int) env('STORE_BLOG_WORDS_IN_MINUTE', 200),
     // where the uploaded pictures of posts are kept: a disk of config/filesystems.php and a folder on it
     'disk' => env('STORE_BLOG_DISK', 'public'),
     'folder' => env('STORE_BLOG_FOLDER', 'blog'),

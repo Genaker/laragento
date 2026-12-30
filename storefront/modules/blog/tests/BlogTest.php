@@ -34,8 +34,8 @@ class BlogTest extends TestCase
         $news = $editor->saveCategory(null, ['name' => 'News']);
         $editor->saveCategory(null, ['name' => 'Hidden', 'is_active' => false]);
         $post = fn (string $title, array $more = []) => $editor->savePost(null, $more + ['title' => $title, 'is_active' => true, 'published_at' => '2026-12-01 10:00:00']);
-        $post('How to choose a bag', ['short_content' => 'Five things to look at.', 'content' => '<p>Take a <b>duffle</b> bag.</p>', 'author' => 'Anna Bond', 'categories' => [$news],
-            'tags' => ['Bags', 'Travel'], 'skus' => ['24-MB01'], 'image' => 'wysiwyg/bag.jpg', 'meta_description' => 'About bags']);
+        $post('How to choose a bag', ['short_content' => 'Five things to look at.', 'content' => '<h2>Size</h2><p>Take a <b>duffle</b> bag.</p><p>[products 24-MB04, no-such-sku]</p><h2>Zippers &amp; pockets</h2><p>Look.</p><h3 id="own">Inside</h3><p>End.</p>', 'author' => 'Anna Bond', 'categories' => [$news],
+            'tags' => ['Bags', 'Travel'], 'skus' => ['24-MB01', '24-MB04'], 'image' => 'wysiwyg/bag.jpg', 'meta_description' => 'About bags']);
         $post('Winter sale', ['published_at' => '2026-12-05 10:00:00', 'categories' => [$news], 'tags' => ['bags']]);
         $post('Yoga at home', ['published_at' => '2026-12-03 10:00:00']);
         $post('A draft', ['is_active' => false]);
@@ -49,7 +49,10 @@ class BlogTest extends TestCase
             ->assertDontSee('From the future')->assertDontSee('Of another store view')->assertSee('rel="prev"', false);
         $this->get('/blog?p=3')->assertNotFound();
 
-        $this->get('/blog/how-to-choose-a-bag')->assertOk()->assertSee('<b>duffle</b>', false)->assertSee('Anna Bond')->assertSee('About bags')->assertSee('/blog/tag/travel', false)
+        $this->get('/blog/how-to-choose-a-bag')->assertOk()->assertSee('<b>duffle</b>', false)
+            // the headings are the list of the post, the line with SKUs is a card with its button, and the time to read is counted
+            ->assertSeeInOrder(['In this post', 'href="#size-1"', 'href="#zippers-pockets-2"', 'href="#own"', '<h2 id="size-1">Size</h2>', 'data-product="'.$this->id('24-MB04').'"', '<h3 id="own">'], false)
+            ->assertDontSee('[products')->assertSeeInOrder(['Products of this post', 'Joust Duffle Bag'])->assertSee('1 min read')->assertSee('Anna Bond')->assertSee('About bags')->assertSee('/blog/tag/travel', false)
             ->assertSee('/blog/category/news', false)->assertSee('Joust Duffle Bag')->assertSee('BlogPosting')->assertSee('Winter sale');
         foreach (['a-draft', 'from-the-future', 'of-another-store-view', 'nothing'] as $key) {
             $this->get("/blog/{$key}")->assertNotFound();
@@ -90,7 +93,7 @@ class BlogTest extends TestCase
         $this->assertSame(['iak-obrati-sumku', false], [$post->url_key, (bool) $post->is_active]);
         $this->get('/blog/iak-obrati-sumku')->assertNotFound();
         $this->get('/blog')->assertOk()->assertSee('There are no posts yet');
-        $this->get("/manage/blog-posts/{$post->id}")->assertOk()->assertSee('Our guides');
+        $this->get("/manage/blog-posts/{$post->id}")->assertOk()->assertSee('Our guides')->assertSee('Before you publish')->assertSeeInOrder(['○', 'The post is in a category'])->assertSee('Two columns');
 
         $fields = ['title' => 'Як обрати сумку', 'url_key' => '', 'store_id' => 0, 'content' => '<p>Текст</p>', 'is_active' => 1, 'published_at' => '2026-12-01T10:00',
             'categories' => [$category, 99999], 'tags' => "Сумки, Поради\nСумки", 'skus' => '24-MB01, no-such-sku'];
@@ -103,6 +106,7 @@ class BlogTest extends TestCase
         $this->get('/blog')->assertOk()->assertSee('Як обрати сумку')->assertHeader('X-Laragento-Cache', 'MISS');
         $this->get('/blog')->assertOk()->assertSee('Як обрати сумку')->assertHeader('X-Laragento-Cache', 'HIT');
         $this->get('/blog/iak-obrati-sumku')->assertOk()->assertSee('Текст')->assertSee('/blog/category/guides', false);
+        $this->get("/manage/blog-posts/{$post->id}")->assertOk()->assertSeeInOrder(['✓', 'The post is in a category', '✓', 'The post has products to buy']);
         $this->get('/manage/blog-posts/data')->assertOk()->assertJsonPath('data.0.title', 'Як обрати сумку');
 
         // a picture from the editor and the main picture of the post

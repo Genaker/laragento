@@ -7,11 +7,12 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Laragento\Blog\Blog;
+use Laragento\Blog\Content;
 use Laragento\Modules\Products;
 
 class BlogController
 {
-    public function __construct(protected Blog $blog, protected Shop $shop) {}
+    public function __construct(protected Blog $blog, protected Shop $shop, protected Content $content) {}
 
     public function index(Request $request): View
     {
@@ -40,8 +41,10 @@ class BlogController
     {
         $post = $this->blog->post($key) ?? abort(404);
 
-        return view('blog.post', ['post' => $post, 'related' => $this->blog->related($post),
-            'products' => $post['products'] ? Products::make()->cards($post['products'], $this->shop->group(), $this->shop->store()) : []]);
+        return view('blog.post', $this->content->of((string) $post['content']) + ['post' => $post, 'related' => $this->blog->related($post),
+            // without the ones that the text shows already
+            'products' => $post['products'] ? array_values(array_filter(Products::make()->cards($post['products'], $this->shop->group(), $this->shop->store()),
+                fn ($card) => ! in_array($card['sku'], $this->content->skus((string) $post['content']), true))) : []]);
     }
 
     public function feed(): Response

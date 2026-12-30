@@ -27,6 +27,19 @@ Then in `.env` of the store: `STORE_ENTERPRISE=blog`. Without it nothing of the 
   or for one, so each language has its own posts.
 - A post has its own title and description for search engines, `BlogPosting` data and Open Graph tags.
 
+## Posts that sell
+
+As the blog builders of other platforms do it, a post is a page to buy from:
+
+- **Products inside the text.** A line `[products 24-MB01, 24-MB04]` in the text becomes the cards of these products, with the price of
+  the customer, the colors and the buttons of the store. The list "Products of this post" under the text has the other products of the post.
+- **"In this post".** From three headings on, the post starts with the list of them, with links (`STORE_BLOG_CONTENTS`).
+- **Time to read**, "5 min read", next to the date (`STORE_BLOG_WORDS_IN_MINUTE`).
+- **Ready blocks** in the editor, the button "Template": products to buy, two columns, a note, a button. They look the same in the editor
+  and on the page.
+- **"Before you publish"** next to the post: nine checks for readers and search engines (the length of the title and of the description,
+  a main picture, 300 words, headings, descriptions of the pictures, a category, products). They advise, they forbid nothing.
+
 ## For the admin
 
 The admin panel of the store (`STORE_ADMIN`) has "Blog posts" and "Blog categories", for the admins who may edit the pages in Magento
@@ -67,6 +80,8 @@ Made by a migration of Laravel, all new: `laragento_blog_post`, `laragento_blog_
 | `STORE_BLOG_PER_PAGE` | Posts on a page | `10` |
 | `STORE_BLOG_RECENT` | Posts in "Recent posts" | `5` |
 | `STORE_BLOG_ON_PRODUCT` | Posts on the page of a product; `0` hides them | `3` |
+| `STORE_BLOG_CONTENTS` | From how many headings the list "In this post" is shown; `0` is never | `3` |
+| `STORE_BLOG_WORDS_IN_MINUTE` | For the time to read; `0` hides it | `200` |
 | `STORE_BLOG_FEED` | The RSS feed | `true` |
 | `STORE_BLOG_DISK`, `STORE_BLOG_FOLDER` | Where the uploaded pictures are | `public`, `blog` |
 
@@ -75,7 +90,7 @@ The same keys are in `config/blog.php` of the module (`config('blog.per_page')`)
 ## Change it
 
 The templates are `blog/index`, `blog/post`, `blog/teaser`, `blog/sidebar`, `blog/feed`, `blog/product`, `blog/footer`: a theme
-replaces one with a file of the same name. `Laragento\Blog\Blog` reads (`posts()`, `post()`, `recent()`, `ofProduct()`...),
+replaces one with a file of the same name. `Laragento\Blog\Content` makes the page of a text (headings, products, minutes), `Laragento\Blog\Checklist` the checks. `Laragento\Blog\Blog` reads (`posts()`, `post()`, `recent()`, `ofProduct()`...),
 `Laragento\Blog\Editor` writes (`savePost()`, `saveCategory()`...), so posts can be made from your own code or an import.
 
 Not here: comments of visitors, and counting how many times a post was read (it would make a write on every visit of a cached page).
