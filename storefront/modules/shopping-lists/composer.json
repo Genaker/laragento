@@ -1,0 +1,11 @@
+{
+    "name": "genaker/laragento-shopping-lists",
+    "type": "library",
+    "description": "Named shopping lists of a customer for the Laragento Storefront",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3"
+    },
+    "autoload": { "psr-4": { "Laragento\\ShoppingLists\\": "src/" } },
+    "extra": { "laravel": { "providers": ["Laragento\\ShoppingLists\\ShoppingListsProvider"] } }
+}

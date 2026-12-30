@@ -6,6 +6,9 @@
     "require": {
         "php": "^8.3"
     },
+    "suggest": {
+        "genaker/laragento-shopping-lists": "For \"shared-lists\": a shopping list that the company sees"
+    },
     "autoload": { "psr-4": { "Laragento\\B2B\\": "src/" } },
     "extra": { "laravel": { "providers": ["Laragento\\B2B\\B2BProvider"] } }
 }

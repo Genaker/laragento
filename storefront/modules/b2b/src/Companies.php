@@ -2,12 +2,12 @@
 
 namespace Laragento\B2B;
 
-use App\ShoppingLists\SharingAsked;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Laragento\Events\OrderPlaced;
 use Laragento\Events\OrderPlacing;
 use Laragento\Modules\ModuleException;
+use Laragento\ShoppingLists\SharingAsked;
 
 /**
  * Customers of Magento who buy for one company. A customer is in one company or in none.

@@ -1,7 +1,5 @@
 <?php
 
-use App\Enterprise\Credits;
-use App\Features;
 use App\Letters;
 use App\Overrides;
 use Illuminate\Support\Facades\Artisan;
@@ -77,15 +75,6 @@ Artisan::command('laragento:payments:expire', function () {
     }
 })->purpose('Cancel the orders that nobody has paid for in time, see PAYMENTS_MINUTES in .env');
 Schedule::command('laragento:payments:expire')->everyTenMinutes()->withoutOverlapping();
-
-if (app(Features::class)->all()) {
-    Artisan::command('laragento:balances:settle', function () {
-        foreach (app(Credits::class)->settle() as $what => $count) {
-            $this->line("{$what}: {$count}");
-        }
-    })->purpose('Gift cards, credit and points after what was done in Magento: canceled, refunded, complete');
-    Schedule::command('laragento:balances:settle')->everyFiveMinutes()->withoutOverlapping();
-}
 
 // a payment without a provider, such as a bank account: your own process can call these, or Payments::confirm() and decline() in PHP
 Artisan::command('laragento:payments:waiting {method=bankaccount}', function (string $method) {

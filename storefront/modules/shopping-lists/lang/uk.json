@@ -1,0 +1,21 @@
+{
+    "My Shopping Lists": "Мої списки покупок",
+    "Add to a shopping list": "Додати до списку покупок",
+    "Save the cart as a shopping list": "Зберегти кошик як список покупок",
+    "Name of the list": "Назва списку",
+    "You have no lists yet. Make one here, on the page of a product or from your cart.": "Списків ще немає. Створіть список тут, на сторінці товару або з кошика.",
+    "Rename": "Перейменувати",
+    "Remove the list?": "Видалити список?",
+    "Remove the list": "Видалити список",
+    "Which list?": "До якого списку?",
+    "A new list": "Новий список",
+    "My list": "Мій список",
+    "The product is in the list \":name\".": "Товар у списку «:name».",
+    "You have :count lists already, remove one of them.": "У вас уже :count списків, видаліть один із них.",
+    "There are :count products in this list already.": "У цьому списку вже :count товарів.",
+    "This product cannot be in a list.": "Цей товар не можна додати до списку.",
+    "A product that is not sold any more": "Товар, який більше не продається",
+    "A list of :name": "Список, який веде :name",
+    "Lists of colleagues": "Списки колег",
+    "My company sees this list": "Моя компанія бачить цей список"
+}

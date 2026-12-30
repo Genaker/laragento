@@ -240,12 +240,14 @@ the price index of Magento. An order that is made in Magento itself sends nothin
 ### Modules
 
 A larger feature is a package of Composer in the folder `modules/`, with its own classes, routes, config, migrations, templates, translations and
-tests. B2B is one: `modules/b2b`. The store has a "path" repository for `modules/*` in `composer.json`, so a module is installed and removed as
+tests. The store comes with three: `modules/b2b`, `modules/balances` (gift cards, store credit, points) and `modules/shopping-lists`.
+The store has a "path" repository for `modules/*` in `composer.json`, so a module is installed and removed as
 any other package, and its provider is found by Laravel itself:
 
 ```
 composer require genaker/laragento-b2b:@dev     # then: php artisan migrate
 composer remove genaker/laragento-b2b           # its tables stay
+# the same with genaker/laragento-balances and genaker/laragento-shopping-lists
 ```
 
 The store does not know its modules. A module uses the same things as your own code, in its provider:
@@ -529,13 +531,14 @@ The migrations make the tables `laragento_*` in the database of Magento, next to
 | `login-only` | A visitor sees only the login, the registration and the contact page | |
 | `approval` | A request in place of the registration | Account requests: approve, reject, or make a customer without a request |
 
-B2B is a module of its own: the Composer package `genaker/laragento-b2b` in the folder `modules/b2b`, see [Modules](#modules). The store works without it:
-`composer remove genaker/laragento-b2b` takes B2B away, `composer require genaker/laragento-b2b:@dev` brings it back.
+All of it is in three modules, packages of Composer in the folder `modules/`, see [Modules](#modules): `genaker/laragento-balances` (gift cards, store credit,
+points), `genaker/laragento-shopping-lists` and `genaker/laragento-b2b`. The store works without them: `composer remove genaker/laragento-b2b` takes B2B away,
+`composer require genaker/laragento-b2b:@dev` brings it back.
 
 `b2b` is one word for `customer-prices`, `customer-catalog`, `quick-order`, `min-order`, `company-addresses`, `payment-terms`, `quote-requests`, `matrix`,
 `po-number`, `delivery-date`, `company-methods`, `shared-lists` and `units`.
 `login-only` and `approval` are always written apart, because they close the store, and `order-approval` too, because it stops orders.
-The features of the store are in `config/enterprise.php`; a module adds its own to that list.
+Every module adds its features to the list `features` of the config `enterprise`.
 
 Gift cards can be sold: make a virtual product in Magento and write its SKU into `STORE_GIFT_CARDS`. When the order is paid, the customer gets a card for the price of the product.
 

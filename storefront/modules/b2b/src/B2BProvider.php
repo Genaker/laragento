@@ -4,7 +4,6 @@ namespace Laragento\B2B;
 
 use App\Events\PageAsked;
 use App\Features;
-use App\ShoppingLists\SharingAsked;
 use App\Slots;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Event;
@@ -28,6 +27,7 @@ use Laragento\Events\OrderPlaced;
 use Laragento\Events\OrderPlacing;
 use Laragento\Events\PaymentsFound;
 use Laragento\Events\TiersFound;
+use Laragento\ShoppingLists\SharingAsked;
 
 /**
  * B2B is a module of its own: companies with supervisors, prices and the catalog of customers, a store only for customers, accounts by request,
@@ -57,7 +57,7 @@ class B2BProvider extends ServiceProvider
         config([
             'enterprise.features' => [...config('enterprise.features'), ...self::FEATURES],
             'enterprise.groups' => config('enterprise.groups') + self::GROUPS,
-            'store.module_namespaces' => [...config('store.module_namespaces', []), 'Laragento\\B2B\\'],
+            'store.module_namespaces' => [...config('store.module_namespaces', []), 'Laragento\\B2B\\', 'Laragento\\B2B\\Http\\'],
         ]);
         foreach ([Buyer::class, CustomerPrices::class, CustomerCatalog::class, AccountRequests::class] as $class) {
             $this->app->scoped($class);
