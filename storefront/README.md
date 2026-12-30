@@ -493,7 +493,15 @@ of them, set `DB_PERSISTENT=false` and put PgBouncer in front of the database. A
 The type `data` also keeps CMS pages, blocks and widgets whole: their texts and the products inside them, with prices and stock. A product
 there is new when Magento says that it has changed (see below) or after `STORE_CACHE_SECONDS`; they are the same for everybody of a customer group, so a customer
 with own prices (B2B) sees those on the page of a product. `STORE_CACHE_CMS_PRODUCTS` changes it: `all` is this, `not-personal` reads the products of a block
-each time for a customer with own prices or an own catalog, `none` for everybody. The pages of products and categories are always read from the database. A text that is saved in the admin panel of Magento is shown at once: one short query a page
+each time for a customer with own prices or an own catalog, `none` for everybody. The page of a category is always read from the database.
+
+The page of a product is kept in another way (`STORE_CACHE_PRODUCTS=version`): what the product is — its texts, attributes, pictures, variants,
+options and related products — is kept, and each page asks with one short query whether it was saved since: the time of the last save of the product,
+of the products inside it and of its related ones, and the number of reviews. Not saved: it comes from the cache; saved: it is read again at once.
+Prices and stock are never kept. One more call reads them for the product, its variants and its related products and puts them in, so a new price,
+an order or the own price of a customer is there at once. A change written straight into the database without the time of the save is seen after
+`STORE_CACHE_SECONDS` or `php artisan cache:clear`. A customer with an own catalog always gets everything read.
+`STORE_CACHE_PRODUCTS=none` reads everything each time. A text that is saved in the admin panel of Magento is shown at once: one short query a page
 looks whether something has changed. A visitor without a login and without a cart costs no query for a customer or a cart.
 The lines of a cart (the small cart of each page) are kept until the cart changes, here or in Magento; the sums and the stock of the checkout are counted each time.
 

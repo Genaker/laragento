@@ -2,7 +2,9 @@
 
 namespace Laragento\Modules;
 
+use Illuminate\Container\Container;
 use Illuminate\Support\Collection;
+use Laragento\Events\CatalogFound;
 use Laragento\Fields;
 use Laragento\Eav\Values;
 use Laragento\Media\Gallery;
@@ -32,6 +34,8 @@ class Products extends Module
 
     public const PARTS = ['gallery', 'configurations', 'swatches', 'attributes', 'options', 'related', 'upsell', 'crosssell', 'grouped'];
 
+    private ?\Closure $keeps = null;
+
     /**
      * The main part of the page; null when a visitor cannot open it: switched off, hidden or of another website
      *
@@ -57,7 +61,7 @@ class Products extends Module
             return null;
         }
 
-        return Cache::make()->batch(function () use ($id, $group, $storeId, $with, $fields) {
+        $read = fn () => Cache::make()->batch(function () use ($id, $group, $storeId, $with, $fields) {
             if ($fields->isAll() && array_intersect(array_keys(self::LINKS), $with)) {
                 $this->prepare($id, $group, $storeId);
             }
@@ -65,6 +69,101 @@ class Products extends Module
 
             return $fields->pick($main && $with ? $this->load([$main], $with, $group, $storeId)[0] : $main);
         });
+        if (! $fields->isAll() || ! $this->keeps || ! ($this->keeps)()) {
+            return $read();
+        }
+        $kept = Cache::make()->remember(Cache::DATA, "product.{$id}.{$storeId}.{$group}.".implode(',', $with), $read, [],
+            fn () => $this->version($id, $storeId));
+
+        return $kept ? $this->withMoney($kept, $group, $storeId) : null;
+    }
+
+    /**
+     * The prices and the stock of a kept product are never kept: they are read with one call and put into it, for the product itself,
+     * its variants and the products it leads to.
+     */
+    protected function withMoney(array $product, int $group, int $storeId): array
+    {
+        $lists = array_intersect([...array_keys(self::LINKS), 'grouped'], array_keys($product));
+        $cards = [$product['id'], ...array_merge([], ...array_map(fn ($list) => array_column($product[$list], 'id'), $lists))];
+        $variants = array_column($product['configurations']['variants'] ?? [], 'id');
+
+        return Cache::make()->batch(function () use ($product, $group, $storeId, $lists, $cards, $variants) {
+            $prices = $this->prices($cards, $group, $storeId);
+            $own = $variants ? Prices::make()->many($variants, $group, 1, $storeId) : [];
+            $regular = $variants ? Prices::make()->regular($variants, $storeId) : [];
+            $sellable = array_flip(Stock::make()->sellable([...$cards, ...$variants], $storeId));
+            $fresh = fn (array $card) => array_merge($card, $prices[$card['id']], ['in_stock' => isset($sellable[$card['id']])]);
+            $product = $fresh($product);
+            foreach ($lists as $list) {
+                $product[$list] = array_map($fresh, $product[$list]);
+            }
+            foreach ($variants as $at => $id) {
+                $product['configurations']['variants'][$at] = array_merge($product['configurations']['variants'][$at], [
+                    'price' => $own[$id] ?? null,
+                    'old_price' => $this->oldPrice($own[$id] ?? null, $regular[$id] ?? null),
+                    'in_stock' => isset($sellable[$id]),
+                ]);
+            }
+            if (in_array($product['type'], ['simple', 'virtual', 'downloadable'], true)) {
+                $product['tiers'] = $this->tiers($product['id'], $group, $storeId);
+            }
+
+            return $product;
+        });
+    }
+
+    /** @return array of ['qty', 'price'] */
+    protected function tiers(int $id, int $group, int $storeId): array
+    {
+        $tiers = Prices::make()->tiers($id, $group, $storeId);
+
+        return array_map(fn ($qty, $price) => ['qty' => (float) $qty, 'price' => $price], array_keys($tiers), $tiers);
+    }
+
+    /**
+     * What a product is, without its prices and stock, is kept while nothing of it has changed: Products::make()->keep(fn () => true)
+     * One short query a page asks whether it has, see version(). The prices and the stock are read every time, see withMoney().
+     *
+     * @param  (\Closure(): bool)|null  $when  false for a visitor who sees other products than the customer group
+     */
+    public function keep(?\Closure $when): void
+    {
+        $this->keeps = $when;
+    }
+
+    /**
+     * A few numbers that are others after a change of the product, of the products inside it and of the ones it leads to. Magento writes
+     * "updated_at" with a save and a mass update, but not into a configurable product when a product inside is saved, so those are asked too.
+     */
+    protected function version(int $id, int $storeId): string
+    {
+        $ids = '(select ? union all select product_id from catalog_product_super_link where parent_id = ? '
+            .'union all select linked_product_id from catalog_product_link where product_id = ?)';
+        $row = $this->db()->selectOne(
+            "select (select max(updated_at) from catalog_product_entity where entity_id in {$ids}) as v0, "
+            ."(select count(*) from catalog_product_entity where entity_id in {$ids}) as v1, "
+            .'(select count(*) from review where entity_pk_value = ? and status_id = 1) as v2, '
+            .'(select max(type_id) from catalog_product_entity where entity_id = ?) as v3, '
+            .'(select count(*) from catalog_product_option where product_id = ?) as v4, '
+            .'(select max(option_id) from catalog_product_option where product_id = ?) as v5',
+            array_fill(0, 10, $id)
+        );
+
+        return implode('|', array_map('strval', (array) $row)).'|'.$this->hidden($id, $storeId);
+    }
+
+    /** What a listener of CatalogFound hides of the product, such as from one customer group. Nobody listens: nothing is asked */
+    protected function hidden(int $id, int $storeId): string
+    {
+        $application = Container::getInstance();
+        if (! $application->bound('events') || ! $application->make('events')->hasListeners(CatalogFound::class)) {
+            return '';
+        }
+        $ids = [$id, ...$this->db()->table('catalog_product_super_link')->where('parent_id', $id)->pluck('product_id')->all(),
+            ...$this->db()->table('catalog_product_link')->where('product_id', $id)->pluck('linked_product_id')->all()];
+
+        return implode(',', array_diff($ids, Catalog::make()->shown($ids, $storeId)));
     }
 
     /** Everything about a product with one call: get() with all PARTS */
@@ -87,12 +186,7 @@ class Products extends Module
             'short_description' => Content::make()->html($row->short_description, $storeId),
             'meta_title' => $row->meta_title ?: $row->name,
             'meta_description' => $row->meta_description,
-            'tiers' => $isAlone && $fields->needs('tiers')
-                ? array_map(
-                    fn ($qty, $price) => ['qty' => (float) $qty, 'price' => $price],
-                    array_keys($tiers = Prices::make()->tiers($id, $group, $storeId)),
-                    $tiers
-                ) : [],
+            'tiers' => $isAlone && $fields->needs('tiers') ? $this->tiers($id, $group, $storeId) : [],
         ];
     }
 

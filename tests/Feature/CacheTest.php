@@ -273,6 +273,65 @@ class CacheTest extends TestCase
         $this->assertSame(3.0, $read(Carts::make()->restore((int) $cart->entity_id) ?? $cart->fresh())[0]['qty']);
     }
 
+    public function test_a_product_is_kept_while_nothing_of_it_has_changed(): void
+    {
+        $count = 0;
+        DB::listen(function () use (&$count) {
+            $count++;
+        });
+        $read = function (string $sku = 'MH01') use (&$count) {
+            Cache::make()->newRequest();
+            $count = 0;
+
+            return Products::make()->get($sku, with: Products::PARTS);
+        };
+        $this->on();
+        $without = $read();
+        $all = $count;
+        $bag = $read('24-MB01');
+        Products::make()->keep(fn () => true);
+        try {
+            $this->assertEquals($without, $read());
+            $this->assertEquals($without, $read());
+            // the question "has something changed?", and the prices and the stock
+            $few = $count;
+            $this->assertLessThan($all / 2, $few);
+            $child = (int) DB::table('catalog_product_super_link')->where('parent_id', $without['id'])->value('product_id');
+
+            // prices and stock are never kept
+            $this->assertEquals($bag, $read('24-MB01'));
+            DB::table('catalog_product_entity_tier_price')->insert(['entity_id' => $bag['id'], 'all_groups' => 1, 'customer_group_id' => 0, 'qty' => 1,
+                'value' => 9, 'website_id' => 0]);
+            $cheap = $read('24-MB01');
+            $this->assertEquals([9, 34], [$cheap['price'], $cheap['old_price']]);
+            $this->assertLessThan($all / 2, $count);
+            DB::table('cataloginventory_stock_item')->where('product_id', $child)->update(['is_in_stock' => 0, 'qty' => 0]);
+            DB::table('cataloginventory_stock_status')->where('product_id', $child)->update(['stock_status' => 0, 'qty' => 0]);
+            $sold = array_column($read()['configurations']['variants'], 'in_stock', 'id');
+            $this->assertFalse($sold[$child]);
+            $this->assertLessThanOrEqual($few + 2, $count);
+
+            $changes = [
+                'a product inside is saved' => fn () => DB::table('catalog_product_entity')->where('entity_id', $child)->update(['updated_at' => '2031-01-01 00:00:00']),
+                'the product is saved' => fn () => DB::table('catalog_product_entity')->where('entity_id', $without['id'])->update(['updated_at' => '2031-01-02 00:00:00']),
+                'a review' => fn () => DB::table('review')->insert(['entity_id' => 1, 'entity_pk_value' => $without['id'], 'status_id' => 1]),
+            ];
+            foreach ($changes as $what => $change) {
+                $change();
+                $read();
+                $this->assertGreaterThan($few + 5, $count, $what);
+                $read();
+                $this->assertLessThanOrEqual($few + 2, $count, $what);
+            }
+            // a visitor who sees other products
+            Products::make()->keep(fn () => false);
+            $read();
+            $this->assertGreaterThan($few + 5, $count);
+        } finally {
+            Products::make()->keep(null);
+        }
+    }
+
     public function test_settings_are_new_at_once(): void
     {
         $this->on();
