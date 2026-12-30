@@ -14,7 +14,7 @@ class Listing
     private const SIZE = 12;
 
     /** These do not change the page; the language is known already */
-    private const CAMPAIGN = '/^(___store|___from_store|utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|mc_cid|mc_eid|_ga|srsltid)$/';
+    public const CAMPAIGN = '/^(___store|___from_store|utm_\w+|gclid|gbraid|wbraid|fbclid|msclkid|mc_cid|mc_eid|_ga|srsltid)$/';
 
     public function __construct(protected Request $request, protected Shop $shop) {}
 

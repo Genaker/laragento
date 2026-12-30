@@ -173,8 +173,14 @@ class Settings extends Module
             // the time has only seconds: during a change and just after it nothing that is kept can be trusted
             $isNew = $last->changed !== null && strtotime($last->now) - strtotime($last->changed) < 3;
 
-            return "{$last->number} {$last->id} {$last->changed}".($isNew ? ' '.microtime(true) : '');
+            return "{$last->number} {$last->id} {$last->changed}".($isNew ? ' ~'.microtime(true) : '');
         });
+    }
+
+    /** Not when they were changed just now: then version() is another one each time */
+    public function isSettled(): bool
+    {
+        return ! str_contains($this->version(), '~');
     }
 
     /** @return array<string, array<string, ?string>> "stores 1" => [path => value] */

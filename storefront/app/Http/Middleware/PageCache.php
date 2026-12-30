@@ -17,7 +17,9 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * A usual visitor (a guest, the main store view and currency) gets the page as a new visitor sees it, the same bytes for everybody, and
  * the browser asks /parts for the rest, see PartsController. Such a page can also be kept in front of the store, see VisitorSession.
- * For a customer and for another store view or currency the parts are written into the page here, each time.
+ * For a customer and for another store view or currency the parts are written into the page here, each time; with STORE_PARTS=all they
+ * get the page of their group in the same way as a guest.
+ * A page that is the same for many is answered the next time before Laravel starts, see KeepPage and App\EarlyPage.
  *
  * It is the type "FPC" of the cache: without this word in STORE_CACHE it is off. The header X-Laragento-Cache tells what happened: HIT, MISS or SKIP.
  */
@@ -36,8 +38,10 @@ class PageCache
         if ($key === null) {
             return $this->mark($next($request), 'SKIP');
         }
+        // the next page can be the one of his group, see VisitorSession
+        $request->attributes->set('of_group', true);
         if ($page = Cache::make()->get(Cache::FPC, $key)) {
-            return $this->mark(response($this->open($request, $page['value'], $page['tags'])), 'HIT');
+            return $this->mark(response($this->open($request, $page['value'], $page['tags'], $page['at'])), 'HIT');
         }
         $started = microtime(true);
         $response = $next($request);
@@ -48,9 +52,9 @@ class PageCache
         }
         Cache::make()->put(Cache::FPC, $key, $closed, $tags = Cache::make()->tags(), $started);
         // the first visitor gets the same page as the next ones
-        if ($this->shop->isUsual()) {
+        if ($this->isShared($request)) {
             $original = $response->original ?? null;
-            $response->setContent($this->open($request, $closed, $tags));
+            $response->setContent($this->open($request, $closed, $tags, $started));
             $response->original = $original;
         }
 
@@ -108,16 +112,30 @@ class PageCache
         return $html === null || csrf_token() === null ? $html : str_replace(csrf_token(), self::TOKEN, $html);
     }
 
-    /** @param string[] $tags of the page */
-    protected function open(Request $request, string $html, array $tags): string
+    /**
+     * Is the page the same for all visitors like this one? With STORE_PARTS=all also for the customers of a group, when the browser says with
+     * the signed cookie which one it is: a cache in front of the store looks only at this cookie, so it has to be the right one.
+     */
+    protected function isShared(Request $request): bool
     {
-        $isUsual = $this->shop->isUsual();
-        if ($isUsual) {
-            $request->attributes->set('shared', $tags);
+        $vary = $this->shop->vary();
+
+        return $request->cookies->get(VisitorSession::VARY) === $vary && ($vary === null || config('store.parts') === 'all');
+    }
+
+    /**
+     * @param  string[]  $tags  of the page
+     * @param  float  $at  when it was made
+     */
+    protected function open(Request $request, string $html, array $tags, float $at): string
+    {
+        $isShared = $this->isShared($request);
+        if ($isShared) {
+            $request->attributes->set('shared', [$tags, $at]);
         }
-        $parts = [self::TOKEN => $isUsual ? '' : (string) csrf_token()];
+        $parts = [self::TOKEN => $isShared ? '' : (string) csrf_token()];
         foreach (self::LIVE as $name) {
-            $parts["<!--live:{$name}-->"] = $isUsual ? $this->shop->asNobody(fn () => $this->live($name)) : $this->live($name);
+            $parts["<!--live:{$name}-->"] = $isShared ? $this->shop->asNobody(fn () => $this->live($name)) : $this->live($name);
         }
 
         return strtr($html, $parts);

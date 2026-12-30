@@ -43,7 +43,13 @@ return [
     'cache_seconds' => (int) env('STORE_CACHE_SECONDS', 3600),
     // for Cloudflare or Varnish in front of the store: how long they keep the page of a guest, and how long they may show an old one
     // while they ask for a new one. 0: the pages do not say that they can be kept there
-    'edge' => ['seconds' => (int) env('STORE_EDGE_SECONDS', 0), 'stale' => (int) env('STORE_EDGE_STALE_SECONDS', 30)],
+    'edge' => ['seconds' => (int) env('STORE_EDGE_SECONDS', 0), 'stale' => (int) env('STORE_EDGE_STALE_SECONDS', 30),
+        // "fastly" gets the tags as Surrogate-Key and with the names of its module for Magento, everybody else as Cache-Tag
+        'for' => env('STORE_EDGE_FOR', '')],
+    // who gets a page that is the same for many, with the cart and the name from /parts: "guests", or "all": the customers of a group too
+    'parts' => env('STORE_PARTS', 'guests'),
+    // a kept page is answered before Laravel starts, see App\EarlyPage
+    'cache_early' => (bool) env('STORE_CACHE_EARLY', true),
     // the products in the widgets of CMS pages and blocks, with their prices and stock: "all" keeps one copy for everybody of a customer group, also for
     // customers with own prices (those are on the page of a product); "not-personal" reads them each time for such customers; "none" for everybody
     'cache_cms_products' => env('STORE_CACHE_CMS_PRODUCTS', 'all'),
