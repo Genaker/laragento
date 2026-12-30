@@ -501,7 +501,9 @@ of them, set `DB_PERSISTENT=false` and put PgBouncer in front of the database. A
 
 `STORE_CACHE` in `.env` lists the types that are on. They are kept where Laravel keeps its cache. **Take Redis for a live store**: `CACHE_STORE=redis`,
 `REDIS_HOST` and the PHP extension `redis`. All cards of a page come with one request, old entries go away by themselves, and all servers share one cache: what one
-clears is cleared for all. Without Redis the cache is in files (`storage/framework/cache/data`), so that the store starts without anything else: good for
+clears is cleared for all. It can be the same Redis that Magento uses: the store keeps its cache in database 10 (`REDIS_CACHE_DB`), and sessions and
+the queue, when they are in Redis, in database 11 (`REDIS_DB`), so `cache:flush` of Magento does not empty them and `cache:clear` of the store does
+not touch Magento. Without Redis the cache is in files (`storage/framework/cache/data`), so that the store starts without anything else: good for
 development and for one small server. A file that nobody asks for again stays on the disk until `php artisan cache:clear`.
 
 Tags work the same in both. Every entry has its tags and the time when it was made in it. Clearing a tag deletes no entries: one more entry, `cleared`, remembers

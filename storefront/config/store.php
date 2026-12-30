@@ -7,6 +7,8 @@ return [
     'key' => env('MAGENTO_KEY'),
     // an open connection for the next request; null is the best for the database, see StoreProvider
     'persistent' => env('DB_PERSISTENT'),
+    // Databases of Redis for the store alone: Magento has 0, 1 and 2 as a rule, and its "cache:flush" empties a whole database
+    'redis' => ['cache' => (int) env('REDIS_CACHE_DB', 10), 'default' => (int) env('REDIS_DB', 11)],
     'media' => env('MAGENTO_MEDIA_URL'),
     // smaller pictures in AVIF and WebP, kept in public/img; see App\Pictures
     'pictures' => env('STORE_PICTURES', true),

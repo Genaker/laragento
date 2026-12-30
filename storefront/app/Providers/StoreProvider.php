@@ -48,6 +48,8 @@ class StoreProvider extends ServiceProvider
         config(['database.migrations' => ['table' => 'laragento_migrations', 'update_date_on_publish' => false]]);
         $this->useInventory($root);
         $this->keepConnection();
+        // the cache, and the sessions and the queue when they are in Redis too: not in the databases of Magento
+        config(['database.redis.cache.database' => config('store.redis.cache'), 'database.redis.default.database' => config('store.redis.default')]);
         $key = config('store.key') ?: ($root ? (DB::getMageConfig("{$root}/app/etc/env.php")['crypt']['key'] ?? null) : null);
         if ($key) {
             Tokens::make()->useKey($key);
