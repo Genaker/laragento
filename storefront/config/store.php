@@ -46,7 +46,8 @@ return [
     // the prices and the stock each time with one more call; "none" reads everything each time
     'cache_products' => env('STORE_CACHE_PRODUCTS', 'version'),
     // the products of a category and of search, and the counts of the filters: "tables" of the database, or "search", the index of Magento in
-    // Elasticsearch or OpenSearch, as Magento does it; when that does not answer, the tables are read all the same
+    // Elasticsearch or OpenSearch, as Magento does it, or "json": the tables, and the options of the filters from the JSON index of PostgreSQL (the module Genaker_PgFlatIndex);
+    // when the index is not there or does not answer, the tables are read all the same
     'lists' => env('STORE_LISTS', 'tables'),
     // where the attributes of products are read: "tables" of Magento, or "json", the JSON index of PostgreSQL (the module Genaker_PgFlatIndex);
     // when that is not there or not current, the tables are read all the same

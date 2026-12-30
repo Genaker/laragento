@@ -440,6 +440,11 @@ when the index is empty, for the order by newest, for pages deeper than 10,000 p
 can differ a little from the tables: Magento also counts the products inside grouped products and bundles. Prices and stock on the cards are
 always read from the database.
 
+On PostgreSQL `STORE_LISTS=json` needs no search server: the options that the filters count come from the JSON index of the Magento module
+[Genaker_PgFlatIndex](https://github.com/Genaker/postgento-flat-index), where every variant of a configurable product has a row of its own. Triggers
+write it when a product is saved, so the counts are always current and the same as from the tables, also for customers with an own catalog.
+Without the module, or on MySQL, the tables are read.
+
 ## Search engines
 
 `/sitemap.xml` has the pages, categories and products of the language with the frequency and priority from Catalog > XML Sitemap; a big catalog is in several files.

@@ -675,6 +675,7 @@ Cache::make()->using(cache()->store('redis'), 3600, ['config', 'data']);    // o
 Cache::make()->clearTags(['cat_p_12', 'cat_c_4']);    // the tags of Magento: a product and a category
 Cache::make()->clearType('FPC');                      // all pages; the types are config, data and FPC
 Documents::make()->using(true);                       // attributes from the JSON index of PostgreSQL, when the shop has it (Genaker_PgFlatIndex)
+Documents::make()->using(false, forFilters: true);      // only the options that the filters of a category count come from there
 Categories::make()->using(new ElasticListing);          // lists and filter counts from the search index of Magento, else from the tables
 Products::make()->keep(fn () => true);                // a product and the cards of lists are kept without prices and stock, one entry for a product,
                                                       // while one short query says that it was not saved; prices and stock are read each time

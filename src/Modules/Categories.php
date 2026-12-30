@@ -16,7 +16,8 @@ use Laragento\Search\ElasticListing;
  * No search engine is needed: the products, prices and options are read from the database, and the filters are counted for all
  * products of the category. That is good for thousands of products in it; for more, cache the answer or let a search engine
  * (Elasticsearch, OpenSearch, Algolia) find the products and give their IDs to list(): it adds the filters, prices and cards.
- * using(new ElasticListing) takes lists and counts from the index that Magento keeps in Elasticsearch or OpenSearch.
+ * using(new ElasticListing) takes lists and counts from the index that Magento keeps in Elasticsearch or OpenSearch, and
+ * Documents::make()->using(false, forFilters: true) counts from the JSON index of PostgreSQL.
  */
 class Categories extends Module
 {
@@ -441,6 +442,10 @@ class Categories extends Module
     {
         $inside = array_filter($inside, fn ($one) => $one->is_here !== null);
         $own = $rows->pluck('entity_id')->map(fn ($id) => (int) $id)->flip()->all();
+        $fromDocuments = $this->valuesOfDocuments($own, $inside, $attributes, $storeId);
+        if ($fromDocuments !== null) {
+            return $fromDocuments;
+        }
         // the status comes with the options: a query for it alone would read the same table once more
         $found = [];
         foreach (array_chunk(array_keys($own + array_column($inside, 'child', 'child')), 5000) as $ids) {
@@ -475,6 +480,57 @@ class Categories extends Module
         }
 
         return $values;
+    }
+
+    /**
+     * The same from the JSON index of PostgreSQL: every variant has a document, and its options are added to the main product here
+     *
+     * @param  array<int, mixed>  $own  the products of the list as keys
+     * @return array|null null when the index is not used
+     */
+    protected function valuesOfDocuments(array $own, array $inside, array $attributes, int $storeId): ?array
+    {
+        $parents = [];
+        foreach ($inside as $one) {
+            $parents[(int) $one->child][] = (int) $one->parent;
+        }
+        // somebody may hide some of the variants
+        $parents = array_intersect_key($parents, array_flip(Catalog::make()->shown(array_keys($parents), $storeId)));
+        $codes = array_keys($attributes);
+        $rows = Documents::make()->options(array_keys($own + $parents), $codes, $storeId);
+        if ($rows === null) {
+            return null;
+        }
+        // a change of a color or a size changes the list
+        Cache::make()->tag(...array_map(fn ($id) => "cat_p_{$id}", array_keys($parents)));
+        $names = [];
+        foreach ($codes as $place => $code) {
+            $names["o{$place}"] = $code;
+        }
+        // the variants of a product differ in few options, so every text is split once
+        $values = $split = [];
+        foreach ($rows as $row) {
+            $products = $row->status === '1' ? $parents[$row->id] ?? [] : [];
+            if (isset($own[$row->id])) {
+                $products[] = $row->id;
+            }
+            if (! $products) {
+                continue;
+            }
+            foreach ($names as $name => $code) {
+                $text = $row->$name;
+                if ($text === null || $text === '') {
+                    continue;
+                }
+                $options = $split[$text] ??= array_fill_keys(array_map('intval', explode(',', $text)), true);
+                foreach ($products as $product) {
+                    $values[$code][$product] = isset($values[$code][$product]) ? $values[$code][$product] + $options : $options;
+                }
+            }
+        }
+
+        // in the order of the filters
+        return array_replace(array_intersect_key($attributes, $values), $values);
     }
 
     /**

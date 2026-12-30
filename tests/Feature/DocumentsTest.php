@@ -63,6 +63,35 @@ class DocumentsTest extends TestCase
         $this->assertNotContains($name(), [null, 'From the document', 'Of the store']);
     }
 
+    public function test_the_filters_count_the_variants_from_their_documents(): void
+    {
+        if (! $this->index()) {
+            return;
+        }
+        Documents::make()->using(false, forFilters: true);
+        $count = fn () => collect(collect(Categories::make()->products(2)['filters'])->firstWhere('code', 'color')['options'])->firstWhere('id', 49)['count'] ?? 0;
+        $read = fn () => [
+            Categories::make()->products(2), Categories::make()->products(2, ['color' => [49, 50], 'size' => [167]]), Categories::make()->filters(21),
+            Categories::make()->products(2, ['price' => [40, 60]], '-price'),
+        ];
+        $json = $read();
+        $before = $count();
+        Documents::make()->using(false);
+        $this->assertEquals($read(), $json);
+        Documents::make()->using(false, forFilters: true);
+
+        // all black variants of one product are switched off, one of them only in this store view
+        $main = (int) DB::table('catalog_product_entity')->where('sku', 'MH01')->value('entity_id');
+        $variants = DB::table('catalog_product_json as d')->join('catalog_product_super_link as l', 'l.product_id', '=', 'd.entity_id')
+            ->where('l.parent_id', $main)->where('d.store_id', 0)->whereRaw("d.doc->>'color' = '49'")->pluck('d.entity_id')->all();
+        $this->assertNotEmpty($variants);
+        $first = array_shift($variants);
+        DB::table('catalog_product_json')->whereIn('entity_id', $variants)->where('store_id', 0)->update(['doc' => DB::raw("doc || '{\"status\": \"2\"}'")]);
+        $this->assertSame($before, $count());
+        DB::insert("insert into catalog_product_json (entity_id, store_id, doc) values (?, 1, '{\"status\": \"2\"}')", [$first]);
+        $this->assertSame($before - 1, $count());
+    }
+
     public function test_an_index_that_is_not_kept_current_is_not_read(): void
     {
         if (! $this->index()) {

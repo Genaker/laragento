@@ -155,7 +155,7 @@ class StoreProvider extends ServiceProvider
             default => null,
         });
         Categories::make()->using(config('store.lists') === 'search' ? new ElasticListing : null);
-        Documents::make()->using(config('store.product_data') === 'json');
+        Documents::make()->using(config('store.product_data') === 'json', forFilters: config('store.lists') === 'json');
         // products, see STORE_CACHE_PRODUCTS: nothing of a customer is kept, prices and stock are read each time
         Products::make()->keep(config('store.cache_products') === 'version' ? fn () => true : null);
         Cache::make()->using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);

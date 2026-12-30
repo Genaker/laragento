@@ -8,6 +8,9 @@ namespace Laragento\Modules;
  *
  * Documents::make()->using(true);
  *
+ * A variant of a configurable product has a document of its own, as every product. The filters of a category can count the options of the
+ * variants from there, also when the other attributes are read from their tables: Documents::make()->using(false, forFilters: true);
+ *
  * Without the module, on MySQL, while the index waits for a reindex or without its triggers, everything comes from the attribute tables as before.
  * So do the attributes that are not in the documents, such as the description.
  */
@@ -20,15 +23,53 @@ class Documents extends Module
 
     private bool $isOn = false;
 
-    public function using(bool $isOn): void
+    private bool $isForFilters = false;
+
+    public function using(bool $isOn, bool $forFilters = false): void
     {
         $this->isOn = $isOn;
+        $this->isForFilters = $forFilters;
     }
 
     /** @return array<string, int> codes of the attributes that can be read from the documents now, as keys */
     public function codes(): array
     {
-        if (! $this->isOn || $this->db()->getDriverName() !== 'pgsql') {
+        return $this->isOn ? $this->kept() : [];
+    }
+
+    /**
+     * The options that products have, for counting the filters: one row a product, with the numbers as they are saved, "49" or "8,13"
+     *
+     * @param  int[]  $ids
+     * @param  string[]  $codes
+     * @return object[]|null with id, status and o0, o1... in the order of the codes; null when the documents cannot be read
+     */
+    public function options(array $ids, array $codes, int $storeId): ?array
+    {
+        if (! $this->isForFilters || array_diff_key(array_flip([...$codes, 'status']), $this->kept())) {
+            return null;
+        }
+        $table = $this->db()->getTablePrefix().self::TABLE;
+        $columns = '';
+        foreach (array_values($codes) as $place => $code) {
+            $columns .= ", d.doc->>'".str_replace("'", "''", $code)."' as o{$place}";
+        }
+        $rows = [];
+        foreach (array_chunk(array_map('intval', $ids), 5000) as $part) {
+            // the document of the store has only its own values, and an empty one hides the value for all stores too
+            array_push($rows, ...$this->db()->select("select d.id, d.doc->>'status' as status{$columns} from (
+                select a.entity_id as id, case when s.doc is null then a.doc else a.doc || s.doc end as doc from {$table} a
+                left join {$table} s on s.entity_id = a.entity_id and s.store_id = ? and s.store_id <> 0
+                where a.store_id = 0 and a.entity_id = any(?::bigint[])) d", [$storeId, '{'.implode(',', $part).'}']));
+        }
+
+        return $rows;
+    }
+
+    /** @return array<string, int> */
+    protected function kept(): array
+    {
+        if ($this->db()->getDriverName() !== 'pgsql') {
             return [];
         }
 
