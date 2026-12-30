@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Laragento\Modules\Cache;
+use Laragento\Modules\Carts;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Content;
 use Laragento\Modules\Products;
@@ -218,6 +219,39 @@ class CacheTest extends TestCase
         Cache::make()->live();
         Cache::make()->clearTags(['cat_p_1']);
         $this->assertSame([4, 4], [$read(), $read()]);
+    }
+
+    public function test_the_lines_of_a_cart_are_kept_until_the_cart_changes(): void
+    {
+        $asked = [];
+        DB::listen(function ($query) use (&$asked) {
+            $asked[] = $query->sql;
+        });
+        $read = function ($cart) use (&$asked) {
+            Cache::make()->newRequest();
+            $asked = [];
+
+            return Carts::make()->items($cart);
+        };
+        $this->on();
+        $cart = Carts::make()->add(Carts::make()->create(), '24-MB01', 2);
+        $lines = $read($cart);
+        $this->assertSame([['24-MB01', 2.0]], array_map(fn ($line) => [$line['sku'], $line['qty']], $lines));
+        $this->assertNotEmpty($asked);
+        $this->assertSame($lines, $read($cart));
+        $this->assertSame([], $asked);
+
+        // one more product, another quantity, a removed line: each is seen at once
+        $cart = Carts::make()->add($cart, '24-MB04');
+        $this->assertSame(['24-MB01', '24-MB04'], array_column($read($cart), 'sku'));
+        $cart = Carts::make()->update($cart, $lines[0]['id'], 5);
+        $this->assertSame(5.0, $read($cart)[0]['qty']);
+        $cart = Carts::make()->remove($cart, $lines[0]['id']);
+        $this->assertSame(['24-MB04'], array_column($read($cart), 'sku'));
+        // and a change that Magento makes
+        DB::table('quote_item')->where('quote_id', $cart->entity_id)->update(['qty' => 3]);
+        DB::table('quote')->where('entity_id', $cart->entity_id)->update(['items_qty' => 3, 'updated_at' => '2031-01-01 00:00:00']);
+        $this->assertSame(3.0, $read(Carts::make()->restore((int) $cart->entity_id) ?? $cart->fresh())[0]['qty']);
     }
 
     public function test_settings_are_new_at_once(): void

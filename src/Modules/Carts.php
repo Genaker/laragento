@@ -290,7 +290,9 @@ class Carts extends Module
      */
     public function items(Quote $cart): array
     {
-        return Cache::make()->batch(fn () => $this->lines($cart));
+        // kept for this cart until it changes: every change of a cart, here and in Magento, writes a new time and new sums to it
+        return Cache::make()->remember(Cache::DATA, "cart.{$cart->entity_id}", fn () => Cache::make()->batch(fn () => $this->lines($cart)), [],
+            fn () => implode('|', [$cart->updated_at, $cart->items_count, $cart->items_qty, $cart->subtotal, $cart->grand_total]));
     }
 
     protected function lines(Quote $cart): array

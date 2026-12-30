@@ -13,7 +13,8 @@ use Psr\SimpleCache\CacheInterface;
  * As in Magento, it has types, and each of them can be switched off or cleared alone:
  *
  *   config   settings, websites and store views, currencies
- *   data     the menu, the attributes for the filters, the texts of pages, blocks and widgets (not the products in them)
+ *   data     the menu, the attributes for the filters, the texts of pages, blocks and widgets (not the products in them),
+ *            the lines of a cart until the cart changes
  *   FPC      whole pages; the library does not make pages, the application puts them here
  *
  * And everything has the tags of Magento: cat_p_12 is a product, cat_c_4 a category, cms_p_2 a page, cms_b_3 a block.

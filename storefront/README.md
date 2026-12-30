@@ -493,6 +493,7 @@ of them, set `DB_PERSISTENT=false` and put PgBouncer in front of the database. A
 The type `data` also keeps the texts of CMS pages, blocks and widgets as they are written in the admin panel; the products inside them, with
 their prices and stock, are read for each page. A text that is saved in the admin panel of Magento is shown at once: one short query a page
 looks whether something has changed. A visitor without a login and without a cart costs no query for a customer or a cart.
+The lines of a cart (the small cart of each page) are kept until the cart changes, here or in Magento; the sums and the stock of the checkout are counted each time.
 
 The admin panel of the store uses only the type `config` (settings, websites, currencies: they are checked for a change with each request). It takes no data
 and no pages from the cache and puts none there, so it shows what is in the database; what it clears is cleared for the storefront.
