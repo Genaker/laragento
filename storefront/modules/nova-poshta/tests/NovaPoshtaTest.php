@@ -34,7 +34,7 @@ class NovaPoshtaTest extends TestCase
         parent::setUp();
         Cache::flush();
         // the test customer lives in the US
-        config(['nova_poshta.countries' => ['US'], 'nova_poshta.price' => 0, 'nova_poshta.free_from' => 0, 'nova_poshta.types' => ['branch', 'postomat'], 'nova_poshta.cod_deliveries' => []]);
+        config(['nova_poshta.countries' => ['US'], 'nova_poshta.price' => 0, 'nova_poshta.free_from' => 0, 'nova_poshta.rates' => '', 'nova_poshta.types' => ['branch', 'postomat'], 'nova_poshta.cod_deliveries' => []]);
         Http::preventStrayRequests();
         Http::fake([config('nova_poshta.url') => fn (Request $request) => Http::response(['success' => true, 'data' => $this->data($request->data())])]);
     }
@@ -87,6 +87,21 @@ class NovaPoshtaTest extends TestCase
         config(['nova_poshta.free_from' => 10]);
         $this->add('24-MB01')->assertOk();
         $this->order([NovaPoshta::FIELD => self::LOCKER])->assertOk();
+        $this->assertEquals(0, DB::table('sales_order')->where('increment_id', session('order'))->value('shipping_amount'));
+    }
+
+    public function test_the_price_can_be_a_table_by_the_sum_of_the_products(): void
+    {
+        // the bag is 34: 50 up to 30, 20 from 30, free from 100
+        config(['nova_poshta.rates' => '100:0, 0:50, 30:20', 'nova_poshta.price' => 9]);
+        $this->add('24-MB01')->assertOk();
+        $this->order([NovaPoshta::FIELD => self::BRANCH])->assertOk();
+        $this->assertEquals(20, DB::table('sales_order')->where('increment_id', session('order'))->value('shipping_amount'));
+
+        $this->add('24-MB01', 3)->assertOk();
+        $totals = $this->postJson('/checkout/totals', ['address' => self::ADDRESS, 'method' => NovaPoshta::CODE])->assertOk();
+        $this->assertStringNotContainsString('By the tariffs of the carrier', json_encode($totals->json()));
+        $this->order([NovaPoshta::FIELD => self::BRANCH])->assertOk();
         $this->assertEquals(0, DB::table('sales_order')->where('increment_id', session('order'))->value('shipping_amount'));
     }
 

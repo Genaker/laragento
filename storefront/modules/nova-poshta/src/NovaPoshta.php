@@ -31,12 +31,43 @@ class NovaPoshta
         if (! in_array($found->address['country_id'] ?? null, config('nova_poshta.countries'), true)) {
             return;
         }
-        $price = (float) config('nova_poshta.price');
-        $from = (float) config('nova_poshta.free_from');
-        $isFree = $price > 0 && $from > 0 && ($found->cart['with_discount'] ?? 0) >= $from;
-        $found->methods[self::CODE] = ['code' => self::CODE, 'title' => __(config('nova_poshta.title')), 'price' => $isFree ? 0.0 : $price]
+        [$price, $isCharged] = $this->price((float) ($found->cart['with_discount'] ?? 0));
+        $found->methods[self::CODE] = ['code' => self::CODE, 'title' => __(config('nova_poshta.title')), 'price' => $price]
             // the shop takes nothing, but it is not free: the customer pays the carrier
-            + ($price > 0 ? [] : ['price_text' => __('By the tariffs of the carrier')]);
+            + ($isCharged ? [] : ['price_text' => __('By the tariffs of the carrier')]);
+    }
+
+    /** @return array{float, bool} the price for this sum of the products, and whether the shop takes money for this delivery at all */
+    protected function price(float $sum): array
+    {
+        $rates = $this->rates();
+        if (! $rates) {
+            $price = (float) config('nova_poshta.price');
+            $from = (float) config('nova_poshta.free_from');
+
+            return [$price > 0 && $from > 0 && $sum >= $from ? 0.0 : $price, $price > 0];
+        }
+        $price = 0.0;
+        foreach ($rates as $from => $rate) {
+            $price = $sum >= (float) $from ? $rate : $price;
+        }
+
+        return [$price, max($rates) > 0];
+    }
+
+    /** @return array<string, float> "0:50,500:0" as the sum from which a price is taken => the price, by the sum */
+    protected function rates(): array
+    {
+        $rates = [];
+        foreach (array_filter(array_map('trim', explode(',', (string) config('nova_poshta.rates')))) as $step) {
+            [$from, $rate] = array_pad(explode(':', $step, 2), 2, null);
+            if (is_numeric($from) && is_numeric($rate) && $from >= 0 && $rate >= 0) {
+                $rates[(string) (float) $from] = (float) $rate;
+            }
+        }
+        uksort($rates, fn ($a, $b) => (float) $a <=> (float) $b);
+
+        return $rates;
     }
 
     public function placing(OrderPlacing $placing): void

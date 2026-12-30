@@ -26,7 +26,8 @@ and changes nothing in Magento.
   ("Nova Poshta: Львів, Відділення №1: вул. Городоцька, 359"), which the admin panels of Magento and of the store and the letters show, and in
   a comment of the order with the postcode of the branch. The address of the order is the one the customer wrote.
 - The price: with `STORE_NOVA_POSHTA_PRICE=0` the shop takes nothing and the checkout says "By the tariffs of the carrier": the customer pays
-  Nova Poshta on receipt. With a price the order has it as the delivery, and from `STORE_NOVA_POSHTA_FREE_FROM` of products it is free.
+  Nova Poshta on receipt. With a price the order has it as the delivery, and from `STORE_NOVA_POSHTA_FREE_FROM` of products it is free. `STORE_NOVA_POSHTA_RATES` is a table
+  of prices by the sum of the products, after the discounts, in the base currency.
 - The parcel itself (the waybill, "ТТН") is made by the admin in the cabinet of Nova Poshta; the module does not make it.
 
 ## Cash on delivery
@@ -43,6 +44,7 @@ and changes nothing in Magento.
 | `STORE_NOVA_POSHTA_TITLE` | The name of the delivery | `Nova Poshta, to a branch or a parcel locker` |
 | `STORE_NOVA_POSHTA_PRICE` | What the shop takes for the delivery, in the base currency | `0` |
 | `STORE_NOVA_POSHTA_FREE_FROM` | From this sum of the products the delivery is free; `0` is never | `0` |
+| `STORE_NOVA_POSHTA_RATES` | A table of prices by the sum of the products, `from the sum:price`. `0:50,500:0` is 50 up to 500 and free from 500; `0:80,300:50,1000:0` has three steps. With it the two keys above are not read | empty |
 | `STORE_NOVA_POSHTA_COUNTRIES` | The countries of the address with this delivery | `UA` |
 | `STORE_NOVA_POSHTA_TYPES` | `branch`, `postomat` or both | `branch,postomat` |
 | `STORE_COD_DELIVERIES` | The deliveries with which cash on delivery can be chosen | empty: all |
