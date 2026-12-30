@@ -482,8 +482,13 @@ of them, set `DB_PERSISTENT=false` and put PgBouncer in front of the database. A
 
 ## Cache
 
-`STORE_CACHE` in `.env` lists the types that are on. They are kept where Laravel keeps its cache, in files at first; for several servers take Redis: `CACHE_STORE=redis`,
-`REDIS_HOST` and the PHP extension `redis`. All servers then share one cache, and what one clears is cleared for all.
+`STORE_CACHE` in `.env` lists the types that are on. They are kept where Laravel keeps its cache. **Take Redis for a live store**: `CACHE_STORE=redis`,
+`REDIS_HOST` and the PHP extension `redis`. All cards of a page come with one request, old entries go away by themselves, and all servers share one cache: what one
+clears is cleared for all. Without Redis the cache is in files (`storage/framework/cache/data`), so that the store starts without anything else: good for
+development and for one small server. A file that nobody asks for again stays on the disk until `php artisan cache:clear`.
+
+Tags work the same in both. Every entry has its tags and the time when it was made in it. Clearing a tag deletes no entries: one more entry, `cleared`, remembers
+when each tag was cleared, and an entry that is older than its tag is not used and is made again.
 
 | Type | What is in it |
 |---|---|
