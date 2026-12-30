@@ -152,8 +152,8 @@ class StoreProvider extends ServiceProvider
             'not-personal' => fn () => $isPersonal() ? null : true,
             default => null,
         });
-        // the page of a product, see STORE_CACHE_PRODUCTS; prices and stock are read each time
-        Products::make()->keep(config('store.cache_products') === 'version' ? fn () => ! $isPersonal() : null);
+        // products, see STORE_CACHE_PRODUCTS: nothing of a customer is kept, prices and stock are read each time
+        Products::make()->keep(config('store.cache_products') === 'version' ? fn () => true : null);
         Cache::make()->using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);
     }
 }

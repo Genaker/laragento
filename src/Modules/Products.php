@@ -78,7 +78,8 @@ class Products extends Module
         // the products it leads to are not kept in it: their cards are the entries that the lists of categories use too
         $links = array_values(array_intersect($with, array_keys(self::LINKS)));
         $own = array_values(array_diff($with, $links));
-        $kept = Cache::make()->remember(Cache::DATA, "product.{$id}.{$storeId}.{$group}.".implode(',', $own), fn () => $read($own), [],
+        // a customer from whom some of its products are hidden has another entry
+        $kept = Cache::make()->remember(Cache::DATA, "product.{$id}.{$storeId}.{$group}.".implode(',', $own).'.'.$this->hidden($id, $storeId), fn () => $read($own), [],
             fn () => $this->version($id, $storeId));
         if (! $kept) {
             return null;
@@ -177,7 +178,7 @@ class Products extends Module
      * What a product is, without its prices and stock, is kept while nothing of it has changed: Products::make()->keep(fn () => true)
      * One short query a page asks whether it has, see version(). The prices and the stock are read every time, see withMoney().
      *
-     * @param  (\Closure(): bool)|null  $when  false for a visitor who sees other products than the customer group
+     * @param  (\Closure(): bool)|null  $when  false reads everything, for example in a part of the store
      */
     public function keep(?\Closure $when): void
     {
@@ -204,7 +205,7 @@ class Products extends Module
             [...array_fill(0, 7, $id), $storeId, $id, $id, $id]
         );
 
-        return implode('|', array_map('strval', (array) $row)).'|'.$this->hidden($id, $storeId);
+        return implode('|', array_map('strval', (array) $row));
     }
 
     /** What a listener of CatalogFound hides of the product, such as from one customer group. Nobody listens: nothing is asked */

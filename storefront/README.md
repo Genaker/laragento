@@ -503,7 +503,7 @@ an order or the own price of a customer is there at once. A change written strai
 `STORE_CACHE_SECONDS` or `php artisan cache:clear`. The cards of products in lists (categories, search, CMS blocks) are kept the same
 way, with the rating, one entry for a product: the cache is asked for all cards of a page with one request (`MGET` of Redis), one query says which products
 were saved or got a review since, and only those are read again. Which products a list has, its filters and its order are always read from the database.
-A customer with an own catalog always gets everything read.
+Nothing of a customer is in these entries, so customers with own prices or an own catalog (B2B) read them too.
 `STORE_CACHE_PRODUCTS=none` reads everything each time. A text that is saved in the admin panel of Magento is shown at once: one short query a page
 looks whether something has changed. A visitor without a login and without a cart costs no query for a customer or a cart.
 The lines of a cart (the small cart of each page) are kept until the cart changes, here or in Magento; the sums and the stock of the checkout are counted each time.
