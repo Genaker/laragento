@@ -9,7 +9,8 @@ php artisan migrate
 ```
 
 Then in `.env` of the store: `STORE_ENTERPRISE=gift-cards,store-credit,points`, or only some of them. What is off does nothing.
-The settings `STORE_GIFT_CARDS`, `STORE_GIFT_CARD_DAYS`, `STORE_POINTS_EARN` and `STORE_POINTS_WORTH` are in `config/balances.php` of the module; copy it to `config/balances.php` of the store to change them.
+The settings `STORE_GIFT_CARDS`, `STORE_GIFT_CARD_DAYS`, `STORE_POINTS_EARN` and `STORE_POINTS_WORTH` are in `config/balances.php` of the module.
+To change a setting without `.env`, make `config/balances.php` in the store with only that key: the store wins, the rest comes from the module.
 The scheduler runs `laragento:balances:settle` every five minutes: it follows what was done with the orders in Magento (canceled, refunded, complete).
 
 | | |

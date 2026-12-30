@@ -6,7 +6,7 @@ use Laragento\B2B\CompanyFile;
 use Laragento\B2B\PriceFile;
 use Laragento\B2B\UnitFile;
 
-// B2B; what of it is on is STORE_ENTERPRISE. To change something, copy this file to config/b2b.php of the store
+// B2B; what of it is on is STORE_ENTERPRISE. To change something, make config/b2b.php in the store with only that key
 return [
     // the lists that can be imported and exported as CSV
     'files' => [

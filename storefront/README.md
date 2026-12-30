@@ -260,10 +260,45 @@ The store does not know its modules. A module uses the same things as your own c
 | Routes | In `$this->app->booted(...)`, in the group `web`: they come after the ones of the store, and a route with the same address replaces it |
 | Templates | `View::addLocation(...)`: a theme can have its own copy of each |
 | Tables of the admin panel | Add the classes to `admin.grids` of the config |
-| Translations, migrations, config | `loadJsonTranslationsFrom()`, `loadMigrationsFrom()`, `mergeConfigFrom()` of Laravel |
+| Translations, migrations | `loadJsonTranslationsFrom()` and `loadMigrationsFrom()` of Laravel |
+| Config | Its own file in the module, see below |
 | Tests | A test suite in `phpunit.xml`; `vendor/bin/phpunit --testsuite Store` runs only the store |
 
 `Laragento\B2B\B2BProvider` is the example of all of it.
+
+#### Config of a module
+
+Every module keeps its settings in its own folder, and the store has none of them:
+
+| Module | Its config | Read as |
+|---|---|---|
+| B2B | `modules/b2b/config/b2b.php` | `config('b2b.min_order')` |
+| Gift cards, store credit, points | `modules/balances/config/balances.php` | `config('balances.points.worth')` |
+| Shopping lists | no settings | |
+
+The provider of the module joins its file to the config of the application with `mergeConfigFrom()` of Laravel, in `register()`:
+
+```php
+$this->mergeConfigFrom(__DIR__.'/../config/b2b.php', 'b2b');
+```
+
+To change a setting do not edit the module. Most settings are read from `.env` (`STORE_MIN_ORDER`, `STORE_POINTS_WORTH`). For the others make
+a file with the same name in `config/` of the store, with only the keys that are different: what the store has wins, the rest comes from the module.
+The keys of the first level are joined: a key with a list inside, as `points`, is taken whole from the store.
+
+```php
+// config/b2b.php of the store
+return ['deliveries' => ['post_office' => 'Post office']];
+```
+
+The names for `STORE_ENTERPRISE` are joined the same way: `config/enterprise.php` of the store has an empty list `features`, and every module
+adds its own names, and its words for several of them to `groups`:
+
+```php
+config(['enterprise.features' => [...config('enterprise.features'), 'shopping-lists']]);
+```
+
+So a feature can be switched on only when its module is installed.
 
 ## Inside
 

@@ -2,7 +2,7 @@
 
 $list = fn (string $name) => array_values(array_filter(array_map('trim', explode(',', (string) env($name, '')))));
 
-// gift cards, store credit and points. To change something, copy this file to config/balances.php of the store
+// gift cards, store credit and points. To change something, make config/balances.php in the store with only that key
 return [
     'gift_cards' => [
         // virtual products of Magento: who buys one gets a card for its price by e-mail

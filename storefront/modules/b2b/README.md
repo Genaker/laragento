@@ -16,7 +16,7 @@ What is off does nothing. The features and the admin pages are described in the 
 |---|---|
 | `src/` | The classes, `Laragento\B2B`. `B2BProvider` lists what listens to which event and what is put into which slot |
 | `routes.php` | The pages of customers and of the admin panel |
-| `config/b2b.php` | The settings; copy it to `config/b2b.php` of the store to change them |
+| `config/b2b.php` | The settings. To change one, make `config/b2b.php` in the store with only that key: the store wins, the rest comes from here |
 | `migrations/` | Only new `laragento_*` tables. No table of Magento is changed |
 | `views/` | The templates; a theme can have its own copy of each, as `b2b/company.blade.php` |
 | `lang/` | The translations |
