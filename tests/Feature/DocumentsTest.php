@@ -98,6 +98,58 @@ class DocumentsTest extends TestCase
         $this->assertSame($before, $count());
     }
 
+    public function test_the_row_of_a_main_product_has_the_options_of_its_variants(): void
+    {
+        if (! $this->index()) {
+            return;
+        }
+        $this->merged();
+        $lists = fn () => [Categories::make()->products(2), Categories::make()->products(2, ['color' => [49, 50], 'size' => [167]]), Categories::make()->filters(21)];
+        $count = fn () => collect(collect(Categories::make()->products(2)['filters'])->firstWhere('code', 'color')['options'])->firstWhere('id', 49)['count'] ?? 0;
+        Documents::make()->using(false);
+        $tables = $lists();
+        Documents::make()->using(false, forFilters: true);
+        $this->assertEquals($tables, $lists());
+        $before = $count();
+
+        // the row is really read, and the whole one of the store wins
+        $main = (int) DB::table('catalog_product_entity')->where('sku', 'MH01')->value('entity_id');
+        $this->assertContains(49, Documents::make()->merged([$main], ['color'], 1)[$main]['color']);
+        DB::insert("insert into catalog_product_json_filter (entity_id, store_id, doc) values (?, 1, '{\"color\": [50]}')", [$main]);
+        $this->assertSame($before - 1, $count());
+        DB::table('catalog_product_json_filter')->where('entity_id', $main)->where('store_id', 1)->delete();
+
+        // a product without a row, and one with a variant that is not on this website, are counted from the variants
+        $variants = DB::table('catalog_product_super_link as l')->join('catalog_product_json as d', 'd.entity_id', '=', 'l.product_id')->where('l.parent_id', $main)
+            ->where('d.store_id', 0)->whereRaw("d.doc->>'color' = '49'")->pluck('l.product_id')->all();
+        DB::table('catalog_product_website')->whereIn('product_id', $variants)->delete();
+        $this->assertSame($before - 1, $count());
+        DB::table('catalog_product_json_filter')->where('entity_id', '<>', $main)->delete();
+        $this->assertSame($before - 1, $count());
+    }
+
+    public function test_rows_of_main_products_that_nobody_keeps_current_are_not_read(): void
+    {
+        if (! $this->index()) {
+            return;
+        }
+        $this->merged();
+        Documents::make()->using(false, forFilters: true);
+        $id = (int) DB::table('catalog_product_entity')->where('sku', 'MH01')->value('entity_id');
+        $isRead = function () use ($id) {
+            Cache::make()->newRequest();
+
+            return (bool) Documents::make()->merged([$id], ['color'], 1);
+        };
+        $this->assertTrue($isRead());
+        $this->assertSame([], Documents::make()->merged([$id], ['color', 'an_attribute_that_is_not_there'], 1));
+        DB::table('indexer_state')->where('indexer_id', Documents::TABLE)->update(['status' => 'working']);
+        $this->assertFalse($isRead());
+        DB::table('indexer_state')->where('indexer_id', Documents::TABLE)->update(['status' => 'valid']);
+        DB::statement('drop trigger pgflatindex_link_insert on catalog_product_super_link');
+        $this->assertFalse($isRead());
+    }
+
     public function test_an_index_that_is_not_kept_current_is_not_read(): void
     {
         if (! $this->index()) {
@@ -146,6 +198,33 @@ class DocumentsTest extends TestCase
         }
         $this->assertSame([], Documents::make()->codes());
         $this->assertSame('24-MB01', Products::make()->get('24-MB01')['sku']);
+    }
+
+    /** The rows of the main products as the module makes them, unless the shop has them */
+    private function merged(): void
+    {
+        DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => 'catalog/frontend/product_json_filters'], ['value' => 1]);
+        Cache::make()->newRequest();
+        if (DB::scalar("select to_regclass('catalog_product_json_filter')")) {
+            return;
+        }
+        DB::statement('alter table catalog_product_json_attribute add column if not exists is_filter boolean not null default false');
+        DB::statement("update catalog_product_json_attribute a set is_filter = true from catalog_eav_attribute c join eav_attribute e using (attribute_id)
+            where c.attribute_id = a.attribute_id and c.is_filterable > 0 and e.frontend_input in ('select', 'multiselect', 'boolean')");
+        DB::statement("create table catalog_product_json_filter as with v as (
+                select entity_id, doc from catalog_product_json where store_id = 0
+                union all select l.parent_id, d.doc from catalog_product_super_link l join catalog_product_json d on d.entity_id = l.product_id and d.store_id = 0 and d.doc->>'status' = '1'
+            ), o as (select distinct v.entity_id, a.attribute_code as code, x::int as option from v cross join catalog_product_json_attribute a
+                cross join lateral unnest(string_to_array(v.doc->>a.attribute_code, ',')) x where a.is_filter and x <> ''),
+            c as (select entity_id, code, jsonb_agg(option) as options from o group by 1, 2)
+            select entity_id, 0 as store_id, jsonb_object_agg(code, options) as doc from c group by 1");
+        DB::unprepared('create or replace function laragento_test_nothing() returns trigger language plpgsql as $$ begin return null; end $$');
+        foreach (['filter' => 'catalog_product_json', 'link' => 'catalog_product_super_link'] as $name => $table) {
+            foreach (['insert', 'update', 'delete'] as $event) {
+                DB::statement("create trigger pgflatindex_{$name}_{$event} after {$event} on {$table} execute function laragento_test_nothing()");
+            }
+        }
+        DB::statement('create trigger pgflatindex_filter_attribute after delete on eav_attribute execute function laragento_test_nothing()');
     }
 
     /** The index as the Magento module makes it, unless the shop has it; false on MySQL, where the setting changes nothing */

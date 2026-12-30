@@ -440,9 +440,10 @@ class Categories extends Module
      */
     protected function values(\Illuminate\Support\Collection $rows, array $inside, array $attributes, int $storeId): array
     {
+        $everything = $inside;
         $inside = array_filter($inside, fn ($one) => $one->is_here !== null);
         $own = $rows->pluck('entity_id')->map(fn ($id) => (int) $id)->flip()->all();
-        $fromDocuments = $this->valuesOfDocuments($own, $inside, $attributes, $storeId);
+        $fromDocuments = $this->valuesOfDocuments($own, $everything, $attributes, $storeId);
         if ($fromDocuments !== null) {
             return $fromDocuments;
         }
@@ -486,18 +487,31 @@ class Categories extends Module
      * The same from the JSON index of PostgreSQL: every variant has a document, and its options are added to the main product here
      *
      * @param  array<int, mixed>  $own  the products of the list as keys
+     * @param  object[]  $inside  see inside(), also what is not on this website
      * @return array|null null when the index is not used
      */
     protected function valuesOfDocuments(array $own, array $inside, array $attributes, int $storeId): ?array
     {
         $parents = [];
         foreach ($inside as $one) {
-            $parents[(int) $one->child][] = (int) $one->parent;
+            if ($one->is_here !== null) {
+                $parents[(int) $one->child][] = (int) $one->parent;
+            }
         }
         // somebody may hide some of the variants
         $parents = array_intersect_key($parents, array_flip(Catalog::make()->shown(array_keys($parents), $storeId)));
+        // the row of a main product has all its enabled variants, so it is right only when each of them is here and shown
+        $partial = [];
+        foreach ($inside as $one) {
+            if ($one->is_here === null || ! isset($parents[$one->child])) {
+                $partial[$one->parent] = true;
+            }
+        }
         $codes = array_keys($attributes);
-        $rows = Documents::make()->options(array_keys($own + $parents), $codes, $storeId);
+        $merged = Documents::make()->merged(array_keys(array_diff_key($own, $partial)), $codes, $storeId);
+        $rest = array_diff_key($own, $merged);
+        $variants = $merged ? array_filter(array_map(fn ($mains) => array_values(array_filter($mains, fn ($id) => isset($rest[$id]))), $parents)) : $parents;
+        $rows = $rest ? Documents::make()->options(array_keys($rest + $variants), $codes, $storeId) : [];
         if ($rows === null) {
             return null;
         }
@@ -509,9 +523,14 @@ class Categories extends Module
         }
         // the variants of a product differ in few options, so every text is split once
         $values = $split = [];
+        foreach ($merged as $id => $options) {
+            foreach (array_intersect_key($options, $attributes) as $code => $list) {
+                $values[$code][$id] = array_fill_keys($list, true);
+            }
+        }
         foreach ($rows as $row) {
-            $products = $row->status === '1' ? $parents[$row->id] ?? [] : [];
-            if (isset($own[$row->id])) {
+            $products = $row->status === '1' ? $variants[$row->id] ?? [] : [];
+            if (isset($rest[$row->id])) {
                 $products[] = $row->id;
             }
             if (! $products) {

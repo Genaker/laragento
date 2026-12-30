@@ -445,6 +445,10 @@ On PostgreSQL `STORE_LISTS=json` needs no search server: the options that the fi
 write it when a product is saved, so the counts are always current and the same as from the tables, also for customers with an own catalog.
 Without the module, or on MySQL, the tables are read.
 
+For categories with hundreds of configurable products also switch on **Index the Options for Filters** in the module
+(`bin/magento config:set catalog/frontend/product_json_filters 1`, then `cache:flush` and `indexer:reindex catalog_product_json`). It keeps the options of all enabled variants
+in one row of the main product, so a category with 1,500 of them is counted from 1,500 rows instead of 20,000.
+
 ## Search engines
 
 `/sitemap.xml` has the pages, categories and products of the language with the frequency and priority from Catalog > XML Sitemap; a big catalog is in several files.

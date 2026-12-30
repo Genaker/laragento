@@ -2,6 +2,8 @@
 
 namespace Laragento\Modules;
 
+use Illuminate\Database\QueryException;
+
 /**
  * The JSON index of PostgreSQL (the Magento module Genaker_PgFlatIndex): the attributes of a product in one document, which triggers write when
  * the product is saved. With it lists, product pages and filters read one table instead of five:
@@ -10,6 +12,8 @@ namespace Laragento\Modules;
  *
  * A variant of a configurable product has a document of its own, as every product. The filters of a category can count the options of the
  * variants from there, also when the other attributes are read from their tables: Documents::make()->using(false, forFilters: true);
+ * When the module also keeps the options of all variants together in one row of the main product (its setting "Index the Options for Filters"),
+ * that row is read, which is many times faster in a category with thousands of variants.
  *
  * Without the module, on MySQL, while the index waits for a reindex or without its triggers, everything comes from the attribute tables as before.
  * So do the attributes that are not in the documents, such as the description.
@@ -17,6 +21,14 @@ namespace Laragento\Modules;
 class Documents extends Module
 {
     public const TABLE = 'catalog_product_json';
+
+    /** The options of a product and its variants in one row, when the module keeps them */
+    public const MERGED = 'catalog_product_json_filter';
+
+    private const MERGED_TRIGGERS = [
+        'pgflatindex_filter_insert', 'pgflatindex_filter_update', 'pgflatindex_filter_delete', 'pgflatindex_filter_attribute',
+        'pgflatindex_link_insert', 'pgflatindex_link_update', 'pgflatindex_link_delete',
+    ];
 
     /** The attribute tables that its triggers follow */
     private const TYPES = ['int', 'varchar', 'decimal', 'text', 'datetime'];
@@ -35,6 +47,69 @@ class Documents extends Module
     public function codes(): array
     {
         return $this->isOn ? $this->kept() : [];
+    }
+
+    /**
+     * The options of products together with those of their enabled variants, on any website
+     *
+     * @param  int[]  $ids
+     * @param  string[]  $codes
+     * @return array<int, array<string, int[]>> ID => [code => options]; a product that is not here has to be counted from options()
+     */
+    public function merged(array $ids, array $codes, int $storeId): array
+    {
+        if (! $ids || ! $this->isForFilters || ! $this->kept() || array_diff_key(array_flip($codes), $this->mergedCodes())) {
+            return [];
+        }
+        $table = $this->db()->getTablePrefix().self::MERGED;
+        $found = [];
+        try {
+            foreach (array_chunk(array_map('intval', $ids), 5000) as $part) {
+                // the document of a store is whole and comes last
+                foreach ($this->db()->select("select entity_id, doc from {$table} where entity_id = any(?::bigint[]) and store_id = any(?::smallint[]) order by store_id",
+                    ['{'.implode(',', $part).'}', '{'.implode(',', array_unique([0, $storeId])).'}']) as $row) {
+                    $found[$row->entity_id] = $row->doc;
+                }
+            }
+        } catch (QueryException $e) {
+            if ($e->getCode() !== '42P01') {
+                throw $e;
+            }
+            // Magento has just switched these rows off and removed the table
+            Cache::make()->put(Cache::CONFIG, 'documents.merged', [], ['eav']);
+
+            return [];
+        }
+
+        return array_map(fn ($doc) => json_decode($doc, true), $found);
+    }
+
+    /** @return array<string, int> codes of the attributes that are in the rows of the main products */
+    protected function mergedCodes(): array
+    {
+        return Cache::make()->once('documents.merged', function () {
+            if (! Settings::make()->isOn('catalog/frontend/product_json_filters')) {
+                return [];
+            }
+            if ($kept = Cache::make()->get(Cache::CONFIG, 'documents.merged')) {
+                return $kept['value'];
+            }
+            $started = microtime(true);
+            $prefix = $this->db()->getTablePrefix();
+            $tables = array_map(fn ($table) => $prefix.$table, [self::TABLE, 'catalog_product_super_link', 'eav_attribute']);
+            $names = "'".implode("','", self::MERGED_TRIGGERS)."'";
+            $isBuilt = $this->db()->selectOne("select to_regclass(?) is not null and (select count(*) from pg_trigger where tgenabled <> 'D'
+                and tgname in ({$names}) and tgrelid in (to_regclass(?), to_regclass(?), to_regclass(?))) = ? as yes",
+                [$prefix.self::MERGED, ...$tables, count(self::MERGED_TRIGGERS)])->yes;
+            // while they are made, some have no options yet
+            if (! $isBuilt || ! $this->table('indexer_state')->where('indexer_id', self::TABLE)->where('status', 'valid')->exists()) {
+                return [];
+            }
+            $codes = array_flip($this->table(self::TABLE.'_attribute')->where('is_filter', true)->pluck('attribute_code')->all());
+            Cache::make()->put(Cache::CONFIG, 'documents.merged', $codes, ['eav'], $started);
+
+            return $codes;
+        });
     }
 
     /**
