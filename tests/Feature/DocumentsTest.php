@@ -29,7 +29,9 @@ class DocumentsTest extends TestCase
 
     public function test_products_are_the_same_as_from_the_attribute_tables(): void
     {
-        $this->index();
+        if (! $this->index()) {
+            return;
+        }
         $ids = DB::table('catalog_product_entity')->whereIn('sku', ['24-MB01', '24-MB04', 'MH01', '24-WG080', '24-WG085_Group'])->pluck('entity_id')->all();
         $read = fn () => [
             Products::make()->cards($ids), Products::make()->get('MH01', with: Products::PARTS), Products::make()->get('24-WG085_Group', with: Products::PARTS),
@@ -42,7 +44,9 @@ class DocumentsTest extends TestCase
 
     public function test_the_documents_are_read_and_the_value_of_the_store_wins(): void
     {
-        $this->index();
+        if (! $this->index()) {
+            return;
+        }
         $id = (int) DB::table('catalog_product_entity')->where('sku', '24-MB01')->value('entity_id');
         $name = fn () => Products::make()->cards([$id])[0]['name'] ?? null;
         DB::update("update catalog_product_json set doc = doc || '{\"name\": \"From the document\"}' where entity_id = ? and store_id = 0", [$id]);
@@ -61,7 +65,9 @@ class DocumentsTest extends TestCase
 
     public function test_an_index_that_is_not_kept_current_is_not_read(): void
     {
-        $this->index();
+        if (! $this->index()) {
+            return;
+        }
         $this->assertArrayHasKey('name', Documents::make()->codes());
         DB::table('indexer_state')->where('indexer_id', Documents::TABLE)->update(['status' => 'invalid']);
         $this->assertSame([], Documents::make()->codes());
@@ -73,7 +79,9 @@ class DocumentsTest extends TestCase
 
     public function test_it_is_asked_once_whether_the_index_is_built(): void
     {
-        $this->index();
+        if (! $this->index()) {
+            return;
+        }
         Cache::make()->using(cache()->store('array'));
         Cache::make()->clear();
         usleep(1000);
@@ -105,14 +113,17 @@ class DocumentsTest extends TestCase
         $this->assertSame('24-MB01', Products::make()->get('24-MB01')['sku']);
     }
 
-    /** The index as the Magento module makes it, unless the shop has it */
-    private function index(): void
+    /** The index as the Magento module makes it, unless the shop has it; false on MySQL, where the setting changes nothing */
+    private function index(): bool
     {
         if (DB::getDriverName() !== 'pgsql') {
-            $this->markTestSkipped('Only PostgreSQL has the JSON index');
+            $this->assertSame([], Documents::make()->codes());
+            $this->assertSame('24-MB01', Products::make()->get('24-MB01')['sku']);
+
+            return false;
         }
         if (DB::scalar("select to_regclass('catalog_product_json')")) {
-            return;
+            return true;
         }
         DB::statement('create table catalog_product_json (entity_id bigint, store_id smallint, doc jsonb not null, primary key (entity_id, store_id))');
         DB::statement('create table catalog_product_json_attribute (attribute_id bigint primary key, attribute_code text not null)');
@@ -130,5 +141,7 @@ class DocumentsTest extends TestCase
         DB::statement("insert into catalog_product_json select entity_id, store_id, coalesce(jsonb_object_agg(code, value) filter (where code is not null), '{}')
             from (".implode(' union all ', $values).') v group by 1, 2');
         DB::table('indexer_state')->updateOrInsert(['indexer_id' => Documents::TABLE], ['status' => 'valid', 'updated' => now(), 'hash_config' => '']);
+
+        return true;
     }
 }
