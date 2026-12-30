@@ -37,21 +37,21 @@ use Laragento\Payments\Result;
 class Payments extends Module
 {
     /** how long the customer can pay, in minutes */
-    private static int $minutes = 60;
+    private int $minutes = 60;
 
     /** how many cards can be tried for one order on our page */
     private const TRIES = 5;
 
     /** @var array<string, Method> */
-    private static array $all = [];
+    private array $all = [];
 
     /** What the shop has now; the ones without keys are left out. They are shown in this order */
     public function using(Method ...$methods): void
     {
-        self::$all = [];
+        $this->all = [];
         foreach ($methods as $method) {
             if ($method->isReady()) {
-                self::$all[$method->code()] = $method;
+                $this->all[$method->code()] = $method;
             }
         }
     }
@@ -59,12 +59,12 @@ class Payments extends Module
     /** Stripe wants at least 30 minutes */
     public function waitFor(int $minutes): void
     {
-        self::$minutes = max(30, $minutes);
+        $this->minutes = max(30, $minutes);
     }
 
     public function isOnline(string $method): bool
     {
-        return (self::$all[$method] ?? null) instanceof Gateway;
+        return ($this->all[$method] ?? null) instanceof Gateway;
     }
 
     /** @return array code => ['code', 'title', 'text', 'fields' to fill in, for those that have them], as Checkout::payments() */
@@ -73,14 +73,14 @@ class Payments extends Module
         return array_map(
             fn (Method $method) => ['code' => $method->code(), 'title' => $method->title(), 'text' => $method->text()]
                 + ($method instanceof Manual ? ['fields' => $method->fields()] : []),
-            array_filter(self::$all, fn (Method $method) => $currency === null || $method->supports($currency))
+            array_filter($this->all, fn (Method $method) => $currency === null || $method->supports($currency))
         );
     }
 
     /** @internal what the customer has filled in, checked, for Checkout */
     public function read(string $method, #[\SensitiveParameter] array $details): array
     {
-        $method = self::$all[$method] ?? null;
+        $method = $this->all[$method] ?? null;
 
         return $method instanceof Manual ? $method->read($details) : ['row' => [], 'about' => []];
     }
@@ -172,7 +172,7 @@ class Payments extends Module
                     // closed or over already
                 }
             }
-            $until = time() + self::$minutes * 60;
+            $until = time() + $this->minutes * 60;
             $store = Settings::make()->many(['general/store_information/name', 'general/locale/code'], (int) $order->store_id);
             $started = $gateway->start(new Payment(
                 $order->increment_id, bin2hex(random_bytes(8)), (float) $order->grand_total, $order->order_currency_code, $order->customer_email,
@@ -303,6 +303,10 @@ class Payments extends Module
             return [$result, $tries];
         });
         if ($result instanceof GatewayException) {
+            // too many attempts of which nobody knows the end: the order does not wait for more of them
+            if ($tries >= self::TRIES && rescue(fn () => $this->cancel($number, 'The card could not be charged too many times'), report: false) !== null) {
+                return ['url' => $this->order($number)->about['gateway_cancel']];
+            }
             throw $result;
         }
         $order = $this->order($number);
@@ -357,9 +361,9 @@ class Payments extends Module
      */
     public function expire(?int $minutes = null): array
     {
-        $before = gmdate('Y-m-d H:i:s', time() - 60 * ($minutes ?? self::$minutes + 5));
+        $before = gmdate('Y-m-d H:i:s', time() - 60 * ($minutes ?? $this->minutes + 5));
         $numbers = $this->table('sales_order as o')->join('sales_order_payment as p', 'p.parent_id', '=', 'o.entity_id')
-            ->where('o.state', 'pending_payment')->whereIn('p.method', array_filter(array_keys(self::$all), $this->isOnline(...)))->where('o.created_at', '<', $before)
+            ->where('o.state', 'pending_payment')->whereIn('p.method', array_filter(array_keys($this->all), $this->isOnline(...)))->where('o.created_at', '<', $before)
             ->orderBy('o.entity_id')->limit(500)->pluck('o.increment_id');
         $result = [];
         foreach ($numbers as $number) {
@@ -483,7 +487,7 @@ class Payments extends Module
 
     protected function gateway(string $method): Gateway
     {
-        return $this->isOnline($method) ? self::$all[$method] : throw new ModuleException("The payment \"{$method}\" is not set up");
+        return $this->isOnline($method) ? $this->all[$method] : throw new ModuleException("The payment \"{$method}\" is not set up");
     }
 
     /** The order with 'payment' (ID of its row), 'method' and 'about' */

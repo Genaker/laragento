@@ -20,18 +20,18 @@ class Tokens extends Module
     private const HASHES = ['HS256' => 'sha256', 'HS384' => 'sha384', 'HS512' => 'sha512'];
 
     /** @var string[] */
-    private static array $keys = [];
+    private array $keys = [];
 
     /** @param string $key 'crypt' => 'key' of app/etc/env.php; after a change of the key there are several, the last one is used */
     public function useKey(#[\SensitiveParameter] string $key): void
     {
-        static::$keys = preg_split('/\s+/', trim($key), -1, PREG_SPLIT_NO_EMPTY);
+        $this->keys = preg_split('/\s+/', trim($key), -1, PREG_SPLIT_NO_EMPTY);
     }
 
     /** @return string[] from the oldest one, for Secrets */
     public function keys(): array
     {
-        return static::$keys ?: throw new ModuleException('Give the key of the shop first: Tokens::make()->useKey()');
+        return $this->keys ?: throw new ModuleException('Give the key of the shop first: Tokens::make()->useKey()');
     }
 
     public function issue(CustomerEntity $customer): string

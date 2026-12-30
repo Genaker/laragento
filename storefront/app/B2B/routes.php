@@ -124,8 +124,10 @@ Route::prefix(config('admin.path'))->group(function () use ($isOn) {
             if (in_array('customer-prices', config('enterprise.on'), true)) {
                 Route::put('companies/{id}/prices-from', 'pricesFrom')->whereNumber('id')->name('admin.companies.prices-from');
             }
-            Route::post('companies/{id}/addresses', 'addAddress')->whereNumber('id')->name('admin.companies.addresses.add');
-            Route::delete('companies/{id}/addresses/{address}', 'removeAddress')->whereNumber(['id', 'address'])->name('admin.companies.addresses.remove');
+            if (in_array('company-addresses', config('enterprise.on'), true)) {
+                Route::post('companies/{id}/addresses', 'addAddress')->whereNumber('id')->name('admin.companies.addresses.add');
+                Route::delete('companies/{id}/addresses/{address}', 'removeAddress')->whereNumber(['id', 'address'])->name('admin.companies.addresses.remove');
+            }
             Route::put('customers/{customer}/company', 'assign')->whereNumber('customer')->name('admin.companies.assign');
         });
     }

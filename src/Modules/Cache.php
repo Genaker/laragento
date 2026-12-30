@@ -42,29 +42,29 @@ class Cache extends Module
 
     private const NOTHING = ['all' => 0.0, 'types' => [], 'tags' => []];
 
-    private static ?CacheInterface $store = null;
+    private ?CacheInterface $store = null;
 
-    private static int $seconds = 3600;
+    private int $seconds = 3600;
 
     /** @var string[] the types that are on */
-    private static array $types = [];
+    private array $types = [];
 
     /** @var array<string, array> what this request has read already */
-    private static array $memory = [];
+    private array $memory = [];
 
-    private static array $once = [];
+    private array $once = [];
 
     /** @var array<string, mixed> what this batch has read already */
-    private static array $batch = [];
+    private array $batch = [];
 
     /** How many batches are open, one inside another */
-    private static int $depth = 0;
+    private int $depth = 0;
 
     /** @var array{all: float, types: array<string, float>, tags: array<string, float>}|null when something was cleared */
-    private static ?array $cleared = null;
+    private ?array $cleared = null;
 
     /** @var array<string, true> tags of everything that this request has shown */
-    private static array $tags = [];
+    private array $tags = [];
 
     /**
      * @param  CacheInterface|null  $store  null switches everything off
@@ -74,22 +74,22 @@ class Cache extends Module
     public function using(?CacheInterface $store, int $seconds = 3600, array $types = self::TYPES): void
     {
         $types = array_map($this->type(...), $types);
-        self::$store = $store;
-        self::$seconds = $seconds;
-        self::$types = $store ? $types : [];
+        $this->store = $store;
+        $this->seconds = $seconds;
+        $this->types = $store ? $types : [];
         $this->newRequest();
     }
 
     public function isOn(string $type): bool
     {
-        return in_array($this->type($type), self::$types, true);
+        return in_array($this->type($type), $this->types, true);
     }
 
     /** For applications that serve many requests in one process, such as Octane, and for tests */
     public function newRequest(): void
     {
-        self::$memory = self::$once = self::$batch = self::$tags = [];
-        self::$cleared = null;
+        $this->memory = $this->once = $this->batch = $this->tags = [];
+        $this->cleared = null;
     }
 
     // clearing
@@ -131,19 +131,19 @@ class Cache extends Module
      */
     public function batch(\Closure $read): mixed
     {
-        self::$depth++;
+        $this->depth++;
         try {
             return $read();
         } finally {
-            if (--self::$depth === 0) {
-                self::$batch = [];
+            if (--$this->depth === 0) {
+                $this->batch = [];
             }
         }
     }
 
     public function inBatch(): bool
     {
-        return self::$depth > 0;
+        return $this->depth > 0;
     }
 
     /**
@@ -157,13 +157,13 @@ class Cache extends Module
     public function each(string $name, array $ids, \Closure $load, bool $isLive = false): array
     {
         $ids = array_values(array_unique($ids));
-        if ($isLive || ! self::$types) {
-            if (! self::$depth) {
+        if ($isLive || ! $this->types) {
+            if (! $this->depth) {
                 return $ids ? $load($ids) : [];
             }
-            $memory = &self::$batch;
+            $memory = &$this->batch;
         } else {
-            $memory = &self::$once;
+            $memory = &$this->once;
         }
         $loaded = $memory["each.{$name}"] ?? [];
         if ($missing = array_values(array_filter($ids, fn ($id) => ! array_key_exists($id, $loaded)))) {
@@ -178,10 +178,10 @@ class Cache extends Module
     /** What a query for something else has read too, so each() does not ask for it. @param array $found ID => data */
     public function know(string $name, array $found): void
     {
-        if (self::$types) {
-            self::$once["each.{$name}"] = $found + (self::$once["each.{$name}"] ?? []);
-        } elseif (self::$depth) {
-            self::$batch["each.{$name}"] = $found + (self::$batch["each.{$name}"] ?? []);
+        if ($this->types) {
+            $this->once["each.{$name}"] = $found + ($this->once["each.{$name}"] ?? []);
+        } elseif ($this->depth) {
+            $this->batch["each.{$name}"] = $found + ($this->batch["each.{$name}"] ?? []);
         }
     }
 
@@ -196,18 +196,18 @@ class Cache extends Module
     {
         $type = $this->type($type);
         if (! $this->isOn($type)) {
-            if (! self::$depth) {
+            if (! $this->depth) {
                 $this->tag(...$tags);
 
                 return $make();
             }
-            [$value, $found] = self::$batch["{$type}.{$key}"] ??= $this->made($make, $tags);
+            [$value, $found] = $this->batch["{$type}.{$key}"] ??= $this->made($make, $tags);
             $this->tag(...$found);
 
             return $value;
         }
         $name = "{$type}.{$key}";
-        if (! array_key_exists($name, self::$memory)) {
+        if (! array_key_exists($name, $this->memory)) {
             $now = $version ? $version() : null;
             $entry = $this->get($type, $key);
             if (! $entry || $entry['value'][0] !== $now) {
@@ -216,37 +216,37 @@ class Cache extends Module
                 $entry = ['value' => [$now, $value], 'tags' => $found];
                 $this->put($type, $key, $entry['value'], $found, $started);
             }
-            self::$memory[$name] = $entry;
+            $this->memory[$name] = $entry;
         }
-        $this->tag(...self::$memory[$name]['tags']);
+        $this->tag(...$this->memory[$name]['tags']);
 
-        return self::$memory[$name]['value'][1];
+        return $this->memory[$name]['value'][1];
     }
 
     /** @return array{mixed, string[]} the answer and its tags: those of what is inside belong to it too */
     protected function made(\Closure $make, array $tags): array
     {
-        [$before, self::$tags] = [self::$tags, []];
+        [$before, $this->tags] = [$this->tags, []];
         $this->tag(...$tags);
         try {
             $value = $make();
 
             return [$value, $this->tags()];
         } finally {
-            self::$tags = $before;
+            $this->tags = $before;
         }
     }
 
     /** Only for this request or batch, for what the parts of one page ask again and again */
     public function once(string $key, \Closure $make): mixed
     {
-        if (! self::$types && ! self::$depth) {
+        if (! $this->types && ! $this->depth) {
             return $make();
         }
-        if (self::$types) {
-            $memory = &self::$once;
+        if ($this->types) {
+            $memory = &$this->once;
         } else {
-            $memory = &self::$batch;
+            $memory = &$this->batch;
         }
         if (! array_key_exists("once.{$key}", $memory)) {
             $value = $make();
@@ -260,7 +260,7 @@ class Cache extends Module
     public function get(string $type, string $key): ?array
     {
         $type = $this->type($type);
-        $entry = $this->isOn($type) ? self::$store->get($this->key("{$type}.{$key}")) : null;
+        $entry = $this->isOn($type) ? $this->store->get($this->key("{$type}.{$key}")) : null;
         if (! is_array($entry) || ! isset($entry['at'], $entry['tags'])) {
             return null;
         }
@@ -280,7 +280,7 @@ class Cache extends Module
         if ($this->isOn($type)) {
             // the list of what is cleared has to be there before the first entry
             $this->cleared();
-            self::$store->set($this->key("{$type}.{$key}"), ['at' => $started, 'tags' => $tags, 'value' => $value], self::$seconds);
+            $this->store->set($this->key("{$type}.{$key}"), ['at' => $started, 'tags' => $tags, 'value' => $value], $this->seconds);
         }
     }
 
@@ -288,15 +288,15 @@ class Cache extends Module
     public function tag(string ...$tags): void
     {
         foreach ($tags as $tag) {
-            self::$tags[$tag] = true;
+            $this->tags[$tag] = true;
         }
     }
 
     /** @return string[] tags of everything that this request has shown, with the names of their kinds: cat_p_12 is also cat_p */
     public function tags(): array
     {
-        $tags = self::$tags;
-        foreach (array_keys(self::$tags) as $tag) {
+        $tags = $this->tags;
+        foreach (array_keys($this->tags) as $tag) {
             if (preg_match('/^(cat_c_p|cat_p|cat_c|cms_p|cms_b)_./', (string) $tag, $found)) {
                 $tags[$found[1]] = true;
             }
@@ -318,41 +318,41 @@ class Cache extends Module
 
     protected function change(\Closure $change): void
     {
-        self::$batch = [];
-        if (! self::$types) {
+        $this->batch = [];
+        if (! $this->types) {
             return;
         }
         $save = function () use ($change) {
-            self::$cleared = null;
+            $this->cleared = null;
             $now = microtime(true);
             $cleared = $change($this->cleared(), $now);
             // entries that are older than this are gone by themselves
-            $cleared['tags'] = array_filter($cleared['tags'], fn ($at) => $at > $now - self::$seconds);
+            $cleared['tags'] = array_filter($cleared['tags'], fn ($at) => $at > $now - $this->seconds);
             if (count($cleared['tags']) > self::TAGS) {
                 $cleared = ['all' => $now] + self::NOTHING;
             }
-            self::$store->set($this->key('cleared'), $cleared);
-            self::$cleared = $cleared;
-            self::$memory = self::$once = [];
+            $this->store->set($this->key('cleared'), $cleared);
+            $this->cleared = $cleared;
+            $this->memory = $this->once = [];
         };
         // two changes at once must not lose each other
-        $provider = method_exists(self::$store, 'getStore') ? self::$store->getStore() : null;
+        $provider = method_exists($this->store, 'getStore') ? $this->store->getStore() : null;
         $provider instanceof LockProvider ? $provider->lock($this->key('lock'), 10)->block(5, $save) : $save();
     }
 
     protected function cleared(): array
     {
-        if (self::$cleared === null) {
-            $cleared = self::$store->get($this->key('cleared'));
+        if ($this->cleared === null) {
+            $cleared = $this->store->get($this->key('cleared'));
             if (! is_array($cleared)) {
                 // the list is lost, and nobody knows what is old: everything is
                 $cleared = ['all' => microtime(true)] + self::NOTHING;
-                self::$store->set($this->key('cleared'), $cleared);
+                $this->store->set($this->key('cleared'), $cleared);
             }
-            self::$cleared = $cleared;
+            $this->cleared = $cleared;
         }
 
-        return self::$cleared;
+        return $this->cleared;
     }
 
     /** "fpc" is FPC too */

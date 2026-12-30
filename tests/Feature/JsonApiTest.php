@@ -15,6 +15,15 @@ use Tests\TestCase;
 /** The answers with "Accept: application/vnd.api+json" follow https://jsonapi.org/format/ */
 class JsonApiTest extends TestCase
 {
+    public function test_a_refusal_of_a_module_is_422_without_a_handler_of_the_project(): void
+    {
+        \Illuminate\Support\Facades\Route::middleware(\Laragento\JsonApi\JsonApi::class)->get('/api/refused', fn () => throw new \Laragento\Modules\ModuleException('Not so'));
+        \Illuminate\Support\Facades\Route::get('/refused', fn () => throw new \Laragento\Modules\ModuleException('Not so'));
+        $this->getJson('/api/refused')->assertStatus(422)->assertExactJson(['message' => 'Not so']);
+        // outside of the API the project decides
+        $this->getJson('/refused')->assertStatus(500);
+    }
+
     use DatabaseTransactions;
 
     public function test_an_old_laravel_says_that_it_cannot(): void

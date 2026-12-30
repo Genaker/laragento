@@ -15,20 +15,20 @@ class Inventory extends Module
     public const DEFAULT_STOCK = 1;
 
     /** @var array<string, bool> */
-    private static array $isOn = [];
+    private array $isOn = [];
 
-    private static bool $isWanted = true;
+    private bool $isWanted = true;
 
     /** A shop that has switched the modules Magento_Inventory* off still has their tables: use(false) */
     public function use(bool $isWanted): void
     {
-        self::$isWanted = $isWanted;
+        $this->isWanted = $isWanted;
     }
 
     public function isOn(): bool
     {
-        return self::$isWanted
-            && (self::$isOn[$this->db()->getName().$this->db()->getDatabaseName()] ??= $this->db()->getSchemaBuilder()->hasTable('inventory_reservation'));
+        return $this->isWanted
+            && ($this->isOn[$this->db()->getName().$this->db()->getDatabaseName()] ??= $this->db()->getSchemaBuilder()->hasTable('inventory_reservation'));
     }
 
     /** The stock that the website of this store sells from */

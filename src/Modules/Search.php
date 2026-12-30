@@ -15,7 +15,7 @@ use Laragento\Search\SearchQuery;
  */
 class Search extends Module
 {
-    private static ?SearchEngine $own = null;
+    private ?SearchEngine $own = null;
 
     /** @return array the same as Categories::products() */
     public function products(
@@ -42,7 +42,7 @@ class Search extends Module
     public function engine(int|string|null $store = null): SearchEngine
     {
         $storeId = $this->storeId($store);
-        foreach ([self::$own, new PostgresEngine] as $engine) {
+        foreach ([$this->own, new PostgresEngine] as $engine) {
             if ($engine?->isReady($storeId)) {
                 return $engine;
             }
@@ -54,6 +54,6 @@ class Search extends Module
     /** Your own engine goes first; null removes it */
     public function using(?SearchEngine $engine): void
     {
-        self::$own = $engine;
+        $this->own = $engine;
     }
 }

@@ -24,7 +24,7 @@ class Checkout extends Module
     private const PAYMENTS = ['checkmo', 'banktransfer'];
 
     /** @var string[] tags of the products that this order has sold out */
-    private static array $soldOut = [];
+    private array $soldOut = [];
 
     /**
      * @param string[] $also ways to pay that you allow although they are off in the admin panel
@@ -108,7 +108,7 @@ class Checkout extends Module
         $address = Addresses::make()->check($address, (int) $cart->store_id);
         $billing = $billing === null ? $address : Addresses::make()->check($billing, (int) $cart->store_id);
 
-        self::$soldOut = [];
+        $this->soldOut = [];
         $isNew = true;
         $order = $this->db()->transaction(function () use ($cart, $email, $address, $billing, $method, $payment, $expected, $storeId, $key, $details, &$isNew) {
             // two clicks on the button make one order
@@ -150,7 +150,7 @@ class Checkout extends Module
             return $this->save($cart, $email, $address, $billing, $payment, $this->spread($count), $sold, $key, $details);
         });
         // the pages with the last one of something are old, and only now, when others see the order too
-        Cache::make()->clearTags(self::$soldOut);
+        Cache::make()->clearTags($this->soldOut);
         $isNew && $this->tell(new OrderPlaced($order, $storeId));
         $isNew && $this->payNothing($order, $payment);
 
@@ -638,7 +638,7 @@ class Checkout extends Module
         if (Inventory::make()->isOn()) {
             $changes = array_map(fn ($line) => -$line['qty'], array_column($sold, null, 'product'));
             Inventory::make()->reserve($changes, $storeId, 'order_placed', $orderId, $number);
-            array_push(self::$soldOut, ...array_map(fn ($id) => "cat_p_{$id}", Stock::make()->follow(array_keys($changes), $storeId)));
+            array_push($this->soldOut, ...array_map(fn ($id) => "cat_p_{$id}", Stock::make()->follow(array_keys($changes), $storeId)));
 
             return;
         }
@@ -648,7 +648,7 @@ class Checkout extends Module
         foreach ($sold as $line) {
             // null is a product that nobody counts
             if (Stock::make()->subtract($line['product'], $line['qty'])) {
-                self::$soldOut[] = "cat_p_{$line['product']}";
+                $this->soldOut[] = "cat_p_{$line['product']}";
             }
         }
     }
