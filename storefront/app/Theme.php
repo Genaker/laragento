@@ -3,6 +3,8 @@
 namespace App;
 
 use Illuminate\Support\HtmlString;
+use Laragento\Modules\Settings;
+use Laragento\Modules\Urls;
 
 /**
  * The look of the store is a folder in themes/, STORE_THEME is its name. What a theme does not have is taken from the default one, so a
@@ -34,6 +36,14 @@ class Theme
         $own = 'themes/'.$this->name()."/{$file}";
 
         return is_file(public_path($own)) ? "/{$own}" : "/{$file}";
+    }
+
+    /** The small picture of a browser tab: "Favicon Icon" from Content > Design > Configuration, or favicon.svg of the theme */
+    public function icon(int|string|null $store = null): string
+    {
+        $file = Settings::make()->get('design/head/shortcut_icon', store: $store);
+
+        return $file ? Urls::make()->media("favicon/{$file}", $store) : $this->url('favicon.svg');
     }
 
     /** theme.css: colors and other small changes. It is written into the page, so it needs neither Node.js nor another request */

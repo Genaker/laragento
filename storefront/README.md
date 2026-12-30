@@ -149,6 +149,7 @@ what is different, everything else is taken from the default one, so an update o
 | `views` | Templates that you change, with the same names: copy `themes/laragento/views/components/logo.blade.php` to `themes/my-shop/views/components/logo.blade.php` |
 | `lang` | Your words, `en.json`: `{ "Add to Cart": "Buy" }` |
 
+- The icon of the browser tab is "Favicon Icon" from Content > Design > Configuration. Without it `favicon.svg` of the theme is used.
 - Pictures, fonts and scripts of a theme are in `public/themes/my-shop`; in a template `{{ App\Theme::url('img/banner.jpg') }}` finds them.
   `css/store.css` and `js/store.js` there replace the ones of the store.
 - If your templates have Tailwind classes that the default theme does not use, make a CSS file of your own:

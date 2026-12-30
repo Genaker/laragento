@@ -31,6 +31,16 @@ class PagesTest extends TestCase
         $this->get('/there-is-no-such-page')->assertNotFound();
     }
 
+    public function test_the_icon_of_the_store(): void
+    {
+        $this->get('/')->assertSee('<link rel="icon" href="/favicon.svg">', false);
+        $this->assertFileExists(public_path('favicon.svg'));
+
+        DB::table('core_config_data')->insert(['scope' => 'default', 'scope_id' => 0, 'path' => 'design/head/shortcut_icon', 'value' => 'default/my.png']);
+        Cache::make()->newRequest();
+        $this->get('/')->assertSee('media/favicon/default/my.png">', false);
+    }
+
     public function test_how_many_are_left(): void
     {
         $id = $this->id('24-MB01');
