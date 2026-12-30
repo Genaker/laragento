@@ -1,0 +1,2 @@
+{{-- in the slot product.buttons: the form of the product goes to another address, with the chosen color, size and quantity --}}
+@if (app(Laragento\OneClick\OneClick::class)->isAt('product') && $product['in_stock'] && in_array($product['type'], ['simple', 'virtual', 'configurable'], true))<button type="button" form="add-to-cart" class="button-2 mt-3 block w-full" data-to="{{ route('one-click.add') }}" onclick="if (this.form.reportValidity()) { this.form.action = this.dataset.to; this.form.submit() }">{{ __('Buy in one click') }}</button>@endif

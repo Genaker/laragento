@@ -240,14 +240,15 @@ the price index of Magento. An order that is made in Magento itself sends nothin
 ### Modules
 
 A larger feature is a package of Composer in the folder `modules/`, with its own classes, routes, config, migrations, templates, translations and
-tests. The store comes with three: `modules/b2b`, `modules/balances` (gift cards, store credit, points) and `modules/shopping-lists`.
+tests. The store comes with four: `modules/b2b`, `modules/balances` (gift cards, store credit, points), `modules/shopping-lists` and
+`modules/one-click` (an order by a phone number, the shop calls back).
 The store has a "path" repository for `modules/*` in `composer.json`, so a module is installed and removed as
 any other package, and its provider is found by Laravel itself:
 
 ```
 composer require genaker/laragento-b2b:@dev     # then: php artisan migrate
 composer remove genaker/laragento-b2b           # its tables stay
-# the same with genaker/laragento-balances and genaker/laragento-shopping-lists
+# the same with genaker/laragento-balances, genaker/laragento-shopping-lists and genaker/laragento-one-click
 ```
 
 The store does not know its modules. A module uses the same things as your own code, in its provider:
@@ -275,6 +276,7 @@ Every module keeps its settings in its own folder, and the store has none of the
 | B2B | `modules/b2b/config/b2b.php` | `config('b2b.min_order')` |
 | Gift cards, store credit, points | `modules/balances/config/balances.php` | `config('balances.points.worth')` |
 | Shopping lists | no settings | |
+| One-click order | `modules/one-click/config/one-click.php` | `config('one_click.contact')` |
 
 The provider of the module joins its file to the config of the application with `mergeConfigFrom()` of Laravel, in `register()`:
 
@@ -549,6 +551,7 @@ The migrations make the tables `laragento_*` in the database of Magento, next to
 | `store-credit` | A tick in the checkout, "My Balance" in the account | The button on the page of a customer |
 | `points` | Earned when an order is complete, paid with as the store credit | The button on the page of a customer |
 | `shopping-lists` | "My Shopping Lists": several lists with names. A product goes there from its page with the color, the size and the quantity, or the whole cart does. One button puts a list into the cart, with the prices of that day | |
+| `one-click` | "Buy in one click" on the page of a product and in the cart: the customer leaves a phone or an e-mail, and the order is made without the checkout, with "Check / Money Order" of Magento as the way to pay. What is asked for is in `.env`, see `modules/one-click` | The order, with a comment "call the customer" and the contact |
 | `customer-prices` | Own prices on all pages, in the cart, in the order and in the API | Companies with their customers, baskets of products; prices on the pages of a customer, a company and a product, all together in "Customer prices" |
 | `customer-catalog` | Products and categories that only some see | On the pages of a customer and a company, all together in "Customer catalog" |
 | `quick-order` | "Quick Order": a SKU and a quantity in every line, copied from Excel or in a CSV file, go to the cart at once. Wrong lines stay in the field with the reason | |
@@ -566,8 +569,8 @@ The migrations make the tables `laragento_*` in the database of Magento, next to
 | `login-only` | A visitor sees only the login, the registration and the contact page | |
 | `approval` | A request in place of the registration | Account requests: approve, reject, or make a customer without a request |
 
-All of it is in three modules, packages of Composer in the folder `modules/`, see [Modules](#modules): `genaker/laragento-balances` (gift cards, store credit,
-points), `genaker/laragento-shopping-lists` and `genaker/laragento-b2b`. The store works without them: `composer remove genaker/laragento-b2b` takes B2B away,
+All of it is in four modules, packages of Composer in the folder `modules/`, see [Modules](#modules): `genaker/laragento-balances` (gift cards, store credit,
+points), `genaker/laragento-shopping-lists`, `genaker/laragento-one-click` and `genaker/laragento-b2b`. The store works without them: `composer remove genaker/laragento-b2b` takes B2B away,
 `composer require genaker/laragento-b2b:@dev` brings it back.
 
 `b2b` is one word for `customer-prices`, `customer-catalog`, `quick-order`, `min-order`, `company-addresses`, `payment-terms`, `quote-requests`, `matrix`,
