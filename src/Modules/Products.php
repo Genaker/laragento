@@ -31,7 +31,7 @@ class Products extends Module
     public const CARD = ['id', 'sku', 'type', 'name', 'url', 'image', 'second_image', 'price', 'is_from', 'old_price', 'in_stock', 'must_choose', 'rating', 'reviews'];
 
     /** What is never kept with a product */
-    private const MONEY = ['price', 'is_from', 'old_price', 'in_stock', 'rating', 'reviews'];
+    private const MONEY = ['price', 'is_from', 'old_price', 'in_stock'];
 
     private const TEXTS = ['description', 'short_description', 'meta_title', 'meta_description'];
 
@@ -64,7 +64,7 @@ class Products extends Module
             return null;
         }
 
-        $read = fn () => Cache::make()->batch(function () use ($id, $group, $storeId, $with, $fields) {
+        $read = fn (array $with) => Cache::make()->batch(function () use ($id, $group, $storeId, $with, $fields) {
             if ($fields->isAll() && array_intersect(array_keys(self::LINKS), $with)) {
                 $this->prepare($id, $group, $storeId);
             }
@@ -73,23 +73,43 @@ class Products extends Module
             return $fields->pick($main && $with ? $this->load([$main], $with, $group, $storeId)[0] : $main);
         });
         if (! $fields->isAll() || ! $this->keeps || ! ($this->keeps)()) {
-            return $read();
+            return $read($with);
         }
-        $kept = Cache::make()->remember(Cache::DATA, "product.{$id}.{$storeId}.{$group}.".implode(',', $with), $read, [],
+        // the products it leads to are not kept in it: their cards are the entries that the lists of categories use too
+        $links = array_values(array_intersect($with, array_keys(self::LINKS)));
+        $own = array_values(array_diff($with, $links));
+        $kept = Cache::make()->remember(Cache::DATA, "product.{$id}.{$storeId}.{$group}.".implode(',', $own), fn () => $read($own), [],
             fn () => $this->version($id, $storeId));
+        if (! $kept) {
+            return null;
+        }
 
-        return $kept ? $this->withMoney($kept, $group, $storeId) : null;
+        return Cache::make()->batch(function () use ($kept, $id, $links, $group, $storeId) {
+            if ($links) {
+                // the prices and the stock of all products of the page are asked for together
+                $all = [$id, ...array_merge([], ...array_values($this->linkedIds([$id])[$id] ?? []))];
+                $this->prices($all, $group, $storeId);
+                Stock::make()->sellable([...$all, ...array_column($kept['configurations']['variants'] ?? [], 'id')], $storeId);
+            }
+
+            return $this->withMoney($kept, $group, $storeId) + array_map(fn ($of) => $of[$id], $this->linkedOf([$id], $links, $group, $storeId));
+        });
     }
 
     /**
      * Each card is kept alone, by the ID of its product, and all of a page are read from the cache with one request. So a product that is on
      * many pages, in many filters and in search is one entry. One short query says which were saved since; only those are read again.
-     * Prices, stock and ratings are never kept, see money().
+     * Prices and stock are never kept, see money().
      */
     protected function keptCards(array $ids, int $group, int $storeId): array
     {
-        $versions = $this->table('catalog_product_entity')->whereIntegerInRaw('entity_id', Catalog::make()->shown($ids, $storeId))
-            ->pluck('updated_at', 'entity_id')->all();
+        // the rating is kept too: a new approved review changes the numbers of this query, and the card is read again
+        $versions = $this->table('catalog_product_entity as e')
+            ->leftJoin('review_entity_summary as s', fn ($join) => $join->on('s.entity_pk_value', '=', 'e.entity_id')->where('s.store_id', $storeId)
+                ->whereIn('s.entity_type', fn ($type) => $type->from('review_entity')->select('entity_id')->where('entity_code', 'product')))
+            ->whereIntegerInRaw('e.entity_id', Catalog::make()->shown($ids, $storeId))
+            ->get(['e.entity_id', 'e.updated_at', 's.reviews_count', 's.rating_summary'])
+            ->mapWithKeys(fn ($row) => [(int) $row->entity_id => "{$row->updated_at}|{$row->reviews_count}|{$row->rating_summary}"])->all();
         $versions = array_replace(array_intersect_key(array_flip($ids), $versions), $versions);
         $without = Fields::of(array_values(array_diff(self::CARD, self::MONEY)));
         $cards = Cache::make()->many(Cache::DATA, "card.{$storeId}", $versions, fn (array $missing) => array_column(
@@ -98,7 +118,7 @@ class Products extends Module
         return Cache::make()->batch(fn () => $this->money(array_values(array_filter($cards)), $group, $storeId));
     }
 
-    /** Puts the prices, the stock and the ratings of now into cards. @param array[] $cards */
+    /** Puts the prices and the stock of now into cards. @param array[] $cards */
     protected function money(array $cards, int $group, int $storeId): array
     {
         if (! $ids = array_column($cards, 'id')) {
@@ -106,22 +126,17 @@ class Products extends Module
         }
         $prices = $this->prices($ids, $group, $storeId);
         $sellable = array_flip(Stock::make()->sellable($ids, $storeId));
-        $ratings = Reviews::make()->rows($ids, $storeId);
 
-        return array_map(fn (array $card) => array_merge($card, $prices[$card['id']], [
-            'in_stock' => isset($sellable[$card['id']]),
-            'rating' => isset($ratings[$card['id']]) ? (int) $ratings[$card['id']]->rating_summary : null,
-            'reviews' => (int) ($ratings[$card['id']]->reviews_count ?? 0),
-        ]), $cards);
+        return array_map(fn (array $card) => array_merge($card, $prices[$card['id']], ['in_stock' => isset($sellable[$card['id']])]), $cards);
     }
 
     /**
      * The prices and the stock of a kept product are never kept: they are read with one call and put into it, for the product itself,
-     * its variants and the products it leads to.
+     * its variants and the products of a grouped one.
      */
     protected function withMoney(array $product, int $group, int $storeId): array
     {
-        $lists = array_intersect([...array_keys(self::LINKS), 'grouped'], array_keys($product));
+        $lists = array_intersect(['grouped'], array_keys($product));
         $cards = [$product['id'], ...array_merge([], ...array_map(fn ($list) => array_column($product[$list], 'id'), $lists))];
         $variants = array_column($product['configurations']['variants'] ?? [], 'id');
 
@@ -170,21 +185,23 @@ class Products extends Module
     }
 
     /**
-     * A few numbers that are others after a change of the product, of the products inside it and of the ones it leads to. Magento writes
+     * A few numbers that are others after a change of the product and of the products inside it, and after a new review. Magento writes
      * "updated_at" with a save and a mass update, but not into a configurable product when a product inside is saved, so those are asked too.
      */
     protected function version(int $id, int $storeId): string
     {
+        // a grouped product has its products in the links
         $ids = '(select ? union all select product_id from catalog_product_super_link where parent_id = ? '
-            .'union all select linked_product_id from catalog_product_link where product_id = ?)';
+            .'union all select linked_product_id from catalog_product_link where product_id = ? and link_type_id = 3)';
         $row = $this->db()->selectOne(
             "select (select max(updated_at) from catalog_product_entity where entity_id in {$ids}) as v0, "
             ."(select count(*) from catalog_product_entity where entity_id in {$ids}) as v1, "
-            .'(select count(*) from review where entity_pk_value = ? and status_id = 1) as v2, '
+            // the number that Magento keeps ready, not a count of the reviews
+            .'(select max(reviews_count * 1000 + rating_summary) from review_entity_summary where entity_pk_value = ? and store_id = ?) as v2, '
             .'(select max(type_id) from catalog_product_entity where entity_id = ?) as v3, '
             .'(select count(*) from catalog_product_option where product_id = ?) as v4, '
             .'(select max(option_id) from catalog_product_option where product_id = ?) as v5',
-            array_fill(0, 10, $id)
+            [...array_fill(0, 7, $id), $storeId, $id, $id, $id]
         );
 
         return implode('|', array_map('strval', (array) $row)).'|'.$this->hidden($id, $storeId);
@@ -198,7 +215,7 @@ class Products extends Module
             return '';
         }
         $ids = [$id, ...$this->db()->table('catalog_product_super_link')->where('parent_id', $id)->pluck('product_id')->all(),
-            ...$this->db()->table('catalog_product_link')->where('product_id', $id)->pluck('linked_product_id')->all()];
+            ...$this->db()->table('catalog_product_link')->where('product_id', $id)->where('link_type_id', 3)->pluck('linked_product_id')->all()];
 
         return implode(',', array_diff($ids, Catalog::make()->shown($ids, $storeId)));
     }

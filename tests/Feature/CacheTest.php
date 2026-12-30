@@ -314,7 +314,8 @@ class CacheTest extends TestCase
             $changes = [
                 'a product inside is saved' => fn () => DB::table('catalog_product_entity')->where('entity_id', $child)->update(['updated_at' => '2031-01-01 00:00:00']),
                 'the product is saved' => fn () => DB::table('catalog_product_entity')->where('entity_id', $without['id'])->update(['updated_at' => '2031-01-02 00:00:00']),
-                'a review' => fn () => DB::table('review')->insert(['entity_id' => 1, 'entity_pk_value' => $without['id'], 'status_id' => 1]),
+                'a review is approved' => fn () => DB::table('review_entity_summary')->updateOrInsert(['entity_pk_value' => $without['id'], 'store_id' => 1,
+                    'entity_type' => DB::table('review_entity')->where('entity_code', 'product')->value('entity_id')], ['reviews_count' => 41, 'rating_summary' => 77]),
             ];
             foreach ($changes as $what => $change) {
                 $change();
@@ -371,6 +372,11 @@ class CacheTest extends TestCase
             $this->assertSame('Another name', $read($ids)[1]['name']);
             $this->assertGreaterThan($kept, $count);
             $read($ids);
+            $this->assertLessThanOrEqual($kept, $count);
+            // the rating is kept, and a new one is there at once
+            $summary = ['entity_pk_value' => $ids[2], 'entity_type' => DB::table('review_entity')->where('entity_code', 'product')->value('entity_id'), 'store_id' => 1];
+            DB::table('review_entity_summary')->updateOrInsert($summary, ['reviews_count' => 41, 'rating_summary' => 77]);
+            $this->assertSame([41, 77], [$read($ids)[2]['reviews'], $read($ids)[2]['rating']]);
             $this->assertLessThanOrEqual($kept, $count);
             // what is switched off is not shown, and is not asked for again
             $status = DB::table('eav_attribute')->where(['attribute_code' => 'status', 'entity_type_id' => 4])->value('attribute_id');
