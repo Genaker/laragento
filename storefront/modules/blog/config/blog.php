@@ -10,6 +10,17 @@ return [
     // posts on a page of the list, and in the list "Recent posts"
     'per_page' => (int) env('STORE_BLOG_PER_PAGE', 10),
     'recent' => (int) env('STORE_BLOG_RECENT', 5),
+    // the ready blocks of the editor, the button "Template". One is here; a module adds its own in the boot of its provider:
+    //   config(['blog.blocks.note' => ['name' => 'Note', 'html' => '<blockquote class="my-note"><p>Note</p></blockquote>', 'class' => 'my-note', 'styles' => 'my.note-styles']]);
+    // "class": the classes that the editor must keep, "a|b"; "styles": a view with a <style>, added to the post and to the editor.
+    // The editor keeps a table, a quote and a paragraph with a class, and drops a <div>.
+    'blocks' => [
+        'products' => ['name' => 'Products to buy', 'html' => '<p>[products 24-MB01, 24-MB04]</p>'],
+    ],
+    // the newest posts at the bottom of the home page; 0 hides the block
+    'on_home' => (int) env('STORE_BLOG_ON_HOME', 3),
+    // "Share" under a post: any of facebook, x, telegram, viber, whatsapp, email
+    'share' => array_values(array_filter(array_map('trim', explode(',', (string) env('STORE_BLOG_SHARE', 'facebook,x,telegram,viber'))))),
     // posts about a product on its page; 0 hides the block
     'on_product' => (int) env('STORE_BLOG_ON_PRODUCT', 3),
     // the list "In this post" from the headings of the text, when there are this many of them; 0 is never

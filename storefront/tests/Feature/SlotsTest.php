@@ -44,7 +44,7 @@ class SlotsTest extends TestCase
         }
         $seen = '';
         $this->post('/checkout/cart', ['product' => 1, 'qty' => 1])->assertRedirect();
-        foreach (['/joust-duffle-bag.html', '/gear/bags.html', '/checkout/cart', '/checkout', route('login'), route('create')] as $url) {
+        foreach (['/', '/joust-duffle-bag.html', '/gear/bags.html', '/checkout/cart', '/checkout', route('login'), route('create')] as $url) {
             $seen .= $this->get($url)->assertOk()->getContent();
         }
         $missed = array_filter($slots, fn ($slot) => ! str_contains($seen, "<!-- {$slot} -->"));

@@ -64,6 +64,13 @@ class BlogTest extends TestCase
         $this->assertSame(2, DB::table('laragento_blog_tag')->count());
         $this->get('/blog/tag/bags')->assertOk()->assertSee('Winter sale')->assertSee('How to choose a bag');
         $this->get('/blog/tag/nothing')->assertNotFound();
+        // the archive of a month, the posts before and after, the links to share, the newest posts on the home page
+        $this->get('/blog/archive/2026-12')->assertOk()->assertSee('December 2026')->assertSee('Winter sale');
+        $this->get('/blog/archive/2020-01')->assertOk()->assertSee('There are no posts yet');
+        $this->get('/blog/archive/2026-13')->assertNotFound();
+        $this->get('/blog/yoga-at-home')->assertOk()->assertSeeInOrder(['rel="prev"', 'How to choose a bag', 'rel="next"', 'Winter sale'], false)->assertSee('https://t.me/share/url?url=', false);
+        config(['blog.share' => []]);
+        $this->get('/blog/winter-sale')->assertOk()->assertDontSee('t.me/share', false)->assertDontSee('rel="next"', false);
         $this->get('/blog?q=YOGA')->assertOk()->assertSee('Yoga at home</a></h2>', false)->assertDontSee('Winter sale</a></h2>', false)->assertSee('noindex');
         $this->get('/blog?q=100%25')->assertOk()->assertSee('There are no posts yet');
 
@@ -74,7 +81,9 @@ class BlogTest extends TestCase
 
         // the post about a product is on its page, and the footer has the link
         $this->get('/joust-duffle-bag.html')->assertOk()->assertSee('In the blog')->assertSee('How to choose a bag');
-        $this->get('/')->assertOk()->assertSee('/blog"', false);
+        $this->get('/')->assertOk()->assertSee('/blog"', false)->assertSeeInOrder(['All posts', 'Winter sale', 'Yoga at home']);
+        config(['blog.on_home' => 0]);
+        $this->get('/joust-duffle-bag.html')->assertOk();
     }
 
     public function test_an_admin_writes_a_post_and_the_pages_are_made_anew(): void
@@ -93,7 +102,10 @@ class BlogTest extends TestCase
         $this->assertSame(['iak-obrati-sumku', false], [$post->url_key, (bool) $post->is_active]);
         $this->get('/blog/iak-obrati-sumku')->assertNotFound();
         $this->get('/blog')->assertOk()->assertSee('There are no posts yet');
-        $this->get("/manage/blog-posts/{$post->id}")->assertOk()->assertSee('Our guides')->assertSee('Before you publish')->assertSeeInOrder(['○', 'The post is in a category'])->assertSee('Two columns');
+        $this->get("/manage/blog-posts/{$post->id}")->assertOk()->assertSee('Our guides')->assertSee('Before you publish')->assertSeeInOrder(['○', 'The post is in a category'])->assertSee('Products to buy')->assertDontSee('my-note');
+        // a module adds its own block: its name, its classes for the editor
+        config(['blog.blocks.note' => ['name' => 'My note', 'html' => '<blockquote class="my-note"><p>Note</p></blockquote>', 'class' => 'my-note']]);
+        $this->get("/manage/blog-posts/{$post->id}")->assertOk()->assertSee('My note')->assertSee('&quot;classes&quot;:&quot;my-note&quot;', false);
 
         $fields = ['title' => 'Як обрати сумку', 'url_key' => '', 'store_id' => 0, 'content' => '<p>Текст</p>', 'is_active' => 1, 'published_at' => '2026-12-01T10:00',
             'categories' => [$category, 99999], 'tags' => "Сумки, Поради\nСумки", 'skus' => '24-MB01, no-such-sku'];

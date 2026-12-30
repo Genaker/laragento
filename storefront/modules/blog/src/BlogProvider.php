@@ -24,7 +24,7 @@ class BlogProvider extends ServiceProvider
         config([
             'enterprise.features' => [...config('enterprise.features'), self::FEATURE],
             // the pages of the blog are the same for everybody: they are in the cache of whole pages
-            'store.cached_routes' => [...config('store.cached_routes', []), 'blog', 'blog.category', 'blog.tag', 'blog.post'],
+            'store.cached_routes' => [...config('store.cached_routes', []), 'blog', 'blog.category', 'blog.tag', 'blog.archive', 'blog.post'],
             'store.module_namespaces' => [...config('store.module_namespaces', []), 'Laragento\\Blog\\', 'Laragento\\Blog\\Http\\'],
         ]);
     }
@@ -39,6 +39,7 @@ class BlogProvider extends ServiceProvider
         }
         $slots->add('footer', 'blog.footer');
         $slots->add('product.bottom', 'blog.product');
+        $slots->add('home.bottom', 'blog.home');
         config(['admin.grids' => config('admin.grids') + ['blog-posts' => PostGrid::class, 'blog-categories' => CategoryGrid::class]]);
         Event::listen(function (SitemapAsked $asked) {
             $asked->part === null ? $asked->parts[] = 'blog' : null;

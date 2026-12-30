@@ -37,11 +37,18 @@ class BlogController
         return $this->list($request, ['title' => $tag['name'], 'heading' => __('Tag').': '.$tag['name'], 'path' => "tag/{$key}"], fn (int $page) => $this->blog->posts($page, tag: $tag['id']));
     }
 
+    public function archive(Request $request, string $month): View
+    {
+        abort_unless(checkdate((int) substr($month, 5), 1, (int) substr($month, 0, 4)), 404);
+
+        return $this->list($request, ['title' => $this->blog->month($month), 'path' => "archive/{$month}"], fn (int $page) => $this->blog->posts($page, month: $month));
+    }
+
     public function show(string $key): View
     {
         $post = $this->blog->post($key) ?? abort(404);
 
-        return view('blog.post', $this->content->of((string) $post['content']) + ['post' => $post, 'related' => $this->blog->related($post),
+        return view('blog.post', $this->content->of((string) $post['content']) + ['post' => $post, 'related' => $this->blog->related($post), 'neighbours' => $this->blog->neighbours($post),
             // without the ones that the text shows already
             'products' => $post['products'] ? array_values(array_filter(Products::make()->cards($post['products'], $this->shop->group(), $this->shop->store()),
                 fn ($card) => ! in_array($card['sku'], $this->content->skus((string) $post['content']), true))) : []]);

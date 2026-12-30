@@ -204,6 +204,7 @@ A package adds its own from a service provider, and several can be in one slot:
 |---|---|
 | Every page | `head`, `page.top`, `footer`, `page.bottom`; the checkout has only `head` of them |
 | Product | `product.title`, `product.price`, `product.form` (inside the form), `product.buttons`, `product.details`, `product.bottom` |
+| Home | `home.bottom` |
 | A product in a list | `card.photo`, `card.price` with `$item` |
 | Category and search | `listing.top`, `listing.filters`, `listing.bottom` |
 | Cart | `cart.item` (in every line), `cart.items`, `cart.totals`, `cart.bottom`, `minicart.bottom` |

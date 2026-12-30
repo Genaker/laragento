@@ -35,8 +35,9 @@ As the blog builders of other platforms do it, a post is a page to buy from:
   the customer, the colors and the buttons of the store. The list "Products of this post" under the text has the other products of the post.
 - **"In this post".** From three headings on, the post starts with the list of them, with links (`STORE_BLOG_CONTENTS`).
 - **Time to read**, "5 min read", next to the date (`STORE_BLOG_WORDS_IN_MINUTE`).
-- **Ready blocks** in the editor, the button "Template": products to buy, two columns, a note, a button. They look the same in the editor
-  and on the page.
+- **A ready block** in the editor, the button "Template": products to buy. Other blocks come from modules, see "Change it".
+- **Archive by month, the previous and the next post, "Share"** (`STORE_BLOG_SHARE=facebook,x,telegram,viber`; also `whatsapp`, `email`;
+  empty hides it; plain links, no scripts of the networks) and **the newest posts on the home page** (`STORE_BLOG_ON_HOME=3`, 0 hides them).
 - **"Before you publish"** next to the post: nine checks for readers and search engines (the length of the title and of the description,
   a main picture, 300 words, headings, descriptions of the pictures, a category, products). They advise, they forbid nothing.
 
@@ -89,9 +90,22 @@ The same keys are in `config/blog.php` of the module (`config('blog.per_page')`)
 
 ## Change it
 
-The templates are `blog/index`, `blog/post`, `blog/teaser`, `blog/sidebar`, `blog/feed`, `blog/product`, `blog/footer`: a theme
+The templates are `blog/index`, `blog/post`, `blog/teaser`, `blog/card`, `blog/share`, `blog/sidebar`, `blog/feed`, `blog/home`, `blog/product`, `blog/footer`: a theme
 replaces one with a file of the same name. `Laragento\Blog\Content` makes the page of a text (headings, products, minutes), `Laragento\Blog\Checklist` the checks. `Laragento\Blog\Blog` reads (`posts()`, `post()`, `recent()`, `ofProduct()`...),
 `Laragento\Blog\Editor` writes (`savePost()`, `saveCategory()`...), so posts can be made from your own code or an import.
+
+**Your own block of the editor.** The editor has one ready block. A module (or `AppServiceProvider`) adds another in `boot()`:
+
+```php
+config(['blog.blocks.note' => [
+    'name' => 'Note',                                                    // in the list "Template", translated
+    'html' => '<blockquote class="my-note"><p>Note</p></blockquote>',    // what is put into the text
+    'class' => 'my-note',                                                // classes the editor must keep, "a|b"
+    'styles' => 'my.note-styles',                                        // a view with a <style>: for the post and for the editor
+]]);
+```
+
+The editor keeps a table, a quote and a paragraph with a class and drops a `<div>`, so build a block from those.
 
 Not here: comments of visitors, and counting how many times a post was read (it would make a write on every visit of a cached page).
 

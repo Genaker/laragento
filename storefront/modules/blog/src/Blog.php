@@ -6,6 +6,7 @@ use App\Shop;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laragento\Modules\Cache;
 
 /**
@@ -47,12 +48,16 @@ class Blog
      *
      * @return array{posts: array, page: int, pages: int, total: int}
      */
-    public function posts(int $page = 1, ?int $category = null, ?int $tag = null, string $search = ''): array
+    public function posts(int $page = 1, ?int $category = null, ?int $tag = null, string $search = '', ?string $month = null): array
     {
         $size = max(1, (int) config('blog.per_page'));
         $page = max(1, $page);
-        $find = function () use ($page, $size, $category, $tag, $search) {
+        $find = function () use ($page, $size, $category, $tag, $search, $month) {
             $query = $this->visible();
+            if ($month !== null) {
+                // "2026-12": from its first second to the first second of the next month
+                $query->where('p.published_at', '>=', "{$month}-01 00:00:00")->where('p.published_at', '<', gmdate('Y-m-d H:i:s', strtotime("{$month}-01 00:00:00 UTC +1 month")));
+            }
             foreach (['category' => $category, 'tag' => $tag] as $what => $id) {
                 if ($id !== null) {
                     $query->whereIn('p.id', DB::table("laragento_blog_post_{$what}")->where("{$what}_id", $id)->select('post_id'));
@@ -68,7 +73,7 @@ class Blog
         };
 
         // what people look for has no end, so it is not kept
-        return $search !== '' ? $find() : $this->remember("posts.{$page}.{$category}.{$tag}", $find);
+        return $search !== '' ? $find() : $this->remember("posts.{$page}.{$category}.{$tag}.{$month}", $find);
     }
 
     /** @return array|null a visible post with its 'categories', 'tags' and 'products' (IDs) */
@@ -111,6 +116,29 @@ class Blog
 
         return $limit > 0 ? $this->remember("product.{$product}.{$limit}", fn () => $this->rows($this->visible()
             ->whereIn('p.id', DB::table('laragento_blog_post_product')->where('product_id', $product)->select('post_id'))->limit($limit))) : [];
+    }
+
+    /** @return array{older: array|null, newer: array|null} the posts before and after this one */
+    public function neighbours(array $post): array
+    {
+        return $this->remember("neighbours.{$post['id']}", fn () => [
+            'older' => $this->rows($this->visible()->where('p.published_at', '<', $post['published_at'])->limit(1))[0] ?? null,
+            'newer' => $this->rows($this->visible()->where('p.published_at', '>', $post['published_at'])->reorder('p.published_at')->limit(1))[0] ?? null,
+        ]);
+    }
+
+    /** @return array<string, int> "2026-12" => how many posts, the newest month first */
+    public function months(int $limit = 12): array
+    {
+        return $this->remember("months.{$limit}", fn () => array_slice(array_count_values(
+            $this->visible()->limit(5000)->pluck('p.published_at')->map(fn ($time) => substr((string) $time, 0, 7))->all()
+        ), 0, $limit, true));
+    }
+
+    /** "December 2026" in the language of the page */
+    public function month(string $month): string
+    {
+        return Str::ucfirst(Carbon::parse("{$month}-01", 'UTC')->translatedFormat('F Y'));
     }
 
     /** @return array the categories that are on, by their position */

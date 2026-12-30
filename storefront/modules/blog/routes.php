@@ -9,6 +9,7 @@ Route::controller(BlogController::class)->prefix(config('blog.path'))->group(fun
     Route::get('/', 'index')->name('blog');
     Route::get('feed', 'feed')->name('blog.feed');
     Route::get('category/{key}', 'category')->where('key', '[a-z0-9-]+')->name('blog.category');
+    Route::get('archive/{month}', 'archive')->where('month', '\d{4}-(0[1-9]|1[0-2])')->name('blog.archive');
     Route::get('tag/{key}', 'tag')->where('key', '[a-z0-9-]+')->name('blog.tag');
     Route::get('{key}', 'show')->where('key', '[a-z0-9-]+')->name('blog.post');
 });

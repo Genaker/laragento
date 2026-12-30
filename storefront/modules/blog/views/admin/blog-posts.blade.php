@@ -13,14 +13,10 @@
 <form method="post" action="{{ route('admin.blog-posts.save', $post->id) }}" class="grid items-start gap-5 lg:grid-cols-3" enctype="multipart/form-data">@csrf @method('put')
     <section class="space-y-4 rounded-2xl bg-white p-6 lg:col-span-2">
         <label class="block">{{ __('Title') }}<input class="field" name="title" maxlength="255" value="{{ old('title', $post->title) }}" required></label>
-        <p class="text-sm text-muted">{{ __('Products inside the text: a line [products SKU1, SKU2], or "Template" in the editor. Ready blocks are there too.') }}</p>
+        <p class="text-sm text-muted">{{ __('Products inside the text: a line [products SKU1, SKU2], or "Template" in the editor.') }}</p>
         <label class="block">{{ __('Short text, for the lists') }}<textarea class="field" name="short_content" rows="3" maxlength="5000">{{ old('short_content', $post->short_content) }}</textarea></label>
-        <label class="block">{{ __('Text') }}<textarea class="field font-mono text-sm" name="content" rows="22" data-editor="{{ json_encode(['upload' => route('admin.blog-posts.upload'), 'token' => csrf_token(), 'blocks' => [
-            ['name' => __('Products to buy'), 'html' => '<p>[products 24-MB01, 24-MB04]</p>'],
-            ['name' => __('Two columns'), 'html' => '<table class="blog-columns"><tbody><tr><td><p>'.__('Left').'</p></td><td><p>'.__('Right').'</p></td></tr></tbody></table><p><br></p>'],
-            ['name' => __('Note'), 'html' => '<blockquote class="blog-note"><p>'.__('Note').'</p></blockquote><p><br></p>'],
-            ['name' => __('Button'), 'html' => '<p class="blog-button"><a href="/">'.__('Shop now').'</a></p>'],
-        ]]) }}">{{ old('content', $post->content) }}</textarea></label>
+        <label class="block">{{ __('Text') }}<textarea class="field font-mono text-sm" name="content" rows="22" data-editor="{{ json_encode(['upload' => route('admin.blog-posts.upload'), 'token' => csrf_token(), 'blocks' => array_map(fn (array $block) => ['name' => __($block['name']), 'html' => $block['html']], array_values(config('blog.blocks'))),
+            'classes' => implode('|', array_filter(array_column(config('blog.blocks'), 'class')))]) }}">{{ old('content', $post->content) }}</textarea></label>
         <div class="grid items-end gap-4 md:grid-cols-2"><label class="block">{{ __('Main picture: upload a file') }}<input class="field" type="file" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"></label>
             <label class="block">{{ __('or its address, or a path in the media folder') }}<input class="field" name="image" maxlength="500" value="{{ old('image', $post->image) }}" placeholder="wysiwyg/blog/post.jpg"></label></div>
         @if ($picture = $blog->image($post->image))<img class="max-h-40 rounded-xl" src="{{ $picture }}" alt="">@endif
