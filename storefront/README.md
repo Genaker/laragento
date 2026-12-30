@@ -241,7 +241,7 @@ the price index of Magento. An order that is made in Magento itself sends nothin
 
 A larger feature is a package of Composer in the folder `modules/`, with its own classes, routes, config, migrations, templates, translations and
 tests. The store comes with four: `modules/b2b`, `modules/balances` (gift cards, store credit, points), `modules/shopping-lists` and
-`modules/one-click` (an order by a phone number, the shop calls back).
+`modules/one-click` (an order by a phone number, the shop calls back), `modules/nova-poshta` (delivery to a branch of Nova Poshta, cash on delivery).
 The store has a "path" repository for `modules/*` in `composer.json`, so a module is installed and removed as
 any other package, and its provider is found by Laravel itself:
 
@@ -277,6 +277,7 @@ Every module keeps its settings in its own folder, and the store has none of the
 | Gift cards, store credit, points | `modules/balances/config/balances.php` | `config('balances.points.worth')` |
 | Shopping lists | no settings | |
 | One-click order | `modules/one-click/config/one-click.php` | `config('one_click.contact')` |
+| Nova Poshta, cash on delivery | `modules/nova-poshta/config/nova-poshta.php` | `config('nova_poshta.price')` |
 
 The provider of the module joins its file to the config of the application with `mergeConfigFrom()` of Laravel, in `register()`:
 
@@ -552,6 +553,8 @@ The migrations make the tables `laragento_*` in the database of Magento, next to
 | `points` | Earned when an order is complete, paid with as the store credit | The button on the page of a customer |
 | `shopping-lists` | "My Shopping Lists": several lists with names. A product goes there from its page with the color, the size and the quantity, or the whole cart does. One button puts a list into the cart, with the prices of that day | |
 | `one-click` | "Buy in one click" on the page of a product and in the cart: the customer leaves a phone or an e-mail, and the order is made without the checkout, with "Check / Money Order" of Magento as the way to pay. What is asked for is in `.env`, see `modules/one-click` | The order, with a comment "call the customer" and the contact |
+| `nova-poshta` | The delivery "Nova Poshta, to a branch or a parcel locker": the customer chooses a city and a branch in the checkout from the list of the API of Nova Poshta; the branch is in the order. See [modules/nova-poshta](modules/nova-poshta/README.md) |
+| `cash-on-delivery` | The way to pay "Cash On Delivery" of Magento (`cashondelivery`), for all deliveries or only for some (`STORE_COD_DELIVERIES`) |
 | `customer-prices` | Own prices on all pages, in the cart, in the order and in the API | Companies with their customers, baskets of products; prices on the pages of a customer, a company and a product, all together in "Customer prices" |
 | `customer-catalog` | Products and categories that only some see | On the pages of a customer and a company, all together in "Customer catalog" |
 | `quick-order` | "Quick Order": a SKU and a quantity in every line, copied from Excel or in a CSV file, go to the cart at once. Wrong lines stay in the field with the reason | |
@@ -570,7 +573,7 @@ The migrations make the tables `laragento_*` in the database of Magento, next to
 | `approval` | A request in place of the registration | Account requests: approve, reject, or make a customer without a request |
 
 All of it is in four modules, packages of Composer in the folder `modules/`, see [Modules](#modules): `genaker/laragento-balances` (gift cards, store credit,
-points), `genaker/laragento-shopping-lists`, `genaker/laragento-one-click` and `genaker/laragento-b2b`. The store works without them: `composer remove genaker/laragento-b2b` takes B2B away,
+points), `genaker/laragento-shopping-lists`, `genaker/laragento-one-click`, `genaker/laragento-nova-poshta` and `genaker/laragento-b2b`. The store works without them: `composer remove genaker/laragento-b2b` takes B2B away,
 `composer require genaker/laragento-b2b:@dev` brings it back.
 
 `b2b` is one word for `customer-prices`, `customer-catalog`, `quick-order`, `min-order`, `company-addresses`, `payment-terms`, `quote-requests`, `matrix`,

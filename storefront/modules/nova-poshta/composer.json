@@ -1,0 +1,11 @@
+{
+    "name": "genaker/laragento-nova-poshta",
+    "type": "library",
+    "description": "Nova Poshta for the Laragento Storefront: delivery to a branch or a parcel locker chosen in the checkout, and cash on delivery",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3"
+    },
+    "autoload": { "psr-4": { "Laragento\\NovaPoshta\\": "src/" } },
+    "extra": { "laravel": { "providers": ["Laragento\\NovaPoshta\\NovaPoshtaProvider"] } }
+}
