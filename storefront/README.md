@@ -493,7 +493,7 @@ when each tag was cleared, and an entry that is older than its tag is not used a
 | Type | What is in it |
 |---|---|
 | `config` | Settings, languages, currencies. A change of a setting is seen at once |
-| `data` | The menu and the attributes for the filters |
+| `data` | The menu, and the attributes of the filters with their options, names and swatches. Which products have which value is always read from the database |
 | `FPC` | Ready pages: home, products, categories, texts. Every customer group, language and currency has its own |
 
 The type `data` also keeps CMS pages, blocks and widgets whole: their texts and the products inside them, with prices and stock. A product
@@ -504,6 +504,11 @@ each time for a customer with own prices or an own catalog, `none` for everybody
 The page of a product is kept in another way (`STORE_CACHE_PRODUCTS=version`): what the product is — its texts, attributes, pictures, variants,
 options and related products — is kept, and each page asks with one short query whether it was saved since: the time of the last save of the product,
 of the products inside it, and its rating. Its related products are not kept in it: they are the cards below. Not saved: it comes from the cache; saved: it is read again at once.
+On PostgreSQL the attributes themselves can come from the JSON index (`STORE_PRODUCT_DATA=json`, the Magento module
+[Genaker_PgFlatIndex](https://github.com/Genaker/postgento-flat-index)): one document for a product, which triggers write when the product is saved.
+Without the index, or before it is built, the attribute tables are read. After the module is switched off or the index has got other attributes,
+run `php artisan cache:clear`.
+
 Prices and stock are never kept. One more call reads them for the product, its variants and its related products and puts them in, so a new price,
 an order or the own price of a customer is there at once. A change written straight into the database without the time of the save is seen after
 `STORE_CACHE_SECONDS` or `php artisan cache:clear`. The cards of products in lists (categories, search, CMS blocks) are kept the same

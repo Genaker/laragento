@@ -45,6 +45,9 @@ return [
     // the page of a product: "version" keeps what the product is while one short query says that it was not saved, and reads
     // the prices and the stock each time with one more call; "none" reads everything each time
     'cache_products' => env('STORE_CACHE_PRODUCTS', 'version'),
+    // where the attributes of products are read: "tables" of Magento, or "json", the JSON index of PostgreSQL (the module Genaker_PgFlatIndex);
+    // when that is not there or not current, the tables are read all the same
+    'product_data' => env('STORE_PRODUCT_DATA', 'tables'),
     // load balancers or a CDN in front of the store, whose X-Forwarded-For is believed: addresses, or * for all. Without it every visitor has the address of the proxy
     'proxies' => env('STORE_PROXIES') === '*' ? '*' : array_values(array_filter(array_map('trim', explode(',', (string) env('STORE_PROXIES', ''))))),
     // computers that may clear it, as Magento does for Varnish

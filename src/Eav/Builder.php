@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\Expression;
 use InvalidArgumentException;
+use Laragento\Modules\Documents;
 
 /**
  * Attributes of Magento by their codes:
@@ -18,6 +19,9 @@ use InvalidArgumentException;
 class Builder extends EloquentBuilder
 {
     private int $eavStore = 0;
+
+    /** @var array<string, int> the attributes that come from the JSON index, as keys */
+    private array $documents = [];
 
     /** Store for the attributes that come after this call: ID or code. Without it, the values for all stores. */
     public function forStore(int|string $store): static
@@ -122,6 +126,24 @@ class Builder extends EloquentBuilder
         return parent::where(...$arguments);
     }
 
+    /**
+     * The attributes of products that come after this call are taken from the JSON index, when it is on and current; see Documents.
+     * It is for products that are found by their IDs, and comes after forStore().
+     */
+    public function withDocuments(): static
+    {
+        $this->documents = Documents::make()->codes();
+        foreach ($this->documents ? array_unique([0, $this->eavStore]) : [] as $store) {
+            // other names of the columns, so "entity_id" stays the one of the product
+            $this->query->leftJoinSub(
+                $this->getConnection()->table(Documents::TABLE)->select(['entity_id as document_id', 'doc as document'])->whereIntegerInRaw('store_id', [$store]),
+                "document_{$store}", "document_{$store}.document_id", '=', $this->model->qualifyColumn('entity_id')
+            );
+        }
+
+        return $this;
+    }
+
     private function selectAllColumnsByDefault(): void
     {
         if ($this->query->columns === null) {
@@ -136,8 +158,11 @@ class Builder extends EloquentBuilder
         return $attribute->isColumn() ? $this->model->qualifyColumn($code) : $this->expression($this->valueOf($attribute));
     }
 
-    private function valueOf(Attribute $attribute): QueryBuilder
+    private function valueOf(Attribute $attribute): QueryBuilder|string
     {
+        if (isset($this->documents[$attribute->code])) {
+            return $this->fromDocument($attribute);
+        }
         $link = $this->model->getEavLinkColumn();
         $query = $this->getConnection()->table($attribute->table.' as eav_value')->select('eav_value.value')
             ->whereColumn('eav_value.'.$link, $this->model->qualifyColumn($link))
@@ -150,9 +175,21 @@ class Builder extends EloquentBuilder
         return $query->limit(1);
     }
 
-    /** All the values in these queries are numbers of ours written into the SQL, so there are no bindings to carry */
-    private function expression(QueryBuilder $query): Expression
+    /** An empty value of the store wins too, so the question is whether the document has the attribute, not whether it has a value */
+    private function fromDocument(Attribute $attribute): string
     {
-        return new Expression('('.$query->toSql().')');
+        $code = "'".str_replace("'", "''", $attribute->code)."'";
+        $of = fn (int $store) => $this->query->getGrammar()->wrap("document_{$store}.document");
+        $value = $this->eavStore
+            ? "case when jsonb_exists({$of($this->eavStore)}, {$code}) then {$of($this->eavStore)}->>{$code} else {$of(0)}->>{$code} end"
+            : "{$of(0)}->>{$code}";
+
+        return "cast(({$value}) as ".(['int' => 'bigint', 'decimal' => 'numeric', 'datetime' => 'timestamp'][$attribute->type] ?? 'text').')';
+    }
+
+    /** All the values in these queries are numbers of ours written into the SQL, so there are no bindings to carry */
+    private function expression(QueryBuilder|string $query): Expression
+    {
+        return new Expression('('.(is_string($query) ? $query : $query->toSql()).')');
     }
 }

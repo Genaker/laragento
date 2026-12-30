@@ -4,6 +4,8 @@ namespace Laragento\Eav;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Laragento\Models\CatalogProductEntity;
+use Laragento\Modules\Documents;
 
 /**
  * Values of attributes for many entities with one query, whatever tables they are in:
@@ -22,12 +24,18 @@ class Values
      */
     public static function read(Model $model, array $ids, array $codes, int $store = 0): array
     {
-        $attributes = $tables = $columns = [];
+        $attributes = $tables = $columns = $documents = [];
+        $inDocuments = $model instanceof CatalogProductEntity ? Documents::make()->codes() : [];
         foreach (array_unique($codes) as $code) {
             $attribute = Attribute::find($model, $code);
             if ($attribute->isColumn()) {
                 $columns[] = $code;
             } else {
+                if (isset($inDocuments[$code])) {
+                    $documents[$code] = $attribute;
+
+                    continue;
+                }
                 $attributes[$attribute->id] = $attribute;
                 $tables[$attribute->table][] = $attribute->id;
             }
@@ -55,16 +63,31 @@ class Values
                 } elseif (isset($ofStore[$row->entity_id][$code])) {
                     continue;
                 }
-                $result[$row->entity_id][$code] = $row->value === null ? null : match ($attribute?->type) {
-                    'decimal' => (float) $row->value,
-                    'int' => (int) $row->value,
-                    'datetime' => Carbon::parse($row->value),
-                    default => $row->value,
-                };
+                $result[$row->entity_id][$code] = static::typed($attribute, $row->value);
+            }
+            if ($documents) {
+                // the document of the store comes last and wins
+                $rows = $model->getConnection()->table(Documents::TABLE)->whereIntegerInRaw('entity_id', $part)
+                    ->whereIntegerInRaw('store_id', array_unique([0, $store]))->orderBy('store_id')->get(['entity_id', 'doc']);
+                foreach ($rows as $row) {
+                    foreach (array_intersect_key(json_decode($row->doc, true), $documents) as $code => $value) {
+                        $result[$row->entity_id][$code] = static::typed($documents[$code], $value);
+                    }
+                }
             }
         }
 
         return $result;
+    }
+
+    private static function typed(?Attribute $attribute, mixed $value): mixed
+    {
+        return $value === null ? null : match ($attribute?->type) {
+            'decimal' => (float) $value,
+            'int' => (int) $value,
+            'datetime' => Carbon::parse($value),
+            default => $value,
+        };
     }
 
     private static function ofTable(Model $model, string $table, array $ids, array $attributeIds, int $store): \Illuminate\Database\Query\Builder

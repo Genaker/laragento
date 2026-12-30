@@ -478,6 +478,30 @@ class Products extends Module
         return Cache::make()->batch(fn () => Cache::make()->each("swatches.{$storeId}", $optionIds, fn ($missing) => $this->readSwatches($missing, $storeId)));
     }
 
+    /**
+     * The names, the order and the swatches of all options of these attributes are kept, as Magento keeps the configuration of its attributes, and
+     * the other methods here do not ask the database for them. An option that is newer is read as before.
+     *
+     * @param int[] $attributeIds
+     */
+    public function keepOptions(array $attributeIds, int $storeId): void
+    {
+        $kept = Cache::make()->remember(Cache::DATA, "options.{$storeId}.".implode(',', $attributeIds), function () use ($attributeIds, $storeId) {
+            $ids = $this->table('eav_attribute_option')->whereIntegerInRaw('attribute_id', $attributeIds)->pluck('option_id')->all();
+
+            return [
+                'options' => array_map(fn ($row) => (array) $row, $this->optionRows($ids, $storeId)),
+                // null: it has none, and nobody has to ask
+                'swatches' => $this->swatchesOf($ids, $storeId) + array_fill_keys($ids, null),
+                'labels' => array_map(fn ($row) => (array) $row, $this->labelRows($attributeIds, $storeId)),
+            ];
+            // the pictures of the swatches have this address in them
+        }, ['eav'], fn () => Urls::make()->media('attribute/swatch/', $storeId));
+        Cache::make()->know("options.{$storeId}", array_map(fn ($row) => (object) $row, $kept['options']));
+        Cache::make()->know("swatches.{$storeId}", $kept['swatches']);
+        Cache::make()->know("labels.{$storeId}", array_map(fn ($row) => (object) $row, $kept['labels']));
+    }
+
     protected function readSwatches(array $optionIds, int $storeId): array
     {
         $rows = $this->table('eav_attribute_option_swatch')->whereIntegerInRaw('option_id', $optionIds)
@@ -661,10 +685,15 @@ class Products extends Module
     /** @return array ID of the attribute => its name in the store */
     public function attributeLabels(array $ids, int $storeId): array
     {
-        return array_map(fn ($one) => $one->label ?: $one->frontend_label, Cache::make()->each("labels.{$storeId}", $ids, fn ($missing) => $this->table('eav_attribute as a')
+        return array_map(fn ($one) => $one->label ?: $one->frontend_label, $this->labelRows($ids, $storeId));
+    }
+
+    protected function labelRows(array $ids, int $storeId): array
+    {
+        return Cache::make()->each("labels.{$storeId}", $ids, fn ($missing) => $this->table('eav_attribute as a')
             ->leftJoin('eav_attribute_label as l', fn ($join) => $join->on('l.attribute_id', '=', 'a.attribute_id')->where('l.store_id', $storeId))
             ->whereIntegerInRaw('a.attribute_id', $missing)
-            ->get(['a.attribute_id', 'a.frontend_label', 'l.value as label'])->keyBy('attribute_id')->all()));
+            ->get(['a.attribute_id', 'a.frontend_label', 'l.value as label'])->keyBy('attribute_id')->all());
     }
 
     /** @return array ID of the option => its name in the store */
@@ -697,7 +726,7 @@ class Products extends Module
 
     protected function mainImages(array $ids, int $storeId): array
     {
-        return CatalogProductEntity::forStore($storeId)->select(['entity_id'])->selectAttributes(['image', 'small_image'])
+        return CatalogProductEntity::forStore($storeId)->withDocuments()->select(['entity_id'])->selectAttributes(['image', 'small_image'])
             ->whereIntegerInRaw('entity_id', $ids)->get()
             ->mapWithKeys(fn ($row) => [(int) $row->entity_id => $this->image($row->small_image, $storeId) ?? $this->image($row->image, $storeId)])
             ->filter()->all();
@@ -766,7 +795,7 @@ class Products extends Module
 
     protected function visible(array $ids, array $visibility, int $storeId)
     {
-        return CatalogProductEntity::forStore($storeId)
+        return CatalogProductEntity::forStore($storeId)->withDocuments()
             ->select(['entity_id', 'sku', 'type_id', 'required_options'])->selectAttributes(['name', 'image', 'small_image'])
             ->whereIntegerInRaw('entity_id', Catalog::make()->shown($ids, $storeId))
             ->whereAttribute('status', 1)->whereAttributeIn('visibility', $visibility)

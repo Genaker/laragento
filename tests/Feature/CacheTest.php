@@ -393,6 +393,30 @@ class CacheTest extends TestCase
         }
     }
 
+    public function test_the_names_of_the_filters_are_kept(): void
+    {
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+        $read = function () use (&$queries) {
+            Cache::make()->newRequest();
+            $queries = [];
+
+            return Categories::make()->filters(21)['filters'];
+        };
+        $this->on();
+        $first = $read();
+        $this->assertSame($first, $read());
+        $this->assertSame([], array_filter($queries, fn ($sql) => str_contains($sql, 'eav_attribute')), 'only the values of the products are read');
+        // the attribute is saved in Magento
+        $option = $first[0]['options'][0];
+        DB::table('eav_attribute_option_value')->where('option_id', $option['id'])->update(['value' => 'Another name']);
+        $this->assertSame($first, $read());
+        Cache::make()->clearTags(['eav']);
+        $this->assertSame('Another name', collect($read()[0]['options'])->firstWhere('id', $option['id'])['label']);
+    }
+
     public function test_settings_are_new_at_once(): void
     {
         $this->on();

@@ -19,6 +19,7 @@ use Laragento\Modules\Categories;
 use Laragento\Modules\Content;
 use Laragento\Modules\Inventory;
 use Laragento\Modules\Payments;
+use Laragento\Modules\Documents;
 use Laragento\Modules\Products;
 use Laragento\Modules\Search;
 use Laragento\Modules\Tokens;
@@ -152,6 +153,7 @@ class StoreProvider extends ServiceProvider
             'not-personal' => fn () => $isPersonal() ? null : true,
             default => null,
         });
+        Documents::make()->using(config('store.product_data') === 'json');
         // products, see STORE_CACHE_PRODUCTS: nothing of a customer is kept, prices and stock are read each time
         Products::make()->keep(config('store.cache_products') === 'version' ? fn () => true : null);
         Cache::make()->using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);

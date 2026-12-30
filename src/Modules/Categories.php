@@ -236,7 +236,7 @@ class Categories extends Module
         $this->checkSize($perPage);
         $storeId = $this->storeId($store);
         $ids = array_values(array_unique(array_map('intval', $ids)));
-        $visible = \Laragento\Models\CatalogProductEntity::forStore($storeId)->select('entity_id')
+        $visible = \Laragento\Models\CatalogProductEntity::forStore($storeId)->withDocuments()->select('entity_id')
             ->whereIntegerInRaw('entity_id', $ids)
             ->whereAttribute('status', 1)->whereAttributeIn('visibility', self::VISIBLE_IN_SEARCH)->pluck('entity_id')->all();
         $places = array_flip($ids);
@@ -433,7 +433,9 @@ class Categories extends Module
                 }
             }
         }
-        $optionIds = array_merge([], ...array_map('array_keys', array_values($counts)));
+        // the values of a yes/no are not options
+        $optionIds = array_merge([], ...array_map('array_keys', array_values(array_diff_key($counts, array_filter($attributes, fn ($one) => $one['is_yes_no'])))));
+        Products::make()->keepOptions(array_column($attributes, 'id'), $storeId);
         $options = Products::make()->optionLabels($optionIds, $storeId);
         $order = Products::make()->optionOrder($optionIds, $storeId);
         $swatches = Products::make()->swatchesOf($optionIds, $storeId);
