@@ -33,7 +33,7 @@ the pages that have to be built.
 |---|---|---|
 | Category page, server time (MySQL / PostgreSQL) | 239 ms / 234 ms | 60 ms / 53 ms |
 | Product page, server time (MySQL / PostgreSQL) | 129 ms / 130 ms | 36 ms / 37 ms |
-| Database queries for a category page | 158 | 19 |
+| Database queries for a category page | 158 | 18 |
 | Category pages per second, 8 PHP workers (MySQL / PostgreSQL) | 18.0 / 15.5 | 51.9 / 59.5 |
 | Requests and weight of a category page in the browser, with gzip | 239 requests, 921 KB | 19 requests, 145 KB |
 
