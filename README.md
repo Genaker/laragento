@@ -673,6 +673,7 @@ Cache::make()->using(cache()->store('file'));                               // a
 Cache::make()->using(cache()->store('redis'), 3600, ['config', 'data']);    // only some types, for one hour
 
 Cache::make()->clearTags(['cat_p_12', 'cat_c_4']);    // the tags of Magento: a product and a category
+Cache::make()->clearTags(['review_block', 'store_group']);   // a changed rating; a changed store, also 'website' and 'store'
 Cache::make()->clearType('FPC');                      // all pages; the types are config, data and FPC
 Documents::make()->using(true);                       // attributes from the JSON index of PostgreSQL, when the shop has it (Genaker_PgFlatIndex)
 Documents::make()->using(false, forFilters: true);      // only the options that the filters of a category count come from there

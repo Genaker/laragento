@@ -1,7 +1,29 @@
 // Everything that the store does in the browser. The pages come ready from the server; this only makes them quicker to use.
-const token = () => document.querySelector('meta[name=csrf-token]').content;
+const meta = () => document.querySelector('meta[name=csrf-token]');
+const token = () => meta().content;
+
+// A kept page is the same for everybody. What belongs to this visitor (the token of the forms, the cart, the wish list, the comparison,
+// the name, a message) comes with one request, see PartsController: at once for somebody with a session, else before the first form.
+let asked = null;
+const parts = () => asked = asked || fetch('/parts', {headers: {'Accept': 'application/json'}}).then(answer => answer.json()).then(data => {
+    meta().content = data.token;
+    document.querySelectorAll('input[name=_token]').forEach(input => { input.value = data.token; });
+    for (const [name, html] of Object.entries(data.html)) document.querySelectorAll(`[data-part="${name}"]`).forEach(part => { part.innerHTML = html; });
+    Alpine.store('cart').count = data.cart;
+    Object.assign(Alpine.store('saved'), data.saved);
+    if (data.message) Alpine.store('message').show(data.message, data.isError);
+}).catch(() => { asked = null; });
+const ready = () => token() ? Promise.resolve() : parts();
+// a simple form of a kept page has no token yet
+document.addEventListener('submit', event => {
+    const form = event.target, input = form.querySelector('input[name=_token]');
+    if (event.defaultPrevented || !input || input.value) return;
+    event.preventDefault();
+    ready().then(() => { input.value = token(); if (input.value) form.requestSubmit(event.submitter); });
+});
 
 async function send(url, body, method = 'POST') {
+    await ready();
     if (method !== 'POST') body.append('_method', method);
     const answer = await fetch(url, {method: 'POST', body, headers: {'X-CSRF-TOKEN': token(), 'Accept': 'application/json'}});
     const data = await answer.json().catch(() => ({}));
@@ -46,6 +68,7 @@ document.addEventListener('alpine:init', () => {
         },
     });
     Alpine.store('cart', {count: Number(document.getElementById('cart-count')?.textContent || 0)});
+    document.addEventListener('alpine:initialized', () => { if (!token() && document.cookie.includes('store_visitor=')) parts(); });
 
     // the hearts, the comparison and their counters. Without JavaScript, and for the wish list of a guest, the buttons are simple forms
     Alpine.store('saved', {

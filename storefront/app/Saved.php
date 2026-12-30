@@ -24,6 +24,9 @@ class Saved
     /** @return array{wishes: object|null, compared: int[]} for the hearts and the counters; wishes is ID of the product => ID of the item, null for a guest */
     public function state(): array
     {
+        if ($this->shop->isNobody()) {
+            return ['wishes' => null, 'compared' => []];
+        }
         $customer = $this->shop->customer();
 
         return ['wishes' => $customer ? (object) $this->wishlists->ids($customer) : null, 'compared' => $this->compared()];

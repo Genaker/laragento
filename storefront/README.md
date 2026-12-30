@@ -501,7 +501,9 @@ of them, set `DB_PERSISTENT=false` and put PgBouncer in front of the database. A
 
 `STORE_CACHE` in `.env` lists the types that are on. They are kept where Laravel keeps its cache. **Take Redis for a live store**: `CACHE_STORE=redis`,
 `REDIS_HOST` and the PHP extension `redis`. All cards of a page come with one request, old entries go away by themselves, and all servers share one cache: what one
-clears is cleared for all. Without Redis the cache is in files (`storage/framework/cache/data`), so that the store starts without anything else: good for
+clears is cleared for all. It can be the same Redis that Magento uses: the store keeps its cache in database 10 (`REDIS_CACHE_DB`), and sessions and
+the queue, when they are in Redis, in database 11 (`REDIS_DB`), so `cache:flush` of Magento does not empty them and `cache:clear` of the store does
+not touch Magento. Without Redis the cache is in files (`storage/framework/cache/data`), so that the store starts without anything else: good for
 development and for one small server. A file that nobody asks for again stays on the disk until `php artisan cache:clear`.
 
 Tags work the same in both. Every entry has its tags and the time when it was made in it. Clearing a tag deletes no entries: one more entry, `cleared`, remembers
@@ -542,13 +544,83 @@ and no pages from the cache and puts none there, so it shows what is in the data
 `STORE_CACHE=config,data` is without ready pages, an empty value is without everything. The name of the customer, the cart and the token of
 the forms are never kept. Search, filters, the cart and the checkout are counted each time. The header `X-Laragento-Cache` says `HIT`, `MISS` or `SKIP`.
 
-Pages have the tags of Magento, so Magento can clear exactly what was changed in its admin panel. It does so when it thinks that
-the store is its Varnish:
+### The page of a guest and `/parts`
+
+A guest in the main store view with its currency gets a kept page that is the same for everybody, byte for byte: the header and the cart
+are the ones of a new visitor and the forms have no token. What belongs to the visitor comes with one request of the browser, `/parts`
+(Magento calls it customer sections): the token, the cart, the wish list, the comparison, the name and a message. See `PartsController`
+and "parts" in `public/js/store.js`.
+
+- A new visitor gets no session and no cookie while he only looks at pages; also the stock, the swatches, the search hints and the
+  pictures begin none. The browser does not ask `/parts` either.
+- The session begins with the first thing that needs it: a cart, a login, a form. The browser asks `/parts` before it sends the first form,
+  and then once for every kept page.
+- Who has a session gets the cookie `store_visitor`, which JavaScript can read: `guest`, or `own` for a customer and for another store
+  view or currency. Those have pages of their own, kept by customer group as before, with their parts already inside.
+
+### Cloudflare or Varnish in front of the store
+
+Because the page of a guest has no cookie and nothing of the visitor, a cache in front of the store can keep it. `STORE_EDGE_SECONDS=600`
+makes these pages say so:
+
+```
+Cache-Control: public, max-age=0, s-maxage=600, stale-while-revalidate=30
+Cache-Tag: cat_p_12,cat_c_4,cms_b_footer,...
+```
+
+Other answers (a customer, the cart, the checkout, `/parts`) stay private. In Cloudflare two things are set:
+
+- a cache rule that makes HTML eligible for the cache, because Cloudflare keeps no HTML by itself;
+- in the same rule, bypass when the cookie says that the visitor has own pages: `http.cookie contains "store_visitor=own"`.
+  Without it a customer would get the page of a guest.
+
+`Cache-Tag` has the tags of Magento, so the page can be cleared at Cloudflare by tag. The own tags of the store go there with the names
+by which Magento clears them: the menu is `cat_c`, what depends on the stores is `website`, `store_group` and `store`.
+
+- **Cloudflare Pro and above:** install [Genaker/Cloudflare-Magento](https://github.com/Genaker/Cloudflare-Magento) in Magento. It is
+  a fork of the official Cloudflare plugin: what Magento clears in its cache, it clears at Cloudflare by the same tags, one request for
+  one save. `STORE_EDGE_SECONDS` can be long then.
+- **Cloudflare Free:** the same module with its setting "Cloudflare plan" on Free. It stays inside the 5 requests a minute that
+  Cloudflare allows: inside the limit it clears by tags, and when more has changed it clears all pages with one request. Without the
+  module, keep `STORE_EDGE_SECONDS` short (30 to 60) and let `STORE_EDGE_STALE_SECONDS` show the old page while a new one is made.
+
+A cookie of somebody else, such as the ones of an analytics script, changes nothing: only the session cookie of the store and
+`store_visitor` are looked at.
+
+Pages have the tags of Magento, so Magento can clear exactly what was changed in its admin panel. Nothing is installed in Magento for
+this: its own module for Varnish (`Magento_CacheInvalidate`) sends the tags of whatever was saved, with the HTTP method `PURGE`, and the
+store answers as a Varnish would and clears its own cache, wherever that is kept (Redis on any server, or files). So when this store is
+the storefront, choose Varnish in Magento, also when there is no Varnish at all:
 
 ```
 bin/magento setup:config:set --http-cache-hosts=shop.example.com:80
 # and Stores > Configuration > Advanced > System > Full Page Cache > Caching Application: Varnish Cache
 ```
+
+This switches off only the cache of ready pages of Magento itself, which nobody visits then. The rest of its cache (configuration, blocks,
+collections) works as before, so its admin panel is not slower. If customers still see the storefront of Magento too, and it has no real
+Varnish, its pages would lose their cache: put a Varnish in front of it and list both hosts.
+
+**Or the store keeps its cache inside the Redis cache of Magento**, `STORE_CACHE_SHARED=true`. Then nothing is sent at all: every entry
+of the store is written there the way Magento writes its own, under the same tags, and when Magento clears a tag it deletes the
+entries of the store too. This needs no Varnish setting, so Magento can keep its own storefront and its own page cache.
+
+| | `PURGE` (above) | `STORE_CACHE_SHARED=true` |
+|---|---|---|
+| Needs | Varnish chosen in Magento, the address of the store | The Redis of Magento, the database and the prefix of its cache of pages |
+| The cache of the store | Anywhere: any Redis, or files | Only in the Redis of Magento |
+| A saved product, category (also a new or a deleted one: the whole menu), CMS page or block, store | Cleared | Cleared |
+| A review or a rating (the names of the stars) | Cleared | Cleared in the cache of pages of Magento; in its general cache after `STORE_CACHE_SECONDS` |
+| `cache:flush` of Magento | Does not touch the store | Empties the cache of the store too |
+
+Magento has two caches in Redis. Its cache of pages (`page_cache`, the built-in "Full Page Cache", database 1 as a rule) hears about
+everything that is saved, also a review and a rating. Its general cache (`default`, database 0) hears only about products, categories, CMS
+and stores. So the store takes the first one when Magento has it switched on in Redis, and the second one otherwise.
+
+With `MAGENTO_ROOT` the server, the database, the prefix and the format are read from `app/etc/env.php`. Without it the server is
+`REDIS_HOST`, and `STORE_CACHE_SHARED_PREFIX` (`id_prefix` of `cache/frontend/default` in `env.php`), `STORE_CACHE_SHARED_DB` (the database of the cache of pages, or 0)
+and `STORE_CACHE_SHARED_FORMAT` say the rest: `symfony` for the new cache of Magento (keys like `cache:tags:...`), `zend` for the older
+one (keys like `zc:ti:...`). Both ways can be on together. `REDIS_CACHE_DB` is not used then; sessions stay in `REDIS_DB`.
 
 Write the address of the server of Magento to `STORE_PURGE_FROM`. This needs nginx or Apache: `php artisan serve` does not know the method
 `PURGE`. If Magento has a real Varnish too, list both hosts, separated by a comma. By hand:
@@ -561,7 +633,11 @@ php artisan laragento:cache:clean --tag=cat_p_12         # this product in all t
 php artisan laragento:cache:status
 ```
 
-What nobody has cleared is counted again after an hour, `STORE_CACHE_SECONDS`.
+Magento also says when a rating is saved (`review_block`: the names of the stars are read again) and when a website, a store or a store
+view is saved (`website`, `store_group`, `store`: the list of stores and the root category are read again).
+
+What nobody has cleared is counted again after an hour, `STORE_CACHE_SECONDS`. That is also so for what is written into the database
+without Magento, such as imported reviews: clear the cache after it.
 
 ### Commands
 

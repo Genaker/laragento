@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Admin\Panel;
 use App\Format;
+use App\MagentoCache;
 use App\Overrides;
 use App\Saved;
 use App\Shop;
@@ -48,6 +49,8 @@ class StoreProvider extends ServiceProvider
         config(['database.migrations' => ['table' => 'laragento_migrations', 'update_date_on_publish' => false]]);
         $this->useInventory($root);
         $this->keepConnection();
+        // the cache, and the sessions and the queue when they are in Redis too: not in the databases of Magento
+        config(['database.redis.cache.database' => config('store.redis.cache'), 'database.redis.default.database' => config('store.redis.default')]);
         $key = config('store.key') ?: ($root ? (DB::getMageConfig("{$root}/app/etc/env.php")['crypt']['key'] ?? null) : null);
         if ($key) {
             Tokens::make()->useKey($key);
@@ -160,6 +163,42 @@ class StoreProvider extends ServiceProvider
         Documents::make()->using(config('store.product_data') === 'json', forFilters: config('store.lists') === 'json');
         // products, see STORE_CACHE_PRODUCTS: nothing of a customer is kept, prices and stock are read each time
         Products::make()->keep(config('store.cache_products') === 'version' ? fn () => true : null);
-        Cache::make()->using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);
+        $store = $types ? (config('store.cache_shared.on') ? $this->sharedCache() : $this->app->make('cache')->store()) : null;
+        Cache::make()->using($store, config('store.cache_seconds'), $types);
+        if ($store instanceof MagentoCache) {
+            // Magento clears the tag of the category that was saved, and the menu has all of them; "cat_c" is a new or a deleted one
+            $store->watch('menu', fn () => ['cat_c', ...$this->app->make('db')->table('catalog_category_entity')->pluck('entity_id')->map(fn ($id) => "cat_c_{$id}")->all()]);
+            ($lost = $store->lost()) && Cache::make()->clearTags($lost);
+        }
+    }
+
+    /** The cache in the Redis of Magento, in its format: Magento deletes there what it has changed */
+    protected function sharedCache(): MagentoCache
+    {
+        $root = $this->magento();
+        $env = $root ? DB::getMageConfig("{$root}/app/etc/env.php") : [];
+        // Its cache of pages hears about everything that is saved, also a review and a rating; the general cache only about a part of it
+        $pages = $env['cache']['frontend']['page_cache'] ?? [];
+        $hasPages = ($env['cache_types']['full_page'] ?? 0) && stripos((string) ($pages['backend'] ?? ''), 'redis') !== false;
+        $ofMagento = $hasPages ? $pages : ($env['cache']['frontend']['default'] ?? []);
+        $options = $ofMagento['backend_options'] ?? [];
+        $prefix = config('store.cache_shared.prefix') ?? $ofMagento['id_prefix'] ?? null;
+        if ($prefix === null || $prefix === '') {
+            throw new \RuntimeException('STORE_CACHE_SHARED needs the prefix of the cache of Magento: STORE_CACHE_SHARED_PREFIX, or "id_prefix" in app/etc/env.php of MAGENTO_ROOT');
+        }
+        // no prefix of Laravel: the names are the ones that Magento deletes
+        config(['database.redis.magento' => ['prefix' => '', 'database' => (int) (config('store.cache_shared.database') ?? $options['database'] ?? 0)]
+            + array_filter(['host' => $options['server'] ?? null, 'port' => $options['port'] ?? null, 'password' => $options['password'] ?? null])
+            + config('database.redis.cache')]);
+        $redis = $this->app->make('redis')->connection('magento');
+        $isNew = fn (string $root) => (bool) array_filter(array_map(
+            fn ($framework) => is_dir("{$root}/{$framework}/Cache/Frontend/Adapter/SymfonyAdapters"),
+            ['lib/internal/Magento/Framework', 'vendor/magento/framework', 'vendor/mage-os/framework']
+        ));
+        // without the folder of Magento its own entries say it: old versions keep the list "zc:tags"
+        $format = config('store.cache_shared.format')
+            ?? ($root ? ($isNew($root) ? MagentoCache::SYMFONY : MagentoCache::ZEND) : ($redis->exists('zc:tags') ? MagentoCache::ZEND : MagentoCache::SYMFONY));
+
+        return new MagentoCache($redis, $prefix, $format);
     }
 }

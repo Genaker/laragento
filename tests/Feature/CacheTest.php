@@ -9,6 +9,7 @@ use Laragento\Modules\Carts;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Content;
 use Laragento\Modules\Products;
+use Laragento\Modules\Reviews;
 use Laragento\Modules\Settings;
 use Laragento\Modules\Stores;
 use Tests\TestCase;
@@ -75,6 +76,29 @@ class CacheTest extends TestCase
         $this->assertNull(Cache::make()->get(Cache::FPC, 'page'));
         Cache::make()->put(Cache::FPC, 'page', 'new', ['cat_p_1'], microtime(true));
         $this->assertSame('new', Cache::make()->get(Cache::FPC, 'page')['value']);
+    }
+
+    public function test_a_rating_or_a_store_saved_in_magento_clears_what_depends_on_it(): void
+    {
+        $this->on();
+        $ratings = fn () => [Cache::make()->newRequest(), array_column(Reviews::make()->ratings(1), 'code')][1];
+        $before = $ratings();
+        DB::table('rating')->where('rating_code', $before[0])->update(['rating_code' => 'Renamed']);
+        $this->assertSame($before, $ratings());
+        Cache::make()->clearTags(['cat_p_1']);
+        $this->assertSame($before, $ratings());
+        Cache::make()->clearTags(['review_block']);
+        $this->assertContains('Renamed', $ratings());
+
+        // the root category of a store: Magento says "store_group" when a store is saved
+        $menu = fn () => [Cache::make()->newRequest(), array_column(Categories::make()->tree(1), 'id')][1];
+        $before = $menu();
+        $this->assertNotEmpty($before);
+        DB::table('store_group')->update(['root_category_id' => $before[0]]);
+        $this->assertSame($before, $menu());
+        Cache::make()->clearTags(['store_group']);
+        $this->assertNotSame($before, $menu());
+        $this->assertNotContains($before[0], $menu());
     }
 
     public function test_the_list_of_cleared_tags_is_lost_or_too_long(): void

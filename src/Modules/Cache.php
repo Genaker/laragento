@@ -110,6 +110,9 @@ class Cache extends Module
     // clearing
 
     /** Whatever was made with these products, categories or pages, of all types. @param string[] $tags */
+    /** The tags that Magento clears when a website, a store or a store view is saved */
+    private const OF_STORES = ['website', 'store_group', 'store'];
+
     public function clearTags(array $tags): void
     {
         $this->forget($this->withMenu($tags));
@@ -372,10 +375,12 @@ class Cache extends Module
         return array_map('strval', array_keys($tags));
     }
 
-    /** The menu has all categories in it */
+    /** The menu has all categories in it; "stores" is whatever depends on the websites, stores and store views, such as the root category */
     protected function withMenu(array $tags): array
     {
-        return preg_grep('/^cat_c(_\d+)?$/', $tags) ? [...$tags, 'menu'] : $tags;
+        $tags = preg_grep('/^cat_c(_\d+)?$/', $tags) ? [...$tags, 'menu'] : $tags;
+
+        return array_intersect($tags, self::OF_STORES) ? [...$tags, 'stores'] : $tags;
     }
 
     protected function forget(array $tags): void

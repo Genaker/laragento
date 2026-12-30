@@ -33,6 +33,14 @@ class ConnectionTest extends TestCase
         }
     }
 
+    public function test_redis_has_databases_of_the_store_alone()
+    {
+        $this->assertSame([10, 11], [config('database.redis.cache.database'), config('database.redis.default.database')]);
+        config(['store.redis' => ['cache' => 5, 'default' => 6]]);
+        (new StoreProvider($this->app))->register();
+        $this->assertSame([5, 6], [config('database.redis.cache.database'), config('database.redis.default.database')]);
+    }
+
     /** A request that has died in the middle of its work must not give it to the next visitor */
     public function test_an_open_transaction_does_not_come_to_the_next_request()
     {

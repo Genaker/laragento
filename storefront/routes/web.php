@@ -12,6 +12,7 @@ use App\Http\Controllers\GuestOrderController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\PartsController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PictureController;
 use App\Http\Controllers\ProductController;
@@ -27,11 +28,12 @@ Route::get('/', [PageController::class, 'home'])->name('home');
 Route::get('catalogsearch/result', [SearchController::class, 'show'])->name('search');
 Route::get('search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:120,1,search-suggest')->name('suggest');
 Route::post('change', StoreViewController::class)->name('change');
+Route::get('parts', PartsController::class)->name('parts');
 Route::get('swatches', [ProductController::class, 'swatches'])->name('swatches');
 Route::get('stock/{id}', [ProductController::class, 'stock'])->whereNumber('id')->middleware('throttle:120,1,stock')->name('stock');
 Route::post('review/{id}', [ProductController::class, 'review'])->whereNumber('id')->middleware(['throttle:10,1,review', 'captcha:review'])->name('review');
-Route::get('media/{path}', [PictureController::class, 'original'])->where('path', '.*');
-Route::get('img/{width}/{path}', [PictureController::class, 'resized'])->whereNumber('width')->where('path', '.*');
+Route::get('media/{path}', [PictureController::class, 'original'])->where('path', '.*')->name('media');
+Route::get('img/{width}/{path}', [PictureController::class, 'resized'])->whereNumber('width')->where('path', '.*')->name('picture');
 
 Route::controller(WishlistController::class)->group(function () {
     Route::get('wishlist', 'show')->middleware(SignedIn::class)->name('wishlist');

@@ -13,14 +13,18 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Keeps ready pages: the home page, products, categories and texts. As in Magento, every customer group, store view and currency has
- * its own. What belongs to one visitor (the name, the cart, the token of the forms) is not kept and is written into the page each time.
+ * its own. What belongs to one visitor (the name, the cart, the token of the forms) is not kept.
+ *
+ * A usual visitor (a guest, the main store view and currency) gets the page as a new visitor sees it, the same bytes for everybody, and
+ * the browser asks /parts for the rest, see PartsController. Such a page can also be kept in front of the store, see VisitorSession.
+ * For a customer and for another store view or currency the parts are written into the page here, each time.
  *
  * It is the type "FPC" of the cache: without this word in STORE_CACHE it is off. The header X-Laragento-Cache tells what happened: HIT, MISS or SKIP.
  */
 class PageCache
 {
     /** The views in themes/laragento/views/live */
-    private const LIVE = ['account', 'links', 'minicart'];
+    public const LIVE = ['account', 'links', 'minicart'];
 
     private const TOKEN = '%%token%%';
 
@@ -33,7 +37,7 @@ class PageCache
             return $this->mark($next($request), 'SKIP');
         }
         if ($page = Cache::make()->get(Cache::FPC, $key)) {
-            return $this->mark(response($this->open($page['value'])), 'HIT');
+            return $this->mark(response($this->open($request, $page['value'], $page['tags'])), 'HIT');
         }
         $started = microtime(true);
         $response = $next($request);
@@ -42,7 +46,13 @@ class PageCache
         if (! $isPage || $this->query($request) != $request->query->all() || ($closed = $this->close($html)) === null) {
             return $this->mark($response, 'SKIP');
         }
-        Cache::make()->put(Cache::FPC, $key, $closed, Cache::make()->tags(), $started);
+        Cache::make()->put(Cache::FPC, $key, $closed, $tags = Cache::make()->tags(), $started);
+        // the first visitor gets the same page as the next ones
+        if ($this->shop->isUsual()) {
+            $original = $response->original ?? null;
+            $response->setContent($this->open($request, $closed, $tags));
+            $response->original = $original;
+        }
 
         return $this->mark($response, 'MISS');
     }
@@ -50,14 +60,20 @@ class PageCache
     /** For the templates: @live('minicart') */
     public function live(string $name): string
     {
-        return "<!--live:{$name}-->".view("live.{$name}")->render()."<!--/live:{$name}-->";
+        return "<!--live:{$name}--><div data-part=\"{$name}\" style=\"display:contents\">".view("live.{$name}")->render()."</div><!--/live:{$name}-->";
+    }
+
+    /** The pages that can be kept */
+    public function isPage(Request $request): bool
+    {
+        return $request->isMethod('GET') && $request->routeIs('home', 'page', ...config('store.cached_routes', []));
     }
 
     /** @return string|null null when this page is not for everybody */
     protected function key(Request $request): ?string
     {
         $session = $request->session();
-        if (! Cache::make()->isOn(Cache::FPC) || ! $request->isMethod('GET') || ! $request->routeIs('home', 'page', ...config('store.cached_routes', []))
+        if (! Cache::make()->isOn(Cache::FPC) || ! $this->isPage($request)
             // a message or a form with mistakes
             || $session->get('_flash.old') || $session->has('errors')
             // somebody before has said that this page is only for one customer
@@ -89,14 +105,19 @@ class PageCache
     {
         $html = preg_replace('~<!--live:(\w+)-->.*?<!--/live:\1-->~s', '<!--live:$1-->', $html);
 
-        return $html === null ? null : str_replace(csrf_token(), self::TOKEN, $html);
+        return $html === null || csrf_token() === null ? $html : str_replace(csrf_token(), self::TOKEN, $html);
     }
 
-    protected function open(string $html): string
+    /** @param string[] $tags of the page */
+    protected function open(Request $request, string $html, array $tags): string
     {
-        $parts = [self::TOKEN => csrf_token()];
+        $isUsual = $this->shop->isUsual();
+        if ($isUsual) {
+            $request->attributes->set('shared', $tags);
+        }
+        $parts = [self::TOKEN => $isUsual ? '' : (string) csrf_token()];
         foreach (self::LIVE as $name) {
-            $parts["<!--live:{$name}-->"] = $this->live($name);
+            $parts["<!--live:{$name}-->"] = $isUsual ? $this->shop->asNobody(fn () => $this->live($name)) : $this->live($name);
         }
 
         return strtr($html, $parts);

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\VisitorSession;
 use App\Shop;
 use Illuminate\Support\Facades\DB;
 use Laragento\Models\CustomerEntity;
@@ -27,34 +28,68 @@ class CacheTest extends TestCase
 
     public function test_a_page_is_kept_for_everybody_and_the_cart_is_not(): void
     {
-        $first = $this->visit(self::BAG, 'MISS');
-        $this->assertEquals($first->getContent(), $this->visit(self::BAG, 'HIT')->getContent());
+        // a new visitor: no session, no cookie, no token
+        $first = $this->visit(self::BAG, 'MISS')->assertSee('name="csrf-token" content=""', false)->assertSee('You have no items in your shopping cart.');
+        $this->assertSame([], $first->headers->getCookies());
+        foreach (['/stock/'.$this->id('24-MB01'), '/swatches?ids='.$this->id('24-MB01'), '/search/suggest?q=bag'] as $after) {
+            $this->assertSame([], $this->get($after)->assertOk()->headers->getCookies(), $after);
+        }
+        $this->assertSame([], $this->app['session']->all());
 
-        $this->add('24-MB04', 2)->assertOk();
-        $this->visit(self::BAG, 'HIT')->assertSee('data-sku="24-MB04"', false)->assertSee('>2</span></a>', false);
+        // with a cart the page is the same, and the cart comes with /parts
+        $this->add('24-MB04', 2)->assertOk()->assertCookie(VisitorSession::COOKIE, 'guest', false);
+        $second = $this->visit(self::BAG, 'HIT')->assertDontSee('data-sku="24-MB04"', false)->assertDontSee(csrf_token());
+        $this->assertSame($first->getContent(), $second->getContent());
+        $this->assertSame([], $second->headers->getCookies());
+        $parts = $this->getJson('/parts')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJson(['token' => csrf_token(), 'cart' => 2]);
+        $this->assertStringContainsString('data-sku="24-MB04"', $parts->json('html.minicart'));
+        $this->assertStringContainsString('>2</span></a>', $parts->json('html.account'));
+        $this->assertStringContainsString('Sign In', $parts->json('html.links'));
+    }
 
-        // another visitor: an empty cart and another token of the forms
-        $token = csrf_token();
-        $this->app['session']->invalidate();
-        $this->app['session']->regenerateToken();
-        $this->assertNotSame($token, csrf_token());
-        $this->visit(self::BAG, 'HIT')->assertDontSee('data-sku="24-MB04"', false)->assertSee('You have no items in your shopping cart.')
-            ->assertSee(csrf_token())->assertDontSee($token)->assertDontSee('%%token%%');
+    public function test_a_page_says_to_a_cache_in_front_of_the_store_that_it_can_keep_it(): void
+    {
+        $this->visit(self::BAG, 'MISS')->assertHeaderMissing('Cache-Tag');
+        config(['store.edge.seconds' => 600]);
+        $page = $this->visit(self::BAG, 'HIT')->assertHeader('Cache-Control', 'max-age=0, public, s-maxage=600, stale-while-revalidate=30');
+        $tags = explode(',', $page->headers->get('Cache-Tag'));
+        $this->assertContains('cat_p_'.$this->id('24-MB01'), $tags);
+        $this->assertContains('review_block', $tags);
+        // the menu is cleared by any category, the root category by a store
+        $this->assertEqualsCanonicalizing(['cat_c', 'store_group'], array_values(array_intersect($tags, ['cat_c', 'store_group', 'menu', 'stores'])));
+        // cookies of somebody else, such as the ones of an analytics script, do not make a visitor special
+        $this->assertSame($page->getContent(), $this->withUnencryptedCookie('_ga', 'GA1.1.1')->get(self::BAG)->assertHeader('Cache-Tag')->getContent());
+        $this->assertSame([], $this->app['session']->all());
+        // not what is counted each time
+        $this->visit('/gear/bags.html?price[from]=17', 'SKIP')->assertHeaderMissing('Cache-Tag');
+    }
+
+    public function test_a_customer_has_his_parts_in_the_page(): void
+    {
+        $customer = CustomerEntity::query()->where('email', 'roni_cost@example.com')->firstOrFail();
+        app(Shop::class)->login($customer);
+        $this->visit(self::BAG, 'MISS')->assertSee(csrf_token())->assertSee('My Orders');
+        config(['store.edge.seconds' => 600]);
+        $page = $this->visit(self::BAG, 'HIT')->assertSee(csrf_token())->assertSee('My Orders')->assertHeaderMissing('Cache-Tag')
+            ->assertCookie(VisitorSession::COOKIE, 'own', false);
+        $this->assertStringNotContainsString('public', (string) $page->headers->get('Cache-Control'));
     }
 
     public function test_what_is_compared_is_not_kept(): void
     {
         $id = $this->id('24-MB04');
         $this->postJson("/compare/{$id}")->assertOk();
-        $this->visit(self::BAG, 'MISS')->assertSee("\"compared\":[{$id}]", false);
+        $this->visit(self::BAG, 'MISS')->assertSee('"compared":[]', false);
+        $this->getJson('/parts')->assertJsonPath('saved.compared', [$id]);
         $this->app['session']->invalidate();
         $this->visit(self::BAG, 'HIT')->assertSee('"compared":[]', false);
+        $this->getJson('/parts')->assertJsonPath('saved.compared', []);
     }
 
     public function test_the_first_visitor_leaves_nothing_in_the_page(): void
     {
         $this->add('24-MB04')->assertOk();
-        $this->visit(self::BAG, 'MISS')->assertSee('data-sku="24-MB04"', false);
+        $this->visit(self::BAG, 'MISS')->assertDontSee('data-sku="24-MB04"', false)->assertDontSee(csrf_token());
         $this->app['session']->invalidate();
         $this->visit(self::BAG, 'HIT')->assertDontSee('data-sku="24-MB04"', false);
     }
