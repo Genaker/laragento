@@ -482,7 +482,8 @@ of them, set `DB_PERSISTENT=false` and put PgBouncer in front of the database. A
 
 ## Cache
 
-`STORE_CACHE` in `.env` lists the types that are on. They are kept where Laravel keeps its cache, in files at first; for several servers take Redis.
+`STORE_CACHE` in `.env` lists the types that are on. They are kept where Laravel keeps its cache, in files at first; for several servers take Redis: `CACHE_STORE=redis`,
+`REDIS_HOST` and the PHP extension `redis`. All servers then share one cache, and what one clears is cleared for all.
 
 | Type | What is in it |
 |---|---|

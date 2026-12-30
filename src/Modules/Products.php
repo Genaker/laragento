@@ -191,18 +191,19 @@ class Products extends Module
      */
     protected function version(int $id, int $storeId): string
     {
-        // a grouped product has its products in the links
-        $ids = '(select ? union all select product_id from catalog_product_super_link where parent_id = ? '
-            .'union all select linked_product_id from catalog_product_link where product_id = ? and link_type_id = 3)';
+        // a grouped product has its products in the links. A join and not "in (select ... union ...)": for that MySQL reads all products
         $row = $this->db()->selectOne(
-            "select (select max(updated_at) from catalog_product_entity where entity_id in {$ids}) as v0, "
-            ."(select count(*) from catalog_product_entity where entity_id in {$ids}) as v1, "
+            'select i.changed, i.number, i.type_id, '
             // the number that Magento keeps ready, not a count of the reviews
-            .'(select max(reviews_count * 1000 + rating_summary) from review_entity_summary where entity_pk_value = ? and store_id = ?) as v2, '
-            .'(select max(type_id) from catalog_product_entity where entity_id = ?) as v3, '
-            .'(select count(*) from catalog_product_option where product_id = ?) as v4, '
-            .'(select max(option_id) from catalog_product_option where product_id = ?) as v5',
-            [...array_fill(0, 7, $id), $storeId, $id, $id, $id]
+            .'(select max(reviews_count * 1000 + rating_summary) from review_entity_summary where entity_pk_value = ? and store_id = ?) as rating, '
+            .'(select count(*) from catalog_product_option where product_id = ?) as options, '
+            .'(select max(option_id) from catalog_product_option where product_id = ?) as last_option '
+            .'from (select max(e.updated_at) as changed, count(*) as number, max(case when e.entity_id = ? then e.type_id end) as type_id from ('
+            .'select entity_id as id from catalog_product_entity where entity_id = ? '
+            .'union all select product_id from catalog_product_super_link where parent_id = ? '
+            .'union all select linked_product_id from catalog_product_link where product_id = ? and link_type_id = 3'
+            .') x join catalog_product_entity e on e.entity_id = x.id) i',
+            [$id, $storeId, $id, $id, $id, $id, $id, $id]
         );
 
         return implode('|', array_map('strval', (array) $row));
