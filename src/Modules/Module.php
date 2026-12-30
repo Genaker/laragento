@@ -35,6 +35,18 @@ abstract class Module
         return $this->db()->table($table, $as);
     }
 
+    /**
+     * The row whose text is this one, also with other capitals. MySQL compares so itself; PostgreSQL compares exactly, so "Anna@example.com" would
+     * not be the "anna@example.com" of the account. The exact text is asked first, as that uses the index.
+     *
+     * @param  \Closure(): (\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder)  $query  a new query each time
+     */
+    protected function firstInAnyCase(\Closure $query, string $column, string $text): ?object
+    {
+        return $query()->where($column, $text)->first()
+            ?? ($this->db()->getDriverName() === 'pgsql' ? $query()->whereRaw("lower({$column}) = ?", [mb_strtolower($text)])->first() : null);
+    }
+
     /** ID of a store by its ID or code; without it the default store of the shop */
     protected function storeId(int|string|null $store): int
     {

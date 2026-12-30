@@ -51,10 +51,12 @@ class OrderApprovals
         if (! $company) {
             return;
         }
-        DB::transaction(function () use ($placed, $company) {
-            $this->orders->hold($placed->number, "Waits for the approval of a supervisor of {$company->name}");
-            DB::table('laragento_order_approval')->insertOrIgnore(['number' => $placed->number, 'company_id' => $company->id, 'state' => self::WAITING, 'created_at' => gmdate('Y-m-d H:i:s')]);
-        });
+        // an order that could not be held does not wait
+        $isHeld = DB::transaction(fn () => $this->orders->hold($placed->number, "Waits for the approval of a supervisor of {$company->name}")
+            && DB::table('laragento_order_approval')->insertOrIgnore(['number' => $placed->number, 'company_id' => $company->id, 'state' => self::WAITING, 'created_at' => gmdate('Y-m-d H:i:s')]));
+        if (! $isHeld) {
+            return;
+        }
         $text = __(':name has ordered for :sum. Approve or reject the order: :link', ['name' => "{$order->customer_firstname} {$order->customer_lastname}", 'sum' => $this->shop->money($order->base_grand_total),
             'link' => route('company.order', [$order->customer_id, $placed->number])]);
         foreach ($this->supervisors($company->id) as $supervisor) {
@@ -88,6 +90,15 @@ class OrderApprovals
 
         return $numbers->isEmpty() ? $numbers : DB::table('sales_order')->whereIn('increment_id', $numbers)->where('state', 'holded')
             ->orderBy('entity_id')->get(['increment_id as number', 'customer_id', 'customer_firstname', 'customer_lastname', 'grand_total', 'order_currency_code']);
+    }
+
+    /** The company is removed: nobody could approve its orders any more, so they go on */
+    public function letGo(int $company): void
+    {
+        foreach (DB::table('laragento_order_approval')->where(['company_id' => $company, 'state' => self::WAITING])->pluck('number') as $number) {
+            $this->orders->release($number, 'The company is removed, so the order does not wait for an approval');
+        }
+        DB::table('laragento_order_approval')->where('company_id', $company)->delete();
     }
 
     public function approve(string $number, int $company, int $supervisor): void

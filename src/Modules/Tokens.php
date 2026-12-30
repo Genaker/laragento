@@ -73,11 +73,15 @@ class Tokens extends Module
         return CustomerEntity::where('is_active', 1)->find($claims['uid']);
     }
 
-    /** Log out everywhere: all tokens of the customer until now are not good any more, in Magento too */
-    public function revoke(CustomerEntity $customer): void
+    /**
+     * Log out everywhere: all tokens of the customer until now are not good any more, in Magento too
+     *
+     * @param int|null $before tokens made until this second are over; nothing is now
+     */
+    public function revoke(CustomerEntity $customer, ?int $before = null): void
     {
         $this->table('jwt_auth_revoked')->upsert(
-            [['user_type_id' => self::CUSTOMER, 'user_id' => $customer->entity_id, 'revoke_before' => time()]],
+            [['user_type_id' => self::CUSTOMER, 'user_id' => $customer->entity_id, 'revoke_before' => $before ?? time()]],
             ['user_type_id', 'user_id'], ['revoke_before']
         );
     }

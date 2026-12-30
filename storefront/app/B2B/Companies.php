@@ -5,6 +5,7 @@ namespace App\B2B;
 use App\ShoppingLists\SharingAsked;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Laragento\Events\OrderPlaced;
 use Laragento\Events\OrderPlacing;
 use Laragento\Modules\ModuleException;
 
@@ -30,7 +31,8 @@ class Companies
 
     public function idOf(string $name): ?int
     {
-        return DB::table('laragento_company')->where('name', trim($name))->value('id');
+        // "Acme" is "ACME" in MySQL, so everywhere
+        return DB::table('laragento_company')->whereRaw('lower(name) = ?', [mb_strtolower(trim($name))])->orderBy('id')->value('id');
     }
 
     public function create(string $name): int
@@ -60,6 +62,7 @@ class Companies
             DB::table('laragento_catalog')->where(['owner' => CustomerCatalog::COMPANY, 'owner_id' => $id])->delete();
             DB::table('laragento_company_address')->where('company_id', $id)->delete();
             DB::table('laragento_company_customer')->where('company_id', $id)->delete();
+            DB::table('laragento_company_order')->where('company_id', $id)->delete();
             DB::table('laragento_company')->where('prices_from', $id)->update(['prices_from' => null]);
             DB::table('laragento_company')->where('id', $id)->delete();
         });
@@ -93,6 +96,21 @@ class Companies
         }
     }
 
+    /** The order stays an order of this company when the customer leaves it later */
+    public function placed(OrderPlaced $placed): void
+    {
+        $order = DB::table('sales_order')->where('increment_id', $placed->number)->orderByDesc('entity_id')->first(['entity_id', 'customer_id']);
+        $company = $order?->customer_id ? $this->ofCustomer((int) $order->customer_id) : null;
+        $company && DB::table('laragento_company_order')->insertOrIgnore(['order_id' => $order->entity_id, 'company_id' => $company->id]);
+    }
+
+    /** Has this customer made this order for this company? Also true for who is not in it any more */
+    public function hasOrder(int $company, int $customer, string $number): bool
+    {
+        return DB::table('laragento_company_order as c')->join('sales_order as o', 'o.entity_id', '=', 'c.order_id')
+            ->where(['c.company_id' => $company, 'o.customer_id' => $customer, 'o.increment_id' => $number])->exists();
+    }
+
     public function customers(int $id): Collection
     {
         return DB::table('laragento_company_customer as m')->join('customer_entity as c', 'c.entity_id', '=', 'm.customer_id')->where('m.company_id', $id)
@@ -118,7 +136,7 @@ class Companies
         if (trim($name) === '' || str_contains($name, '@')) {
             throw new ModuleException('Write the name of the company');
         }
-        if (DB::table('laragento_company')->where('name', trim($name))->where('id', '!=', $except)->exists()) {
+        if (DB::table('laragento_company')->whereRaw('lower(name) = ?', [mb_strtolower(trim($name))])->where('id', '!=', $except)->exists()) {
             throw new ModuleException('There is such a company already');
         }
     }

@@ -45,6 +45,12 @@ class Balances
     }
 
     /** The store credit or the points of a customer; a new one is empty */
+    /** Only to look: nothing is made for a customer who has no balance yet */
+    public function peek(string $kind, int $customer): ?object
+    {
+        return DB::table('laragento_balance')->where('code', "{$kind}-{$customer}")->first();
+    }
+
     public function ofCustomer(string $kind, int $customer): object
     {
         $code = "{$kind}-{$customer}";

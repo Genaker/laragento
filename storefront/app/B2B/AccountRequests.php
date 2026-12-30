@@ -77,6 +77,8 @@ class AccountRequests
             } finally {
                 $this->isAdmin = false;
             }
+            // an admin has made or approved the account, and the letter with the link to set the password shows that the e-mail is right
+            $customer->confirmation && $this->customers->confirm((int) $customer->entity_id, (string) $customer->confirmation);
             if (isset($fields['group'])) {
                 DB::table('customer_entity')->where('entity_id', $customer->entity_id)->update(['group_id' => $fields['group']]);
             }

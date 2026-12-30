@@ -147,6 +147,10 @@ class CheckoutTest extends TestCase
         $cart = $this->cart(['24-MB01' => 1]);
         $this->assertEquals(0, Checkout::make()->totals($cart)['discount']);
         $this->assertSame('TEN', Checkout::make()->coupon($cart, ' TEN ')->coupon_code);
+        // in MySQL "ten" is the coupon "TEN", so everywhere
+        Checkout::make()->coupon($cart, 'ten');
+        $this->assertEquals(3.4, Checkout::make()->totals($cart)['discount']);
+        Checkout::make()->coupon($cart, 'TEN');
         $totals = Checkout::make()->totals($cart);
         $this->assertEquals([3.4, ['TEN'], 'TEN'], [$totals['discount'], $totals['discount_labels'], $totals['coupon']]);
         $this->assertNull(Checkout::make()->coupon($cart, '')->coupon_code);
@@ -208,6 +212,20 @@ class CheckoutTest extends TestCase
         $this->assertSame(1, DB::table('sales_order')->where('quote_id', $cart->entity_id)->count());
         $this->assertEquals(8, $this->stock('24-MB01'));
         $this->assertSame((int) $number + 1, (int) $this->place($this->cart(['24-MB01' => 1])));
+    }
+
+    public function test_a_canceled_order_gives_back_what_it_took(): void
+    {
+        $before = $this->stock('24-MB01');
+        // this setting of Magento is only about the status "In Stock"
+        $this->setting('cataloginventory/options/can_back_in_stock', 0);
+        \Laragento\Modules\Orders::make()->cancel($this->place($this->cart(['24-MB01' => 2])));
+        $this->assertEquals($before, $this->stock('24-MB01'));
+        // nothing is taken, so nothing comes back
+        $this->setting('cataloginventory/options/can_subtract', 0);
+        $this->setting('cataloginventory/options/can_back_in_stock', 1);
+        \Laragento\Modules\Orders::make()->cancel($this->place($this->cart(['24-MB01' => 2])));
+        $this->assertEquals($before, $this->stock('24-MB01'));
     }
 
     public function test_order_that_is_not_possible(): void

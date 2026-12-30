@@ -38,7 +38,8 @@ class AdminFileController
         return response()->streamDownload(function () use ($file) {
             $out = fopen('php://output', 'w');
             foreach ($file->export() as $row) {
-                fputcsv($out, $row, ',', '"', '');
+                // Excel would count a text that begins so as a formula; the import takes the mark away again
+                fputcsv($out, array_map(fn ($cell) => is_string($cell) && ! is_numeric($cell) && preg_match('/^[=+\-@\t\r]/', $cell) ? "'{$cell}" : $cell, $row), ',', '"', '');
             }
         }, "{$name}.csv", ['Content-Type' => 'text/csv']);
     }

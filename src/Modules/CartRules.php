@@ -471,7 +471,7 @@ class CartRules extends Module
     {
         $websiteId = $this->websiteId($storeId);
         $today = Settings::make()->now($storeId)->format('Y-m-d');
-        $coupon = $code ? $this->table('salesrule_coupon')->where('code', $code)->first() : null;
+        $coupon = $code ? $this->firstInAnyCase(fn () => $this->table('salesrule_coupon'), 'code', $code) : null;
         if ($coupon && (($coupon->usage_limit && $coupon->times_used >= $coupon->usage_limit)
             || ($coupon->expiration_date && substr($coupon->expiration_date, 0, 10) < $today)
             || ($customerId && $coupon->usage_per_customer && $coupon->usage_per_customer <= $this->table('salesrule_coupon_usage')

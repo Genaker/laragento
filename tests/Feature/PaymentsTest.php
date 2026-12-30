@@ -142,6 +142,48 @@ class PaymentsTest extends TestCase
         }
     }
 
+    public function test_money_that_went_back_does_not_pay(): void
+    {
+        $number = $this->order();
+        Payments::make()->start($number, self::BACK);
+        TestPay::$says = Result::paid('T-back', 39, 'USD')->returned();
+        $this->assertSame('canceled', Payments::make()->sync($number));
+        $this->assertSame(0, DB::table('sales_invoice')->where('order_id', $this->row($number)->entity_id)->count());
+    }
+
+    public function test_a_page_that_was_opened_before(): void
+    {
+        $number = $this->order();
+        Payments::make()->start($number, self::BACK);
+        $payment = fn () => json_decode(DB::table('sales_order_payment')->where('parent_id', $this->row($number)->entity_id)->value('additional_information'), true);
+        $first = $payment()['gateway_payment'];
+        // its time is over, and the customer opens the payment again
+        DB::table('sales_order_payment')->where('parent_id', $this->row($number)->entity_id)->update(['additional_information' => json_encode(['gateway_until' => time() + 30] + $payment())]);
+        Payments::make()->start($number, self::BACK);
+        $this->assertSame([$first], $payment()['gateway_old']);
+        $this->assertNotSame($first, $payment()['gateway_payment']);
+        $this->assertContains('close', TestPay::$asked);
+        // the money comes to the first page: the order knows it
+        TestPay::$says = Result::paid('T-old', 39, 'USD');
+        $this->postJson('/api/payments/testpay/webhook', ['payment' => $first], ['Signature' => 'good'])->assertOk();
+        $this->assertSame('processing', $this->row($number)->state);
+    }
+
+    public function test_an_order_with_nothing_to_pay(): void
+    {
+        $id = DB::table('salesrule')->insertGetId(['name' => 'Laragento test', 'is_active' => 1, 'simple_action' => 'by_percent', 'discount_amount' => 100,
+            'coupon_type' => 1, 'stop_rules_processing' => 0, 'apply_to_shipping' => 1], 'rule_id');
+        DB::table('salesrule_website')->insert(['rule_id' => $id, 'website_id' => 1]);
+        DB::table('salesrule_customer_group')->insert(['rule_id' => $id, 'customer_group_id' => 0]);
+        Event::fake([OrderPaid::class]);
+        $number = $this->order();
+        $order = $this->row($number);
+        // the provider has nothing to take, so the order does not wait for it and is paid, with an invoice
+        $this->assertEquals([0, 'processing', 1], [$order->grand_total, $order->state, DB::table('sales_invoice')->where('order_id', $order->entity_id)->count()]);
+        Event::assertDispatchedTimes(OrderPaid::class, 1);
+        $this->assertNotContains('start', TestPay::$asked);
+    }
+
     public function test_a_message_of_the_provider(): void
     {
         $number = $this->order();

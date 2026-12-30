@@ -161,7 +161,9 @@ class Taxes extends Module
                 ->when(is_numeric($short) && strlen($short) < 10, fn ($all) => $all->orWhere(fn ($range) => $range->whereNotNull('r.zip_is_range')
                     ->where('r.zip_from', '<=', (int) $short)->where('r.zip_to', '>=', (int) $short))))
             ->orderBy('l.priority')->orderBy('l.tax_calculation_rule_id')
-            ->orderByDesc('r.tax_region_id')->orderByDesc('r.tax_postcode')->orderByDesc('r.rate')
+            ->orderByDesc('r.tax_region_id')
+            // a rate for a postcode before one for all of them: without this line PostgreSQL would have "nothing" first and MySQL last
+            ->orderByRaw('case when r.tax_postcode is null then 1 else 0 end')->orderByDesc('r.tax_postcode')->orderByDesc('r.rate')
             ->get(['l.tax_calculation_rule_id as rule', 'l.priority', 'l.calculate_subtotal', 'r.code', 'r.rate', 't.value as title']);
         $groups = [];
         $total = 0;

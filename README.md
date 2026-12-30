@@ -434,6 +434,9 @@ Currencies::make()->format(Currencies::make()->convert(52, 'EUR'), 'EUR', 'de_DE
 // Accounts: the same passwords and the same blocking after mistakes as in Magento
 Customers::make()->register('anna@example.com', 'Strong-pass-1', 'Anna', 'Bond');
 $customer = Customers::make()->login('anna@example.com', 'Strong-pass-1');   // null if it is wrong; checkPassword() is the same without the event
+// With "Require Emails Confirmation" in Magento a new account cannot log in yet: send $customer->confirmation in your letter
+Customers::make()->needsConfirmation($customer) && Customers::make()->confirm($customer->entity_id, $key);
+Customers::make()->hasPassword($customer, 'Strong-pass-1');                  // before a change that needs the password again
 
 // A cart and an order, which Magento sees as its own
 $cart = Carts::make()->create($customer);                  // or Carts::make()->create() for a guest
@@ -657,8 +660,8 @@ Cache::make()->clear();                               // everything
 ```
 
 `FPC` is for ready pages, which your application makes: `Cache::make()->get('FPC', $key)`, `Cache::make()->put('FPC', $key, $html, Cache::make()->tags(), $started)`,
-where `Cache::tags()` are the products, categories and texts that were shown. The [Laravel Storefront](storefront/README.md#cache) does this, and
-Magento clears its pages as it does with Varnish. In Octane or a queue worker call `Cache::newRequest()` before each request or job.
+where `Cache::make()->tags()` are the products, categories and texts that were shown. The [Laravel Storefront](storefront/README.md#cache) does this, and
+Magento clears its pages as it does with Varnish. In Octane or a queue worker call `Cache::make()->newRequest()` before each request or job.
 
 ### Loading together
 

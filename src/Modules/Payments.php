@@ -163,6 +163,15 @@ class Payments extends Module
             if (($about['gateway_payment'] ?? null) && ($about['gateway_until'] ?? 0) > time() + 60) {
                 return $about['gateway_url'];
             }
+            // the page opened before is over: nobody should pay there any more, and when somebody does, the order knows that payment too
+            $old = array_values(array_filter([...($about['gateway_old'] ?? []), $about['gateway_payment'] ?? null]));
+            if ($about['gateway_payment'] ?? null) {
+                try {
+                    $gateway->close($about['gateway_payment']);
+                } catch (GatewayException) {
+                    // closed or over already
+                }
+            }
             $until = time() + self::$minutes * 60;
             $store = Settings::make()->many(['general/store_information/name', 'general/locale/code'], (int) $order->store_id);
             $started = $gateway->start(new Payment(
@@ -171,7 +180,7 @@ class Payments extends Module
                 $until, $back, $cancel ?? $back, $notify
             ));
             $this->remember($order->payment, ['gateway_payment' => $started['id'], 'gateway_url' => $started['url'], 'gateway_until' => $until]
-                + ($gateway instanceof FormGateway ? ['gateway_back' => $back, 'gateway_cancel' => $cancel ?? $back] : []) + $about);
+                + ($gateway instanceof FormGateway ? ['gateway_back' => $back, 'gateway_cancel' => $cancel ?? $back] : []) + ($old ? ['gateway_old' => $old] : []) + $about);
 
             return $started['url'];
         });
@@ -191,7 +200,16 @@ class Payments extends Module
             return $this->stateOf($order);
         }
 
-        return $this->settle($order, $this->gateway($order->method)->check($payment, $this->isWaiting($order)), $this->gateway($order->method));
+        $gateway = $this->gateway($order->method);
+        $result = $gateway->check($payment, $this->isWaiting($order));
+        // money that came to a page opened before
+        foreach ($order->about['gateway_old'] ?? [] as $old) {
+            if ($result->state !== Result::PAID && ($before = $gateway->check($old, false))->state === Result::PAID) {
+                $result = $before;
+            }
+        }
+
+        return $this->settle($order, $result, $gateway);
     }
 
     /** @return string as sync(), but only what is known here, without a question to the provider */
@@ -271,12 +289,22 @@ class Payments extends Module
             // the answer to the last attempt could be lost
             $result = $gateway->check($payment);
             if ($result->state === Result::OPEN) {
-                $result = $gateway->pay($payment, (float) $order->grand_total, $order->order_currency_code, $fields);
+                try {
+                    $result = $gateway->pay($payment, (float) $order->grand_total, $order->order_currency_code, $fields);
+                } catch (GatewayException $e) {
+                    // nobody knows what has happened to this attempt, and it counts too
+                    $this->remember($order->payment, ['gateway_tries' => $tries] + $order->about);
+
+                    return [$e, $tries];
+                }
             }
             $this->remember($order->payment, ($result->state === Result::FAILED ? ['gateway_tries' => $tries] : ['gateway_paid' => true]) + $order->about);
 
             return [$result, $tries];
         });
+        if ($result instanceof GatewayException) {
+            throw $result;
+        }
         $order = $this->order($number);
         if ($result?->state === Result::FAILED) {
             if ($tries < self::TRIES) {
@@ -350,7 +378,8 @@ class Payments extends Module
     protected function settle(object $order, Result $result, Gateway $gateway): string
     {
         return match ($result->state) {
-            Result::PAID => $this->take($order, $result, $gateway),
+            // the provider has given the money back already: an order that waits is not paid by it
+            Result::PAID => $result->isReturned && $this->isWaiting($order) ? $this->fail($order, 'The payment went back to the customer') : $this->take($order, $result, $gateway),
             Result::FAILED => $this->isWaiting($order) ? $this->fail($order, $result->reason ?: 'The payment was declined') : $this->stateOf($order),
             default => $this->isWaiting($order) ? $result->state : $this->stateOf($order),
         };
@@ -370,7 +399,9 @@ class Payments extends Module
                 'additional_information' => $result->details ? json_encode(['raw_details_info' => $result->details]) : null, 'created_at' => gmdate('Y-m-d H:i:s'),
             ]);
             $this->table('sales_order_payment')->where('entity_id', $order->payment)->update(['last_trans_id' => $result->transaction]);
-            $this->remember($order->payment, $result->details + array_diff_key($order->about, ['gateway_url' => 1, 'gateway_until' => 1, 'gateway_tries' => 1]));
+            // read again under the lock: what another request has written since must stay
+            $about = $this->about((string) $this->table('sales_order_payment')->where('entity_id', $order->payment)->lockForUpdate()->value('additional_information'));
+            $this->remember($order->payment, $result->details + array_diff_key($about, ['gateway_url' => 1, 'gateway_until' => 1, 'gateway_tries' => 1]));
             $money = Currencies::make()->format($result->amount, $result->currency, 'en_US');
             // without a provider the order is new until now
             if (! $this->isWaiting($row) && ($gateway || $row->state !== 'new')) {
@@ -471,7 +502,7 @@ class Payments extends Module
     {
         $orders = $this->table('sales_order_payment as p')->join('sales_order as o', 'o.entity_id', '=', 'p.parent_id')->where('p.method', $method);
         $isThis = fn ($query) => $query->get(['o.increment_id', 'p.additional_information'])
-            ->first(fn ($row) => ($this->about((string) $row->additional_information)['gateway_payment'] ?? null) === $payment)?->increment_id;
+            ->first(fn ($row) => in_array($payment, [($about = $this->about((string) $row->additional_information))['gateway_payment'] ?? null, ...$about['gateway_old'] ?? []], true))?->increment_id;
         $own = strrpos($payment, '-');
 
         return ($own ? $isThis((clone $orders)->where('o.increment_id', substr($payment, 0, $own))) : null)

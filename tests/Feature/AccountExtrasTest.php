@@ -117,6 +117,9 @@ class AccountExtrasTest extends TestCase
         $this->assertTrue(Newsletter::make()->isSubscribed($anna));
         Newsletter::make()->unsubscribe($anna);
         $this->assertFalse(Newsletter::make()->isSubscribed($anna));
+        // only the customer subscribes again, not a visitor who knows the e-mail
+        Newsletter::make()->subscribe('new-'.self::EMAIL);
+        $this->assertFalse(Newsletter::make()->isSubscribed($anna));
         DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => 'newsletter/subscription/confirm'], ['value' => 1]);
         $this->expectException(ModuleException::class);
         Newsletter::make()->subscribe($anna);

@@ -74,6 +74,7 @@ abstract class CsvFile
     protected function parts($file, bool $hasNames): \Generator
     {
         $first = (string) fgets($file);
+        $this->checkLetters($first, 1);
         $sign = substr_count($first, ';') > substr_count($first, ',') ? ';' : ',';
         // Excel begins a file with an invisible mark
         $names = array_map(fn ($name) => strtolower(trim((string) $name)), str_getcsv(preg_replace('/^\xEF\xBB\xBF/', '', trim($first)), $sign, '"', ''));
@@ -86,6 +87,9 @@ abstract class CsvFile
             if ($values === [null] || implode('', $values) === '') {
                 continue;
             }
+            $this->checkLetters(implode('', $values), $line);
+            // the mark that the export puts before "=ACME" and the like
+            $values = array_map(fn ($value) => preg_replace('/^\'(?=[=+\-@])/', '', (string) $value), $values);
             $rows[$line] = array_map('trim', array_combine($names, array_slice(array_pad($values, count($names), ''), 0, count($names)))) + array_fill_keys($this->columns(), '');
             if (count($rows) === static::PART) {
                 yield $rows;
@@ -122,6 +126,14 @@ abstract class CsvFile
     protected function websites(): array
     {
         return ['' => 0] + DB::table('store_website')->where('website_id', '>', 0)->pluck('website_id', 'code')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** Excel saves "CSV" in the letters of Windows: the database would refuse them in the middle of the import */
+    protected function checkLetters(string $text, int $line): void
+    {
+        if (! mb_check_encoding($text, 'UTF-8')) {
+            throw new ModuleException("Line {$line}: the file must be saved as \"CSV UTF-8\"");
+        }
     }
 
     /** @return array<string, int> only what is there once */

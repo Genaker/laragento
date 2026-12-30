@@ -29,7 +29,7 @@ class Admins extends Module
     /** Checks the password; call entered() after it */
     public function login(string $name, #[\SensitiveParameter] string $password): ?AdminUser
     {
-        $admin = $name === '' ? null : AdminUser::where('username', $name)->first();
+        $admin = $name === '' ? null : $this->firstInAnyCase(fn () => AdminUser::query(), 'username', $name);
         if ($admin && Settings::make()->isOn('admin/security/use_case_sensitive_login') && $admin->username !== $name) {
             $admin = null;
         }

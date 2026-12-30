@@ -62,7 +62,9 @@ class CustomerApiTest extends TestCase
         $this->assertLessThanOrEqual(5, count($found['items']));
         $this->assertGreaterThanOrEqual(50, $found['items'][0]['price']);
         $this->getJson('/api/search?q=hoodie&price=50-&sort=price&per_page=5')->assertOk()->assertJsonPath('total', $found['total']);
-        $this->getJson('/api/search?q=hoodie&nothing=1')->assertStatus(422);
+        // what is not a filter of the shop is not a filter: links from letters and ads have their own parameters
+        $this->getJson('/api/search?q=hoodie&utm_source=mail&_=1')->assertOk()->assertJsonPath('total', $this->getJson('/api/search?q=hoodie')->json('total'));
+        $this->getJson('/api/search?q=hoodie&filter[nothing]=1')->assertStatus(422);
         $this->getJson('/api/search?q[]=hoodie')->assertOk()->assertJsonPath('total', 0);
     }
 
@@ -194,6 +196,32 @@ class CustomerApiTest extends TestCase
         $token = $this->postJson('/api/customer', $data)->assertCreated()->json('token');
         $this->postJson('/api/customer', $data)->assertStatus(422);
         $this->withToken($token)->getJson('/api/customer')->assertOk()->assertJsonPath('last_name', 'Bond');
+        // other capitals are the same account
+        $this->postJson('/api/customer', ['email' => ucfirst(self::EMAIL)] + $data)->assertStatus(422);
+        $this->postJson('/api/customer/token', ['email' => strtoupper(self::EMAIL), 'password' => self::PASSWORD])->assertOk();
+    }
+
+    public function test_registration_with_a_confirmation(): void
+    {
+        DB::table('core_config_data')->updateOrInsert(['scope' => 'default', 'scope_id' => 0, 'path' => 'customer/create_account/confirm'], ['value' => 1]);
+        $data = ['email' => self::EMAIL, 'password' => self::PASSWORD, 'first_name' => 'Anna', 'last_name' => 'Bond'];
+        $this->postJson('/api/customer', $data)->assertStatus(202)->assertJsonMissingPath('token')->assertJsonPath('customer.email', self::EMAIL);
+        $this->postJson('/api/customer/token', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertStatus(401);
+        $customer = Customers::make()->find(self::EMAIL);
+        $this->assertNull(Customers::make()->confirm((int) $customer->entity_id, 'wrong'));
+        $this->assertNotNull(Customers::make()->confirm((int) $customer->entity_id, $customer->confirmation));
+        $this->assertNull(Customers::make()->confirm((int) $customer->entity_id, $customer->confirmation), 'only once');
+        $this->postJson('/api/customer/token', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertOk();
+    }
+
+    public function test_a_new_password_ends_the_tokens(): void
+    {
+        $customer = Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        $token = $this->postJson('/api/customer/token', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertOk()->json('token');
+        // the tokens use the true clock; a login in the same second as the new password stays good
+        sleep(2);
+        Customers::make()->setPassword($customer, 'Another-pass-2');
+        $this->withToken($token)->getJson('/api/customer')->assertStatus(401);
     }
 
     public function test_prices_of_the_group(): void

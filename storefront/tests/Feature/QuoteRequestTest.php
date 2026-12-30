@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\B2B\CustomerPrices;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Laragento\Models\CustomerEntity;
 use Laragento\Modules\Customers;
@@ -85,7 +86,8 @@ class QuoteRequestTest extends TestCase
     {
         $prices = app(CustomerPrices::class);
         $today = $prices->today();
-        $day = fn (int $days) => now()->addDays($days)->toDateString();
+        // the days of the shop, not of the server: around midnight they are not the same
+        $day = fn (int $days) => Carbon::parse($today)->addDays($days)->toDateString();
         $prices->save('customer', $this->buyer->entity_id, 'all', percent: 10);
         $prices->save('customer', $this->buyer->entity_id, 'all', percent: 20, from: $day(3), to: $day(5));
         $prices->save('customer', $this->buyer->entity_id, 'all', percent: 5, from: $day(4), to: $day(4));

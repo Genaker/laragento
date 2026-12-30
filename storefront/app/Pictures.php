@@ -58,12 +58,16 @@ class Pictures
         }, $html);
     }
 
+    /** Folders of pub/media that the web server of Magento does not give either: files of customers and of imports */
+    protected const CLOSED = '#^(customer|customer_address|downloadable|import|custom_options|tmp)[/\\\\]#';
+
     /** catalog/product/a/b/ab.jpg of https://shop.example.com/media/catalog/product/a/b/ab.jpg; null is "not a picture that can be resized" */
     public function path(?string $url): ?string
     {
         $at = strpos((string) $url, '/media/');
 
-        return $at !== false && preg_match('/\.(jpe?g|png)$/i', $url) && ! str_contains($url, '..') ? substr($url, $at + 7) : null;
+        // "?" and "%": the same picture must not have endless names, each of them resized and kept
+        return $at !== false && preg_match('/\.(jpe?g|png)$/i', $url) && ! preg_match('/\.\.|[?#%\\\\]/', $url) ? substr($url, $at + 7) : null;
     }
 
     public function address(string $path, int $width, string $format): string
@@ -110,7 +114,7 @@ class Pictures
         $root = config('store.root') ? realpath(config('store.root').'/pub/media') : false;
         $file = $root ? realpath("{$root}/{$path}") : false;
 
-        return $file && str_starts_with($file, $root.DIRECTORY_SEPARATOR) ? $file : null;
+        return $file && str_starts_with($file, $root.DIRECTORY_SEPARATOR) && ! preg_match(self::CLOSED, substr($file, strlen($root) + 1)) ? $file : null;
     }
 
     /** From the folder of Magento, or from its address */

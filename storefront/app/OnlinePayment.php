@@ -23,6 +23,12 @@ class OnlinePayment
         return $this->session->get('paying');
     }
 
+    /** In the address "back without a payment" that the provider gets: a link from another site cannot cancel the order */
+    public function key(): string
+    {
+        return hash_hmac('sha256', (string) $this->number(), (string) config('app.key'));
+    }
+
     /** @return string|null the page of the provider; null when there is nothing to pay */
     public function start(): ?string
     {
@@ -31,7 +37,7 @@ class OnlinePayment
             return null;
         }
         try {
-            $url = $this->payments->start($number, route('checkout.paid'), route('checkout.canceled'), route('laragento.payment', $this->payments->methodOf($number)));
+            $url = $this->payments->start($number, route('checkout.paid'), route('checkout.canceled', ['key' => $this->key()]), route('laragento.payment', $this->payments->methodOf($number)));
         } catch (GatewayException $e) {
             report($e);
             rescue(fn () => $this->settle(fn () => $this->payments->cancel($number, 'The payment could not be opened')));

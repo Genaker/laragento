@@ -28,6 +28,10 @@ class Newsletter extends Module
         if (Settings::make()->isOn('newsletter/subscription/confirm', $storeId)) {
             throw new ModuleException('A subscription is confirmed by an e-mail in this shop, it can be made only in Magento');
         }
+        // a visitor cannot subscribe a customer again who has unsubscribed: only the customer does that, logged in
+        if (is_string($who) && $this->find($email, $storeId)?->customer_id) {
+            return;
+        }
         $this->save($email, self::SUBSCRIBED, $who instanceof CustomerEntity ? (int) $who->entity_id : 0, $storeId);
         $this->tell(new NewsletterChanged($email, true, $storeId));
     }
@@ -60,6 +64,6 @@ class Newsletter extends Module
     {
         $stores = $this->table('store')->where('website_id', $this->websiteId($storeId))->pluck('store_id')->all();
 
-        return $this->table('newsletter_subscriber')->where('subscriber_email', $email)->whereIn('store_id', $stores)->first();
+        return $this->firstInAnyCase(fn () => $this->table('newsletter_subscriber')->whereIn('store_id', $stores), 'subscriber_email', $email);
     }
 }

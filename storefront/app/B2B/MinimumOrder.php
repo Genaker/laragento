@@ -24,7 +24,8 @@ class MinimumOrder
 
     public function placing(OrderPlacing $placing): void
     {
-        if ($this->missing($placing->cart) > 0) {
+        // with the prices of now: those of the cart are from its last change
+        if (round($this->of((int) $placing->cart->customer_id) - $placing->subtotal, 2) > 0) {
             throw new ModuleException(__('The smallest order is :sum', ['sum' => $this->shop->money($this->of((int) $placing->cart->customer_id))]));
         }
     }

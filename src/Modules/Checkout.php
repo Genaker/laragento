@@ -104,8 +104,9 @@ class Checkout extends Module
         if (! $cart->customer_id && ! Settings::make()->isOn('checkout/options/guest_checkout', $storeId)) {
             throw new ModuleException('Log in to place an order');
         }
-        $address = Addresses::make()->check($address);
-        $billing = $billing === null ? $address : Addresses::make()->check($billing);
+        // the countries of the website of the cart, not of the whole shop
+        $address = Addresses::make()->check($address, (int) $cart->store_id);
+        $billing = $billing === null ? $address : Addresses::make()->check($billing, (int) $cart->store_id);
 
         self::$soldOut = [];
         $isNew = true;
@@ -128,29 +129,40 @@ class Checkout extends Module
             if ($method !== null && ! $count['is_virtual'] && $count['method'] !== $method) {
                 throw new ModuleException('This way of delivery is not for this address');
             }
-            if ($cart->coupon_code && ! in_array($cart->coupon_code, $count['coupons'], true)) {
+            // "save10" is the coupon "SAVE10" in MySQL, so here too
+            if ($cart->coupon_code && ! in_array(mb_strtolower($cart->coupon_code), array_map(mb_strtolower(...), $count['coupons']), true)) {
                 throw new ModuleException("The coupon \"{$cart->coupon_code}\" cannot be used any more");
             }
             if ($expected !== null && abs($expected - $count['total']) > 0.005) {
                 throw new ModuleException('The prices have changed, look at the order again');
             }
             $minimum = Settings::make()->isOn('sales/minimum_order/active', $storeId) ? (float) Settings::make()->get('sales/minimum_order/amount', 0, $storeId) : 0;
-            $worth = $count['subtotal'] - (Settings::make()->isOn('sales/minimum_order/include_discount_amount', $storeId) ? $count['discount'] : 0);
+            // of the products: a discount on the delivery does not make them cheaper
+            $worth = $count['subtotal'] - (Settings::make()->isOn('sales/minimum_order/include_discount_amount', $storeId) ? $count['discount'] - $count['shipping_discount'] : 0);
             if (Settings::make()->isOn('sales/minimum_order/tax_including', $storeId)) {
                 $worth += $count['tax'] + array_sum(array_column(array_diff_key($count['taxes'], ['shipping' => 1]), 'inside'));
             }
-            if ($this->cents($worth) < $minimum) {
+            if ($minimum > 0 && $this->cents($worth) < $minimum) {
                 throw new ModuleException("The smallest order is {$minimum}");
             }
-            $this->tell(new OrderPlacing($cart, $email, $address, $billing, $payment, $count['method'], $count['total'], $count['credits']));
+            $this->tell(new OrderPlacing($cart, $email, $address, $billing, $payment, $count['method'], $count['total'], $count['credits'], $count['subtotal']));
 
             return $this->save($cart, $email, $address, $billing, $payment, $this->spread($count), $sold, $key, $details);
         });
         // the pages with the last one of something are old, and only now, when others see the order too
         Cache::make()->clearTags(self::$soldOut);
         $isNew && $this->tell(new OrderPlaced($order, $storeId));
+        $isNew && $this->payNothing($order, $payment);
 
         return $order;
+    }
+
+    /** A coupon or a balance has paid everything, so the provider has nothing to take: the order is paid at once, with an invoice and OrderPaid */
+    protected function payNothing(string $number, string $payment): void
+    {
+        if (Payments::make()->isOnline($payment) && (float) $this->table('sales_order')->where('increment_id', $number)->orderByDesc('entity_id')->value('grand_total') <= 0) {
+            Payments::make()->confirm($number, "free-{$number}", 0.0);
+        }
     }
 
     /**
@@ -644,7 +656,7 @@ class Checkout extends Module
     protected function useRules(Quote $cart, array $rules): void
     {
         $this->table('salesrule')->whereIntegerInRaw('rule_id', $rules)->increment('times_used');
-        $coupon = $cart->coupon_code ? $this->table('salesrule_coupon')->where('code', $cart->coupon_code)->first() : null;
+        $coupon = $cart->coupon_code ? $this->firstInAnyCase(fn () => $this->table('salesrule_coupon'), 'code', $cart->coupon_code) : null;
         if ($coupon) {
             $this->table('salesrule_coupon')->where('coupon_id', $coupon->coupon_id)->increment('times_used');
         }

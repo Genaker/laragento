@@ -25,14 +25,14 @@ if ($isOn('approval')) {
     // in place of the usual registration: the form is a request, and an admin opens the account
     Route::controller(AccountRequestController::class)->prefix('customer')->group(function () {
         Route::get('create', 'show')->name('create');
-        Route::post('create', 'send')->middleware(['throttle:20,1', 'captcha:register']);
+        Route::post('create', 'send')->middleware(['throttle:20,1,b2b-create', 'captcha:register']);
     });
 }
 
 if ($isOn(...Companies::FEATURES)) {
     Route::middleware(SignedIn::class)->controller(CompanyController::class)->prefix('customer/company')->group(function () {
         Route::get('/', 'show')->name('company');
-        Route::post('customers', 'add')->middleware('throttle:20,1')->name('company.add');
+        Route::post('customers', 'add')->middleware('throttle:20,1,b2b-customers')->name('company.add');
         Route::delete('customers/{customer}', 'remove')->whereNumber('customer')->name('company.remove');
         Route::put('customers/{customer}', 'role')->whereNumber('customer')->name('company.role');
         Route::get('customers/{customer}/orders/{number}', 'order')->whereNumber('customer')->name('company.order');
@@ -50,18 +50,18 @@ if ($isOn(...Companies::FEATURES)) {
 if ($isOn('quick-order')) {
     Route::controller(QuickOrderController::class)->group(function () {
         Route::get('quick-order', 'show')->name('quick-order');
-        Route::post('quick-order', 'add')->middleware('throttle:30,1')->name('quick-order.add');
+        Route::post('quick-order', 'add')->middleware('throttle:30,1,b2b-quick-order')->name('quick-order.add');
     });
 }
 
 if ($isOn('matrix')) {
-    Route::post('matrix', [MatrixController::class, 'add'])->middleware('throttle:30,1')->name('matrix.add');
+    Route::post('matrix', [MatrixController::class, 'add'])->middleware('throttle:30,1,b2b-matrix')->name('matrix.add');
 }
 
 if ($isOn('quote-requests')) {
     Route::middleware(SignedIn::class)->controller(QuoteRequestController::class)->prefix('customer/quotes')->group(function () {
         Route::get('/', 'index')->name('quotes');
-        Route::post('/', 'ask')->middleware('throttle:10,1')->name('quotes.ask');
+        Route::post('/', 'ask')->middleware('throttle:10,1,b2b-quotes')->name('quotes.ask');
         Route::get('{id}', 'show')->whereNumber('id')->name('quotes.show');
         Route::post('{id}/cart', 'buy')->whereNumber('id')->name('quotes.buy');
     });

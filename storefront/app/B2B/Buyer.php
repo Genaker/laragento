@@ -16,9 +16,16 @@ class Buyer
 
     public function customer(): ?int
     {
-        $token = app(Request::class)->bearerToken();
-        if ($token !== null) {
-            return $this->tokens[$token] ??= $this->magentoTokens->customer($token)?->entity_id;
+        $request = app(Request::class);
+        // made once for everybody, so with what everybody sees
+        if ($request->routeIs('sitemap', 'sitemap.part')) {
+            return null;
+        }
+        // a token counts only in the API: in the store a header must not hide who is logged in
+        if ($request->is('api', 'api/*')) {
+            $token = $request->bearerToken();
+
+            return $token === null ? null : $this->tokens[$token] ??= $this->magentoTokens->customer($token)?->entity_id;
         }
 
         return $this->shop->customer()?->entity_id;

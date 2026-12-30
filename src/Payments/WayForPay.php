@@ -76,11 +76,12 @@ class WayForPay extends Gateway
             return Result::open();
         }
 
+        $paid = fn () => Result::paid($id, $order->getAmount(), $order->getCurrency(), ['Card' => trim("{$order->getCardType()} {$order->getCardPan()}")]);
+
         return match ($order->getStatus()) {
+            Status::STATUS_APPROVED => $paid(),
             // what is given back was paid before
-            Status::STATUS_APPROVED, Status::STATUS_REFUNDED, Status::STATUS_VOIDED, Status::STATUS_REFUND_IN_PROCESSING => Result::paid(
-                $id, $order->getAmount(), $order->getCurrency(), ['Card' => trim("{$order->getCardType()} {$order->getCardPan()}")]
-            ),
+            Status::STATUS_REFUNDED, Status::STATUS_VOIDED, Status::STATUS_REFUND_IN_PROCESSING => $paid()->returned(),
             // the same word before the customer has given a card, and while the bank thinks about it
             Status::STATUS_CREATED, Status::STATUS_IN_PROCESSING => $order->getCardPan() === '' ? Result::open() : Result::processing(),
             Status::STATUS_PENDING, Status::STATUS_WAIT_AUTH_COMPLETE => Result::processing(),
@@ -175,7 +176,8 @@ class WayForPay extends Gateway
         } catch (GatewayException $e) {
             throw $e;
         } catch (\Exception $e) {
-            throw $this->broken($e->getMessage(), $e);
+            // the SDK writes the signature that it has expected into the message: that must not come into the log
+            throw $this->broken($e::class.': '.preg_replace('/[A-Za-z0-9+\/=]{24,}/', '***', $e->getMessage()));
         }
     }
 }

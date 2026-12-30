@@ -24,7 +24,15 @@ final class Result
         public readonly string $currency = '',
         public readonly array $details = [],
         public readonly string $reason = '',
+        /** the money was paid and has gone back to the customer already */
+        public readonly bool $isReturned = false,
     ) {}
+
+    /** Paid, and given back by the provider: an order that still waits gets nothing for it */
+    public function returned(): self
+    {
+        return new self($this->state, $this->transaction, $this->amount, $this->currency, $this->details, $this->reason, true);
+    }
 
     public static function open(): self
     {

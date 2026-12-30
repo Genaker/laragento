@@ -129,6 +129,21 @@ class Carts extends Module
         if ($cart->customer_id || $cart->entity_id === $own->entity_id) {
             return $own;
         }
+
+        return $this->db()->transaction(function () use ($cart, $own) {
+            // two logins at the same time: the second one waits here and finds the cart given already
+            if (! $this->table('quote')->where('entity_id', $cart->entity_id)->lockForUpdate()->value('is_active')) {
+                return $own->refresh();
+            }
+            $this->move($cart, $own);
+            $this->table('quote')->where('entity_id', $cart->entity_id)->update(['is_active' => 0]);
+
+            return $own->refresh();
+        });
+    }
+
+    protected function move(Quote $cart, Quote $own): void
+    {
         $choices = $this->table('quote_item_option as o')->join('quote_item as i', 'i.item_id', '=', 'o.item_id')
             ->where('i.quote_id', $cart->entity_id)->where('o.code', 'attributes')->pluck('o.value', 'o.item_id')
             ->map(fn ($json) => json_decode((string) $json, true) ?: []);
@@ -144,9 +159,6 @@ class Carts extends Module
             } catch (ModuleException) {
             }
         }
-        $this->table('quote')->where('entity_id', $cart->entity_id)->update(['is_active' => 0]);
-
-        return $own->refresh();
     }
 
     /** After a change of the store view or of the currency: the names and the prices of the products are from there */

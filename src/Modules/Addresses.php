@@ -31,7 +31,7 @@ class Addresses extends Module
     /** @param int|null $id of an address of this customer to change; the first address of a customer is the default one */
     public function save(CustomerEntity $customer, array $address, ?int $id = null, bool $isDefault = false): int
     {
-        $fields = $this->check($address);
+        $fields = $this->check($address, (int) $customer->store_id ?: null);
         if ($id !== null && ! $this->table('customer_address_entity')->where('entity_id', $id)->where('parent_id', $customer->entity_id)->exists()) {
             throw new ModuleException('There is no such address');
         }
@@ -71,7 +71,7 @@ class Addresses extends Module
      *
      * @return array the fields for a table of addresses
      */
-    public function check(array $address): array
+    public function check(array $address, int|string|null $store = null): array
     {
         $fields = [];
         foreach (self::FIELDS as $field) {
@@ -85,17 +85,17 @@ class Addresses extends Module
             }
         }
         $country = $fields['country_id'];
-        if (! $this->table('directory_country')->where('country_id', $country)->exists() || ! $this->isAllowed($country)) {
+        if (! $this->table('directory_country')->where('country_id', $country)->exists() || ! $this->isAllowed($country, $store)) {
             throw new ModuleException('The shop does not deliver to this country');
         }
-        if ($fields['postcode'] === null && ! in_array($country, explode(',', (string) Settings::make()->get('general/country/optional_zip_countries')), true)) {
+        if ($fields['postcode'] === null && ! in_array($country, explode(',', (string) Settings::make()->get('general/country/optional_zip_countries', null, $store)), true)) {
             throw new ModuleException('The address needs a postcode');
         }
         $wanted = $fields['region_id'] ?? $fields['region'];
         $region = $wanted === null ? null : $this->table('directory_country_region')->where('country_id', $country)
             ->where(fn ($one) => $one->when(ctype_digit($wanted), fn ($id) => $id->where('region_id', $wanted),
                 fn ($text) => $text->where('code', strtoupper($wanted))->orWhere('default_name', $wanted)))->first(['region_id', 'default_name']);
-        if ($region === null && in_array($country, explode(',', (string) Settings::make()->get('general/region/state_required')), true)
+        if ($region === null && in_array($country, explode(',', (string) Settings::make()->get('general/region/state_required', null, $store)), true)
             && $this->table('directory_country_region')->where('country_id', $country)->exists()
         ) {
             throw new ModuleException('Choose a state or a region');
@@ -132,10 +132,10 @@ class Addresses extends Module
         return $countries;
     }
 
-    protected function isAllowed(string $country): bool
+    protected function isAllowed(string $country, int|string|null $store = null): bool
     {
         // without a setting all countries are allowed
-        $allowed = Settings::make()->get('general/country/allow');
+        $allowed = Settings::make()->get('general/country/allow', null, $store);
 
         return ! $allowed || in_array($country, explode(',', $allowed), true);
     }

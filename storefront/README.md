@@ -341,7 +341,15 @@ The cart, the checkout, the login and the account are there too, see [all addres
 website, run `php artisan config:publish cors` and write it to `allowed_origins`.
 
 One address may send 300 requests in a minute. A frontend with a server of its own, as Next.js or Nuxt, asks for all visitors from one
-address: give it more with `STORE_API_LIMIT`, `0` is without a limit.
+address: give it more with `STORE_API_LIMIT`, `0` is without a limit. Login, registration, reviews, the newsletter and the contact form have
+their own smaller limits, each with its own counter.
+
+Behind a load balancer or a CDN write its addresses, or `*`, into `STORE_PROXIES`. Without it every visitor has the address of the proxy,
+and the limits and the lock after wrong passwords count for all visitors together.
+
+With "Require Emails Confirmation" in Magento a new account gets a letter with a link and can log in after it is opened; the API answers
+`202` without a token. `color=49` is a filter only for an attribute of the filters, so `utm_source` and the like in an address do no harm;
+`filter[nothing]=1` is still an error.
 
 ## Connection to the database
 

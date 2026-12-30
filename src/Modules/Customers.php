@@ -14,6 +14,9 @@ use Laragento\Models\CustomerEntity;
  */
 class Customers extends Module
 {
+    /** A hash that no password has: for an e-mail without an account */
+    private const NOBODY = '0:00000000000000000000000000000000:3_32_2_67108864';
+
     /** What can be added to a customer: the new keys */
     public const PARTS = ['addresses', 'orders', 'wishlist', 'is_subscribed'];
 
@@ -57,12 +60,13 @@ class Customers extends Module
 
     public function find(string $email, int|string|null $store = null): ?CustomerEntity
     {
-        $query = CustomerEntity::where('email', $email);
-        if ($this->isPerWebsite()) {
-            $query->where('website_id', $this->websiteId($this->storeId($store)));
-        }
+        return $this->ofWebsite($email, $this->isPerWebsite() ? $this->websiteId($this->storeId($store)) : null);
+    }
 
-        return $query->first();
+    /** With any capitals in the e-mail; in all websites when accounts are shared between them */
+    protected function ofWebsite(string $email, ?int $website): ?CustomerEntity
+    {
+        return $this->firstInAnyCase(fn () => CustomerEntity::query()->when($website !== null, fn ($query) => $query->where('website_id', $website)), 'email', $email);
     }
 
     /** The customer comes in: the same as checkPassword(), with the event CustomerLoggedIn */
@@ -81,22 +85,54 @@ class Customers extends Module
     public function checkPassword(string $email, #[\SensitiveParameter] string $password, int|string|null $store = null): ?CustomerEntity
     {
         $customer = $this->find($email, $store);
-        if (! $customer || ! $customer->is_active || $this->isLocked($customer)) {
+        if (! $customer) {
+            // the same work as for an account: the time of the answer does not say which e-mails have one
+            MagentoPassword::make()->check($password, self::NOBODY);
+
             return null;
+        }
+
+        return $this->hasPassword($customer, $password) && ! $this->needsConfirmation($customer) ? $customer : null;
+    }
+
+    /** Is this the password of the customer? Counts the mistakes as a login does, and a blocked account has no right password */
+    public function hasPassword(CustomerEntity $customer, #[\SensitiveParameter] string $password): bool
+    {
+        if (! $customer->is_active || $this->isLocked($customer)) {
+            return false;
         }
         if (! MagentoPassword::make()->check($password, $customer->password_hash)) {
             $this->countMistake($customer);
 
-            return null;
-        }
-        if ($customer->confirmation && Settings::make()->isOn('customer/create_account/confirm', $customer->store_id)) {
-            return null;
+            return false;
         }
         if ($customer->failures_num || $customer->lock_expires) {
             $this->save($customer, ['failures_num' => 0, 'first_failure' => null, 'lock_expires' => null]);
         }
 
-        return $customer;
+        return true;
+    }
+
+    /** "Require Emails Confirmation" of Magento is on, and the customer has not opened the link yet: no login and no token */
+    public function needsConfirmation(CustomerEntity $customer): bool
+    {
+        return $customer->confirmation && Settings::make()->isOn('customer/create_account/confirm', (int) $customer->store_id);
+    }
+
+    /**
+     * The link of the letter was opened. The key is $customer->confirmation of a new account: send it with your letter after CustomerRegistered
+     *
+     * @return CustomerEntity|null null when the key is wrong or was used already
+     */
+    public function confirm(int $id, string $key): ?CustomerEntity
+    {
+        $customer = CustomerEntity::find($id);
+        if (! $customer || ! $customer->confirmation || ! hash_equals((string) $customer->confirmation, $key)) {
+            return null;
+        }
+        $this->save($customer, ['confirmation' => null]);
+
+        return $customer->refresh();
     }
 
     public function isLocked(CustomerEntity $customer): bool
@@ -110,6 +146,7 @@ class Customers extends Module
      * Customers::make()->register('anna@example.com', 'Strong-pass-1', 'Anna', 'Bond')
      *
      * The list of customers in the admin panel shows the new one after the index "Customer Grid". Magento sends no e-mail.
+     * With "Require Emails Confirmation" in Magento the account cannot log in until confirm(): see needsConfirmation().
      */
     public function register(
         string $email,
@@ -139,6 +176,7 @@ class Customers extends Module
             'lastname' => $lastName,
             'password_hash' => MagentoPassword::make()->hash($password),
             'rp_token' => null,
+            'confirmation' => Settings::make()->isOn('customer/create_account/confirm', $storeId) ? bin2hex(random_bytes(16)) : null,
             'is_active' => 1,
             'disable_auto_group_change' => 0,
             'created_in' => $this->table('store')->where('store_id', $storeId)->value('name'),
@@ -161,7 +199,8 @@ class Customers extends Module
         if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new ModuleException('The e-mail is wrong');
         }
-        $other = $this->find($email, (int) $customer->store_id);
+        // the website of the account, not of the store where it was made: that is 0 for an account made in the admin panel
+        $other = $this->ofWebsite($email, $this->isPerWebsite() ? (int) $customer->website_id : null);
         if ($other && (int) $other->entity_id !== (int) $customer->entity_id) {
             throw new ModuleException('There is an account with this e-mail already');
         }
@@ -182,6 +221,8 @@ class Customers extends Module
             'password_hash' => MagentoPassword::make()->hash($password), 'rp_token' => null, 'rp_token_created_at' => null,
             'failures_num' => 0, 'first_failure' => null, 'lock_expires' => null,
         ]);
+        // a token that somebody else has got does not work after a new password; the login that follows in the same second does
+        Tokens::make()->revoke($customer, time() - 1);
     }
 
     /** The rules of the shop: the length and how many kinds of characters */

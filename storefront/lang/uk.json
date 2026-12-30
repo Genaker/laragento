@@ -673,5 +673,10 @@
     "Ways to pay and of delivery": "Способи оплати й доставки",
     "Where this company has no price of its own, the price of that one is used.": "Якщо ця компанія не має власної ціни, діє ціна тієї компанії.",
     "Write a quantity for one of them at least": "Вкажіть кількість хоча б для одного варіанта",
-    "the usual one": "звичайна"
+    "the usual one": "звичайна",
+    "Please confirm your account": "Підтвердьте свій обліковий запис",
+    "To confirm your account, open this link: :link": "Щоб підтвердити обліковий запис, відкрийте це посилання: :link",
+    "You must confirm your account. Please check your email for the confirmation link.": "Підтвердьте обліковий запис. Посилання для підтвердження надіслано на вашу електронну пошту.",
+    "This link does not work any more. If your account is confirmed, sign in.": "Це посилання більше не працює. Якщо обліковий запис підтверджено, увійдіть.",
+    "Not more than :count variants at once": "Не більше :count варіантів за раз"
 }

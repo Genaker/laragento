@@ -39,7 +39,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return response()->view('missing', ['page' => Content::make()->notFound($shop->store(), $shop->group())], 404);
         });
-        $exceptions->render(fn (ModuleException $e, Request $request) => $isJson($request)
-            ? response()->json(['message' => __($e->getMessage())], 422)
-            : back()->withInput($request->except(['password', 'password_confirmation', 'current_password', 'details']))->withErrors(__($e->getMessage())));
+        $exceptions->render(fn (ModuleException $e, Request $request) => match (true) {
+            $isJson($request) => response()->json(['message' => __($e->getMessage())], 422),
+            // "back" from a page that cannot be shown would come to this page again and again
+            $request->isMethodSafe() => response()->view('problem', ['message' => __($e->getMessage())], 422),
+            default => back()->withInput($request->except(['password', 'password_confirmation', 'current_password', 'details']))->withErrors(__($e->getMessage())),
+        });
     })->create();

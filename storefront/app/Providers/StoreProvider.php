@@ -7,7 +7,9 @@ use App\Overrides;
 use App\Shop;
 use App\Slots;
 use App\Widgets;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Laragento\DB;
@@ -101,8 +103,11 @@ class StoreProvider extends ServiceProvider
 
     public function boot(): void
     {
+        config('store.proxies') && TrustProxies::at(config('store.proxies'));
         $this->bootPayments();
         $this->bootCache();
+        // a queue worker lives long: every job reads the settings of now, as every request does
+        Queue::before(fn () => Cache::make()->newRequest());
         View::composer('layout', fn ($view) => $view->with(['shop' => $shop = $this->app->make(Shop::class), 'menu' => Categories::make()->tree($shop->store())]));
         // a part of the page that is different for every visitor, see App\Http\Middleware\PageCache
         Blade::directive('live', fn ($name) => "<?php echo app(App\Http\Middleware\PageCache::class)->live({$name}); ?>");

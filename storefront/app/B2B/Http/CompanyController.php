@@ -11,6 +11,7 @@ use App\Shop;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Laragento\Models\CustomerEntity;
 use Laragento\Modules\Orders;
@@ -36,9 +37,9 @@ class CompanyController
 
     public function order(int $customer, string $number): View
     {
-        $order = $this->orders->get(CustomerEntity::findOrFail($this->member($customer)->entity_id), $number, array_keys(Orders::DOCUMENTS)) ?? abort(404);
+        $order = $this->orders->get(CustomerEntity::findOrFail($this->orderer($customer, $number)->entity_id), $number, array_keys(Orders::DOCUMENTS)) ?? abort(404);
 
-        return view('b2b.company-order', ['order' => $order, 'customer' => $this->member($customer), 'canApprove' => $this->company()->role->canApprove()]);
+        return view('b2b.company-order', ['order' => $order, 'customer' => $this->orderer($customer, $number), 'canApprove' => $this->company()->role->canApprove()]);
     }
 
     /** A new customer, who gets a letter with a link to set the password; in the same group, so with the same taxes and prices */
@@ -105,7 +106,7 @@ class CompanyController
 
     protected function orderOf(int $customer, string $number): string
     {
-        return $this->orders->get(CustomerEntity::findOrFail($this->member($customer)->entity_id), $number)['number'] ?? abort(404);
+        return $this->orders->get(CustomerEntity::findOrFail($this->orderer($customer, $number)->entity_id), $number)['number'] ?? abort(404);
     }
 
     protected function company(): object
@@ -118,6 +119,17 @@ class CompanyController
     protected function manage(): object
     {
         return $this->company()->role->canManage() ? $this->company() : abort(403);
+    }
+
+    /** Who has made this order for the company; it stays its order when the customer has left the company */
+    protected function orderer(int $customer, string $number): object
+    {
+        $member = $this->companies->customers($this->company()->id)->firstWhere('entity_id', $customer);
+        if ($member || ! $this->companies->hasOrder($this->company()->id, $customer, $number)) {
+            return $member ?? abort(404);
+        }
+
+        return DB::table('customer_entity')->where('entity_id', $customer)->first(['entity_id', 'email', 'firstname', 'lastname']) ?? abort(404);
     }
 
     protected function member(int $customer): object

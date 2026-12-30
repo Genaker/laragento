@@ -109,27 +109,27 @@ class Api
         Route::get('products/sku/{sku}', fn (Request $request, string $sku) => self::json(self::product($request, $sku)))->where('sku', '.+');
         foreach (['configurations', 'related', 'upsell', 'crosssell', 'grouped'] as $part) {
             Route::get("products/{id}/{$part}", fn (Request $request, int $id) => self::show($request, 
-                Products::make()->get($id) ? Products::make()->$part($id, self::group($request), self::store($request)) : null
+                self::isShown($request, $id) ? Products::make()->$part($id, self::group($request), self::store($request)) : null
             ))->whereNumber('id');
         }
         foreach (['swatches', 'gallery', 'attributes'] as $part) {
             Route::get("products/{id}/{$part}", fn (Request $request, int $id) => self::show($request, 
-                Products::make()->get($id) ? Products::make()->$part($id, self::store($request)) : null
+                self::isShown($request, $id) ? Products::make()->$part($id, self::store($request)) : null
             ))
                 ->whereNumber('id');
         }
         Route::get('products/{id}/options', fn (Request $request, int $id) => self::show($request,
-            Products::make()->get($id) ? Options::make()->of($id, self::store($request)) : null
+            self::isShown($request, $id) ? Options::make()->of($id, self::store($request)) : null
         ))->whereNumber('id');
         Route::get('ratings', fn (Request $request) => self::show($request, Reviews::make()->ratings(self::store($request))));
         Route::get('products/{id}/reviews', fn (Request $request, int $id) => self::show($request, 
-            Products::make()->get($id) ? Reviews::make()->list($id, $request->integer('page', 1), store: self::store($request)) : null
+            self::isShown($request, $id) ? Reviews::make()->list($id, $request->integer('page', 1), store: self::store($request)) : null
         ))->whereNumber('id');
         // title, text, nickname, stars[Rating]=5; it is seen after an approval in the admin panel
         Route::post('products/{id}/reviews', fn (Request $request, int $id) => self::json(['id' => self::safely(fn () => Reviews::make()->add(
             $id, self::text($request, 'title'), self::text($request, 'text'), self::text($request, 'nickname'),
             (array) $request->input('stars', []), self::visitor($request), self::store($request)
-        ))], 201))->whereNumber('id');
+        ))], 201))->whereNumber('id')->middleware('throttle:10,1,api-review');
     }
 
     private static function carts(): void
@@ -218,7 +218,7 @@ class Api
         // an order without an account: number, last_name, and proof, which is the e-mail or the postcode of the payer
         Route::post('orders/find', fn (Request $request) => self::json(Orders::make()->ofGuest(
             self::text($request, 'number'), self::text($request, 'last_name'), self::text($request, 'proof'), self::store($request), array_keys(Orders::DOCUMENTS)
-        )))->middleware('throttle:10,1');
+        )))->middleware('throttle:10,1,api-order');
         // what is with the payment of the last order of this cart: paid, processing, open (it can still be paid) or canceled
         Route::get('carts/{cart}/payment', fn (Request $request, string $cart) => self::json(self::payment($request, $cart, Payments::make()->sync(...))));
         // the customer does not want to pay: the order is canceled and the cart is open again
@@ -322,10 +322,17 @@ class Api
             }
 
             return self::welcome($request, $customer);
-        });
-        Route::post('customer', fn (Request $request) => self::welcome($request, self::safely(fn () => Customers::make()->register(
-            self::text($request, 'email'), self::text($request, 'password'), self::text($request, 'first_name'), self::text($request, 'last_name'), self::store($request)
-        )), 201));
+        })->middleware('throttle:20,1,api-login');
+        Route::post('customer', function (Request $request) {
+            $customer = self::safely(fn () => Customers::make()->register(
+                self::text($request, 'email'), self::text($request, 'password'), self::text($request, 'first_name'), self::text($request, 'last_name'), self::store($request)
+            ));
+
+            // "Require Emails Confirmation" of Magento: no token before the link of the letter is opened
+            return Customers::make()->needsConfirmation($customer)
+                ? self::json(['message' => 'Confirm the e-mail with the link of the letter, then log in', 'customer' => self::about($customer)], 202)
+                : self::welcome($request, $customer, 201);
+        })->middleware('throttle:20,1,api-register');
         Route::get('customer', fn (Request $request) => self::show($request, self::about(self::customerOf($request))));
         // on all devices
         Route::delete('customer/token', function (Request $request) {
@@ -337,7 +344,7 @@ class Api
         Route::put('customer', function (Request $request) {
             $customer = self::customerOf($request);
             $email = self::text($request, 'email') ?: $customer->email;
-            if (strcasecmp($email, $customer->email) !== 0 && ! Customers::make()->checkPassword($customer->email, self::text($request, 'password'), (int) $customer->store_id)) {
+            if (strcasecmp($email, $customer->email) !== 0 && ! Customers::make()->hasPassword($customer, self::text($request, 'password'))) {
                 abort(response()->json(['message' => 'A new e-mail needs the right password'], 422));
             }
             self::safely(fn () => Customers::make()->change($customer, self::text($request, 'first_name') ?: $customer->firstname,
@@ -401,13 +408,13 @@ class Api
             self::safely(fn () => Emails::make()->sendContact(...array_map(fn ($field) => self::text($request, $field), ['name', 'email', 'text', 'phone']), store: self::store($request)));
 
             return response()->noContent();
-        })->middleware('throttle:5,1');
+        })->middleware('throttle:5,1,api-contact');
         // email of a visitor, or the token of a customer
         Route::post('newsletter', function (Request $request) {
             self::safely(fn () => Newsletter::make()->subscribe(self::visitor($request) ?? self::text($request, 'email'), self::store($request)));
 
             return response()->noContent();
-        });
+        })->middleware('throttle:10,1,api-newsletter');
         Route::delete('newsletter', function (Request $request) {
             Newsletter::make()->unsubscribe(self::customerOf($request), self::store($request));
 
@@ -515,7 +522,9 @@ class Api
         if (! is_array($wanted)) {
             throw new ModuleException('A filter has the name of an attribute: filter[color]=49');
         }
-        foreach ($wanted + $request->except(['q', 'sort', 'page', 'per_page', 'filter', 'fields', 'include', 'with']) as $code => $value) {
+        // color=49 without "filter" is a filter only for an attribute of the filters: utm_source and the like are not
+        $short = array_intersect_key($request->except(['q', 'sort', 'page', 'per_page', 'filter', 'fields', 'include', 'with']), Categories::make()->filterable() + ['price' => 1]);
+        foreach ($wanted + $short as $code => $value) {
             $filters[$code] = is_array($value) ? $value : explode($code === 'price' ? '-' : ',', (string) $value);
         }
 
@@ -524,6 +533,12 @@ class Api
             'perPage' => $request->integer('per_page', 12), 'group' => self::group($request), 'store' => self::store($request),
             'fields' => self::fields($request),
         ];
+    }
+
+    /** Is the product in this store, for this customer? Only that: the parts of a product do not need the whole of it */
+    private static function isShown(Request $request, int $id): bool
+    {
+        return (bool) Products::make()->cards([$id], self::group($request), self::store($request), 'id');
     }
 
     private static function keyOf(Request $request): ?string

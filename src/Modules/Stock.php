@@ -175,14 +175,14 @@ class Stock extends Module
     }
 
     /** After a canceled order, in a shop without Multi-Source Inventory */
-    public function giveBack(int $product, float $qty): void
+    public function giveBack(int $product, float $qty, bool $isInStockAgain = true): void
     {
         $item = $this->readItems([$product], Inventory::DEFAULT_STOCK, 0, true)[$product] ?? null;
         if (! $item?->manage_stock) {
             return;
         }
         $left = $item->qty + $qty;
-        $isBack = $left > $item->min_qty;
+        $isBack = $isInStockAgain && $left > $item->min_qty;
         $this->table('cataloginventory_stock_item')->where('product_id', $product)->where('stock_id', 1)
             ->update(['qty' => $left] + ($isBack ? ['is_in_stock' => 1, 'stock_status_changed_auto' => 1] : []));
         $this->table('cataloginventory_stock_status')->where('product_id', $product)

@@ -91,11 +91,14 @@ class PayPal extends Gateway
         }
         $capture = $order['purchase_units'][0]['payments']['captures'][0] ?? null;
         if ($capture) {
+            $paid = fn () => Result::paid($capture['id'], (float) $capture['amount']['value'], $capture['amount']['currency_code'], [
+                'PayPal' => $order['payment_source']['paypal']['email_address'] ?? $order['payer']['email_address'] ?? '',
+            ]);
+
             return match ($capture['status']) {
+                'COMPLETED', 'PARTIALLY_REFUNDED' => $paid(),
                 // what is refunded was paid before
-                'COMPLETED', 'REFUNDED', 'PARTIALLY_REFUNDED' => Result::paid($capture['id'], (float) $capture['amount']['value'], $capture['amount']['currency_code'], [
-                    'PayPal' => $order['payment_source']['paypal']['email_address'] ?? $order['payer']['email_address'] ?? '',
-                ]),
+                'REFUNDED' => $paid()->returned(),
                 'PENDING' => Result::processing(),
                 default => Result::failed('The payment was declined'),
             };

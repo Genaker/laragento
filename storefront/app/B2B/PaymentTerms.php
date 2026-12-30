@@ -71,11 +71,11 @@ class PaymentTerms
         }
     }
 
-    /** What the customers of the company have ordered so and not paid yet, in the base currency */
+    /** What was ordered so for the company and is not paid yet, in the base currency; also by who has left it since */
     public function owed(int $company): float
     {
         return (float) DB::table('sales_order as o')->join('sales_order_payment as p', 'p.parent_id', '=', 'o.entity_id')
-            ->join('laragento_company_customer as m', 'm.customer_id', '=', 'o.customer_id')->where('m.company_id', $company)
+            ->join('laragento_company_order as c', 'c.order_id', '=', 'o.entity_id')->where('c.company_id', $company)
             ->where('p.method', PurchaseOrder::CODE)->whereNotIn('o.state', ['canceled', 'closed'])
             ->sum(DB::raw('o.base_grand_total - coalesce(o.base_total_paid, 0)'));
     }

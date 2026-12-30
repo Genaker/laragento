@@ -28,7 +28,10 @@ class PaymentController
     /** Back without a payment */
     public function canceled(Request $request): RedirectResponse
     {
-        return $this->back($request, $this->payments->cancel(...));
+        // without the key of the address the provider is only asked, as after a payment
+        $isAsked = hash_equals($this->payment->key(), (string) $request->query('key'));
+
+        return $this->back($request, $isAsked ? $this->payments->cancel(...) : $this->payments->sync(...));
     }
 
     protected function back(Request $request, Closure $question): RedirectResponse

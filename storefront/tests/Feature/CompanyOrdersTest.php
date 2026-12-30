@@ -111,6 +111,10 @@ class CompanyOrdersTest extends TestCase
         $this->assertTrue(DB::table('sales_order_status_history')->where('parent_id', $payment->entity_id)->where('comment', "Pay until: {$due}")->exists());
         $this->get("/manage/orders/{$payment->entity_id}")->assertOk()->assertSee($due)->assertSee('PO-77');
         $this->get("/manage/companies/{$this->company}")->assertOk()->assertSee('$39.00');
+        // who leaves the company leaves the debt in it
+        app(Companies::class)->assign($this->buyer->entity_id, null);
+        $this->assertSame(39.0, app(PaymentTerms::class)->owed($this->company));
+        app(Companies::class)->assign($this->buyer->entity_id, $this->company);
 
         // 39 are not paid yet, so another 39 are over the limit until the money comes
         $this->add('24-MB01')->assertOk();
@@ -173,9 +177,39 @@ class CompanyOrdersTest extends TestCase
         $this->post("{$page}/approve")->assertForbidden();
         $this->post("{$page}/reject")->assertForbidden();
         $this->assertSame('holded', $this->state($number));
+        // who cannot order does not ask for prices either
+        $this->add('24-MB01')->assertOk();
+        $this->post('/customer/quotes')->assertSessionHasErrors();
+        $this->assertSame(0, DB::table('laragento_quote_request')->count());
         $this->enter($this->boss);
         $this->post("{$page}/approve")->assertSessionHasNoErrors();
         $this->assertSame('new', $this->state($number));
+    }
+
+    public function test_an_order_of_who_has_left_the_company(): void
+    {
+        app(Companies::class)->setRole($this->boss->entity_id, Role::Supervisor);
+        $this->enter($this->buyer);
+        $this->add('24-MB01')->assertOk();
+        $first = $this->number($this->order()->assertOk());
+        $this->add('24-MB01')->assertOk();
+        $second = $this->number($this->order()->assertOk());
+        app(Companies::class)->assign($this->buyer->entity_id, null);
+
+        $this->enter($this->boss);
+        $page = "/customer/company/customers/{$this->buyer->entity_id}/orders";
+        $this->get('/customer/company')->assertOk()->assertSee('Wait for your approval: 2');
+        $this->get("{$page}/{$first}")->assertOk()->assertSee('This order waits for your approval')->assertSee('buyer@example.com');
+        $this->post("{$page}/{$first}/approve")->assertSessionHasNoErrors();
+        $this->assertSame(['new', 'holded'], [$this->state($first), $this->state($second)]);
+        // not the orders of somebody else
+        $this->get("/customer/company/customers/{$this->buyer->entity_id}/orders/000000001")->assertNotFound();
+
+        // without the company nobody could approve, so the order goes on
+        $this->admin();
+        $this->delete("/manage/companies/{$this->company}")->assertSessionHasNoErrors();
+        $this->assertSame('new', $this->state($second));
+        $this->assertFalse(DB::table('laragento_order_approval')->where('number', $second)->exists());
     }
 
     public function test_only_large_orders_wait(): void

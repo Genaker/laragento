@@ -92,7 +92,7 @@ class CheckoutController
         $address = $this->address($request, 'address');
         $billing = $request->boolean('same', true) ? null : $this->address($request, 'billing');
         $number = $this->checkout->place(
-            $cart, $customer->email ?? $request->string('email')->trim()->toString(), $address, $request->input('method'),
+            $cart, $customer->email ?? $request->string('email')->trim()->toString(), $address, $this->code($request, 'method'),
             $request->string('payment')->toString(), $billing, is_numeric($request->input('total')) ? (float) $request->input('total') : null,
             config('store.payments'), $key, (array) $request->input('details', [])
         );
@@ -130,13 +130,21 @@ class CheckoutController
         return $cart && $cart->items_count ? $cart : null;
     }
 
+    /** Not a list or something else that is not a code */
+    protected function code(Request $request, string $name): ?string
+    {
+        $code = $request->input($name);
+
+        return is_string($code) && $code !== '' ? $code : null;
+    }
+
     protected function numbers(Request $request, Quote $cart, array $address): array
     {
         $known = array_filter(array_intersect_key($address, array_flip(['country_id', 'region_id', 'region', 'postcode'])));
 
         return [
             'cart' => $cart, 'items' => $this->carts->items($cart),
-            'totals' => $this->checkout->totals($cart, $known, $request->input('method') ?: null, $request->input('payment') ?: null),
+            'totals' => $this->checkout->totals($cart, $known, $this->code($request, 'method'), $this->code($request, 'payment')),
         ];
     }
 

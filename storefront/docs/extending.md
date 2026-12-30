@@ -141,7 +141,7 @@ Listen in `boot()` of a provider. The classes are in `Laragento\Events`, and the
 | Event | It has |
 |---|---|
 | `ProductAdding` | `cart`, `product` (ID), `qty`, `choice` (size, color), `options` |
-| `OrderPlacing` | `cart`, `email`, `address`, `billing`, `payment`, `delivery`, `total`, `credits` (what a listener of `TotalsCounted` has given) |
+| `OrderPlacing` | `cart`, `email`, `address`, `billing`, `payment`, `delivery`, `total`, `credits` (what a listener of `TotalsCounted` has given), `subtotal` (of the products, counted now, in the base currency) |
 | `CustomerRegistering` | `email`, `firstName`, `lastName`, `store` |
 
 **Found.** Change the first property, the store goes on with yours:

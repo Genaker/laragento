@@ -36,7 +36,7 @@ class HeadlessTest extends TestCase
 
             return collect(Route::getRoutes())->first(fn ($route) => $route->uri() === "limit-{$limit}/currencies")->gatherMiddleware();
         };
-        $this->assertContains('throttle:5,1', $limit(5));
+        $this->assertContains('throttle:5,1,api', $limit(5));
         $this->assertSame([JsonApi::class], array_values(array_unique($limit(0))));
     }
 

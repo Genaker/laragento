@@ -45,7 +45,10 @@ class ForgottenPasswordController
 
     public function update(NewPasswordRequest $request, int $id, string $mark): RedirectResponse
     {
-        $this->customers->setPassword($this->owner($id, $mark), $request->password());
+        $customer = $this->owner($id, $mark);
+        $this->customers->setPassword($customer, $request->password());
+        // the link came by e-mail, so the e-mail is confirmed too
+        $customer->confirmation && $this->customers->confirm($id, (string) $customer->confirmation);
 
         return redirect()->route('login')->with('message', __('You updated your password.'));
     }

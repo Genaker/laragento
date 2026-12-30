@@ -7,6 +7,7 @@ use App\B2B\Admin\CompanyGrid;
 use App\B2B\Companies;
 use App\B2B\CompanyAddresses;
 use App\B2B\CompanyMethods;
+use App\B2B\OrderApprovals;
 use App\B2B\Role;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,6 +40,7 @@ class AdminCompanyController
         $this->allow($id);
         // the prices of the company go too, so the right for them is needed
         abort_unless($this->panel->isAllowed('Magento_Catalog::products'), 403);
+        app(OrderApprovals::class)->letGo($id);
         $this->companies->remove($id);
 
         return redirect()->route('admin.grid', 'companies')->with('message', __('Removed'));

@@ -318,7 +318,7 @@ class Categories extends Module
     }
 
     /** @return array code => ['id', 'table' => int, varchar or text, 'is_yes_no'], attributes with "Use in Layered Navigation" */
-    protected function filterable(): array
+    public function filterable(): array
     {
         return Cache::make()->remember(Cache::DATA, 'filters', fn () => $this->table('catalog_eav_attribute as c')
             ->join('eav_attribute as a', 'a.attribute_id', '=', 'c.attribute_id')

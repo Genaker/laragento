@@ -99,6 +99,39 @@ class AccountTest extends TestCase
         }
     }
 
+    public function test_an_email_is_confirmed_when_magento_wants_it(): void
+    {
+        $this->setting('customer/create_account/confirm', 1);
+        $letters = $this->app['mailer']->getSymfonyTransport();
+        $form = ['email' => self::EMAIL, 'firstname' => 'Anna', 'lastname' => 'Bond', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD];
+        $this->post('/customer/create', $form)->assertRedirect('/customer/login')->assertSessionHas('message');
+        $this->get('/customer/account')->assertRedirect('/customer/login');
+        $this->post('/customer/login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertSessionHasErrors();
+        $this->postJson('/api/customer/token', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertStatus(401);
+        $this->postJson('/api/customer', ['email' => 'app@example.com', 'password' => self::PASSWORD, 'first_name' => 'Anna', 'last_name' => 'Bond'])
+            ->assertStatus(202)->assertJsonMissingPath('token');
+
+        $this->assertCount(1, $letters->messages());
+        $this->assertSame(1, preg_match('~/customer/confirm/\S+~', $letters->messages()[0]->getOriginalMessage()->getTextBody(), $found));
+        $this->get(str_replace('signature=', 'signature=0', $found[0]))->assertForbidden();
+        $this->get($found[0])->assertRedirect('/customer/account');
+        $this->get('/customer/account')->assertOk()->assertSee(self::EMAIL);
+        // only once
+        $this->post('/customer/logout');
+        $this->get($found[0])->assertRedirect('/customer/login')->assertSessionHasErrors();
+        $this->post('/customer/login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertRedirect('/customer/account');
+    }
+
+    public function test_capitals_in_the_email_are_the_same_account(): void
+    {
+        Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        $this->post('/customer/login', ['email' => ucfirst(self::EMAIL), 'password' => self::PASSWORD])->assertRedirect('/customer/account');
+        $this->post('/customer/logout');
+        $form = ['email' => strtoupper(self::EMAIL), 'firstname' => 'Anna', 'lastname' => 'Bond', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD];
+        $this->post('/customer/create', $form)->assertSessionHasErrors();
+        $this->assertSame(1, DB::table('customer_entity')->whereRaw('lower(email) = ?', [self::EMAIL])->count());
+    }
+
     public function test_a_forgotten_password(): void
     {
         Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');

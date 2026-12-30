@@ -2,6 +2,7 @@
 
 namespace App\B2B\Http;
 
+use App\B2B\Companies;
 use App\B2B\QuoteRequests;
 use App\Shop;
 use Illuminate\Contracts\View\View;
@@ -31,6 +32,10 @@ class QuoteRequestController
     {
         $message = $request->validate(['message' => 'nullable|string|max:5000'])['message'] ?? null;
         $cart = $this->shop->cart() ?? throw new ModuleException(__('You have no items in your shopping cart.'));
+        // who cannot order has no use for an offer
+        if (app(Companies::class)->ofCustomer($this->customer())?->role->canOrder() === false) {
+            throw new ModuleException(__('In your company you can only look at orders, not make them.'));
+        }
 
         return redirect()->route('quotes.show', $this->quotes->ask($this->customer(), $cart, $message))->with('message', __('We have your request and will answer by e-mail.'));
     }

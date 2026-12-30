@@ -62,6 +62,11 @@ class B2BProvider extends ServiceProvider
             $slots->add('account.menu', 'b2b.company-menu');
             $slots->add('admin.customer', 'b2b.customer');
             Event::listen(OrderPlacing::class, fn (OrderPlacing $placing) => app(Companies::class)->placing($placing));
+            Event::listen(OrderPlaced::class, fn (OrderPlaced $placed) => app(Companies::class)->placed($placed));
+        }
+        // before the other listeners of a new order: what they do must not let an order go without approval
+        if ($this->isOn('order-approval')) {
+            Event::listen(OrderPlaced::class, fn (OrderPlaced $placed) => app(OrderApprovals::class)->placed($placed));
         }
         if ($this->isOn('quick-order')) {
             $slots->add('account.menu', 'b2b.quick-order-menu');
@@ -111,7 +116,6 @@ class B2BProvider extends ServiceProvider
         }
         if ($this->isOn('order-approval')) {
             Event::listen(OrderPlacing::class, fn (OrderPlacing $placing) => app(OrderApprovals::class)->placing($placing));
-            Event::listen(OrderPlaced::class, fn (OrderPlaced $placed) => app(OrderApprovals::class)->placed($placed));
             $slots->add('checkout.button', 'b2b.approval-note');
             $slots->add('account.order', 'b2b.approval');
             $slots->add('admin.order', 'b2b.approval');

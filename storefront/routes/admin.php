@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix(config('admin.path'))->group(function () {
     Route::controller(AdminLoginController::class)->middleware(AdminOnly::class.':guest')->group(function () {
         Route::get('login', 'show')->name('admin.login');
-        Route::post('login', 'login')->middleware('throttle:10,1');
+        Route::post('login', 'login')->middleware('throttle:10,1,admin-login');
         Route::post('logout', 'logout')->name('admin.logout');
     });
     if (config('enterprise.on')) {

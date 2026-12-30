@@ -181,7 +181,8 @@ class PageDataTest extends TestCase
         $this->getJson('/api/page/nothing')->assertNotFound();
         $this->getJson('/api/categories')->assertOk();
         $this->getJson('/api/categories/14/products?color=49&price=40-60&sort=-price&per_page=2')->assertOk()->assertJsonCount(2, 'items');
-        $this->getJson('/api/categories/14/products?nothing=1')->assertStatus(422)->assertJsonPath('message', 'There is no filter "nothing"');
+        $this->getJson('/api/categories/14/products?filter[nothing]=1')->assertStatus(422)->assertJsonPath('message', 'There is no filter "nothing"');
+        $this->getJson('/api/categories/14/products?utm_source=mail')->assertOk();
         $this->getJson('/api/categories/999999/products')->assertNotFound();
         $id = $this->id('MH01');
         foreach (['', '/configurations', '/swatches', '/gallery', '/related', '/upsell', '/crosssell', '/attributes'] as $part) {
@@ -219,7 +220,7 @@ class PageDataTest extends TestCase
                 $this->getJson("/api/categories/14/filters?{$chosen}")->assertOk()->json()
             );
         }
-        $this->getJson('/api/categories/14/filters?nothing=1')->assertStatus(422);
+        $this->getJson('/api/categories/14/filters?filter[nothing]=1')->assertStatus(422);
         $this->getJson('/api/categories/999999/filters')->assertNotFound();
         $this->getJson('/api/categories/14/products?per_page=0')->assertStatus(422);
     }

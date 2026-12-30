@@ -109,16 +109,18 @@ class Catalog extends Module
         if (! $codes || array_diff($codes, array_keys($choice)) || array_diff(array_keys($choice), $codes)) {
             throw new ModuleException('Choose the options of the product: '.implode(', ', $codes));
         }
-        foreach ($variants as $variant) {
-            foreach ($variant['choice'] as $code => $option) {
-                if ((string) $option['value'] !== (string) $choice[$code]
-                    && strcasecmp($option['label'], (string) $choice[$code]) !== 0
-                ) {
-                    continue 2;
+        // the ID of an option first, in all variants: a size with the label "32" must not be taken for the option 32
+        $isSame = [fn (array $option, string $wanted) => (string) $option['value'] === $wanted, fn (array $option, string $wanted) => strcasecmp($option['label'], $wanted) === 0];
+        foreach ($isSame as $isChosen) {
+            foreach ($variants as $variant) {
+                foreach ($variant['choice'] as $code => $option) {
+                    if (! $isChosen($option, (string) $choice[$code])) {
+                        continue 2;
+                    }
                 }
-            }
 
-            return $variant;
+                return $variant;
+            }
         }
         throw new ModuleException('There is no such product: '.implode(', ', $choice));
     }

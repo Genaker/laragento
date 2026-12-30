@@ -116,7 +116,7 @@ class ApiDocs
         'POST payments/{code}/page/{payment}' => ['Checkout', 'What the page for the card sends, not for a frontend', 'any'],
         'POST customer/token' => ['Customer', 'Login. The products of "cart" go to the cart of the customer', 'Login', 'email*,password*,cart'],
         'DELETE customer/token' => ['Customer', 'Logout on all devices', '', '', 'customer 204'],
-        'POST customer' => ['Customer', 'Registration', 'Login', 'email*,password*,first_name*,last_name*,cart', '201'],
+        'POST customer' => ['Customer', 'Registration. With "Require Emails Confirmation" in Magento the answer is 202 with a message and without a token, until the link of the letter is opened', 'Login', 'email*,password*,first_name*,last_name*,cart', '201'],
         'GET customer' => ['Customer', 'Who is logged in', 'Customer', '', 'customer'],
         'PUT customer' => ['Customer', 'Changes the name or the e-mail; a new e-mail needs the password', 'Customer', 'first_name,last_name,email,password', 'customer'],
         'GET customer/addresses' => ['Customer', 'The address book', 'Address[]', '', 'customer'],

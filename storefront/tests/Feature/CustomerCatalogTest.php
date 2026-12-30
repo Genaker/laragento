@@ -68,6 +68,26 @@ class CustomerCatalogTest extends TestCase
         $this->bag()->assertOk();
     }
 
+    public function test_a_header_does_not_hide_who_is_logged_in(): void
+    {
+        $this->rule('company', 'product', $this->id('24-MB01'), false);
+        $this->login();
+        $this->bag()->assertNotFound();
+        // a token is for the API only
+        $this->get('/joust-duffle-bag.html', ['Authorization' => 'Bearer x'])->assertNotFound();
+        $this->postJson('/checkout/cart', ['sku' => '24-MB01'], ['Authorization' => 'Bearer x'])->assertStatus(422);
+    }
+
+    public function test_the_sitemap_is_the_one_of_everybody(): void
+    {
+        $this->rule('everyone', 'product', $this->id('24-MB01'), false);
+        $this->rule('company', 'product', $this->id('24-MB01'), true);
+        $this->login();
+        $this->bag()->assertOk();
+        // it is kept for all visitors and robots, whoever asks first
+        $this->get('/sitemap-products-1.xml')->assertOk()->assertDontSee('joust-duffle-bag.html')->assertSee('.html');
+    }
+
     public function test_a_hidden_category(): void
     {
         [$gear, $bags] = [$this->category('gear.html'), $this->category('gear/bags.html')];
@@ -200,6 +220,18 @@ class CustomerCatalogTest extends TestCase
         $send('companies', "company,email\nACME,".self::EMAIL."\n");
         $this->assertStringNotContainsString('supervisor', $file('companies'));
         $send('companies', "company,email,role\nACME,".self::EMAIL.",maybe\n")->assertSessionHasErrors('file');
+
+        // other capitals are the same company, as in MySQL
+        $this->assertSame($this->company, app(Companies::class)->idOf('acme'));
+        $this->assertSame(1, DB::table('laragento_company')->whereRaw('lower(name) = ?', ['acme'])->count());
+        // a name that Excel would count as a formula comes back as it was
+        app(Companies::class)->create('=Formula');
+        $this->assertStringContainsString("'=Formula,,", $file('companies'));
+        $send('companies', $file('companies'))->assertSessionHasNoErrors();
+        $this->assertSame(1, DB::table('laragento_company')->where('name', '=Formula')->count());
+        // a file in the letters of Windows says so, and is not an error of the database
+        $send('companies', "company,email\nM\xFCller,\n")->assertSessionHasErrors();
+        $this->assertStringContainsString('UTF-8', implode(' ', session('errors')->all()));
         $send('companies', "company,email\nNew,nobody@example.com\n")->assertSessionHasErrors('file');
         $this->assertNull(app(Companies::class)->idOf('New'));
 

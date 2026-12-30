@@ -50,12 +50,15 @@ class Flitt extends Gateway
             return $answer->isValid() ? $answer->getData() : throw $this->broken('the answer has a wrong signature');
         });
 
+        $paid = fn () => Result::paid(
+            (string) $order['payment_id'], (int) ($order['actual_amount'] ?: $order['amount']) / 100, $order['actual_currency'] ?: $order['currency'],
+            ['Card' => trim(($order['card_type'] ?? '').' '.($order['masked_card'] ?? ''))]
+        );
+
         return match ($order['order_status'] ?? null) {
+            'approved' => $paid(),
             // what is given back was paid before
-            'approved', 'reversed' => Result::paid(
-                (string) $order['payment_id'], (int) ($order['actual_amount'] ?: $order['amount']) / 100, $order['actual_currency'] ?: $order['currency'],
-                ['Card' => trim(($order['card_type'] ?? '').' '.($order['masked_card'] ?? ''))]
-            ),
+            'reversed' => $paid()->returned(),
             'created' => Result::open(),
             'processing' => Result::processing(),
             'declined' => Result::failed(($order['response_description'] ?? '') ?: 'The payment was declined'),

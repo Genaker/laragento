@@ -54,7 +54,11 @@ class PaymentsTest extends TestCase
     public function test_the_cart_is_back_without_a_payment(): void
     {
         $this->postJson('/checkout', ['payment' => 'testpay', 'key' => 'k1'] + self::ORDER)->assertOk();
+        // a link from another site has no key: the provider is only asked, and the order still waits
         $this->get('/checkout/canceled')->assertRedirect('/checkout/cart');
+        $this->get('/checkout/canceled?key=wrong')->assertRedirect('/checkout/cart');
+        $this->assertSame('pending_payment', $this->order()->state);
+        $this->get('/checkout/canceled?key='.hash_hmac('sha256', $this->order()->increment_id, config('app.key')))->assertRedirect('/checkout/cart');
         $this->get('/checkout/cart')->assertSee('Joust Duffle Bag')->assertDontSee('waits for the payment');
         $this->assertSame([0, 'canceled'], [$this->mails(), $this->order()->state]);
 

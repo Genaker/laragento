@@ -336,9 +336,10 @@ class Orders extends Module
 
             return;
         }
-        if (Settings::make()->isOn('cataloginventory/options/can_back_in_stock')) {
+        // what the order has taken comes back, as in Magento: the setting "back in stock" is only about the status "In Stock"
+        if (Settings::make()->isOn('cataloginventory/options/can_subtract')) {
             foreach ($sold as $product => $qty) {
-                Stock::make()->giveBack($product, $qty);
+                Stock::make()->giveBack($product, $qty, Settings::make()->isOn('cataloginventory/options/can_back_in_stock'));
             }
         }
     }
@@ -349,7 +350,7 @@ class Orders extends Module
         $less = fn ($query) => $query->where('times_used', '>', 0)->decrement('times_used');
         $rules = array_filter(array_map('intval', explode(',', (string) $order->applied_rule_ids)));
         $less($this->table('salesrule')->whereIntegerInRaw('rule_id', $rules));
-        $coupon = $order->coupon_code ? $this->table('salesrule_coupon')->where('code', $order->coupon_code)->value('coupon_id') : null;
+        $coupon = $order->coupon_code ? $this->firstInAnyCase(fn () => $this->table('salesrule_coupon'), 'code', $order->coupon_code)?->coupon_id : null;
         $coupon && $less($this->table('salesrule_coupon')->where('coupon_id', $coupon));
         if ($order->customer_id) {
             $less($this->table('salesrule_customer')->whereIntegerInRaw('rule_id', $rules)->where('customer_id', $order->customer_id));

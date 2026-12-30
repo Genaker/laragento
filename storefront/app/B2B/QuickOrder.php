@@ -70,8 +70,14 @@ class QuickOrder
     /** @return array<string, object> SKU in small letters => entity_id */
     protected function products(array $skus): array
     {
-        $skus = array_values(array_unique(array_merge($skus, array_map(mb_strtoupper(...), $skus))));
+        $query = fn () => DB::table('catalog_product_entity')->select(['entity_id', 'sku']);
+        // as written or in capitals first: that uses the index. "Abc-1" for "abc-1" is found by MySQL itself and by PostgreSQL in the second question
+        $found = $query()->whereIn('sku', array_values(array_unique(array_merge($skus, array_map(mb_strtoupper(...), $skus)))))->get()->keyBy(fn ($row) => mb_strtolower($row->sku))->all();
+        $missing = array_values(array_diff(array_map(mb_strtolower(...), $skus), array_keys($found)));
+        if ($missing && DB::getDriverName() === 'pgsql') {
+            $found += $query()->whereIn(DB::raw('lower(sku)'), $missing)->get()->keyBy(fn ($row) => mb_strtolower($row->sku))->all();
+        }
 
-        return DB::table('catalog_product_entity')->whereIn('sku', $skus)->get(['entity_id', 'sku'])->keyBy(fn ($row) => mb_strtolower($row->sku))->all();
+        return $found;
     }
 }
