@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Laragento\Modules\Cache;
+use Laragento\Modules\Catalog;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Documents;
 use Laragento\Modules\Products;
@@ -114,7 +115,22 @@ class DocumentsTest extends TestCase
 
         // the row is really read, and the whole one of the store wins
         $main = (int) DB::table('catalog_product_entity')->where('sku', 'MH01')->value('entity_id');
-        $this->assertContains(49, Documents::make()->merged([$main], ['color'], 1)[$main]['color']);
+        $row = Documents::make()->merged([$main], ['color'], 1)[$main];
+        $this->assertContains(49, $row['options']['color']);
+        // its enabled variants come with it, and a variant that no list shows has no row
+        Documents::make()->using(false);
+        Cache::make()->newRequest();
+        $this->assertSame(Catalog::make()->children([$main], 'configurable', 1)[$main], $row['variants']);
+        Documents::make()->using(false, forFilters: true);
+        $this->assertSame([], Documents::make()->merged([$row['variants'][0]], ['color'], 1));
+        // so the cards of a category do not ask for the variants again
+        Cache::make()->newRequest();
+        $asked = 0;
+        DB::listen(function ($query) use (&$asked) {
+            $asked += (int) (str_contains($query->sql, 'catalog_product_super_link') && ! str_contains($query->sql, 'final_price'));
+        });
+        Categories::make()->products(2);
+        $this->assertSame(0, $asked);
         DB::insert("insert into catalog_product_json_filter (entity_id, store_id, doc) values (?, 1, '{\"color\": [50]}')", [$main]);
         $this->assertSame($before - 1, $count());
         DB::table('catalog_product_json_filter')->where('entity_id', $main)->where('store_id', 1)->delete();
@@ -217,7 +233,11 @@ class DocumentsTest extends TestCase
             ), o as (select distinct v.entity_id, a.attribute_code as code, x::int as option from v cross join catalog_product_json_attribute a
                 cross join lateral unnest(string_to_array(v.doc->>a.attribute_code, ',')) x where a.is_filter and x <> ''),
             c as (select entity_id, code, jsonb_agg(option) as options from o group by 1, 2)
-            select entity_id, 0 as store_id, jsonb_object_agg(code, options) as doc from c group by 1");
+            select entity_id, 0 as store_id, jsonb_object_agg(code, options) as doc, coalesce((select array_agg(l.product_id order by l.link_id)
+                from catalog_product_super_link l join catalog_product_json d on d.entity_id = l.product_id and d.store_id = 0 and d.doc->>'status' = '1'
+                where l.parent_id = c.entity_id), '{}') as variants
+            from c where not exists (select 1 from catalog_product_super_link l join catalog_product_json d on d.entity_id = l.product_id and d.store_id = 0
+                and d.doc->>'visibility' = '1' where l.product_id = c.entity_id) group by 1");
         DB::unprepared('create or replace function laragento_test_nothing() returns trigger language plpgsql as $$ begin return null; end $$');
         foreach (['filter' => 'catalog_product_json', 'link' => 'catalog_product_super_link'] as $name => $table) {
             foreach (['insert', 'update', 'delete'] as $event) {

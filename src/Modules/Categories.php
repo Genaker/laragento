@@ -523,13 +523,18 @@ class Categories extends Module
         }
         // the variants of a product differ in few options, so every text is split once
         $values = $split = [];
-        foreach ($merged as $id => $options) {
-            foreach (array_intersect_key($options, $attributes) as $code => $list) {
+        $enabled = [];
+        foreach ($merged as $id => $row) {
+            foreach (array_intersect_key($row['options'], $attributes) as $code => $list) {
                 $values[$code][$id] = array_fill_keys($list, true);
             }
+            $enabled += array_flip($row['variants']);
         }
         foreach ($rows as $row) {
             $products = $row->status === '1' ? $variants[$row->id] ?? [] : [];
+            if ($products) {
+                $enabled[$row->id] = true;
+            }
             if (isset($rest[$row->id])) {
                 $products[] = $row->id;
             }
@@ -547,6 +552,16 @@ class Categories extends Module
                 }
             }
         }
+
+        // the cards of these products do not ask for their variants again
+        $children = array_fill_keys(array_unique(array_column($inside, 'parent')), null);
+        foreach ($inside as $one) {
+            if ($one->is_here !== null && isset($enabled[$one->child])) {
+                $children[$one->parent][] = (int) $one->child;
+            }
+        }
+        Cache::make()->know('types', array_column($inside, 'type_id', 'child'));
+        Cache::make()->know("children.configurable.{$storeId}", $children);
 
         // in the order of the filters
         return array_replace(array_intersect_key($attributes, $values), $values);

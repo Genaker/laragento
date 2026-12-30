@@ -50,11 +50,12 @@ class Documents extends Module
     }
 
     /**
-     * The options of products together with those of their enabled variants, on any website
+     * The options of products together with those of their enabled variants, on any website, and these variants in the order of their links
      *
      * @param  int[]  $ids
      * @param  string[]  $codes
-     * @return array<int, array<string, int[]>> ID => [code => options]; a product that is not here has to be counted from options()
+     * @return array<int, array{options: array<string, int[]>, variants: int[]}> by the ID; a product that is not here has to be counted
+     *                                                                           from options(): a variant that no list shows has no row
      */
     public function merged(array $ids, array $codes, int $storeId): array
     {
@@ -66,13 +67,14 @@ class Documents extends Module
         try {
             foreach (array_chunk(array_map('intval', $ids), 5000) as $part) {
                 // the document of a store is whole and comes last
-                foreach ($this->db()->select("select entity_id, doc from {$table} where entity_id = any(?::bigint[]) and store_id = any(?::smallint[]) order by store_id",
+                foreach ($this->db()->select("select entity_id, doc, variants from {$table} where entity_id = any(?::bigint[]) and store_id = any(?::smallint[]) order by store_id",
                     ['{'.implode(',', $part).'}', '{'.implode(',', array_unique([0, $storeId])).'}']) as $row) {
-                    $found[$row->entity_id] = $row->doc;
+                    $found[$row->entity_id] = $row;
                 }
             }
         } catch (QueryException $e) {
-            if ($e->getCode() !== '42P01') {
+            // 42703: the rows of a module that does not keep the variants yet
+            if (! in_array($e->getCode(), ['42P01', '42703'], true)) {
                 throw $e;
             }
             // Magento has just switched these rows off and removed the table
@@ -81,7 +83,10 @@ class Documents extends Module
             return [];
         }
 
-        return array_map(fn ($doc) => json_decode($doc, true), $found);
+        return array_map(fn ($row) => [
+            'options' => json_decode($row->doc, true),
+            'variants' => $row->variants === '{}' ? [] : array_map('intval', explode(',', trim($row->variants, '{}'))),
+        ], $found);
     }
 
     /** @return array<string, int> codes of the attributes that are in the rows of the main products */
