@@ -580,8 +580,9 @@ by which Magento clears them: the menu is `cat_c`, what depends on the stores is
 - **Cloudflare Pro and above:** install [Genaker/Cloudflare-Magento](https://github.com/Genaker/Cloudflare-Magento) in Magento. It is
   a fork of the official Cloudflare plugin: what Magento clears in its cache, it clears at Cloudflare by the same tags, one request for
   one save. `STORE_EDGE_SECONDS` can be long then.
-- **Cloudflare Free:** 5 clearing requests a minute are too few, so nothing is cleared. Keep `STORE_EDGE_SECONDS` short (30 to 60) and
-  let `STORE_EDGE_STALE_SECONDS` show the old page while a new one is made.
+- **Cloudflare Free:** the same module with its setting "Cloudflare plan" on Free. It stays inside the 5 requests a minute that
+  Cloudflare allows: inside the limit it clears by tags, and when more has changed it clears all pages with one request. Without the
+  module, keep `STORE_EDGE_SECONDS` short (30 to 60) and let `STORE_EDGE_STALE_SECONDS` show the old page while a new one is made.
 
 A cookie of somebody else, such as the ones of an analytics script, changes nothing: only the session cookie of the store and
 `store_visitor` are looked at.
