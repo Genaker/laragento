@@ -50,17 +50,28 @@ class Documents extends Module
             return null;
         }
         $table = $this->db()->getTablePrefix().self::TABLE;
-        $columns = '';
-        foreach (array_values($codes) as $place => $code) {
-            $columns .= ", d.doc->>'".str_replace("'", "''", $code)."' as o{$place}";
+        $names = $columns = [];
+        foreach (['status', ...array_values($codes)] as $place => $code) {
+            $names[] = $name = $place ? 'o'.($place - 1) : 'status';
+            $code = "'".str_replace("'", "''", $code)."'";
+            // an empty value of the store hides the value for all stores, so it must differ from no value
+            $columns[] = "coalesce(doc->>{$code}, case when store_id <> 0 and jsonb_exists(doc, {$code}) then '' end) as {$name}";
         }
+        $columns = implode(', ', $columns);
         $rows = [];
         foreach (array_chunk(array_map('intval', $ids), 5000) as $part) {
-            // the document of the store has only its own values, and an empty one hides the value for all stores too
-            array_push($rows, ...$this->db()->select("select d.id, d.doc->>'status' as status{$columns} from (
-                select a.entity_id as id, case when s.doc is null then a.doc else a.doc || s.doc end as doc from {$table} a
-                left join {$table} s on s.entity_id = a.entity_id and s.store_id = ? and s.store_id <> 0
-                where a.store_id = 0 and a.entity_id = any(?::bigint[])) d", [$storeId, '{'.implode(',', $part).'}']));
+            // Both documents of a product by the primary key. A join of the second one is slow when every product has values of the store
+            $ofStore = $found = [];
+            foreach ($this->db()->select("select entity_id as id, store_id, {$columns} from {$table} where entity_id = any(?::bigint[]) and store_id = any(?::smallint[])",
+                ['{'.implode(',', $part).'}', '{'.implode(',', array_unique([0, $storeId])).'}']) as $row) {
+                $row->store_id ? $ofStore[] = $row : $found[$row->id] = $row;
+            }
+            foreach ($ofStore as $row) {
+                foreach (isset($found[$row->id]) ? $names : [] as $name) {
+                    $found[$row->id]->$name = $row->$name ?? $found[$row->id]->$name;
+                }
+            }
+            array_push($rows, ...array_values($found));
         }
 
         return $rows;

@@ -90,6 +90,12 @@ class DocumentsTest extends TestCase
         $this->assertSame($before, $count());
         DB::insert("insert into catalog_product_json (entity_id, store_id, doc) values (?, 1, '{\"status\": \"2\"}')", [$first]);
         $this->assertSame($before - 1, $count());
+
+        // the variant is back, and an empty color of the store hides its black
+        DB::update("update catalog_product_json set doc = '{\"color\": null}' where entity_id = ? and store_id = 1", [$first]);
+        $this->assertSame($before - 1, $count());
+        DB::update("update catalog_product_json set doc = '{\"name\": \"Only a name\"}' where entity_id = ? and store_id = 1", [$first]);
+        $this->assertSame($before, $count());
     }
 
     public function test_an_index_that_is_not_kept_current_is_not_read(): void
