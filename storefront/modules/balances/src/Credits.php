@@ -23,6 +23,9 @@ class Credits
     /** Days: older orders are not looked at, so points are not given for the past when they are switched on */
     private const DAYS = 7;
 
+    /** @var array<int, object[]> ID of the cart => its balances, for one visit: the totals and the summary show the same ones */
+    protected array $known = [];
+
     public function __construct(protected Balances $balances, protected Letters $letters) {}
 
     // the cart
@@ -45,18 +48,20 @@ class Credits
 
     public function remove(Quote $cart, int $balance): void
     {
+        $this->known = [];
         DB::table('laragento_balance_cart')->where(['cart_id' => $cart->entity_id, 'balance_id' => $balance])->delete();
     }
 
     protected function use(Quote $cart, object $balance): void
     {
+        $this->known = [];
         DB::table('laragento_balance_cart')->insertOrIgnore(['cart_id' => $cart->entity_id, 'balance_id' => $balance->id]);
     }
 
     /** @return array of the balances in the cart that can be used now, the ones that end first are first: gift cards, store credit, points */
     public function inCart(Quote $cart): array
     {
-        return DB::table('laragento_balance_cart as c')->join('laragento_balance as b', 'b.id', '=', 'c.balance_id')->where('c.cart_id', $cart->entity_id)->get(['b.*'])
+        return $this->known[(int) $cart->entity_id] ??= DB::table('laragento_balance_cart as c')->join('laragento_balance as b', 'b.id', '=', 'c.balance_id')->where('c.cart_id', $cart->entity_id)->get(['b.*'])
             ->filter(fn ($one) => $this->balances->isOn($one->kind) && $this->balances->isUsable($one)
                 // the cart of a guest can become the cart of a customer, but the credit never goes to another one
                 && ($one->customer_id === null || (int) $one->customer_id === (int) $cart->customer_id))

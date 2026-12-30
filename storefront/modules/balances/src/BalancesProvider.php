@@ -32,6 +32,7 @@ class BalancesProvider extends ServiceProvider
             'enterprise.features' => array_values(array_unique([...config('enterprise.features'), ...self::FEATURES])),
             'store.module_namespaces' => array_values(array_unique([...config('store.module_namespaces', []), 'Laragento\\Balances\\', 'Laragento\\Balances\\Http\\'])),
         ]);
+        $this->app->scoped(Credits::class);
     }
 
     public function boot(): void

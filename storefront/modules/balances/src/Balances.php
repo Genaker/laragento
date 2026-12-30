@@ -61,13 +61,19 @@ class Balances
         return $balance->is_active && $balance->amount > 0 && ($balance->expires_at === null || $balance->expires_at > gmdate('Y-m-d H:i:s'));
     }
 
-    /** The store credit or the points of a customer; a new one is empty */
-    /** Only to look: nothing is made for a customer who has no balance yet */
-    public function peek(string $kind, int $customer): ?object
+    /**
+     * Only to look: nothing is made for a customer who has no balance yet
+     *
+     * @return array<string, object> kind => balance, of those that are switched on
+     */
+    public function peek(int $customer): array
     {
-        return DB::table('laragento_balance')->where('code', "{$kind}-{$customer}")->first();
+        $kinds = array_filter([self::CREDIT, self::POINTS], $this->isOn(...));
+
+        return $kinds ? DB::table('laragento_balance')->whereIn('code', array_map(fn ($kind) => "{$kind}-{$customer}", $kinds))->get()->keyBy('kind')->all() : [];
     }
 
+    /** The store credit or the points of a customer; a new one is empty */
     public function ofCustomer(string $kind, int $customer): object
     {
         $code = "{$kind}-{$customer}";

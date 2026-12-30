@@ -59,9 +59,10 @@ class Prices extends Module
             // a bundle and types of other modules: what Magento has counted
             $others = array_diff($types->keys()->all(), $this->ofTypes($types, [...self::ALONE, 'configurable', 'grouped']));
             if ($others) {
-                $own += $this->table('catalog_product_index_price')->whereIntegerInRaw('entity_id', $others)
-                    ->where('customer_group_id', $group)->where('website_id', $this->websiteId($storeId))
-                    ->pluck('min_price', 'entity_id')->map(fn ($price) => (float) $price)->all();
+                $websiteId = $this->websiteId($storeId);
+                $own += Cache::make()->each("index.{$websiteId}.{$group}", $others, fn ($missing) => $this->table('catalog_product_index_price')
+                    ->whereIntegerInRaw('entity_id', $missing)->where('customer_group_id', $group)->where('website_id', $websiteId)
+                    ->pluck('min_price', 'entity_id')->map(fn ($price) => (float) $price)->all(), isLive: true);
             }
             $this->tell($found = new PricesFound($own, $group, $storeId));
             $prices += $found->prices;

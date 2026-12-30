@@ -66,7 +66,9 @@ class CartRules extends Module
     public function apply(
         array $lines, array $address, int $group, ?int $customerId, int $storeId, ?string $coupon = null, float $rate = 1.0
     ): array {
-        $rules = $this->rules($group, $customerId, $storeId, $coupon);
+        // the checkout applies them twice when a way of delivery is not chosen yet
+        $rules = Cache::make()->each("cart_rules.{$group}.{$customerId}.{$storeId}.{$coupon}", [0],
+            fn () => [$this->rules($group, $customerId, $storeId, $coupon)], isLive: true)[0];
         $cart = $this->ofCart($lines, $address, $storeId);
         $result = $cart->run($rules);
         $own = $result;
@@ -515,6 +517,9 @@ class CartRules extends Module
     /** What the customer sees near the discount: the label of the store, or the coupon */
     protected function labels(array $rules, array $applied): array
     {
+        if (! $applied) {
+            return [];
+        }
         $labels = $this->table('salesrule_label')->whereIntegerInRaw('rule_id', $applied)->whereIn('store_id', [0, $this->storeId])
             ->orderBy('store_id')->pluck('label', 'rule_id');
         $result = [];

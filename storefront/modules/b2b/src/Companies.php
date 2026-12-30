@@ -24,6 +24,9 @@ class Companies
     public const RULES = ['min_order' => 'min-order', 'payment_days' => 'payment-terms', 'credit_limit' => 'payment-terms', 'approval_from' => 'order-approval',
         'payments' => 'company-methods', 'deliveries' => 'company-methods', 'prices_from' => 'customer-prices'];
 
+    /** @var array<int, object|null> ID of the customer => its company, for one visit: prices, addresses, payments and deliveries all ask for it */
+    protected array $known = [];
+
     public function find(int $id): ?object
     {
         return DB::table('laragento_company')->find($id);
@@ -51,18 +54,21 @@ class Companies
     public function rename(int $id, string $name): void
     {
         $this->check($name, $id);
+        $this->known = [];
         DB::table('laragento_company')->where('id', $id)->update(['name' => trim($name)]);
     }
 
     /** @param array<string, float|int|string|null> $rules as in RULES, nothing is the general value */
     public function setRules(int $id, array $rules): void
     {
+        $this->known = [];
         DB::table('laragento_company')->where('id', $id)->update(array_intersect_key($rules, self::RULES));
     }
 
     /** With its prices, its catalog and its addresses. The customers stay, without a company */
     public function remove(int $id): void
     {
+        $this->known = [];
         DB::transaction(function () use ($id) {
             DB::table('laragento_price')->where(['owner' => CustomerPrices::COMPANY, 'owner_id' => $id])->delete();
             DB::table('laragento_catalog')->where(['owner' => CustomerCatalog::COMPANY, 'owner_id' => $id])->delete();
@@ -76,6 +82,7 @@ class Companies
 
     public function assign(int $customer, ?int $company): void
     {
+        $this->known = [];
         // who comes to another company is a buyer there
         DB::table('laragento_company_customer')->where('customer_id', $customer)->when($company, fn ($query) => $query->where('company_id', '!=', $company))->delete();
         $company && DB::table('laragento_company_customer')->insertOrIgnore(['customer_id' => $customer, 'company_id' => $company]);
@@ -83,11 +90,17 @@ class Companies
 
     public function setRole(int $customer, Role $role): void
     {
+        $this->known = [];
         DB::table('laragento_company_customer')->where('customer_id', $customer)->update(['role' => $role->value]);
     }
 
     /** With the role of this customer in it */
     public function ofCustomer(int $customer): ?object
+    {
+        return array_key_exists($customer, $this->known) ? $this->known[$customer] : $this->known[$customer] = $this->readOf($customer);
+    }
+
+    protected function readOf(int $customer): ?object
     {
         $company = DB::table('laragento_company as c')->join('laragento_company_customer as m', 'm.company_id', '=', 'c.id')->where('m.customer_id', $customer)->first(['c.*', 'm.role']);
 

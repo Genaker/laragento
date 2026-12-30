@@ -16,13 +16,17 @@ class EagerLoadingTest extends TestCase
 
     private int $queries = 0;
 
+    /** @var string[] */
+    private array $asked = [];
+
     protected function setUp(): void
     {
         parent::setUp();
         Cache::make()->using(null);
         DB::table('cataloginventory_stock_item')->whereIn('product_id', array_map($this->id(...), self::SKUS))->update(['qty' => 10, 'is_in_stock' => 1]);
-        DB::listen(function () {
+        DB::listen(function ($query) {
             $this->queries++;
+            $this->asked[] = $query->sql.' '.json_encode($query->bindings);
         });
     }
 
@@ -78,6 +82,28 @@ class EagerLoadingTest extends TestCase
         $two = $this->queriesOf('/swatches?ids='.$ids->take(2)->implode(','));
         $this->assertSame($two, $this->queriesOf('/swatches?ids='.$ids->implode(',')));
         $this->assertGreaterThan(30, count($this->get('/swatches?ids='.$ids->implode(','))->json()));
+    }
+
+    public function test_no_page_asks_the_same_twice(): void
+    {
+        Cache::make()->using(cache()->store('array'), types: [Cache::CONFIG, Cache::DATA]);
+        $pages = ['/', '/men/tops-men.html', '/chaz-kangeroo-hoodie.html', '/fusion-backpack.html', '/set-of-sprite-yoga-straps.html', '/catalogsearch/result?q=bag',
+            '/swatches?ids='.$this->id('MH01'), '/api/products/'.$this->id('MH01').'?include=all', '/catalog/product_compare', '/checkout/cart', '/checkout'];
+        Customers::make()->register('once@example.com', 'Secret-123', 'Anna', 'Bond');
+        $this->add(self::SKUS[0])->assertOk();
+        $this->add(self::SKUS[1])->assertOk();
+        array_map($this->assertAskedOnce(...), $pages);
+        $this->post('/customer/login', ['email' => 'once@example.com', 'password' => 'Secret-123']);
+        $this->post('/compare/'.$this->id(self::SKUS[0]));
+        array_map($this->assertAskedOnce(...), [...$pages, '/customer/account', '/customer/orders', '/customer/addresses', '/wishlist', '/customer/alerts']);
+    }
+
+    private function assertAskedOnce(string $page): void
+    {
+        $this->get($page)->assertOk();
+        $this->asked = [];
+        $this->get($page)->assertOk();
+        $this->assertSame([], array_keys(array_filter(array_count_values($this->asked), fn ($times) => $times > 1)), $page);
     }
 
     private function queriesOf(string $page): int

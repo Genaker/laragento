@@ -29,7 +29,7 @@ class ProductController
     {
         [$group, $store] = [$this->shop->group(), $this->shop->store()];
         $ids = array_slice(array_map('intval', explode(',', $request->string('ids'))), 0, self::MOST);
-        $cards = array_filter($this->products->cards($ids, $group, $store), fn ($card) => $card['type'] === 'configurable');
+        $cards = array_filter($this->products->cards($ids, $group, $store, 'id,type'), fn ($card) => $card['type'] === 'configurable');
 
         return response()->json(collect($this->products->load($cards, ['configurations', 'swatches'], $group, $store))
             ->mapWithKeys(fn ($card) => [$card['id'] => $choices->of($card)])->all());

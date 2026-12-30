@@ -11,6 +11,9 @@ class Saved
 {
     private const KEY = 'compare';
 
+    /** @var int[]|null the page of the comparison and its counter in the header ask for the same list */
+    protected ?array $compared = null;
+
     public function __construct(
         protected Shop $shop,
         protected Session $session,
@@ -29,7 +32,7 @@ class Saved
     /** @return int[] IDs of the products */
     public function compared(): array
     {
-        return $this->shop->customer() ? $this->comparisons->ids($this->shop->customer()) : $this->session->get(self::KEY, []);
+        return $this->compared ??= $this->shop->customer() ? $this->comparisons->ids($this->shop->customer()) : $this->session->get(self::KEY, []);
     }
 
     public function compare(int $product): void
@@ -39,6 +42,7 @@ class Saved
         } else {
             $this->session->put(self::KEY, $this->comparisons->with($this->compared(), $product, $this->shop->store()));
         }
+        $this->compared = null;
     }
 
     public function forget(int $product): void
@@ -48,10 +52,12 @@ class Saved
         } else {
             $this->session->put(self::KEY, array_values(array_diff($this->compared(), [$product])));
         }
+        $this->compared = null;
     }
 
     public function clear(): void
     {
         $this->shop->customer() ? $this->comparisons->clear($this->shop->customer()) : $this->session->forget(self::KEY);
+        $this->compared = null;
     }
 }

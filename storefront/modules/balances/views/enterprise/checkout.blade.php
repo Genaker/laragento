@@ -7,8 +7,8 @@
         @foreach ($used as $one)@if ($one->kind === 'gift-cards')<span class="chip bg-line">{{ app(Laragento\Balances\Balances::class)->label($one) }} <button type="button" x-on:click="credit({remove: {{ $one->id }}})" aria-label="{{ __('Remove') }}">&times;</button></span>@endif @endforeach
         <div class="flex gap-2"><input class="field" x-ref="card" placeholder="{{ __('Gift card') }}" aria-label="{{ __('Gift card') }}" autocomplete="off" x-on:keydown.enter.prevent="credit({code: $refs.card.value})"><button type="button" class="button-2" x-on:click="credit({code: $refs.card.value})">{{ __('Apply') }}</button></div>
     @endif
-    @foreach ($cart->customer_id ? ['store-credit', 'points'] : [] as $kind)@if ($balances->isOn($kind))
-        @php($own = $balances->peek($kind, (int) $cart->customer_id))
-        @if ($own && $balances->isUsable($own) && $balances->worth($own) > 0)<label class="flex items-center gap-2"><input type="checkbox" x-on:change.stop="credit({kind: @js($kind), use: $el.checked ? 1 : 0})" @checked(isset($used[$own->id]))>
+    @php($mine = $cart->customer_id ? $balances->peek((int) $cart->customer_id) : [])
+    @foreach (['store-credit', 'points'] as $kind)@if ($own = $mine[$kind] ?? null)
+        @if ($balances->isUsable($own) && $balances->worth($own) > 0)<label class="flex items-center gap-2"><input type="checkbox" x-on:change.stop="credit({kind: @js($kind), use: $el.checked ? 1 : 0})" @checked(isset($used[$own->id]))>
             <span>{{ $kind === 'points' ? __('Use :points points (:sum)', ['points' => $own->amount, 'sum' => $format->cents($balances->worth($own))]) : __('Use store credit (:sum)', ['sum' => $format->cents($own->amount)]) }}</span></label>@endif
     @endif @endforeach</div>@endif

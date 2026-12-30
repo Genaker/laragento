@@ -59,7 +59,7 @@ class B2BProvider extends ServiceProvider
             'enterprise.groups' => config('enterprise.groups') + self::GROUPS,
             'store.module_namespaces' => array_values(array_unique([...config('store.module_namespaces', []), 'Laragento\\B2B\\', 'Laragento\\B2B\\Http\\'])),
         ]);
-        foreach ([Buyer::class, CustomerPrices::class, CustomerCatalog::class, AccountRequests::class] as $class) {
+        foreach ([Buyer::class, Companies::class, CustomerPrices::class, CustomerCatalog::class, AccountRequests::class] as $class) {
             $this->app->scoped($class);
         }
         if ($this->isOn('payment-terms')) {

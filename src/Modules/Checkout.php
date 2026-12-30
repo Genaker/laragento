@@ -212,8 +212,15 @@ class Checkout extends Module
 
     // the numbers
 
+    /** Everything is read once for one count, and nothing of it is remembered for the next one */
     protected function count(
         Quote $cart, array $address, ?string $method, ?string $payment, ?string $coupon, ?array $billing = null
+    ): array {
+        return Cache::make()->batch(fn () => $this->sums($cart, $address, $method, $payment, $coupon, $billing));
+    }
+
+    protected function sums(
+        Quote $cart, array $address, ?string $method, ?string $payment, ?string $coupon, ?array $billing
     ): array {
         $storeId = (int) $cart->store_id;
         Taxes::make()->checkSettings($storeId);

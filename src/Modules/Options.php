@@ -161,6 +161,11 @@ class Options extends Module
      */
     public function inCart(array $items): array
     {
+        return Cache::make()->each('options.cart', array_map('intval', $items), $this->readCart(...), isLive: true);
+    }
+
+    protected function readCart(array $items): array
+    {
         $rows = $this->table('quote_item_option')->whereIntegerInRaw('item_id', $items)->where('code', 'like', 'option%')->orderBy('option_id')->get(['item_id', 'code', 'value']);
         $result = [];
         foreach ($rows as $row) {

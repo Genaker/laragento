@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Admin\Panel;
 use App\Format;
 use App\Overrides;
+use App\Saved;
 use App\Shop;
 use App\Slots;
 use App\Widgets;
@@ -34,6 +35,7 @@ class StoreProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(Shop::class);
+        $this->app->scoped(Saved::class);
         $this->app->scoped(Widgets::class);
         $this->app->scoped(Panel::class);
         $this->app->singleton(Slots::class);

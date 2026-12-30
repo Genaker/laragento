@@ -644,8 +644,8 @@ class Categories extends Module
 
     protected function root(int $storeId): int
     {
-        return (int) Cache::make()->once("root.{$storeId}", fn () => $this->table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
-            ->where('s.store_id', $storeId)->value('g.root_category_id'));
+        return (int) Cache::make()->remember(Cache::CONFIG, "root.{$storeId}", fn () => $this->table('store as s')->join('store_group as g', 'g.group_id', '=', 's.group_id')
+            ->where('s.store_id', $storeId)->value('g.root_category_id'), ['stores'], fn () => Settings::make()->version());
     }
 
     protected function names(array $ids, int $storeId): array
