@@ -395,13 +395,18 @@ class CartRules extends Module
     protected function categories(int $product): array
     {
         return ($this->values["{$product}/category_ids"] ??= ['category', (function () use ($product) {
-            $tables = ['catalog_category_product'];
-            foreach ($this->table('store')->where('store_id', '>', 0)->pluck('store_id') as $store) {
-                $table = "catalog_category_product_index_store{$store}";
-                $tables[] = $this->db()->getSchemaBuilder()->hasTable($table) ? $table : 'catalog_category_product_index';
-            }
+            // the same tables for every line of the cart
+            $tables = Cache::make()->once('rules.category-tables', function () {
+                $tables = ['catalog_category_product'];
+                foreach ($this->table('store')->where('store_id', '>', 0)->pluck('store_id') as $store) {
+                    $table = "catalog_category_product_index_store{$store}";
+                    $tables[] = $this->db()->getSchemaBuilder()->hasTable($table) ? $table : 'catalog_category_product_index';
+                }
 
-            return collect(array_unique($tables))->flatMap(fn ($table) => $this->table($table)->where('product_id', $product)->pluck('category_id'))
+                return array_values(array_unique($tables));
+            });
+
+            return collect($tables)->flatMap(fn ($table) => $this->table($table)->where('product_id', $product)->pluck('category_id'))
                 ->unique()->values()->all();
         })()])[1];
     }
@@ -412,9 +417,10 @@ class CartRules extends Module
             if (in_array($code, ['sku', 'attribute_set_id', 'type_id'], true)) {
                 return ['text', $this->table('catalog_product_entity')->where('entity_id', $product)->value($code)];
             }
-            $attribute = $this->table('eav_attribute as a')->join('eav_entity_type as t', 't.entity_type_id', '=', 'a.entity_type_id')
+            $attribute = Cache::make()->once("rules.attribute.{$code}", fn () => $this->table('eav_attribute as a')
+                ->join('eav_entity_type as t', 't.entity_type_id', '=', 'a.entity_type_id')
                 ->where('t.entity_type_code', 'catalog_product')->where('a.attribute_code', $code)
-                ->first(['a.attribute_id', 'a.backend_type', 'a.frontend_input']);
+                ->first(['a.attribute_id', 'a.backend_type', 'a.frontend_input']));
             if (! $attribute || ! in_array($attribute->backend_type, ['int', 'varchar', 'text', 'decimal', 'datetime'], true)) {
                 throw new \DomainException;
             }
