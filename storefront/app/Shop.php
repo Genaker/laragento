@@ -150,7 +150,9 @@ class Shop
     public function customer(): ?CustomerEntity
     {
         if ($this->customer === false) {
-            $customer = CustomerEntity::find($this->session->get('customer', 0));
+            // a visitor without a login is not looked for
+            $id = (int) $this->session->get('customer', 0);
+            $customer = $id ? CustomerEntity::find($id) : null;
             // a new password, here or in Magento, closes the sessions on other computers
             $this->customer = $customer && $customer->is_active && hash_equals($this->mark($customer), (string) $this->session->get('mark'))
                 ? $customer : null;
@@ -201,7 +203,9 @@ class Shop
     {
         if ($this->cart === false) {
             $this->cart = $this->customer()
-                ? $this->carts->ofCustomer($this->customer(), $this->store()) : $this->carts->find((string) $this->session->get('cart'));
+                ? $this->carts->ofCustomer($this->customer(), $this->store())
+                // and a visitor who has put nothing in a cart has none
+                : ($this->session->get('cart') ? $this->carts->find((string) $this->session->get('cart')) : null);
         }
 
         return $this->cart;

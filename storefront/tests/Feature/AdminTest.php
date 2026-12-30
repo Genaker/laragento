@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Admin\OrderGrid;
 use Illuminate\Support\Facades\DB;
+use Laragento\Modules\Cache;
 use Laragento\Modules\MagentoPassword;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -25,7 +26,11 @@ class AdminTest extends TestCase
         $this->from('/manage/login')->post('/manage/login', ['username' => self::NAME, 'password' => 'wrong'])->assertRedirect('/manage/login')->assertSessionHasErrors();
         $this->get('/manage/orders')->assertRedirect('/manage/login');
         $this->enter()->assertRedirect('/manage/orders');
+        $this->get('/')->assertOk();
+        $this->assertTrue(Cache::make()->isOn(Cache::DATA));
         $this->assertStringContainsString('no-store', $this->get('/manage/orders')->assertOk()->headers->get('Cache-Control'));
+        // the cache is for the storefront; the panel keeps only the settings
+        $this->assertSame([true, false, false], array_map(Cache::make()->isOn(...), [Cache::CONFIG, Cache::DATA, Cache::FPC]));
         $this->post('/manage/logout')->assertRedirect('/manage/login');
         $this->get('/manage/orders')->assertRedirect('/manage/login');
     }

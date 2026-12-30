@@ -13,7 +13,7 @@ use Psr\SimpleCache\CacheInterface;
  * As in Magento, it has types, and each of them can be switched off or cleared alone:
  *
  *   config   settings, websites and store views, currencies
- *   data     the menu and the attributes for the filters
+ *   data     the menu, the attributes for the filters, the texts of pages, blocks and widgets (not the products in them)
  *   FPC      whole pages; the library does not make pages, the application puts them here
  *
  * And everything has the tags of Magento: cat_p_12 is a product, cat_c_4 a category, cms_p_2 a page, cms_b_3 a block.
@@ -41,6 +41,8 @@ class Cache extends Module
     private const TAGS = 3000;
 
     private const NOTHING = ['all' => 0.0, 'types' => [], 'tags' => []];
+
+    private bool $live = false;
 
     private ?CacheInterface $store = null;
 
@@ -80,9 +82,20 @@ class Cache extends Module
         $this->newRequest();
     }
 
+    /**
+     * Until the end of this request only the type "config" is used, as for an admin panel that shows what is in the database: the settings, websites
+     * and currencies are checked for a change anyway, and they make the panel quick. Nothing else is taken from the cache or put there.
+     * Clearing still works, so a change made there is seen by the pages that are kept.
+     */
+    public function live(): void
+    {
+        $this->live = true;
+        $this->memory = [];
+    }
+
     public function isOn(string $type): bool
     {
-        return in_array($this->type($type), $this->types, true);
+        return ! ($this->live && $this->type($type) !== self::CONFIG) && in_array($this->type($type), $this->types, true);
     }
 
     /** For applications that serve many requests in one process, such as Octane, and for tests */
@@ -90,6 +103,7 @@ class Cache extends Module
     {
         $this->memory = $this->once = $this->batch = $this->tags = [];
         $this->cleared = null;
+        $this->live = false;
     }
 
     // clearing

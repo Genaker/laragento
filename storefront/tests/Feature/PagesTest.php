@@ -13,6 +13,17 @@ use Tests\TestCase;
 
 class PagesTest extends TestCase
 {
+    public function test_a_visitor_without_a_login_and_a_cart_is_not_looked_for(): void
+    {
+        $asked = [];
+        DB::listen(function ($query) use (&$asked) {
+            $asked[] = $query->sql;
+        });
+        $this->get('/')->assertOk();
+        $this->assertNotEmpty($asked);
+        $this->assertSame([], array_values(array_filter($asked, fn ($sql) => preg_match('/customer_entity\b|quote_id_mask|from .quote.? /', $sql))));
+    }
+
     public function test_home_and_text_pages(): void
     {
         $this->get('/')->assertOk()->assertViewIs('home')->assertSee('Add to Cart');

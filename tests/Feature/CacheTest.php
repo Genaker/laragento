@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Categories;
+use Laragento\Modules\Content;
 use Laragento\Modules\Products;
 use Laragento\Modules\Settings;
 use Laragento\Modules\Stores;
@@ -161,6 +162,62 @@ class CacheTest extends TestCase
         $this->on();
         $read();
         $this->assertLessThan($without * 0.6, $read());
+    }
+
+    public function test_texts_of_the_admin_panel_are_remembered_and_their_products_are_not(): void
+    {
+        $asked = [];
+        DB::listen(function ($query) use (&$asked) {
+            $asked[] = $query->sql;
+        });
+        $read = function () use (&$asked) {
+            Cache::make()->newRequest();
+            $asked = [];
+
+            return Content::make()->home();
+        };
+        $about = function (string $table) use (&$asked) {
+            return count(array_filter($asked, fn ($sql) => str_contains($sql, $table)));
+        };
+        $without = $read();
+        $this->assertContains('products', array_column($without['parts'], 'type'));
+        $this->assertGreaterThan(0, $about('cms_page') + $about('layout_update'));
+
+        $this->on();
+        $this->assertEquals($without, $read());
+        $this->assertEquals($without, $read());
+        // the text, its blocks and widgets are not read again; the prices and the stock of the products are
+        $this->assertSame([0, 0, 0, 0], [$about('cms_page_store'), $about('cms_block_store'), $about('layout_link as'), $about('catalog_category_product')]);
+        $this->assertGreaterThan(0, $about('catalog_product_index_price'));
+
+        // saved in the admin panel of Magento: the new text is there at once
+        DB::table('cms_page')->where('page_id', $without['id'])->update(['title' => 'Another title', 'update_time' => '2031-01-01 00:00:00']);
+        $this->assertSame('Another title', $read()['title']);
+        $this->assertGreaterThan(0, $about('cms_page_store'));
+        $read();
+        $this->assertSame(0, $about('cms_page_store'));
+    }
+
+    public function test_an_admin_panel_reads_nothing_from_it_and_still_clears_it(): void
+    {
+        $this->on();
+        $calls = 0;
+        $read = function (bool $isNew = true) use (&$calls) {
+            $isNew && Cache::make()->newRequest();
+
+            return Cache::make()->remember(Cache::DATA, 'for-admins', function () use (&$calls) {
+                return ++$calls;
+            }, ['cat_p_1']);
+        };
+        $this->assertSame([1, 1], [$read(), $read()]);
+        Cache::make()->live();
+        $this->assertSame([true, false, false], array_map(Cache::make()->isOn(...), [Cache::CONFIG, Cache::DATA, Cache::FPC]));
+        $this->assertSame([2, 3], [$read(false), $read(false)]);
+        // the next request, of a visitor: what was kept is still there, until the admin clears it
+        $this->assertSame(1, $read());
+        Cache::make()->live();
+        Cache::make()->clearTags(['cat_p_1']);
+        $this->assertSame([4, 4], [$read(), $read()]);
     }
 
     public function test_settings_are_new_at_once(): void

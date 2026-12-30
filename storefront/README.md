@@ -490,6 +490,13 @@ of them, set `DB_PERSISTENT=false` and put PgBouncer in front of the database. A
 | `data` | The menu and the attributes for the filters |
 | `FPC` | Ready pages: home, products, categories, texts. Every customer group, language and currency has its own |
 
+The type `data` also keeps the texts of CMS pages, blocks and widgets as they are written in the admin panel; the products inside them, with
+their prices and stock, are read for each page. A text that is saved in the admin panel of Magento is shown at once: one short query a page
+looks whether something has changed. A visitor without a login and without a cart costs no query for a customer or a cart.
+
+The admin panel of the store uses only the type `config` (settings, websites, currencies: they are checked for a change with each request). It takes no data
+and no pages from the cache and puts none there, so it shows what is in the database; what it clears is cleared for the storefront.
+
 `STORE_CACHE=config,data` is without ready pages, an empty value is without everything. The name of the customer, the cart and the token of
 the forms are never kept. Search, filters, the cart and the checkout are counted each time. The header `X-Laragento-Cache` says `HIT`, `MISS` or `SKIP`.
 

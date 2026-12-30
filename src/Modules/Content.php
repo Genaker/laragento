@@ -31,25 +31,49 @@ class Content extends Module
     public function page(int|string $page, int|string|null $store = null, int $group = 0): ?array
     {
         $storeId = $this->storeId($store);
-        $row = $this->row('page', $page, $storeId);
+        $page = $this->text($page, $storeId);
 
-        return $row === null ? null : [
-            'id' => (int) $row->page_id,
-            'identifier' => $row->identifier,
-            'title' => $row->title,
-            'heading' => $row->content_heading,
-            'meta_title' => $row->meta_title ?: $row->title,
-            'meta_description' => $row->meta_description,
-            'parts' => $this->parts($row->content, $storeId, $group),
-        ];
+        return $page === null ? null : ['parts' => $this->withProducts($page['parts'], $storeId, $group)] + $page;
+    }
+
+    /** The page as it is written, remembered: the products of its widgets are only IDs here, their prices and stock are read each time */
+    protected function text(int|string $page, int $storeId): ?array
+    {
+        return Cache::make()->remember(Cache::DATA, 'cms.page.'.(is_int($page) ? '#' : '')."{$page}.{$storeId}", function () use ($page, $storeId) {
+            $row = $this->row('page', $page, $storeId);
+
+            return $row === null ? null : [
+                'id' => (int) $row->page_id,
+                'identifier' => $row->identifier,
+                'title' => $row->title,
+                'heading' => $row->content_heading,
+                'meta_title' => $row->meta_title ?: $row->title,
+                'meta_description' => $row->meta_description,
+                'parts' => $this->read((string) $row->content, $storeId, 0),
+            ];
+        }, [], $this->version(...));
+    }
+
+    /**
+     * It changes when a page, a block or a widget is saved, added or removed in the admin panel of Magento, so the new text is shown at once.
+     * One short query for a request.
+     */
+    protected function version(): string
+    {
+        return Cache::make()->once('cms.version', fn () => implode('.', (array) $this->db()->selectOne(
+            'select (select max(update_time) from cms_page) as a, (select count(*) from cms_page) as b, (select max(update_time) from cms_block) as c, '
+            .'(select count(*) from cms_block) as d, (select max(layout_update_id) from layout_update) as e, (select count(*) from layout_link) as f'
+        )));
     }
 
     /** The page that is chosen as the first one of the shop, with the widgets that are placed on it */
     public function home(int|string|null $store = null, int $group = 0): ?array
     {
-        $page = $this->chosen('web/default/cms_home_page', $store, $group);
+        $storeId = $this->storeId($store);
+        $page = $this->text(...$this->chosen('web/default/cms_home_page', $storeId));
         if ($page !== null) {
-            $page['parts'] = [...$page['parts'], ...($this->places(['default', 'cms_index_index'], $store, $group)['content'] ?? [])];
+            // the products of the page and of the widgets are read together
+            $page['parts'] = $this->withProducts([...$page['parts'], ...($this->placed(['default', 'cms_index_index'], $storeId)['content'] ?? [])], $storeId, $group);
         }
 
         return $page;
@@ -58,24 +82,29 @@ class Content extends Module
     /** "404 Not Found": the page that is chosen for wrong addresses */
     public function notFound(int|string|null $store = null, int $group = 0): ?array
     {
-        return $this->chosen('web/default/cms_no_route', $store, $group);
+        return $this->page($this->chosen('web/default/cms_no_route', $this->storeId($store))[0], $store, $group);
     }
 
-    protected function chosen(string $setting, int|string|null $store, int $group): ?array
+    /** @return array{int|string, int} the page of a setting and the store view */
+    protected function chosen(string $setting, int $storeId): array
     {
         // when several pages have the same address, the setting is "home|2", where 2 is the ID
-        $chosen = explode('|', (string) Settings::make()->get($setting, '', $store), 2);
+        $chosen = explode('|', (string) Settings::make()->get($setting, '', $storeId), 2);
 
-        return $this->page(isset($chosen[1]) ? (int) $chosen[1] : $chosen[0], $store, $group);
+        return [isset($chosen[1]) ? (int) $chosen[1] : $chosen[0], $storeId];
     }
 
     /** @return array|null the parts of the block, null when there is no such block or it is off */
     public function block(int|string $block, int|string|null $store = null, int $group = 0): ?array
     {
         $storeId = $this->storeId($store);
-        $row = $this->row('block', $block, $storeId);
+        $parts = Cache::make()->remember(Cache::DATA, 'cms.block.'.(is_int($block) ? '#' : '')."{$block}.{$storeId}", function () use ($block, $storeId) {
+            $row = $this->row('block', $block, $storeId);
 
-        return $row === null ? null : $this->parts($row->content, $storeId, $group);
+            return $row === null ? null : $this->read((string) $row->content, $storeId, 0);
+        }, [], $this->version(...));
+
+        return $parts === null ? null : $this->withProducts($parts, $storeId, $group);
     }
 
     /**
@@ -87,6 +116,18 @@ class Content extends Module
     public function places(array $handles, int|string|null $store = null, int $group = 0): array
     {
         $storeId = $this->storeId($store);
+
+        return array_filter(array_map(fn ($parts) => $this->withProducts($parts, $storeId, $group), $this->placed($handles, $storeId)));
+    }
+
+    /** The same as it is written, remembered */
+    protected function placed(array $handles, int $storeId): array
+    {
+        return Cache::make()->remember(Cache::DATA, 'cms.places.'.implode(',', $handles).".{$storeId}", fn () => $this->readPlaces($handles, $storeId), [], $this->version(...));
+    }
+
+    protected function readPlaces(array $handles, int $storeId): array
+    {
         $theme = Settings::make()->get('design/theme/theme_id', null, $storeId);
         $rows = $this->table('layout_update as u')->join('layout_link as l', 'l.layout_update_id', '=', 'u.layout_update_id')
             ->whereIn('u.handle', $handles)->whereIn('l.store_id', [0, $storeId])
@@ -106,7 +147,7 @@ class Content extends Module
                         }
                     }
                     $place = (string) $container['name'];
-                    $places[$place] = [...$places[$place] ?? [], ...$this->widget((string) $block['class'], $values, $storeId, $group, 1)];
+                    $places[$place] = [...$places[$place] ?? [], ...$this->widget((string) $block['class'], $values, $storeId, 1)];
                 }
             }
         }
@@ -117,7 +158,30 @@ class Content extends Module
     /** The parts of any text with {{...}} */
     public function parts(?string $text, int|string|null $store = null, int $group = 0): array
     {
-        return $this->read((string) $text, $this->storeId($store), $group, 0);
+        $storeId = $this->storeId($store);
+
+        return $this->withProducts($this->read((string) $text, $storeId, 0), $storeId, $group);
+    }
+
+    /** The widgets of products get what is in the shop now, with the prices of the customer group */
+    protected function withProducts(array $parts, int $storeId, int $group): array
+    {
+        $ids = array_merge([], ...array_column($parts, 'ids'));
+        $cards = $ids ? array_column(Products::make()->cards(array_values(array_unique($ids)), $group, $storeId), null, 'id') : [];
+        $shown = [];
+        foreach ($parts as $part) {
+            if ($part['type'] === 'products') {
+                $items = array_values(array_intersect_key($cards, array_flip($part['ids'])));
+                // from the newest, as in the widget
+                usort($items, fn ($one, $two) => $two['id'] <=> $one['id']);
+                $part = ['type' => 'products', 'title' => $part['title'], 'items' => array_slice($items, 0, $part['count'])];
+            }
+            if ($part['type'] !== 'products' || $part['items']) {
+                $shown[] = $part;
+            }
+        }
+
+        return $shown;
     }
 
     /** The same as one HTML, without the widgets of products */
@@ -127,7 +191,7 @@ class Content extends Module
         return str_contains((string) $text, '{{') ? implode('', array_column($this->parts($text, $store), 'html')) : (string) $text;
     }
 
-    protected function read(string $text, int $storeId, int $group, int $depth): array
+    protected function read(string $text, int $storeId, int $depth): array
     {
         $parts = [];
         $add = function (array $part) use (&$parts) {
@@ -140,14 +204,14 @@ class Content extends Module
         };
         // the odd pieces are what is between {{ and }}
         foreach (preg_split('/\{\{(.*?)\}\}/s', $text, -1, PREG_SPLIT_DELIM_CAPTURE) as $number => $piece) {
-            $found = $number % 2 ? $this->directive($piece, $storeId, $group, $depth) : [['type' => 'html', 'html' => $piece]];
+            $found = $number % 2 ? $this->directive($piece, $storeId, $depth) : [['type' => 'html', 'html' => $piece]];
             array_walk($found, $add);
         }
 
         return $parts;
     }
 
-    protected function directive(string $text, int $storeId, int $group, int $depth): array
+    protected function directive(string $text, int $storeId, int $depth): array
     {
         [$name, $rest] = array_pad(preg_split('/\s+/', trim($text), 2), 2, '');
         $rest = str_replace('&quot;', '"', $rest);
@@ -166,13 +230,13 @@ class Content extends Module
             'config' => $html(htmlspecialchars($this->setting($values['path'] ?? '', $storeId))),
             // both ways of writing work in Magento
             'customVar', 'customvar' => $html($this->variable($values['code'] ?? '', $storeId)),
-            'block' => $this->widget($values['class'] ?? self::BLOCK, ['block_id' => $values['id'] ?? $values['block_id'] ?? ''] + $values, $storeId, $group, $depth + 1),
-            'widget' => $this->widget(str_replace('\\\\', '\\', $values['type'] ?? ''), $values, $storeId, $group, $depth + 1),
+            'block' => $this->widget($values['class'] ?? self::BLOCK, ['block_id' => $values['id'] ?? $values['block_id'] ?? ''] + $values, $storeId, $depth + 1),
+            'widget' => $this->widget(str_replace('\\\\', '\\', $values['type'] ?? ''), $values, $storeId, $depth + 1),
             default => [],
         };
     }
 
-    protected function widget(string $type, array $values, int $storeId, int $group, int $depth): array
+    protected function widget(string $type, array $values, int $storeId, int $depth): array
     {
         $type = ltrim($type, '\\');
         if (in_array($type, [self::BLOCK, 'Magento\Cms\Block\Block'], true) && ($values['block_id'] ?? '') !== '' && $depth < 6) {
@@ -180,16 +244,12 @@ class Content extends Module
             $id = $values['block_id'];
             $row = $this->row('block', ctype_digit($id) ? (int) $id : $id, $storeId);
 
-            return $row === null ? [] : $this->read((string) $row->content, $storeId, $group, $depth);
+            return $row === null ? [] : $this->read((string) $row->content, $storeId, $depth);
         }
         if ($type === self::PRODUCTS) {
             $ids = $this->found($values['conditions_encoded'] ?? $values['conditions'] ?? '', $storeId);
-            $cards = $ids ? Products::make()->cards($ids, $group, $storeId) : [];
-            // from the newest, as in the widget
-            usort($cards, fn ($one, $two) => $two['id'] <=> $one['id']);
-            $cards = array_slice($cards, 0, max(1, (int) ($values['products_count'] ?? 10)));
-
-            return $cards ? [['type' => 'products', 'title' => $values['title'] ?? '', 'items' => $cards]] : [];
+            // only what to show: withProducts() reads the products
+            return $ids ? [['type' => 'products', 'title' => $values['title'] ?? '', 'ids' => $ids, 'count' => max(1, (int) ($values['products_count'] ?? 10))]] : [];
         }
         if (isset(self::LINKS[$type])) {
             $link = $this->link(self::LINKS[$type], $values, $storeId);

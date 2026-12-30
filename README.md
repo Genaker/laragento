@@ -674,6 +674,7 @@ Cache::make()->using(cache()->store('redis'), 3600, ['config', 'data']);    // o
 
 Cache::make()->clearTags(['cat_p_12', 'cat_c_4']);    // the tags of Magento: a product and a category
 Cache::make()->clearType('FPC');                      // all pages; the types are config, data and FPC
+Cache::make()->live();                                // an admin panel: only the type config is used in this request, clearing works
 Cache::make()->clearType('FPC', ['cat_p_12']);        // only the pages with this product
 Cache::make()->clear();                               // everything
 ```

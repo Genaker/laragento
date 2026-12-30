@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Providers\StoreProvider;
-use Laragento\Modules\Cache;
 use Illuminate\Support\Facades\DB;
+use Laragento\Modules\Cache;
 use Laragento\Modules\Search;
 use Laragento\Search\DatabaseEngine;
 use Laragento\Search\ElasticEngine;
