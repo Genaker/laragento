@@ -566,9 +566,8 @@ entries of the store too. This needs no Varnish setting, so Magento can keep its
 |---|---|---|
 | Needs | Varnish chosen in Magento, the address of the store | The same Redis, the same database of it and the cache prefix of Magento |
 | The cache of the store | Anywhere: any Redis, or files | Only in the Redis of Magento |
-| A saved product, category, CMS page or block, store | Cleared | Cleared |
+| A saved product, category (also a new or a deleted one: the whole menu), CMS page or block, store | Cleared | Cleared |
 | A saved rating (the names of the stars) | Cleared | After `STORE_CACHE_SECONDS`: Magento clears nothing in Redis for it |
-| A new category in the menu | Cleared | After `STORE_CACHE_SECONDS` |
 | `cache:flush` of Magento | Does not touch the store | Empties the cache of the store too |
 
 With `MAGENTO_ROOT` the server, the database, the prefix and the format are read from `app/etc/env.php`. Without it the server is

@@ -166,8 +166,8 @@ class StoreProvider extends ServiceProvider
         $store = $types ? (config('store.cache_shared.on') ? $this->sharedCache() : $this->app->make('cache')->store()) : null;
         Cache::make()->using($store, config('store.cache_seconds'), $types);
         if ($store instanceof MagentoCache) {
-            // Magento clears the tag of the category that was saved, and the menu has all of them
-            $store->watch('menu', fn () => $this->app->make('db')->table('catalog_category_entity')->pluck('entity_id')->map(fn ($id) => "cat_c_{$id}")->all());
+            // Magento clears the tag of the category that was saved, and the menu has all of them; "cat_c" is a new or a deleted one
+            $store->watch('menu', fn () => ['cat_c', ...$this->app->make('db')->table('catalog_category_entity')->pluck('entity_id')->map(fn ($id) => "cat_c_{$id}")->all()]);
             ($lost = $store->lost()) && Cache::make()->clearTags($lost);
         }
     }
