@@ -31,6 +31,11 @@ return [
     'api_docs' => (bool) env('STORE_API_DOCS', true),
     // letters go through the queue and not at once, see App\Letters
     'email_queue' => (bool) env('STORE_EMAIL_QUEUE', false),
+    // what finds the products of a search: "auto" is the index of Magento in Elasticsearch or OpenSearch when Magento uses one, the index of
+    // Postgres Search when it uses that, and the tables otherwise; "database" is always the tables
+    'search' => env('STORE_SEARCH', 'auto'),
+    // "http://opensearch:9200" when the store sees the server at another address than Magento does; empty takes the one of Magento
+    'search_address' => env('STORE_SEARCH_ADDRESS') ?: null,
     // types of the cache that are on, see Laragento\Modules\Cache
     'cache' => array_values(array_filter(array_map('trim', explode(',', (string) env('STORE_CACHE', 'config,data,FPC'))))),
     'cache_seconds' => (int) env('STORE_CACHE_SECONDS', 3600),

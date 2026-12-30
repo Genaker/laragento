@@ -408,6 +408,20 @@ For the queue run `php artisan laragento:tools:install` once and have the [sched
 work every minute, so no `queue:work` has to run all the time. The queue is in the file `storage/app/tools.sqlite`; if you have Redis, set `QUEUE_CONNECTION=redis` and
 start the worker yourself. When the queue cannot take a letter, it is sent at once.
 
+## Search
+
+The store finds products where Magento does (`STORE_SEARCH=auto`):
+
+| Magento searches in | The store |
+|---|---|
+| Elasticsearch or OpenSearch | asks the same index, the one that Magento fills; nothing new is indexed |
+| [Postgres Search](https://github.com/Genaker/postgento-search) | reads its index in the database |
+| something else, or the server does not answer | reads the texts of the catalog from the tables, on MySQL and PostgreSQL |
+
+Only the found products come from the index: the filters, the prices and the stock are read from the tables, so they are as fresh as on a category page.
+`STORE_SEARCH=database` always reads the tables. `STORE_SEARCH_ADDRESS=http://opensearch:9200` is for a server that the store sees at another
+address than Magento does.
+
 ## Search engines
 
 `/sitemap.xml` has the pages, categories and products of the language with the frequency and priority from Catalog > XML Sitemap; a big catalog is in several files.

@@ -18,7 +18,10 @@ use Laragento\Modules\Cache;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Inventory;
 use Laragento\Modules\Payments;
+use Laragento\Modules\Search;
 use Laragento\Modules\Tokens;
+use Laragento\Search\DatabaseEngine;
+use Laragento\Search\ElasticEngine;
 use PDO;
 
 class StoreProvider extends ServiceProvider
@@ -107,6 +110,7 @@ class StoreProvider extends ServiceProvider
         config('store.proxies') && TrustProxies::at(config('store.proxies'));
         $this->bootPayments();
         $this->bootCache();
+        $this->bootSearch();
         // a queue worker lives long: every job reads the settings of now, as every request does
         Queue::before(fn () => Cache::make()->newRequest());
         View::share('format', $this->app->make(Format::class));
@@ -124,6 +128,12 @@ class StoreProvider extends ServiceProvider
         // in the order of the setting
         $methods = array_filter(array_map(fn (string $code) => config("payments.methods.{$code}"), config('payments.on')));
         Payments::make()->using(...array_map(fn (array $method) => new $method['class']($method), array_values($methods)));
+    }
+
+    protected function bootSearch(): void
+    {
+        // the first engine that is ready answers: this one is ready only when Magento itself searches in Elasticsearch or OpenSearch
+        Search::make()->using(config('store.search') === 'database' ? new DatabaseEngine : new ElasticEngine(config('store.search_address')));
     }
 
     protected function bootCache(): void

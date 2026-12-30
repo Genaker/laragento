@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Laragento\Modules\Cache;
 use Laragento\Modules\Search;
 use Laragento\Search\DatabaseEngine;
+use Laragento\Search\ElasticEngine;
 use Laragento\Search\Engine;
 use Laragento\Search\PostgresEngine;
 use Laragento\Search\SearchQuery;
@@ -46,6 +48,51 @@ class SearchEngineTest extends TestCase
 
         $this->assertSame($simple, Search::make()->ids('hoodie'));
         $this->assertSame([], $own->asked);
+    }
+
+    public function test_the_index_of_magento_in_elasticsearch_or_opensearch(): void
+    {
+        $engine = new class extends ElasticEngine
+        {
+            public array $asked = [];
+
+            public ?array $answer = ['hits' => ['hits' => []]];
+
+            protected function ask(string $address, array $question, ?array $login = null): ?array
+            {
+                $this->asked[] = [$address, $question['query']['bool']['must']['multi_match']['query'], $question['query']['bool']['must']['multi_match']['operator'], $login];
+
+                return $this->answer;
+            }
+        };
+        DB::table('core_config_data')->where('path', 'like', 'catalog/search/%')->delete();
+        Cache::make()->newRequest();
+        $this->assertFalse($engine->isReady(1), 'Magento searches in its own way');
+        Search::make()->using($engine);
+        $this->assertInstanceOf(DatabaseEngine::class, Search::make()->engine());
+
+        foreach (['engine' => 'opensearch', 'opensearch_server_hostname' => 'search.test', 'opensearch_server_port' => '9201', 'opensearch_index_prefix' => 'shop',
+            'opensearch_enable_auth' => '1', 'opensearch_username' => 'me', 'opensearch_password' => 'word'] as $path => $value) {
+            DB::table('core_config_data')->insert(['scope' => 'default', 'scope_id' => 0, 'path' => "catalog/search/{$path}", 'value' => $value]);
+        }
+        Cache::make()->newRequest();
+        $this->assertSame($engine, Search::make()->engine());
+
+        // nothing has all the words: any of them
+        $this->assertSame([], Search::make()->ids('black hoodie'));
+        $this->assertSame([['http://search.test:9201/shop_product_1/_search', 'black hoodie', 'and', ['me', 'word']], ['http://search.test:9201/shop_product_1/_search', 'black hoodie', 'or', ['me', 'word']]], $engine->asked);
+
+        // the order of the index, and the rest from the tables
+        $engine->answer = ['hits' => ['hits' => [['_id' => '3'], ['_id' => '999999'], ['_id' => '1']]]];
+        $found = Search::make()->products('bag');
+        $this->assertSame([3, 1], array_column($found['items'], 'id'));
+        $this->assertNotEmpty($found['filters']);
+
+        // the server is down: the simple search answers
+        $engine->answer = null;
+        $this->assertSame((new DatabaseEngine)->ids('hoodie', 1), Search::make()->ids('hoodie'));
+        $this->assertNotEmpty(Search::make()->ids('hoodie'));
+        $this->assertSame([], Search::make()->ids('h'));
     }
 
     public function test_an_engine_can_do_everything_itself(): void

@@ -24,6 +24,7 @@
         <env name="STORE_POINTS_EARN" value="1"/>
         <env name="STORE_POINTS_WORTH" value="0.01"/>
         <env name="STORE_QUANTITY" value="total"/>
+        <env name="STORE_SEARCH" value="database"/>
         <env name="STORE_PAYMENTS" value="checkmo,banktransfer"/>
         <env name="PAYMENTS" value=""/>
         <env name="DB_PERSISTENT" value="0"/>

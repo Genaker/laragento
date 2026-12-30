@@ -497,23 +497,28 @@ engine that is ready answers:
 | Engine | When | How |
 |---|---|---|
 | yours | after `Search::make()->using($engine)` | as you write it |
+| `ElasticEngine` | after `Search::make()->using(new ElasticEngine)`, when Magento searches in Elasticsearch or OpenSearch | reads the index that Magento keeps there, without Magento; the address, the prefix and the login are the settings of Magento |
 | `PostgresEngine` | the shop uses [Postgres Search](https://github.com/Genaker/postgento-search), as PostGento does | reads its index in the database, without Magento |
 | `DatabaseEngine` | always, MySQL and Postgres | reads all the texts of the catalog, for shops with thousands of products |
 
 GitHub checks that `PostgresEngine` finds the same products for one word as Magento. For several words you get the products with all of
 them; Magento also adds the ones with any of them. Typos and search by meaning work only in Magento.
 
+`ElasticEngine` asks the server with one HTTP request and needs no client library. When this application sees the server at another address
+than Magento does, give it: `new ElasticEngine('http://opensearch:9200')`. When the server does not answer in two seconds, the simple search
+answers. It is the right one for MySQL with more than some thousands of products: there the simple search reads all the texts.
+
 An engine of your own needs two methods. Filters, prices and pages are ready; if your engine counts them itself, write `products()` too.
 
 ```php
-class ElasticEngine extends Laragento\Search\Engine
+class AlgoliaEngine extends Laragento\Search\Engine
 {
     public function isReady(int $storeId): bool { /* is the index there? */ }
 
     public function ids(string $text, int $storeId): array { /* IDs of products, the best first */ }
 }
 
-Search::make()->using(new ElasticEngine);
+Search::make()->using(new AlgoliaEngine);
 ```
 
 **What the checkout knows:** cart price rules with all four actions and with conditions about the cart, the address and the
