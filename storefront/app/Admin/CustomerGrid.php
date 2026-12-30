@@ -53,7 +53,7 @@ class CustomerGrid extends Grid
         ] : null;
     }
 
-    protected function groups(): array
+    public function groups(): array
     {
         return $this->db()->table('customer_group')->where('customer_group_id', '>', 0)->orderBy('customer_group_id')->pluck('customer_group_code', 'customer_group_id')->all();
     }

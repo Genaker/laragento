@@ -19,7 +19,7 @@ use Laragento\Modules\Orders;
  */
 class Units
 {
-    public function __construct(protected Orders $orders) {}
+    public function __construct(protected Orders $orders, protected Variants $variants) {}
 
     /** @return Collection<int, object> id, name, qty and price, the smallest first */
     public function of(int $product): Collection
@@ -80,11 +80,8 @@ class Units
     /** @return array<int, array> ID of the product => [quantity, price], a variant has those of its configurable product too */
     protected function prices(array $products): array
     {
-        $parents = [];
-        foreach (DB::table('catalog_product_super_link')->whereIntegerInRaw('product_id', $products)->get(['product_id', 'parent_id']) as $row) {
-            $parents[(int) $row->product_id][] = (int) $row->parent_id;
-        }
-        $units = $this->many([...$products, ...array_merge([], ...array_values($parents))]);
+        $parents = $this->variants->parents($products);
+        $units = $this->many($this->variants->withParents($products, $parents));
         $prices = [];
         foreach ($products as $id) {
             foreach ([$id, ...$parents[$id] ?? []] as $one) {

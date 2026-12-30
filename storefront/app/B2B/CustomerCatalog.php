@@ -37,7 +37,7 @@ class CustomerCatalog
     /** @var array<string, array> "17-1", ID of the customer or 0 and of the website => what is known in this request */
     protected array $known = [];
 
-    public function __construct(protected Buyer $buyer, protected Request $request) {}
+    public function __construct(protected Buyer $buyer, protected Variants $variants) {}
 
     public function isOn(): bool
     {
@@ -140,11 +140,9 @@ class CustomerCatalog
     protected function products(int $customer, array $ids, int $website): array
     {
         $owners = $this->owners($customer, $website);
-        $parents = $paths = $rows = [];
-        foreach (DB::table('catalog_product_super_link')->whereIntegerInRaw('product_id', $ids)->get(['product_id', 'parent_id']) as $row) {
-            $parents[(int) $row->product_id][] = (int) $row->parent_id;
-        }
-        $all = array_values(array_unique([...$ids, ...array_merge([], ...array_values($parents))]));
+        $paths = $rows = [];
+        $parents = $this->variants->parents($ids);
+        $all = $this->variants->withParents($ids, $parents);
         foreach ($this->of($customer, $website)->where('scope', self::PRODUCT)->whereIntegerInRaw('target_id', $all)->get(['owner', 'target_id', 'is_shown']) as $row) {
             $rows[$row->owner][(int) $row->target_id] = (bool) $row->is_shown;
         }

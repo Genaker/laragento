@@ -42,7 +42,7 @@ class CustomerPrices
     /** @var array<int, array<int, array{string, int}>> ID of the customer => the owners of prices, those without prices are not here */
     protected array $owners = [];
 
-    public function __construct(protected Buyer $buyer, protected Baskets $baskets) {}
+    public function __construct(protected Buyer $buyer, protected Baskets $baskets, protected Variants $variants) {}
 
     public function isOn(): bool
     {
@@ -135,11 +135,8 @@ class CustomerPrices
     /** @return array<int, array> ID of the product => [quantity, price, percent] */
     protected function read(int $customer, array $ids, int $website): array
     {
-        $parents = [];
-        foreach (DB::table('catalog_product_super_link')->whereIntegerInRaw('product_id', $ids)->get(['product_id', 'parent_id']) as $row) {
-            $parents[(int) $row->product_id][] = (int) $row->parent_id;
-        }
-        $all = array_values(array_unique([...$ids, ...array_merge([], ...array_values($parents))]));
+        $parents = $this->variants->parents($ids);
+        $all = $this->variants->withParents($ids, $parents);
         $baskets = $this->baskets->ofProducts($all);
         $rows = $this->rows($this->owners($customer), $all, array_values(array_unique(array_merge([], ...array_values($baskets)))), $website);
         $found = [];

@@ -29,6 +29,12 @@ class Companies
         return DB::table('laragento_company')->find($id);
     }
 
+    /** For the list under the field of a company. @return string[] */
+    public function names(int $limit = 1000): array
+    {
+        return DB::table('laragento_company')->orderBy('name')->limit($limit)->pluck('name')->all();
+    }
+
     public function idOf(string $name): ?int
     {
         // "Acme" is "ACME" in MySQL, so everywhere
