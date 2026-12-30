@@ -35,31 +35,31 @@ the pages that have to be built.
 | Product page, server time (MySQL / PostgreSQL) | 129 ms / 130 ms | 36 ms / 37 ms |
 | Database queries for a category page | 158 | 19 |
 | Category pages per second, 8 PHP workers (MySQL / PostgreSQL) | 18.0 / 15.5 | 51.9 / 59.5 |
-| Requests and weight of a category page in the browser | 236 requests, 3.33 MB | 30 requests, 0.32 MB |
-| JavaScript | 2.5–2.9 MB | 67 KB |
+| Requests and weight of a category page in the browser, with gzip | 239 requests, 921 KB | 19 requests, 145 KB |
 
-Lighthouse, the test behind Google PageSpeed (performance / accessibility / best practices / SEO):
+Lighthouse, the test behind Google PageSpeed (performance / accessibility / best practices / SEO), with gzip in all three:
 
-| Page | Luma, phone | Storefront, phone | Luma, desktop | Storefront, desktop |
-|---|---|---|---|---|
-| Home | 74 / 97 / 92 / 91 | **100 / 100 / 100 / 100** | 97 / 97 / 96 / 91 | **100 / 100 / 100 / 100** |
-| Category | 63 / 97 / 96 / 91 | **100 / 100 / 100 / 100** | 86 / 97 / 96 / 91 | **100 / 100 / 100 / 100** |
-| Product | 72 / 90 / 96 / 91 | **100 / 100 / 100 / 100** | 96 / 90 / 96 / 91 | **100 / 100 / 100 / 100** |
-
-Web Vitals on a phone, Luma → Storefront (medians of three Lighthouse runs):
-
-| Page | TTFB | FCP | LCP | Speed Index | TBT | CLS |
+| Page | Luma, phone | Hyvä, phone | Storefront, phone | Luma, desktop | Hyvä, desktop | Storefront, desktop |
 |---|---|---|---|---|---|---|
-| Home | 111 → 81 ms | 3.9 → 0.9 s | 4.0 → 1.1 s | 7.0 → 1.3 s | 9 → 14 ms | 0 → 0 |
-| Category | 332 → 78 ms | 4.4 → 0.9 s | 10.0 → 1.1 s | 5.2 → 0.9 s | 7 → 0 ms | 0 → 0.001 |
-| Product | 173 → 49 ms | 4.1 → 0.9 s | 4.1 → 1.2 s | 7.0 → 0.9 s | 34 → 2 ms | 0.015 → 0 |
+| Home | 76 / 97 / 93 / 91 | 99 / 100 / 96 / 91 | **100 / 100 / 100 / 100** | 96 / 97 / 96 / 91 | 100 / 100 / 96 / 91 | **100 / 100 / 100 / 100** |
+| Category | 77 / 97 / 96 / 91 | 99 / 100 / 96 / 91 | **100 / 100 / 100 / 100** | 89 / 97 / 96 / 91 | 100 / 100 / 96 / 91 | **100 / 100 / 100 / 100** |
+| Product | 77 / 89 / 96 / 91 | 99 / 96 / 96 / 91 | **100 / 100 / 100 / 100** | 97 / 90 / 96 / 91 | 100 / 96 / 96 / 91 | **100 / 100 / 100 / 100** |
+
+On a phone, Luma → Hyvä → Storefront (medians of three Lighthouse runs):
+
+| Page | FCP | LCP | Whole page | JavaScript |
+|---|---|---|---|---|
+| Home | 1.7 → 1.4 → 0.8 s | 7.0 → 1.6 → 1.6 s | 1.06 MB → 205 KB → 176 KB | 625 KB → 16 KB → 25 KB |
+| Category | 1.7 → 1.6 → 1.2 s | 6.3 → 1.9 → 1.7 s | 921 KB → 178 KB → 145 KB | 634 KB → 16 KB → 25 KB |
+| Product | 1.7 → 1.6 → 0.8 s | 5.9 → 2.1 → 1.5 s | 1.04 MB → 292 KB → 234 KB | 714 KB → 16 KB → 25 KB |
+
+The server needs 205 ms with Hyvä and 56 ms here for a category, 164 ms with Hyvä and 36 ms here for a product (MySQL).
 
 <p>
   <img src="docs/performance/pages-per-second.png" width="100%" alt="Pages per second: Laragento Storefront and Magento Luma">
 </p>
 
-It is one laptop, Apache with PHP-FPM, lists from OpenSearch, and a catalog of 2,000 products; Luma was measured as installed, without minification and
-compression. All numbers, the features and how it was measured are in the report:
+It is one laptop, Apache with PHP-FPM, lists from OpenSearch, and a catalog of 2,000 products; Luma and Hyvä 1.5.7 were measured as installed. All numbers, the features and how it was measured are in the report:
 [Laragento Storefront: performance and features (PDF)](docs/performance/laragento-storefront-vs-luma-performance.pdf).
 
 ### A working store
