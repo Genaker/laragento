@@ -238,6 +238,58 @@ class Cache extends Module
         return $this->memory[$name]['value'][1];
     }
 
+    /**
+     * Many things of one kind, each kept alone and all read from the store with one request (MGET of Redis):
+     *
+     * $cards = Cache::make()->many(Cache::DATA, 'card.1', [5 => '2026-01-02 10:00:00', 8 => '...'], fn (array $ids) => $this->read($ids), 'cat_p_');
+     *
+     * @param  array<int, string|null>  $versions  ID => a short answer of the database that changes together with the thing
+     * @param  \Closure  $load  gets the IDs that are not kept or have another version and returns ID => data; what it does not return is kept as null
+     * @param  string|null  $tag  "cat_p_" gives the entry of the ID 5 the tag "cat_p_5"
+     * @return array ID => data, in the order of $versions
+     */
+    public function many(string $type, string $name, array $versions, \Closure $load, ?string $tag = null): array
+    {
+        $type = $this->type($type);
+        if (! $versions) {
+            return [];
+        }
+        if (! $this->isOn($type)) {
+            return $load(array_keys($versions)) + array_fill_keys(array_keys($versions), null);
+        }
+        $keys = [];
+        foreach ($versions as $id => $version) {
+            $keys[$id] = $this->key("{$type}.{$name}.{$id}");
+        }
+        $cleared = $this->cleared();
+        $entries = [];
+        foreach ($this->store->getMultiple(array_values($keys)) as $key => $entry) {
+            $entries[$key] = $entry;
+        }
+        $found = $missing = [];
+        foreach ($versions as $id => $version) {
+            $entry = $entries[$keys[$id]] ?? null;
+            $since = max($cleared['all'], $cleared['types'][$type] ?? 0, $tag === null ? 0 : max($cleared['tags'][$tag.$id] ?? 0, $cleared['tags']["{$type}:{$tag}{$id}"] ?? 0));
+            if (is_array($entry) && isset($entry['at']) && $entry['at'] > $since && $entry['value'][0] === (string) $version) {
+                $found[$id] = $entry['value'][1];
+            } else {
+                $missing[] = $id;
+            }
+        }
+        if ($missing) {
+            $started = microtime(true);
+            $loaded = $load($missing) + array_fill_keys($missing, null);
+            $new = [];
+            foreach ($missing as $id) {
+                $found[$id] = $loaded[$id];
+                $new[$keys[$id]] = ['at' => $started, 'tags' => $tag === null ? [] : [$tag.$id], 'value' => [(string) $versions[$id], $loaded[$id]]];
+            }
+            $this->store->setMultiple($new, $this->seconds);
+        }
+
+        return array_replace(array_intersect_key($versions, $found), $found);
+    }
+
     /** @return array{mixed, string[]} the answer and its tags: those of what is inside belong to it too */
     protected function made(\Closure $make, array $tags): array
     {

@@ -30,6 +30,9 @@ class Products extends Module
     /** What can be added to a product: the names of the methods and of the keys */
     public const CARD = ['id', 'sku', 'type', 'name', 'url', 'image', 'second_image', 'price', 'is_from', 'old_price', 'in_stock', 'must_choose', 'rating', 'reviews'];
 
+    /** What is never kept with a product */
+    private const MONEY = ['price', 'is_from', 'old_price', 'in_stock', 'rating', 'reviews'];
+
     private const TEXTS = ['description', 'short_description', 'meta_title', 'meta_description'];
 
     public const PARTS = ['gallery', 'configurations', 'swatches', 'attributes', 'options', 'related', 'upsell', 'crosssell', 'grouped'];
@@ -76,6 +79,40 @@ class Products extends Module
             fn () => $this->version($id, $storeId));
 
         return $kept ? $this->withMoney($kept, $group, $storeId) : null;
+    }
+
+    /**
+     * Each card is kept alone, by the ID of its product, and all of a page are read from the cache with one request. So a product that is on
+     * many pages, in many filters and in search is one entry. One short query says which were saved since; only those are read again.
+     * Prices, stock and ratings are never kept, see money().
+     */
+    protected function keptCards(array $ids, int $group, int $storeId): array
+    {
+        $versions = $this->table('catalog_product_entity')->whereIntegerInRaw('entity_id', Catalog::make()->shown($ids, $storeId))
+            ->pluck('updated_at', 'entity_id')->all();
+        $versions = array_replace(array_intersect_key(array_flip($ids), $versions), $versions);
+        $without = Fields::of(array_values(array_diff(self::CARD, self::MONEY)));
+        $cards = Cache::make()->many(Cache::DATA, "card.{$storeId}", $versions, fn (array $missing) => array_column(
+            $this->toCards($this->visible($missing, [2, 3, 4], $storeId)->get(), $group, $storeId, $without), null, 'id'), 'cat_p_');
+
+        return Cache::make()->batch(fn () => $this->money(array_values(array_filter($cards)), $group, $storeId));
+    }
+
+    /** Puts the prices, the stock and the ratings of now into cards. @param array[] $cards */
+    protected function money(array $cards, int $group, int $storeId): array
+    {
+        if (! $ids = array_column($cards, 'id')) {
+            return [];
+        }
+        $prices = $this->prices($ids, $group, $storeId);
+        $sellable = array_flip(Stock::make()->sellable($ids, $storeId));
+        $ratings = Reviews::make()->rows($ids, $storeId);
+
+        return array_map(fn (array $card) => array_merge($card, $prices[$card['id']], [
+            'in_stock' => isset($sellable[$card['id']]),
+            'rating' => isset($ratings[$card['id']]) ? (int) $ratings[$card['id']]->rating_summary : null,
+            'reviews' => (int) ($ratings[$card['id']]->reviews_count ?? 0),
+        ]), $cards);
     }
 
     /**
@@ -202,6 +239,9 @@ class Products extends Module
         $storeId = $this->storeId($store);
         $fields = Fields::of($fields);
         $fields->check(self::CARD);
+        if ($ids && $fields->isAll() && $this->keeps && ($this->keeps)()) {
+            return $this->keptCards(array_values(array_unique(array_map('intval', $ids))), $group, $storeId);
+        }
         $order = array_flip(array_values($ids));
         $rows = $ids ? $this->visible($ids, [2, 3, 4], $storeId)->get()->sortBy(fn ($row) => $order[$row->entity_id])->values() : new Collection;
 

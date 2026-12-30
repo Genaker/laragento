@@ -332,6 +332,61 @@ class CacheTest extends TestCase
         }
     }
 
+    public function test_cards_are_kept_one_by_one(): void
+    {
+        $count = 0;
+        DB::listen(function () use (&$count) {
+            $count++;
+        });
+        $ids = DB::table('catalog_product_entity')->whereIn('sku', ['24-MB01', '24-MB04', 'MH01', 'MH02', '24-WG080'])->orderBy('entity_id')->pluck('entity_id')->all();
+        $read = function (array $ids) use (&$count) {
+            Cache::make()->newRequest();
+            $count = 0;
+
+            return Products::make()->cards($ids);
+        };
+        $this->on();
+        $without = $read($ids);
+        $all = $count;
+        Products::make()->keep(fn () => true);
+        try {
+            $this->assertEquals($without, $read($ids));
+            $first = $count;
+            $this->assertEquals($without, $read($ids));
+            $kept = $count;
+            $this->assertLessThan($first, $kept);
+            // another page with some of the same products, in another order: nothing of the products is read
+            $this->assertEquals([$without[2], $without[0]], $read([$ids[2], $ids[0]]));
+            $this->assertLessThanOrEqual($kept, $count);
+            // a price of now
+            DB::table('catalog_product_entity_tier_price')->insert(['entity_id' => $ids[0], 'all_groups' => 1, 'customer_group_id' => 0, 'qty' => 1,
+                'value' => 9, 'website_id' => 0]);
+            $this->assertEquals(9, $read($ids)[0]['price']);
+            $this->assertLessThanOrEqual($kept, $count);
+            // one product is saved: only it is read again
+            $name = DB::table('eav_attribute')->where(['attribute_code' => 'name', 'entity_type_id' => 4])->value('attribute_id');
+            DB::table('catalog_product_entity_varchar')->where(['entity_id' => $ids[1], 'attribute_id' => $name])->update(['value' => 'Another name']);
+            $this->assertSame($without[1]['name'], $read($ids)[1]['name']);
+            DB::table('catalog_product_entity')->where('entity_id', $ids[1])->update(['updated_at' => '2031-01-01 00:00:00']);
+            $this->assertSame('Another name', $read($ids)[1]['name']);
+            $this->assertGreaterThan($kept, $count);
+            $read($ids);
+            $this->assertLessThanOrEqual($kept, $count);
+            // what is switched off is not shown, and is not asked for again
+            $status = DB::table('eav_attribute')->where(['attribute_code' => 'status', 'entity_type_id' => 4])->value('attribute_id');
+            DB::table('catalog_product_entity_int')->where(['entity_id' => $ids[1], 'attribute_id' => $status])->update(['value' => 2]);
+            DB::table('catalog_product_entity')->where('entity_id', $ids[1])->update(['updated_at' => '2031-01-02 00:00:00']);
+            $this->assertSame([$ids[0], $ids[2], $ids[3], $ids[4]], array_column($read($ids), 'id'));
+            $read($ids);
+            $this->assertLessThanOrEqual($kept, $count);
+            Cache::make()->clearTags(["cat_p_{$ids[0]}"]);
+            $read($ids);
+            $this->assertGreaterThan($kept, $count);
+        } finally {
+            Products::make()->keep(null);
+        }
+    }
+
     public function test_settings_are_new_at_once(): void
     {
         $this->on();
