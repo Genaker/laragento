@@ -429,9 +429,16 @@ php artisan laragento:search:reindex --store=default --store=2
 It writes the same index with the same fields as `bin/magento indexer:reindex catalogsearch_fulltext`, so Magento reads it too, and puts it in the place
 of the old one only when it is full. In PHP: `ElasticIndexer::make()->reindex('default')`, see the library.
 
-Only the found products come from the index: the filters, the prices and the stock are read from the tables, so they are as fresh as on a category page.
+Only the found products come from the index: the filters, the prices and the stock are read from the tables, so they are as fresh as on a category page
+(the filters too can come from the index, see `STORE_LISTS` below).
 `STORE_SEARCH=database` always reads the tables. `STORE_SEARCH_ADDRESS=http://opensearch:9200` is for a server that the store sees at another
 address than Magento does.
+
+`STORE_LISTS=search` takes the products of a category and of search, their order, and the counts of the filters from the same index of
+Magento with one request, so the database does less. The lists are as fresh as that index. The tables are read when the server does not answer,
+when the index is empty, for the order by newest, for pages deeper than 10,000 products, and for customers with an own catalog (B2B). The counts
+can differ a little from the tables: Magento also counts the products inside grouped products and bundles. Prices and stock on the cards are
+always read from the database.
 
 ## Search engines
 

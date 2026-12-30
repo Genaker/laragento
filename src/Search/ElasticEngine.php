@@ -2,6 +2,7 @@
 
 namespace Laragento\Search;
 
+use Laragento\Modules\Categories;
 
 /**
  * The index that Magento keeps in Elasticsearch or OpenSearch, read without Magento
@@ -40,17 +41,37 @@ class ElasticEngine extends Engine
         return $found ?? (new DatabaseEngine)->ids($text, $storeId);
     }
 
+    /** With Categories::using() the filters are counted there too; otherwise only the products are found here */
+    public function products(SearchQuery $query): array
+    {
+        $text = trim(mb_scrub($query->text, 'UTF-8'));
+        foreach (mb_strlen($text) < 2 ? [] : ['and', 'or'] as $operator) {
+            $found = Categories::make()->indexed($this->words($text, $operator), ['_score'],
+                $query->filters, $query->sort, $query->page, $query->perPage, $query->group, $query->storeId, $query->fields);
+            if ($found) {
+                return $found;
+            }
+        }
+
+        return parent::products($query);
+    }
+
+    protected function words(string $text, string $operator): array
+    {
+        return ['bool' => [
+            'must' => ['multi_match' => ['query' => $text, 'fields' => self::FIELDS, 'operator' => $operator]],
+            // "Search" and "Catalog, Search"
+            'filter' => ['terms' => ['visibility' => [3, 4]]],
+        ]];
+    }
+
     /** @return int[]|null null when the server has not answered */
     protected function find(string $text, string $operator, int $storeId): ?array
     {
         $answer = $this->ask(ElasticServer::make()->alias($storeId).'/_search', [
             'size' => self::LIMIT,
             '_source' => false,
-            'query' => ['bool' => [
-                'must' => ['multi_match' => ['query' => $text, 'fields' => self::FIELDS, 'operator' => $operator]],
-                // "Search" and "Catalog, Search"
-                'filter' => ['terms' => ['visibility' => [3, 4]]],
-            ]],
+            'query' => $this->words($text, $operator),
             'sort' => ['_score', ['_id' => 'asc']],
         ]);
 

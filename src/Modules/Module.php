@@ -113,6 +113,14 @@ abstract class Module
     }
 
     /** An event for the application, when there is one */
+    /** @param class-string $event */
+    protected function isHeard(string $event): bool
+    {
+        $application = Container::getInstance();
+
+        return $application->bound('events') && $application->make('events')->hasListeners($event);
+    }
+
     protected function tell(object $event): void
     {
         $application = Container::getInstance();

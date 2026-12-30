@@ -17,14 +17,15 @@ use Laragento\DB;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Content;
+use Laragento\Modules\Documents;
 use Laragento\Modules\Inventory;
 use Laragento\Modules\Payments;
-use Laragento\Modules\Documents;
 use Laragento\Modules\Products;
 use Laragento\Modules\Search;
 use Laragento\Modules\Tokens;
 use Laragento\Search\DatabaseEngine;
 use Laragento\Search\ElasticEngine;
+use Laragento\Search\ElasticListing;
 use Laragento\Search\ElasticServer;
 use PDO;
 
@@ -153,6 +154,7 @@ class StoreProvider extends ServiceProvider
             'not-personal' => fn () => $isPersonal() ? null : true,
             default => null,
         });
+        Categories::make()->using(config('store.lists') === 'search' ? new ElasticListing : null);
         Documents::make()->using(config('store.product_data') === 'json');
         // products, see STORE_CACHE_PRODUCTS: nothing of a customer is kept, prices and stock are read each time
         Products::make()->keep(config('store.cache_products') === 'version' ? fn () => true : null);

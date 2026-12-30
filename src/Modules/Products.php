@@ -2,7 +2,6 @@
 
 namespace Laragento\Modules;
 
-use Illuminate\Container\Container;
 use Illuminate\Support\Collection;
 use Laragento\Events\CatalogFound;
 use Laragento\Fields;
@@ -212,8 +211,7 @@ class Products extends Module
     /** What a listener of CatalogFound hides of the product, such as from one customer group. Nobody listens: nothing is asked */
     protected function hidden(int $id, int $storeId): string
     {
-        $application = Container::getInstance();
-        if (! $application->bound('events') || ! $application->make('events')->hasListeners(CatalogFound::class)) {
+        if (! $this->isHeard(CatalogFound::class)) {
             return '';
         }
         $ids = [$id, ...$this->db()->table('catalog_product_super_link')->where('parent_id', $id)->pluck('product_id')->all(),

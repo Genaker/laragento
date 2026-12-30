@@ -4,9 +4,11 @@ namespace Laragento\Modules;
 
 use Illuminate\Database\Query\Builder;
 use Laragento\Eav\Values;
+use Laragento\Events\CatalogFound;
 use Laragento\Fields;
 use Laragento\Models\CatalogProductEntity;
 use Laragento\Models\CatalogCategoryEntity;
+use Laragento\Search\ElasticListing;
 
 /**
  * Everything for the page of a category: Categories::make()->products(4, ['color' => [49], 'price' => [20, 50]], sort: 'price')
@@ -14,9 +16,14 @@ use Laragento\Models\CatalogCategoryEntity;
  * No search engine is needed: the products, prices and options are read from the database, and the filters are counted for all
  * products of the category. That is good for thousands of products in it; for more, cache the answer or let a search engine
  * (Elasticsearch, OpenSearch, Algolia) find the products and give their IDs to list(): it adds the filters, prices and cards.
+ * using(new ElasticListing) takes lists and counts from the index that Magento keeps in Elasticsearch or OpenSearch.
  */
 class Categories extends Module
 {
+    private const PAGE = ['items', 'total', 'page', 'pages', 'filters', 'price'];
+
+    private ?ElasticListing $index = null;
+
     private const VISIBLE_IN_CATALOG = [2, 4];
     private const VISIBLE_IN_SEARCH = [3, 4];
 
@@ -193,8 +200,63 @@ class Categories extends Module
     ): array {
         $this->checkSize($perPage);
         $storeId = $this->storeId($store);
+        $found = $this->indexed($this->inIndex($categoryId), [["position_category_{$categoryId}" => ['order' => 'asc', 'missing' => '_last', 'unmapped_type' => 'long']]],
+            $filters, $sort, $page, $perPage, $group, $storeId, $fields);
+        if ($found) {
+            Cache::make()->tag("cat_c_p_{$categoryId}");
+
+            return $found;
+        }
 
         return Cache::make()->batch(fn () => $this->page($this->inCategory($categoryId, $storeId), $filters, $sort, $page, $perPage, $group, $storeId, 'c.position', $fields));
+    }
+
+    /** Lists and the counts of their filters come from this index; null: from the tables */
+    public function using(?ElasticListing $index): void
+    {
+        $this->index = $index;
+    }
+
+    protected function inIndex(int $categoryId): array
+    {
+        return ['bool' => ['filter' => [['term' => ['category_ids' => $categoryId]], ['terms' => ['visibility' => self::VISIBLE_IN_CATALOG]]]]];
+    }
+
+    /**
+     * The same as products(), with the products and the counts from the search engine
+     *
+     * @param array $query which products, a clause of Elasticsearch
+     * @param array<int, array> $position their own order
+     * @return array|null null when the index is not used or cannot answer
+     */
+    public function indexed(
+        array $query, array $position, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, string|array|Fields|null $fields = null
+    ): ?array {
+        // the index does not know what is hidden from this customer
+        if (! $this->index || $this->isHeard(CatalogFound::class)) {
+            return null;
+        }
+        $fields = Fields::of($fields);
+        $fields->check(self::PAGE);
+        $attributes = $this->filterable();
+        $this->checkFilters($filters, $attributes);
+        $found = $this->index->find($query, $position, $attributes, $filters, $sort, max(1, $page), $perPage, $group, $storeId, $fields->needs('filters'));
+
+        return $found ? Cache::make()->batch(fn () => $fields->pick([
+            'items' => $fields->needs('items') && $found['ids'] ? Products::make()->cards($found['ids'], $group, $storeId, $fields->under('items')) : [],
+            'total' => $found['total'],
+            'page' => $found['page'],
+            'pages' => $found['pages'],
+            'filters' => $fields->needs('filters') ? $this->facets($attributes, $found['counts'], $filters, $storeId) : [],
+            'price' => $found['price'],
+        ])) : null;
+    }
+
+    protected function checkFilters(array $filters, array $attributes): void
+    {
+        if ($unknown = array_diff_key($filters, $attributes, ['price' => 1])) {
+            throw new ModuleException('There is no filter "'.array_key_first($unknown).'"');
+        }
     }
 
     protected function inCategory(int $categoryId, int $storeId): Builder
@@ -219,7 +281,7 @@ class Categories extends Module
     {
         $storeId = $this->storeId($store);
         // a page of no products
-        $found = Cache::make()->batch(fn () => $this->page($this->inCategory($categoryId, $storeId), $filters, 'position', 1, 0, $group, $storeId, 'c.position'));
+        $found = $this->indexed($this->inIndex($categoryId), [], $filters, 'position', 1, 0, $group, $storeId, null) ?? Cache::make()->batch(fn () => $this->page($this->inCategory($categoryId, $storeId), $filters, 'position', 1, 0, $group, $storeId, 'c.position'));
 
         return ['total' => $found['total'], 'filters' => $found['filters'], 'price' => $found['price']];
     }
@@ -263,11 +325,9 @@ class Categories extends Module
         string|array|Fields|null $fields = null
     ): array {
         $fields = Fields::of($fields);
-        $fields->check(['items', 'total', 'page', 'pages', 'filters', 'price']);
+        $fields->check(self::PAGE);
         $attributes = $this->filterable();
-        if ($unknown = array_diff_key($filters, $attributes, ['price' => 1])) {
-            throw new ModuleException('There is no filter "'.array_key_first($unknown).'"');
-        }
+        $this->checkFilters($filters, $attributes);
         $websiteId = $this->websiteId($storeId);
         $query->join('catalog_product_index_price as p', fn ($join) => $join->on('p.entity_id', '=', 'e.entity_id')
             ->where('p.customer_group_id', $group)->where('p.website_id', $websiteId));
@@ -313,7 +373,7 @@ class Categories extends Module
             'total' => count($found),
             'page' => $page,
             'pages' => $pages,
-            'filters' => $fields->needs('filters') ? $this->facets($attributes, $values, $filters, $found, $without, $storeId) : [],
+            'filters' => $fields->needs('filters') ? $this->facets($attributes, $this->counts($values, $filters, $found, $without), $filters, $storeId) : [],
             'price' => ['min' => $range ? min($range) : null, 'max' => $range ? max($range) : null],
         ]);
     }
@@ -422,9 +482,9 @@ class Categories extends Module
      *
      * @return array of ['code', 'label', 'options' => ['id', 'label', 'count', 'is_chosen', 'swatch']]
      */
-    protected function facets(
-        array $attributes, array $values, array $filters, array $found, \Closure $without, int $storeId
-    ): array {
+    /** @return array code => [option => number of products] */
+    protected function counts(array $values, array $filters, array $found, \Closure $without): array
+    {
         $counts = [];
         foreach ($values as $code => $products) {
             foreach (array_intersect_key($products, isset($filters[$code]) ? $without($code) : $found) as $options) {
@@ -433,6 +493,13 @@ class Categories extends Module
                 }
             }
         }
+
+        return $counts;
+    }
+
+    /** @param array $counts code => [option => number of products] */
+    protected function facets(array $attributes, array $counts, array $filters, int $storeId): array
+    {
         // the values of a yes/no are not options
         $optionIds = array_merge([], ...array_map('array_keys', array_values(array_diff_key($counts, array_filter($attributes, fn ($one) => $one['is_yes_no'])))));
         Products::make()->keepOptions(array_column($attributes, 'id'), $storeId);
