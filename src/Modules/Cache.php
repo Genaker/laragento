@@ -94,6 +94,11 @@ class Cache extends Module
         $this->memory = [];
     }
 
+    public function store(): ?CacheInterface
+    {
+        return $this->store;
+    }
+
     public function isOn(string $type): bool
     {
         return ! ($this->live && $this->type($type) !== self::CONFIG) && in_array($this->type($type), $this->types, true);
@@ -326,7 +331,7 @@ class Cache extends Module
         return $memory["once.{$key}"];
     }
 
-    /** @return array{value: mixed, tags: string[]}|null null when it is not there or something in it has changed */
+    /** @return array{value: mixed, tags: string[], at: float}|null null when it is not there or something in it has changed */
     public function get(string $type, string $key): ?array
     {
         $type = $this->type($type);
@@ -340,7 +345,7 @@ class Cache extends Module
         $times = array_intersect_key($cleared['tags'], array_flip($tags));
 
         return $entry['at'] <= max($cleared['all'], $cleared['types'][$type] ?? 0, ...array_values($times))
-            ? null : ['value' => $entry['value'], 'tags' => $entry['tags']];
+            ? null : ['value' => $entry['value'], 'tags' => $entry['tags'], 'at' => $entry['at']];
     }
 
     /** @param float $started when the reading of the data began: a change after this moment makes the entry old */
@@ -438,7 +443,8 @@ class Cache extends Module
         throw new ModuleException("There is no cache type \"{$type}\", only ".implode(', ', self::TYPES));
     }
 
-    protected function key(string $key): string
+    /** The name of an entry in the store: key('FPC.home') */
+    public function key(string $key): string
     {
         // PSR-16 does not allow some signs in a key
         return self::PREFIX.(preg_match('/^[\w.]{1,40}$/', $key) ? $key : sha1($key));

@@ -113,6 +113,15 @@ class Shop
             && $this->currency() === $this->allowedCurrency($this->view()['currency']);
     }
 
+    /**
+     * Who has the same pages as this visitor, when he is not a usual one: the store view, the currency and the customer group, signed, so that
+     * nobody can ask for the pages of another group. null for a usual visitor
+     */
+    public function vary(): ?string
+    {
+        return $this->isUsual() ? null : hash_hmac('sha256', json_encode([$this->store(), $this->currency(), $this->group()]), 'X-Magento-Vary'.config('app.key'));
+    }
+
     /** Shows something as a new visitor sees it: nobody is logged in and the cart is empty */
     public function asNobody(Closure $show): mixed
     {

@@ -556,7 +556,33 @@ and "parts" in `public/js/store.js`.
 - The session begins with the first thing that needs it: a cart, a login, a form. The browser asks `/parts` before it sends the first form,
   and then once for every kept page.
 - Who has a session gets the cookie `store_visitor`, which JavaScript can read: `guest`, or `own` for a customer and for another store
-  view or currency. Those have pages of their own, kept by customer group as before, with their parts already inside.
+  view or currency. Those have pages of their own, kept by customer group as before, with their parts already inside. `own` is also said
+  for one page when a message or the mistakes of a form are waiting for it.
+- `STORE_PARTS=all` gives the customers of a group one page too, with the parts from `/parts` as for a guest. The cookie `X-Magento-Vary`
+  (the name Magento uses for the same thing) says then which customer group, store view and currency it is. It is signed: with a made up
+  one the page is made for this visitor and given to nobody else. Customers with own prices or an own catalog (B2B) never share a page.
+
+### A kept page without Laravel
+
+A page that is the same for many visitors is answered in the first lines of `public/index.php`, before Laravel and even the autoloader
+start: `App\EarlyPage` reads it from the cache with its own connection to Redis, already compressed. It is the way of
+[FastFPC](https://github.com/Genaker/FastFPC), our module for Magento. The header says `X-Laragento-Cache: HIT early`, and
+`Server-Timing` how long it took. Clearing by tags, `PURGE` and `STORE_CACHE_SHARED` work for these pages too.
+
+One product page of the demo store with 8 parallel visitors, on a Mac with 8 PHP processes:
+
+| | One page | Pages a second |
+|---|---|---|
+| Kept page through Laravel | 17 ms | about 400 |
+| Kept page without Laravel | 0.95 ms | about 4,700 |
+
+Nginx and Varnish, measured inside Docker and so not in the same conditions, answer in about 0.3 ms. A visitor does not feel this
+difference, so most stores need neither of them.
+
+- It works with the cache in files and in Redis (the PHP extension `redis`). With another cache Laravel answers, as before.
+- Once a minute one request goes to Laravel, which looks whether the settings have changed. So a changed setting is seen by guests after a
+  minute at most, and at once after `php artisan cache:clear`.
+- `STORE_CACHE_EARLY=false` switches it off. If you have your own `public/index.php`, copy the lines about `EarlyPage` into it.
 
 ### Cloudflare or Varnish in front of the store
 
@@ -584,8 +610,29 @@ by which Magento clears them: the menu is `cat_c`, what depends on the stores is
   Cloudflare allows: inside the limit it clears by tags, and when more has changed it clears all pages with one request. Without the
   module, keep `STORE_EDGE_SECONDS` short (30 to 60) and let `STORE_EDGE_STALE_SECONDS` show the old page while a new one is made.
 
-A cookie of somebody else, such as the ones of an analytics script, changes nothing: only the session cookie of the store and
-`store_visitor` are looked at.
+**Varnish:** take [deploy/varnish.vcl](deploy/varnish.vcl), write the addresses of the store and of Magento into it, and set
+`STORE_EDGE_SECONDS=86400`. It keeps the pages of guests and, with `STORE_PARTS=all`, of every customer group, and Magento clears
+them by tags with the same `PURGE`. Three things to know:
+
+- the tags of a big category are long, so start it with `-p http_resp_hdr_len=64k -p http_resp_size=96k -p workspace_backend=256k`;
+- in `--http-cache-hosts` of Magento write the store **before** Varnish. The other way round Varnish could take the old page from the store once more;
+- write the address of Varnish to `STORE_PROXIES`, so that the store sees the address of the visitor.
+
+**Fastly:** `STORE_EDGE_FOR=fastly` sends the tags as `Surrogate-Key` with the short names by which the
+[module of Fastly for Magento](https://github.com/fastly/fastly-magento2) clears (`p12`, `c4`). In the VCL of Fastly put these two snippets.
+This follows its documentation and was not tried with a real account:
+
+```
+# recv
+if (req.http.Cookie:store_visitor == "own" && !req.http.Cookie:X-Magento-Vary) { return(pass); }
+# hash
+set req.hash += req.http.Cookie:X-Magento-Vary;
+```
+
+**The cache of nginx** (`fastcgi_cache`) works with `STORE_EDGE_SECONDS` too, but the free nginx cannot clear by tags: keep the seconds short.
+
+A cookie of somebody else, such as the ones of an analytics script, changes nothing: only the session cookie of the store,
+`store_visitor` and `X-Magento-Vary` are looked at.
 
 Pages have the tags of Magento, so Magento can clear exactly what was changed in its admin panel. Nothing is installed in Magento for
 this: its own module for Varnish (`Magento_CacheInvalidate`) sends the tags of whatever was saved, with the HTTP method `PURGE`, and the

@@ -53,8 +53,7 @@ class MagentoCache implements CacheInterface
         if (! $this->watched) {
             return [];
         }
-        $keys = array_map(fn ($tag) => "watch.{$tag}", array_keys($this->watched));
-        $lost = array_keys(array_filter($this->getMultiple($keys), fn ($value) => $value === null));
+        $lost = array_keys(array_filter($this->getMultiple($this->watched()), fn ($value) => $value === null));
         foreach ($lost as $key) {
             $this->set($key, ['tags' => ($this->watched[substr($key, 6)])()]);
         }
@@ -167,7 +166,25 @@ class MagentoCache implements CacheInterface
         return 'LARAGENTO_'.preg_replace('/[^a-zA-Z0-9_*]/', '_', str_replace('.', '__', $key));
     }
 
-    protected function name(string $key): string
+    public function connection(): Connection
+    {
+        return $this->redis;
+    }
+
+    /** @return string|null the field of a hash that has the value; null when the value is the entry itself */
+    public function field(): ?string
+    {
+        return $this->format === self::ZEND ? 'd' : null;
+    }
+
+    /** @return string[] keys of the entries that have to be there, see watch() */
+    public function watched(): array
+    {
+        return array_map(fn ($tag) => "watch.{$tag}", array_keys($this->watched));
+    }
+
+    /** The name of the entry in Redis */
+    public function name(string $key): string
     {
         return ($this->format === self::ZEND ? "zc:k:{$this->prefix}" : "{$this->prefix}:").$this->id($key);
     }
