@@ -2,8 +2,9 @@
 
 A module of the [Laragento Storefront](../../README.md) with two features that work together or one without the other:
 
-- `nova-poshta`: a delivery "Nova Poshta, to a branch or a parcel locker". In the checkout the customer writes the first letters of a city,
-  chooses it, and chooses a branch or a parcel locker from the list of Nova Poshta.
+- `nova-poshta`: a delivery "Nova Poshta, to a branch or a parcel locker". In the checkout the customer finds a branch or a
+  parcel locker in a list that is searched while they type the number or the street. A city can be chosen first, also from a searched list:
+  then only its branches are shown. Without a city the whole country is searched.
 - `cash-on-delivery`: the way to pay "Cash On Delivery" of Magento (`cashondelivery`): the customer pays when the parcel comes.
 
 ```
@@ -18,7 +19,7 @@ and changes nothing in Magento.
 - The cities and the branches come from the public API of Nova Poshta (`https://api.novaposhta.ua/v2.0/json/`, the methods `searchSettlements`
   and `getWarehouses`). It answers without a key; with `STORE_NOVA_POSHTA_KEY`, your key from the cabinet of Nova Poshta, the limits are higher.
 - The browser asks the store (`/nova-poshta/cities?q=`, `/nova-poshta/branches?city=&q=`), and the store asks Nova Poshta, so the key stays on
-  the server. The answers are kept in the cache of Laravel: cities for a day, branches for an hour.
+  the server. The answers of Nova Poshta are kept in the cache of Laravel for a day.
 - Only working branches are offered. `STORE_NOVA_POSHTA_TYPES=branch` leaves the parcel lockers out.
 - An order with this delivery needs a branch; the store checks it with Nova Poshta again when the order is placed. Without it the customer reads
   "Choose a city and a branch of Nova Poshta". When Nova Poshta does not answer, the customer is told so and can choose another delivery.

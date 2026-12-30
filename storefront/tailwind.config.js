@@ -4,7 +4,7 @@
 const color = name => `rgb(var(--${name}) / <alpha-value>)`;
 const themes = [...new Set(['laragento', process.env.STORE_THEME || 'laragento'])];
 module.exports = {
-    content: [...themes.map(name => `./themes/${name}/views/**/*.php`), './public/js/store.js'],
+    content: [...themes.map(name => `./themes/${name}/views/**/*.php`), './modules/*/views/**/*.php', './public/js/store.js'],
     theme: { extend: {
         // the colors are in themes/*/theme.css or in :root of store.css
         colors: Object.fromEntries(['ink', 'muted', 'line', 'soft', 'accent'].map(name => [name, color(name)])),

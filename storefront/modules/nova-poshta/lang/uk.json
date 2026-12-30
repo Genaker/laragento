@@ -4,11 +4,12 @@
     "By the tariffs of the carrier": "За тарифами перевізника",
     "City or village": "Місто або село",
     "Start to write the name": "Почніть писати назву",
-    "Number or street of the branch": "Номер або вулиця відділення",
     "Branch or parcel locker": "Відділення або поштомат",
     "Choose a city and a branch of Nova Poshta": "Виберіть місто і відділення Нової пошти",
     "Nova Poshta does not answer now. Try again in a minute, or choose another delivery.": "Нова пошта зараз не відповідає. Спробуйте за хвилину або виберіть іншу доставку.",
     "Cash on delivery is not for this way of delivery. Choose another way to pay.": "Накладений платіж недоступний для цього способу доставки. Виберіть інший спосіб оплати.",
     "Cash On Delivery": "Накладений платіж",
-    "Choose": "Виберіть"
+    "not needed, it narrows the search": "необов'язково, звужує пошук",
+    "Number or street": "Номер або вулиця",
+    "Write the number or the street of the branch, or choose a city first": "Напишіть номер або вулицю відділення, або спершу виберіть місто"
 }

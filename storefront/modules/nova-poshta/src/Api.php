@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Laragento\Modules\ModuleException;
 
-/** The cities and the branches from the API of Nova Poshta, https://developers.novaposhta.ua. What is found is kept for some time: the lists change rarely */
+/** The cities and the branches from the API of Nova Poshta, https://developers.novaposhta.ua. What is found is kept in the cache of Laravel for a day: the lists change rarely */
 class Api
 {
     /** @return array<int, array{ref: string, name: string}> the cities and villages by the first letters of the name; ref is the city of the delivery */
@@ -25,17 +25,23 @@ class Api
         });
     }
 
-    /** @return array<int, array{ref: string, name: string}> the working branches and parcel lockers of a city, by a number or a part of the address */
-    public function branches(string $city, string $text = ''): array
+    /**
+     * The working branches and parcel lockers by a number or a part of the address: of a city, or of the whole country when no city is given
+     *
+     * @return array<int, array{ref: string, name: string, city: string}>
+     */
+    public function branches(string $city = '', string $text = ''): array
     {
-        if (! $this->isRef($city)) {
+        $text = mb_strtolower(mb_substr(trim($text), 0, 50));
+        $city = $this->isRef($city) ? $city : '';
+        // the whole country only with something to look for
+        if ($city === '' && mb_strlen($text) < 2) {
             return [];
         }
-        $text = mb_substr(trim($text), 0, 50);
 
-        return Cache::remember('nova-poshta:branches:'.md5("{$city}|".mb_strtolower($text)), now()->addHour(), fn () => array_values(array_map(
-            fn (array $one) => ['ref' => (string) $one['Ref'], 'name' => (string) $one['Description']],
-            array_filter($this->ask('getWarehouses', ['CityRef' => $city, 'FindByString' => $text, 'Limit' => '50', 'Page' => '1']), $this->isOffered(...))
+        return Cache::remember('nova-poshta:branches:'.md5("{$city}|{$text}"), now()->addDay(), fn () => array_values(array_map(
+            fn (array $one) => ['ref' => (string) $one['Ref'], 'name' => (string) $one['Description'], 'city' => (string) ($one['CityDescription'] ?? '')],
+            array_filter($this->ask('getWarehouses', array_filter(['CityRef' => $city, 'FindByString' => $text]) + ['Limit' => '50', 'Page' => '1']), $this->isOffered(...))
         )));
     }
 
@@ -46,7 +52,7 @@ class Api
             return null;
         }
 
-        return Cache::remember("nova-poshta:branch:{$ref}", now()->addHour(), function () use ($ref) {
+        return Cache::remember("nova-poshta:branch:{$ref}", now()->addDay(), function () use ($ref) {
             $one = $this->ask('getWarehouses', ['Ref' => $ref, 'Limit' => '1'])[0] ?? null;
 
             return $one && $this->isOffered($one) ? ['ref' => (string) $one['Ref'], 'name' => (string) $one['Description'],

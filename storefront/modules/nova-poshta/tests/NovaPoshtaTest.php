@@ -44,12 +44,17 @@ class NovaPoshtaTest extends TestCase
         $this->getJson('/nova-poshta/cities?q=%D0%9B%D1%8C%D0%B2')->assertOk()->assertExactJson([['ref' => self::CITY, 'name' => 'м. Львів, Львівська обл.']]);
         $this->getJson('/nova-poshta/cities?q=%D0%9B')->assertOk()->assertExactJson([]);
         $this->getJson('/nova-poshta/branches?city='.self::CITY)->assertOk()->assertExactJson([
-            ['ref' => self::BRANCH, 'name' => 'Відділення №1: вул. Городоцька, 359'], ['ref' => self::LOCKER, 'name' => 'Поштомат №5501: вул. Наукова, 7'],
+            ['ref' => self::BRANCH, 'name' => 'Відділення №1: вул. Городоцька, 359', 'city' => 'Львів'],
+            ['ref' => self::LOCKER, 'name' => 'Поштомат №5501: вул. Наукова, 7', 'city' => 'Львів'],
         ]);
+        // without a city the whole country is searched, but only with something to look for
         $this->getJson('/nova-poshta/branches?city=nothing')->assertOk()->assertExactJson([]);
+        $this->getJson('/nova-poshta/branches?q=5')->assertOk()->assertExactJson([]);
+        $this->getJson('/nova-poshta/branches?q=%D0%9D%D0%B0%D1%83%D0%BA%D0%BE%D0%B2%D0%B0')->assertOk()->assertExactJson([['ref' => self::LOCKER, 'name' => 'Поштомат №5501: вул. Наукова, 7', 'city' => 'Львів']]);
+        $this->getJson('/nova-poshta/branches?city='.self::CITY.'&q=359')->assertOk()->assertJsonCount(1)->assertJsonPath('0.ref', self::BRANCH);
         // asked once: the second time it is from the cache
         $this->getJson('/nova-poshta/cities?q=%D0%BB%D1%8C%D0%B2')->assertOk();
-        Http::assertSentCount(2);
+        Http::assertSentCount(4);
 
         config(['nova_poshta.types' => ['branch']]);
         Cache::flush();
@@ -157,6 +162,7 @@ class NovaPoshtaTest extends TestCase
             ]]];
         }
 
-        return array_values(array_filter($branches, fn ($one) => isset($properties['Ref']) ? $one['Ref'] === $properties['Ref'] : $properties['CityRef'] === self::CITY));
+        return array_values(array_filter($branches, fn ($one) => isset($properties['Ref']) ? $one['Ref'] === $properties['Ref']
+            : ($properties['CityRef'] ?? self::CITY) === self::CITY && str_contains(mb_strtolower($one['Description']), $properties['FindByString'] ?? '')));
     }
 }
