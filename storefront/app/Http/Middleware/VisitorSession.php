@@ -24,6 +24,9 @@ class VisitorSession extends StartSession
     /** What a page asks for after it is shown: also no reason to begin a session */
     private const AFTER = ['stock', 'swatches', 'suggest', 'media', 'picture'];
 
+    /** Own tags of the store, see Laragento\Modules\Cache, and the tags that Magento clears when they change */
+    private const OF_MAGENTO = ['menu' => ['cat_c'], 'stores' => ['website', 'store_group', 'store']];
+
     public function handle($request, Closure $next)
     {
         if ($this->isWithout($request)) {
@@ -55,7 +58,8 @@ class VisitorSession extends StartSession
         if (is_array($tags) && ($seconds = (int) config('store.edge.seconds')) > 0) {
             $response->headers->set('Cache-Control', "public, max-age=0, s-maxage={$seconds}, stale-while-revalidate=".(int) config('store.edge.stale'));
             // Cloudflare clears by them, as Magento names them: cat_p_12
-            $response->headers->set('Cache-Tag', implode(',', $tags));
+            $ofMagento = array_merge(...array_map(fn (string $tag) => self::OF_MAGENTO[$tag] ?? [$tag], array_values($tags)));
+            $response->headers->set('Cache-Tag', implode(',', array_unique($ofMagento)));
         }
 
         return $response;

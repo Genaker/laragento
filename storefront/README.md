@@ -574,8 +574,17 @@ Other answers (a customer, the cart, the checkout, `/parts`) stay private. In Cl
 - in the same rule, bypass when the cookie says that the visitor has own pages: `http.cookie contains "store_visitor=own"`.
   Without it a customer would get the page of a guest.
 
-`Cache-Tag` has the tags of Magento, so the page can be cleared at Cloudflare by tag. Without clearing, keep `STORE_EDGE_SECONDS` short
-(30 to 60) and let `STORE_EDGE_STALE_SECONDS` show the old page while a new one is made.
+`Cache-Tag` has the tags of Magento, so the page can be cleared at Cloudflare by tag. The own tags of the store go there with the names
+by which Magento clears them: the menu is `cat_c`, what depends on the stores is `website`, `store_group` and `store`.
+
+- **Cloudflare Pro and above:** install [Genaker/Cloudflare-Magento](https://github.com/Genaker/Cloudflare-Magento) in Magento. It is
+  a fork of the official Cloudflare plugin: what Magento clears in its cache, it clears at Cloudflare by the same tags, one request for
+  one save. `STORE_EDGE_SECONDS` can be long then.
+- **Cloudflare Free:** 5 clearing requests a minute are too few, so nothing is cleared. Keep `STORE_EDGE_SECONDS` short (30 to 60) and
+  let `STORE_EDGE_STALE_SECONDS` show the old page while a new one is made.
+
+A cookie of somebody else, such as the ones of an analytics script, changes nothing: only the session cookie of the store and
+`store_visitor` are looked at.
 
 Pages have the tags of Magento, so Magento can clear exactly what was changed in its admin panel. Nothing is installed in Magento for
 this: its own module for Varnish (`Magento_CacheInvalidate`) sends the tags of whatever was saved, with the HTTP method `PURGE`, and the

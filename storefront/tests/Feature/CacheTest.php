@@ -52,7 +52,14 @@ class CacheTest extends TestCase
         $this->visit(self::BAG, 'MISS')->assertHeaderMissing('Cache-Tag');
         config(['store.edge.seconds' => 600]);
         $page = $this->visit(self::BAG, 'HIT')->assertHeader('Cache-Control', 'max-age=0, public, s-maxage=600, stale-while-revalidate=30');
-        $this->assertContains('cat_p_'.$this->id('24-MB01'), explode(',', $page->headers->get('Cache-Tag')));
+        $tags = explode(',', $page->headers->get('Cache-Tag'));
+        $this->assertContains('cat_p_'.$this->id('24-MB01'), $tags);
+        $this->assertContains('review_block', $tags);
+        // the menu is cleared by any category, the root category by a store
+        $this->assertEqualsCanonicalizing(['cat_c', 'store_group'], array_values(array_intersect($tags, ['cat_c', 'store_group', 'menu', 'stores'])));
+        // cookies of somebody else, such as the ones of an analytics script, do not make a visitor special
+        $this->assertSame($page->getContent(), $this->withUnencryptedCookie('_ga', 'GA1.1.1')->get(self::BAG)->assertHeader('Cache-Tag')->getContent());
+        $this->assertSame([], $this->app['session']->all());
         // not what is counted each time
         $this->visit('/gear/bags.html?price[from]=17', 'SKIP')->assertHeaderMissing('Cache-Tag');
     }
