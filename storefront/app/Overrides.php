@@ -42,7 +42,7 @@ class Overrides
     public function find(string $name): ?string
     {
         $name = trim(str_replace('/', '\\', $name), '\\');
-        foreach (['', 'Laragento\Modules\\', 'App\\', 'App\Http\Controllers\\', 'App\Pages\\', 'App\B2B\\'] as $namespace) {
+        foreach (['', 'Laragento\Modules\\', 'App\\', 'App\Http\Controllers\\', 'App\Pages\\', ...config('store.module_namespaces', [])] as $namespace) {
             if (class_exists($namespace.$name)) {
                 return $namespace.$name;
             }

@@ -85,7 +85,7 @@ jobs:
           MAGENTO_ROOT: ""
         run: |
           composer install --no-interaction --no-progress
-          vendor/bin/pint --test app bootstrap/app.php config database routes tests
+          vendor/bin/pint --test app bootstrap/app.php config database routes tests modules
           vendor/bin/phpunit --fail-on-skipped --fail-on-risky
           # the ordinary store must work the same when the features are on and nobody uses them
           STORE_ENTERPRISE=gift-cards,store-credit,points,shopping-lists,b2b vendor/bin/phpunit --fail-on-skipped --fail-on-risky

@@ -3,6 +3,8 @@
          bootstrap="vendor/autoload.php" colors="true">
     <testsuites>
         <testsuite name="Store"><directory>tests/Feature</directory></testsuite>
+        <!-- the tests of the modules that are installed; only the store: the option testsuite with "Store" -->
+        <testsuite name="B2B"><directory>modules/b2b/tests</directory></testsuite>
     </testsuites>
     <php>
         <!-- the database is the one of .env, or of the environment; every test takes back what it has written -->

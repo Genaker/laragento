@@ -237,6 +237,32 @@ Event::listen(function (DeliveryFound $found) {
 The API sends the same events. After a change of a listener for `PricesFound` clear the cache; filters and sorting by price still use
 the price index of Magento. An order that is made in Magento itself sends nothing here.
 
+### Modules
+
+A larger feature is a package of Composer in the folder `modules/`, with its own classes, routes, config, migrations, templates, translations and
+tests. B2B is one: `modules/b2b`. The store has a "path" repository for `modules/*` in `composer.json`, so a module is installed and removed as
+any other package, and its provider is found by Laravel itself:
+
+```
+composer require genaker/laragento-b2b:@dev     # then: php artisan migrate
+composer remove genaker/laragento-b2b           # its tables stay
+```
+
+The store does not know its modules. A module uses the same things as your own code, in its provider:
+
+| | |
+|---|---|
+| Features for `STORE_ENTERPRISE` | Add the names to `enterprise.features` and words for several to `enterprise.groups` of the config, in `register()` |
+| Events and slots | `Event::listen(...)` and `Slots::add(...)`, as above |
+| A page that must not be shown, or not be cached for others | Listen to `App\Events\PageAsked`: set `$asked->answer`, or mark the request as `personal` |
+| Routes | In `$this->app->booted(...)`, in the group `web`: they come after the ones of the store, and a route with the same address replaces it |
+| Templates | `View::addLocation(...)`: a theme can have its own copy of each |
+| Tables of the admin panel | Add the classes to `admin.grids` of the config |
+| Translations, migrations, config | `loadJsonTranslationsFrom()`, `loadMigrationsFrom()`, `mergeConfigFrom()` of Laravel |
+| Tests | A test suite in `phpunit.xml`; `vendor/bin/phpunit --testsuite Store` runs only the store |
+
+`Laragento\B2B\B2BProvider` is the example of all of it.
+
 ## Inside
 
 | | |
@@ -503,12 +529,13 @@ The migrations make the tables `laragento_*` in the database of Magento, next to
 | `login-only` | A visitor sees only the login, the registration and the contact page | |
 | `approval` | A request in place of the registration | Account requests: approve, reject, or make a customer without a request |
 
-B2B is a module of its own, in `app/B2B`: the store itself has only its provider, one middleware and one line in the routes.
+B2B is a module of its own: the Composer package `genaker/laragento-b2b` in the folder `modules/b2b`, see [Modules](#modules). The store works without it:
+`composer remove genaker/laragento-b2b` takes B2B away, `composer require genaker/laragento-b2b:@dev` brings it back.
 
 `b2b` is one word for `customer-prices`, `customer-catalog`, `quick-order`, `min-order`, `company-addresses`, `payment-terms`, `quote-requests`, `matrix`,
 `po-number`, `delivery-date`, `company-methods`, `shared-lists` and `units`.
 `login-only` and `approval` are always written apart, because they close the store, and `order-approval` too, because it stops orders.
-The list is read in `config/enterprise.php`.
+The features of the store are in `config/enterprise.php`; a module adds its own to that list.
 
 Gift cards can be sold: make a virtual product in Magento and write its SKU into `STORE_GIFT_CARDS`. When the order is paid, the customer gets a card for the price of the product.
 
@@ -555,7 +582,7 @@ the sitemap and the API, its page is not found, and it cannot be bought.
   canceled. An admin can release it too. Orders of those who approve do not wait, and neither do orders of a company where nobody can approve. An order that must wait cannot be paid online.
 
 - **Ways to pay and of delivery**: everything ticked is no rule, so what is added to the store later is there too. "Pay later by invoice" is not in the list, its days switch it on. A way of
-  delivery from your own listener needs a line in `deliveries` of `config/b2b.php`.
+  delivery from your own listener needs a line in `deliveries` of `config/b2b.php` (copy it from `modules/b2b/config/b2b.php`).
 - **Units** are for people: the cart, the stock and the order have pieces, as in Magento, so a box of 12 is 12 pieces. The price of a unit is the price of one piece from that quantity.
   Units of a configurable product are for all its variants. In the API and in "Quick Order" quantities are pieces.
 - **The history of an order** has all of it as comments: the number and the day of delivery, until when it must be paid, the units, and who approved or rejected the order. So the admin panel of Magento

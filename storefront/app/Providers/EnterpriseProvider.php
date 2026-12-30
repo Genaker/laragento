@@ -15,7 +15,7 @@ use Laragento\Events\OrderPlaced;
 use Laragento\Events\OrderPlacing;
 use Laragento\Events\TotalsCounted;
 
-/** Gift cards, store credit and points: STORE_ENTERPRISE in .env; B2B is in app/B2B. What is off is not here at all: no listeners, no pages, no queries */
+/** Gift cards, store credit and points: STORE_ENTERPRISE in .env; B2B is the module modules/b2b. What is off is not here at all: no listeners, no pages, no queries */
 class EnterpriseProvider extends ServiceProvider
 {
     public function boot(): void

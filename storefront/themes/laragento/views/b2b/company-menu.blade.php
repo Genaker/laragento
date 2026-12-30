@@ -1,1 +1,0 @@
-@if (($customer = app(App\Shop::class)->customer()) && app(App\B2B\Companies::class)->ofCustomer($customer->entity_id)?->role->canSee())<a href="{{ route('company') }}" @class(['block border-l-2 px-4 py-2 hover:no-underline', 'border-ink font-semibold' => request()->routeIs('company*'), 'border-transparent' => ! request()->routeIs('company*')])>{{ __('My Company') }}</a>@endif

@@ -129,11 +129,9 @@ if (app(Features::class)->all()) {
     });
 }
 
-require app_path('B2B/routes.php');
-
 if (config('admin.path') !== '') {
     require __DIR__.'/admin.php';
 }
 
-// products, categories and pages: Magento knows what is at the address
-Route::get('{path}', [PageController::class, 'show'])->where('path', '.*')->name('page');
+// products, categories and pages: Magento knows what is at the address. It is asked last, also after the routes that modules add later
+Route::get('{path}', [PageController::class, 'show'])->where('path', '.*')->name('page')->fallback();

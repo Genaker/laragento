@@ -1,6 +1,6 @@
 <?php
 
-use App\B2B\Http\Entrance;
+use App\Http\Middleware\AskPage;
 use App\Http\Middleware\CheckCaptcha;
 use App\Http\Middleware\ClearCache;
 use App\Http\Middleware\Compress;
@@ -20,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(web: __DIR__.'/../routes/web.php', api: __DIR__.'/../routes/api.php', commands: __DIR__.'/../routes/console.php')
     ->withMiddleware(fn (Middleware $middleware) => $middleware
         ->prepend([Compress::class, ClearCache::class])
-        ->web(append: [UseStoreView::class, Entrance::class, PageCache::class])
+        ->web(append: [UseStoreView::class, AskPage::class, PageCache::class])
         ->alias(['captcha' => CheckCaptcha::class]))
     ->withExceptions(function (Exceptions $exceptions): void {
         // the API answers with JSON also about mistakes, whatever the client accepts

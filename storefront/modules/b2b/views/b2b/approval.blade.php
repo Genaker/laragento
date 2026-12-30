@@ -1,0 +1,2 @@
+{{-- in the slots account.order and admin.order --}}
+@if ($approval = app(Laragento\B2B\OrderApprovals::class)->find($order['number']))<div class="mt-4 rounded-2xl bg-white p-6"><p>{{ __('Approval of the company') }}: <b>{{ ['waiting' => $approval->is_held ? __('Waiting') : __('Not needed any more'), 'approved' => __('Approved'), 'rejected' => __('Rejected')][$approval->state] }}</b></p>@if ($approval->comment)<p class="mt-2 whitespace-pre-line break-words">{{ $approval->comment }}</p>@endif</div>@endif

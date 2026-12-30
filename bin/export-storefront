@@ -40,7 +40,8 @@ foreach ($copies as $from => $to) {
 
 $composer = json_decode(file_get_contents("{$target}/composer.json"), true, flags: JSON_THROW_ON_ERROR);
 $composer['require']['genaker/laragento'] = "^{$found[1]}";
-unset($composer['repositories'], $composer['autoload-dev']['classmap']);
+// the library comes from Packagist; the modules of the store stay packages in its folder modules/
+unset($composer['repositories']['laragento'], $composer['autoload-dev']['classmap']);
 file_put_contents("{$target}/composer.json", json_encode($composer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
 $readme = str_replace('](../README.md', '](https://github.com/Genaker/laragento/blob/main/README.md', file_get_contents("{$target}/README.md"));
 file_put_contents("{$target}/README.md", $readme);

@@ -4,7 +4,6 @@ namespace Tests;
 
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Laragento\Modules\MagentoPassword;
 
 /** Everything of STORE_ENTERPRISE is on in the tests that use this. In all the others it is off, so they show that nothing of it is there by default */
@@ -29,7 +28,9 @@ trait Enterprise
             [$_SERVER, $_ENV] = $before;
         }
         // before the transaction of the test: MySQL ends it when a table is made
-        Schema::hasTable('laragento_company_order') || Artisan::call('migrate', ['--force' => true]);
+        $migrator = $app->make('migrator');
+        $ran = $migrator->repositoryExists() ? count($migrator->getRepository()->getRan()) : 0;
+        count($migrator->getMigrationFiles([database_path('migrations'), ...$migrator->paths()])) > $ran && Artisan::call('migrate', ['--force' => true]);
 
         return $app;
     }

@@ -1,0 +1,3 @@
+{{-- in the slot product.form --}}
+@php($units = app(Laragento\B2B\Units::class)->of($product['id']))
+@if ($units->isNotEmpty() && $product['in_stock'] && in_array($product['type'], ['simple', 'virtual', 'configurable'], true))<label class="mb-4 block">{{ __('Unit') }}<select class="field" name="unit"><option value="0">{{ __('Piece') }}</option>@foreach ($units as $unit)<option value="{{ $unit->id }}">{{ $unit->name }}, {{ __(':count pcs', ['count' => $unit->qty]) }}@if ($unit->price !== null), {{ __(':price each', ['price' => $shop->money((float) $unit->price)]) }}@endif</option>@endforeach</select></label>@endif
