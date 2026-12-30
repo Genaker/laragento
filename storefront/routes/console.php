@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Emails;
+use Laragento\Modules\ModuleException;
 use Laragento\Modules\Payments;
+use Laragento\Search\ElasticIndexer;
 use Laravel\Pulse\PulseServiceProvider;
 use Laravel\Telescope\TelescopeServiceProvider;
 
@@ -116,6 +118,22 @@ Artisan::command('laragento:payments:confirm {number} {transaction : from the ba
 Artisan::command('laragento:payments:decline {number} {why=The payment was declined}', function (string $number, string $why) {
     $this->line(Payments::make()->decline($number, $why));
 })->purpose('The bank has not given the money: the order is canceled');
+
+// what "bin/magento indexer:reindex catalogsearch_fulltext" does, when Magento has not done it
+Artisan::command('laragento:search:reindex {--store=* : IDs or codes of store views; without it all of them}', function () {
+    try {
+        $stores = $this->option('store');
+        $done = $stores ? array_combine($stores, array_map(fn ($store) => ElasticIndexer::make()->reindex(ctype_digit($store) ? (int) $store : $store), $stores))
+            : ElasticIndexer::make()->reindexAll();
+    } catch (ModuleException $failure) {
+        $this->error($failure->getMessage());
+
+        return 1;
+    }
+    foreach ($done as $store => $count) {
+        $this->line("Store view {$store}: {$count} products");
+    }
+})->purpose('Fill the search index of Magento in Elasticsearch or OpenSearch again, without Magento');
 
 // Pulse, Telescope and the queue have their own file of SQLite: "php artisan migrate" would write to the database of Magento
 Artisan::command('laragento:tools:install', function () {

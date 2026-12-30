@@ -505,8 +505,22 @@ GitHub checks that `PostgresEngine` finds the same products for one word as Mage
 them; Magento also adds the ones with any of them. Typos and search by meaning work only in Magento.
 
 `ElasticEngine` asks the server with one HTTP request and needs no client library. When this application sees the server at another address
-than Magento does, give it: `new ElasticEngine('http://opensearch:9200')`. When the server does not answer in two seconds, the simple search
+than Magento does, give it: `ElasticServer::make()->at('http://opensearch:9200')`. When the server does not answer in two seconds, the simple search
 answers. It is the right one for MySQL with more than some thousands of products: there the simple search reads all the texts.
+
+When Magento has not filled the index, or it is not there at all, `ElasticIndexer` does it without Magento:
+
+```php
+ElasticIndexer::make()->reindex('default');   // one store view, returns how many products are in the index
+ElasticIndexer::make()->reindexAll();         // all store views
+```
+
+It is what `bin/magento indexer:reindex catalogsearch_fulltext` does: the same alias and name of the index (`magento2_product_1_v8` after
+`_v7`), the same fields in a document — the attributes that Magento searches, filters and sorts by, the names of their options, the words of the
+products inside a configurable, grouped or bundle one, categories with positions, prices of each customer group — so Magento and Luma read the result
+too. The settings and the fields of the index are copied from the one that Magento has made; without it they are the ones Magento starts with. The new
+index takes the place of the old one in one step when it is full, so the search always answers. Two things are not written: the titles of the options of a
+bundle product (`options`) and the tax class of a product that has none.
 
 An engine of your own needs two methods. Filters, prices and pages are ready; if your engine counts them itself, write `products()` too.
 

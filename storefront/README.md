@@ -418,6 +418,17 @@ The store finds products where Magento does (`STORE_SEARCH=auto`):
 | [Postgres Search](https://github.com/Genaker/postgento-search) | reads its index in the database |
 | something else, or the server does not answer | reads the texts of the catalog from the tables, on MySQL and PostgreSQL |
 
+The index is the work of Magento. When Magento has not filled it — the indexer of Magento is switched off, or the catalog is changed in another way —
+the store does it:
+
+```bash
+php artisan laragento:search:reindex              # all store views
+php artisan laragento:search:reindex --store=default --store=2
+```
+
+It writes the same index with the same fields as `bin/magento indexer:reindex catalogsearch_fulltext`, so Magento reads it too, and puts it in the place
+of the old one only when it is full. In PHP: `ElasticIndexer::make()->reindex('default')`, see the library.
+
 Only the found products come from the index: the filters, the prices and the stock are read from the tables, so they are as fresh as on a category page.
 `STORE_SEARCH=database` always reads the tables. `STORE_SEARCH_ADDRESS=http://opensearch:9200` is for a server that the store sees at another
 address than Magento does.

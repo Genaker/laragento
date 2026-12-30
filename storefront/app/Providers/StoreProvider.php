@@ -22,6 +22,7 @@ use Laragento\Modules\Search;
 use Laragento\Modules\Tokens;
 use Laragento\Search\DatabaseEngine;
 use Laragento\Search\ElasticEngine;
+use Laragento\Search\ElasticServer;
 use PDO;
 
 class StoreProvider extends ServiceProvider
@@ -133,7 +134,8 @@ class StoreProvider extends ServiceProvider
     protected function bootSearch(): void
     {
         // the first engine that is ready answers: this one is ready only when Magento itself searches in Elasticsearch or OpenSearch
-        Search::make()->using(config('store.search') === 'database' ? new DatabaseEngine : new ElasticEngine(config('store.search_address')));
+        ElasticServer::make()->at(config('store.search_address'));
+        Search::make()->using(config('store.search') === 'database' ? new DatabaseEngine : new ElasticEngine);
     }
 
     protected function bootCache(): void
