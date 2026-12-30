@@ -27,6 +27,8 @@ class Content extends Module
 
     private const PRODUCTS = 'Magento\CatalogWidget\Block\Product\ProductsList';
 
+    private ?\Closure $who = null;
+
     /** @return array{id: int, identifier: string, title: string, heading: ?string, meta_title: string, meta_description: ?string, parts: array}|null */
     public function page(int|string $page, int|string|null $store = null, int $group = 0): ?array
     {
@@ -163,11 +165,25 @@ class Content extends Module
         return $this->withProducts($this->read((string) $text, $storeId, 0), $storeId, $group);
     }
 
-    /** The widgets of products get what is in the shop now, with the prices of the customer group */
+    /**
+     * The products of widgets, with their prices and stock, are kept too, as the texts are: Content::make()->keepProducts(fn () => 'all')
+     *
+     * @param  (\Closure(): ?string)|null  $who  a name for the visitors who see the same products and prices (the customer group and the store view are
+     *                                           added to it), null for a visitor with own prices: for that one they are read now
+     */
+    public function keepProducts(?\Closure $who): void
+    {
+        $this->who = $who;
+    }
+
+    /** The widgets of products get what is in the shop, with the prices of the customer group */
     protected function withProducts(array $parts, int $storeId, int $group): array
     {
-        $ids = array_merge([], ...array_column($parts, 'ids'));
-        $cards = $ids ? array_column(Products::make()->cards(array_values(array_unique($ids)), $group, $storeId), null, 'id') : [];
+        $ids = array_values(array_unique(array_merge([], ...array_column($parts, 'ids'))));
+        $read = fn () => array_column(Products::make()->cards($ids, $group, $storeId), null, 'id');
+        $who = $ids && $this->who ? ($this->who)() : null;
+        // a kept card has the tag of its product: it is new when Magento says that the product has changed
+        $cards = $ids ? ($who === null ? $read() : Cache::make()->remember(Cache::DATA, 'cms.products.'.md5(implode(',', $ids)).".{$storeId}.{$group}.{$who}", $read)) : [];
         $shown = [];
         foreach ($parts as $part) {
             if ($part['type'] === 'products') {

@@ -191,6 +191,20 @@ class CacheTest extends TestCase
         $this->assertSame([0, 0, 0, 0], [$about('cms_page_store'), $about('cms_block_store'), $about('layout_link as'), $about('catalog_category_product')]);
         $this->assertGreaterThan(0, $about('catalog_product_index_price'));
 
+        // the products of the widgets are kept too when the application says so, until their tag is cleared; not for a visitor with own prices
+        Content::make()->keepProducts(fn () => 'all');
+        $this->assertEquals($without, $read());
+        $this->assertEquals($without, $read());
+        $this->assertSame(0, $about('catalog_product_index_price') + $about('cataloginventory_stock'));
+        $product = array_values(array_filter($without['parts'], fn ($part) => $part['type'] === 'products'))[0]['items'][0]['id'];
+        Cache::make()->clearTags(["cat_p_{$product}"]);
+        $read();
+        $this->assertGreaterThan(0, $about('catalog_product_index_price'));
+        Content::make()->keepProducts(fn () => null);
+        $read();
+        $this->assertGreaterThan(0, $about('catalog_product_index_price'));
+        Content::make()->keepProducts(null);
+
         // saved in the admin panel of Magento: the new text is there at once
         DB::table('cms_page')->where('page_id', $without['id'])->update(['title' => 'Another title', 'update_time' => '2031-01-01 00:00:00']);
         $this->assertSame('Another title', $read()['title']);

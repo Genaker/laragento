@@ -16,6 +16,7 @@ use Illuminate\Support\ServiceProvider;
 use Laragento\DB;
 use Laragento\Modules\Cache;
 use Laragento\Modules\Categories;
+use Laragento\Modules\Content;
 use Laragento\Modules\Inventory;
 use Laragento\Modules\Payments;
 use Laragento\Modules\Search;
@@ -141,6 +142,8 @@ class StoreProvider extends ServiceProvider
     protected function bootCache(): void
     {
         $types = config('store.cache');
+        // a CMS page or block is kept whole, with the products of its widgets; a customer with own prices or an own catalog gets them read now
+        Content::make()->keepProducts(fn () => $this->app->make('request')->attributes->get('personal') ? null : 'all');
         Cache::make()->using($types ? $this->app->make('cache')->store() : null, config('store.cache_seconds'), $types);
     }
 }
