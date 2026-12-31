@@ -285,6 +285,9 @@ class CheckoutTest extends TestCase
         $countries = Addresses::make()->countries();
         $this->assertSame('California', $countries['US']['regions'][12]);
         $this->assertSame('Ukraine', $countries['UA']['name']);
+        // the Netherlands Antilles are not there since 2010, and Curaçao would be in the list twice
+        $this->assertArrayNotHasKey('AN', $countries);
+        $this->assertSame(array_values(array_unique(array_column($countries, 'name'))), array_column($countries, 'name'));
     }
 
     // the API

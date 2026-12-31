@@ -129,6 +129,76 @@ class ElasticListingTest extends TestCase
         $this->assertSame('_score', $question['sort'][0]);
     }
 
+    public function test_products_with_the_same_place_are_sorted_by_the_number_of_their_id(): void
+    {
+        $this->server->answer = $this->answer(26, [], []);
+        Categories::make()->products(21);
+        Categories::make()->products(21, sort: 'position,-id');
+        foreach (['asc', 'desc'] as $place => $direction) {
+            // "10" is before "2" in a text
+            $last = $this->server->sent[$place][1]['sort'][1]['_script'];
+            $this->assertSame(['number', $direction], [$last['type'], $last['order']]);
+        }
+        $ids = fn (string $sort) => array_column($this->fromTables(fn () => Categories::make()->products(4, sort: $sort, perPage: 100, fields: 'items.id'))['items'], 'id');
+        $this->assertGreaterThan(5, count($ids('position,-id')));
+        $places = DB::table('catalog_category_product')->where('category_id', 4)->pluck('position', 'product_id');
+        $sorted = fn (array $ids, int $sign) => collect($ids)->sort(fn ($a, $b) => [$places[$a], $sign * $a] <=> [$places[$b], $sign * $b])->values()->all();
+        $this->assertSame($sorted($ids('position'), 1), $ids('position'));
+        $this->assertSame($sorted($ids('position,-id'), -1), $ids('position,-id'));
+    }
+
+    public function test_numbers_that_only_who_asks_for_them_gets(): void
+    {
+        $fields = ['total', 'steps', 'categories', 'narrowed'];
+        $tables = $this->fromTables(fn () => Categories::make()->products(21, ['color' => [self::BLACK]], fields: $fields));
+        $this->assertSame($tables['total'], array_sum($tables['steps']));
+        $this->assertSame($tables['total'], $tables['categories'][21]);
+        $colors = array_column(array_column($tables['narrowed'], null, 'code')['color']['options'], 'count', 'id');
+        // everything that is left is black
+        $this->assertSame($tables['total'], $colors[self::BLACK]);
+        $this->assertSame($tables['total'], max($colors));
+        $this->assertArrayNotHasKey('steps', $this->fromTables(fn () => Categories::make()->products(21)));
+
+        $this->server->answer = $this->answer(26, ['color' => [[self::BLACK, 26], [50, 11]]], []);
+        $this->server->answer['aggregations']['all'] += ['#steps' => ['buckets' => [['key' => 29.0, 'doc_count' => 20], ['key' => 45.0, 'doc_count' => 6]]], '#categories' => ['buckets' => [['key' => 21, 'doc_count' => 26]]]];
+        $found = Categories::make()->products(21, ['color' => [self::BLACK]], fields: $fields);
+        $this->assertSame([[29 => 20, 45 => 6], [21 => 26]], [$found['steps'], $found['categories']]);
+        $this->assertSame([self::BLACK => 26, 50 => 11], array_column(array_column($found['narrowed'], null, 'code')['color']['options'], 'count', 'id'));
+    }
+
+    public function test_several_categories_are_one_request(): void
+    {
+        $one = $this->answer(26, [], []);
+        $this->server->answer = ['responses' => [$one, ['error' => 'no such index'], array_replace_recursive($one, ['aggregations' => ['all' => ['doc_count' => 5]]])]];
+        $found = Categories::make()->productsOfMany([21, 4, 23, 21], perPage: 2, fields: ['items.id', 'total']);
+        $this->assertCount(1, $this->server->sent);
+        $this->assertStringEndsWith('/_msearch', $this->server->sent[0][0]);
+        $lines = explode("\n", trim($this->server->sent[0][1]));
+        $this->assertSame([[21], [4], [23]], array_map(fn ($line) => [json_decode($line, true)['query']['bool']['filter'][0]['term']['category_ids']], [$lines[1], $lines[3], $lines[5]]));
+        $this->assertSame([21, 4, 23], array_keys($found));
+        $this->assertSame([26, 5], [$found[21]['total'], $found[23]['total']]);
+        $this->assertSame($this->ids, array_column($found[21]['items'], 'id'));
+        // the one without an answer is read from the tables
+        $this->assertSame($this->fromTables(fn () => Categories::make()->products(4, perPage: 2, fields: ['items.id', 'total'])), $found[4]);
+    }
+
+    public function test_only_the_ids_are_the_same_products(): void
+    {
+        $of = fn (string $fields) => array_column($this->fromTables(fn () => Categories::make()->products(4, perPage: 100, fields: $fields))['items'], 'id');
+        $this->assertNotEmpty($of('items.id'));
+        $this->assertSame($of('items'), $of('items.id'));
+    }
+
+    public function test_a_list_of_products_with_another_visibility(): void
+    {
+        $id = $this->ids[0];
+        $attribute = DB::table('eav_attribute')->where('attribute_code', 'visibility')->where('entity_type_id', 4)->value('attribute_id');
+        DB::table('catalog_product_entity_int')->where('entity_id', $id)->where('attribute_id', $attribute)->update(['value' => 2]);
+        $list = fn (array $more) => $this->fromTables(fn () => Categories::make()->list($this->ids, ...$more))['total'];
+        // "Catalog" is not found by a search
+        $this->assertSame([1, 2], [$list([]), $list(['visibility' => [2, 4]])]);
+    }
+
     private function fromTables(\Closure $read): array
     {
         Categories::make()->using(null);

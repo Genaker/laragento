@@ -1,0 +1,7 @@
+{
+  bag: products(search: "bag", pageSize: 50) { items { sku } }
+  tank: products(search: "tank", pageSize: 50) { items { sku } }
+  yoga: products(search: "yoga", pageSize: 50) { items { sku } }
+  hoodie: products(search: "hoodie", pageSize: 50) { items { sku } }
+  pant: products(search: "pant", pageSize: 50) { items { sku } }
+}

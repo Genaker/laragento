@@ -1,0 +1,243 @@
+{
+    "data": {
+        "products": {
+            "items": [
+                {
+                    "__typename": "GroupedProduct",
+                    "uid": "NTI=",
+                    "sku": "24-WG085_Group",
+                    "name": "Set of Sprite Yoga Straps",
+                    "url_key": "set-of-sprite-yoga-straps",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 14,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 14,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 14,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 14,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/l/u/luma-yoga-strap-set.jpg",
+                        "label": "Set of Sprite Yoga Straps"
+                    },
+                    "url_suffix": ".html",
+                    "special_price": null,
+                    "special_to_date": null,
+                    "new_to_date": null,
+                    "meta_title": null,
+                    "meta_keyword": null,
+                    "meta_description": null,
+                    "canonical_url": null,
+                    "rating_summary": 0,
+                    "review_count": 0,
+                    "description": {
+                        "html": "<p>Great set of Sprite Yoga Straps for every stretch and hold you need. There are three straps in this set: 6', 8' and 10'.</p>\n<ul>\n<li> 100% soft and durable cotton.\n<li> Plastic cinch buckle is easy to use.\n<li> Choice of three natural colors made from phthalate and heavy metal free dyes.\n</ul>"
+                    },
+                    "short_description": {
+                        "html": ""
+                    },
+                    "image": {
+                        "url": "/media/catalog/product/l/u/luma-yoga-strap-set.jpg",
+                        "label": "Set of Sprite Yoga Straps"
+                    },
+                    "media_gallery": [
+                        {
+                            "__typename": "ProductImage",
+                            "url": "/media/catalog/product/l/u/luma-yoga-strap-set.jpg",
+                            "label": "Image",
+                            "position": 1,
+                            "disabled": false
+                        }
+                    ],
+                    "categories": [
+                        {
+                            "uid": "Mw==",
+                            "name": "Gear",
+                            "url_path": "gear",
+                            "level": 2,
+                            "position": 4,
+                            "breadcrumbs": null
+                        },
+                        {
+                            "uid": "NQ==",
+                            "name": "Fitness Equipment",
+                            "url_path": "gear/fitness-equipment",
+                            "level": 3,
+                            "position": 2,
+                            "breadcrumbs": [
+                                {
+                                    "category_uid": "Mw==",
+                                    "category_name": "Gear",
+                                    "category_level": 2,
+                                    "category_url_path": "gear"
+                                }
+                            ]
+                        }
+                    ],
+                    "related_products": [],
+                    "upsell_products": [],
+                    "crosssell_products": [],
+                    "reviews": {
+                        "items": [],
+                        "page_info": {
+                            "current_page": 1,
+                            "page_size": 5,
+                            "total_pages": 0
+                        }
+                    },
+                    "items": [
+                        {
+                            "qty": 1,
+                            "position": 0,
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MzM=",
+                                "sku": "24-WG085",
+                                "name": "Sprite Yoga Strap 6 foot",
+                                "url_key": "sprite-yoga-strap-6-foot",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 14,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 14,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 14,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 14,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/l/u/luma-yoga-strap.jpg",
+                                    "label": "Sprite Yoga Strap 6 foot"
+                                }
+                            }
+                        },
+                        {
+                            "qty": 1,
+                            "position": 1,
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MzQ=",
+                                "sku": "24-WG086",
+                                "name": "Sprite Yoga Strap 8 foot",
+                                "url_key": "sprite-yoga-strap-8-foot",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 17,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 17,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 17,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 17,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/l/u/luma-yoga-strap.jpg",
+                                    "label": "Sprite Yoga Strap 8 foot"
+                                }
+                            }
+                        },
+                        {
+                            "qty": 1,
+                            "position": 2,
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MzU=",
+                                "sku": "24-WG087",
+                                "name": "Sprite Yoga Strap 10 foot",
+                                "url_key": "sprite-yoga-strap-10-foot",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 21,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 21,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 21,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 21,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/l/u/luma-yoga-strap.jpg",
+                                    "label": "Sprite Yoga Strap 10 foot"
+                                }
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

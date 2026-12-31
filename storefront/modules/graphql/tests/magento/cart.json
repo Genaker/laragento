@@ -1,0 +1,113 @@
+{
+    "data": {
+        "cart": {
+            "total_quantity": 6,
+            "is_virtual": false,
+            "email": null,
+            "applied_coupons": null,
+            "items": [
+                {
+                    "__typename": "SimpleCartItem",
+                    "quantity": 2,
+                    "product": {
+                        "sku": "24-MB01",
+                        "name": "Joust Duffle Bag",
+                        "url_key": "joust-duffle-bag",
+                        "thumbnail": {
+                            "url": "/media/catalog/product/m/b/mb01-blue-0.jpg",
+                            "label": "Joust Duffle Bag"
+                        }
+                    },
+                    "prices": {
+                        "price": {
+                            "value": 34,
+                            "currency": "USD"
+                        },
+                        "row_total": {
+                            "value": 68
+                        },
+                        "total_item_discount": {
+                            "value": 0
+                        }
+                    }
+                },
+                {
+                    "__typename": "ConfigurableCartItem",
+                    "quantity": 1,
+                    "product": {
+                        "sku": "MH01",
+                        "name": "Chaz Kangeroo Hoodie",
+                        "url_key": "chaz-kangeroo-hoodie",
+                        "thumbnail": {
+                            "url": "/media/catalog/product/m/h/mh01-gray_main_25.jpg",
+                            "label": "Chaz Kangeroo Hoodie"
+                        }
+                    },
+                    "prices": {
+                        "price": {
+                            "value": 52,
+                            "currency": "USD"
+                        },
+                        "row_total": {
+                            "value": 52
+                        },
+                        "total_item_discount": {
+                            "value": 0
+                        }
+                    },
+                    "configurable_options": [
+                        {
+                            "option_label": "Color",
+                            "value_label": "Black"
+                        },
+                        {
+                            "option_label": "Size",
+                            "value_label": "M"
+                        }
+                    ],
+                    "configured_variant": {
+                        "sku": "MH01-M-Black"
+                    }
+                },
+                {
+                    "__typename": "SimpleCartItem",
+                    "quantity": 3,
+                    "product": {
+                        "sku": "24-UG06",
+                        "name": "Affirm Water Bottle ",
+                        "url_key": "affirm-water-bottle",
+                        "thumbnail": {
+                            "url": "/media/catalog/product/u/g/ug06-lb-0.jpg",
+                            "label": "Affirm Water Bottle "
+                        }
+                    },
+                    "prices": {
+                        "price": {
+                            "value": 7,
+                            "currency": "USD"
+                        },
+                        "row_total": {
+                            "value": 21
+                        },
+                        "total_item_discount": {
+                            "value": 0
+                        }
+                    }
+                }
+            ],
+            "prices": {
+                "grand_total": {
+                    "value": 141,
+                    "currency": "USD"
+                },
+                "subtotal_excluding_tax": {
+                    "value": 141
+                },
+                "subtotal_including_tax": {
+                    "value": 141
+                },
+                "discounts": null
+            }
+        }
+    }
+}

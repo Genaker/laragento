@@ -1,0 +1,1466 @@
+{
+    "data": {
+        "products": {
+            "total_count": 48,
+            "page_info": {
+                "current_page": 1,
+                "page_size": 24,
+                "total_pages": 2
+            },
+            "aggregations": [
+                {
+                    "attribute_code": "price",
+                    "label": "Price",
+                    "count": 8,
+                    "position": null,
+                    "options": [
+                        {
+                            "label": "10-20",
+                            "value": "10_20",
+                            "count": 3
+                        },
+                        {
+                            "label": "20-30",
+                            "value": "20_30",
+                            "count": 17
+                        },
+                        {
+                            "label": "30-40",
+                            "value": "30_40",
+                            "count": 4
+                        },
+                        {
+                            "label": "40-50",
+                            "value": "40_50",
+                            "count": 6
+                        },
+                        {
+                            "label": "50-60",
+                            "value": "50_60",
+                            "count": 5
+                        },
+                        {
+                            "label": "60-70",
+                            "value": "60_70",
+                            "count": 9
+                        },
+                        {
+                            "label": "70-80",
+                            "value": "70_80",
+                            "count": 3
+                        },
+                        {
+                            "label": "90-100",
+                            "value": "90_100",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "category_uid",
+                    "label": "Category",
+                    "count": 6,
+                    "position": null,
+                    "options": [
+                        {
+                            "label": "Tops",
+                            "value": "MTI=",
+                            "count": 48
+                        },
+                        {
+                            "label": "Hoodies & Sweatshirts",
+                            "value": "MTU=",
+                            "count": 13
+                        },
+                        {
+                            "label": "Tees",
+                            "value": "MTY=",
+                            "count": 12
+                        },
+                        {
+                            "label": "Tanks",
+                            "value": "MTc=",
+                            "count": 12
+                        },
+                        {
+                            "label": "Jackets",
+                            "value": "MTQ=",
+                            "count": 11
+                        },
+                        {
+                            "label": "Eco Friendly",
+                            "value": "MzY=",
+                            "count": 8
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "color",
+                    "label": "Color",
+                    "count": 11,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Black",
+                            "value": "49",
+                            "count": 22
+                        },
+                        {
+                            "label": "Blue",
+                            "value": "50",
+                            "count": 25
+                        },
+                        {
+                            "label": "Brown",
+                            "value": "51",
+                            "count": 2
+                        },
+                        {
+                            "label": "Gray",
+                            "value": "52",
+                            "count": 8
+                        },
+                        {
+                            "label": "Green",
+                            "value": "53",
+                            "count": 17
+                        },
+                        {
+                            "label": "Lavender",
+                            "value": "54",
+                            "count": 1
+                        },
+                        {
+                            "label": "Orange",
+                            "value": "56",
+                            "count": 9
+                        },
+                        {
+                            "label": "Purple",
+                            "value": "57",
+                            "count": 6
+                        },
+                        {
+                            "label": "Red",
+                            "value": "58",
+                            "count": 21
+                        },
+                        {
+                            "label": "White",
+                            "value": "59",
+                            "count": 6
+                        },
+                        {
+                            "label": "Yellow",
+                            "value": "60",
+                            "count": 9
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "material",
+                    "label": "Material",
+                    "count": 15,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Cocona&reg; performance fabric",
+                            "value": "142",
+                            "count": 11
+                        },
+                        {
+                            "label": "Cotton",
+                            "value": "33",
+                            "count": 5
+                        },
+                        {
+                            "label": "Fleece",
+                            "value": "144",
+                            "count": 10
+                        },
+                        {
+                            "label": "Hemp",
+                            "value": "145",
+                            "count": 2
+                        },
+                        {
+                            "label": "LumaTech&trade;",
+                            "value": "147",
+                            "count": 7
+                        },
+                        {
+                            "label": "Nylon",
+                            "value": "37",
+                            "count": 10
+                        },
+                        {
+                            "label": "Lycra&reg;",
+                            "value": "148",
+                            "count": 3
+                        },
+                        {
+                            "label": "Polyester",
+                            "value": "38",
+                            "count": 32
+                        },
+                        {
+                            "label": "Rayon",
+                            "value": "39",
+                            "count": 1
+                        },
+                        {
+                            "label": "Spandex",
+                            "value": "150",
+                            "count": 1
+                        },
+                        {
+                            "label": "HeatTec&reg;",
+                            "value": "151",
+                            "count": 3
+                        },
+                        {
+                            "label": "EverCool&trade;",
+                            "value": "152",
+                            "count": 4
+                        },
+                        {
+                            "label": "Organic Cotton",
+                            "value": "153",
+                            "count": 16
+                        },
+                        {
+                            "label": "CoolTech&trade;",
+                            "value": "155",
+                            "count": 1
+                        },
+                        {
+                            "label": "Wool",
+                            "value": "158",
+                            "count": 7
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "size",
+                    "label": "Size",
+                    "count": 5,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "XS",
+                            "value": "166",
+                            "count": 48
+                        },
+                        {
+                            "label": "S",
+                            "value": "167",
+                            "count": 48
+                        },
+                        {
+                            "label": "M",
+                            "value": "168",
+                            "count": 48
+                        },
+                        {
+                            "label": "L",
+                            "value": "169",
+                            "count": 48
+                        },
+                        {
+                            "label": "XL",
+                            "value": "170",
+                            "count": 48
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "eco_collection",
+                    "label": "Eco Collection",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 40
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 8
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "performance_fabric",
+                    "label": "Performance Fabric",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 35
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 13
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "erin_recommends",
+                    "label": "Erin Recommends",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 38
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 10
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "new",
+                    "label": "New",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 36
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 12
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "sale",
+                    "label": "Sale",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 38
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 10
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "style_general",
+                    "label": "Style",
+                    "count": 14,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Insulated",
+                            "value": "116",
+                            "count": 5
+                        },
+                        {
+                            "label": "Jacket",
+                            "value": "117",
+                            "count": 1
+                        },
+                        {
+                            "label": "Lightweight",
+                            "value": "119",
+                            "count": 6
+                        },
+                        {
+                            "label": "Hooded",
+                            "value": "120",
+                            "count": 3
+                        },
+                        {
+                            "label": "Heavy Duty",
+                            "value": "121",
+                            "count": 2
+                        },
+                        {
+                            "label": "Rain Coat",
+                            "value": "122",
+                            "count": 5
+                        },
+                        {
+                            "label": "Hard Shell",
+                            "value": "123",
+                            "count": 5
+                        },
+                        {
+                            "label": "Soft Shell",
+                            "value": "124",
+                            "count": 5
+                        },
+                        {
+                            "label": "Windbreaker",
+                            "value": "125",
+                            "count": 6
+                        },
+                        {
+                            "label": "&frac14; zip",
+                            "value": "127",
+                            "count": 7
+                        },
+                        {
+                            "label": "Full Zip",
+                            "value": "128",
+                            "count": 5
+                        },
+                        {
+                            "label": "Reversible",
+                            "value": "129",
+                            "count": 1
+                        },
+                        {
+                            "label": "Tank",
+                            "value": "134",
+                            "count": 12
+                        },
+                        {
+                            "label": "Tee",
+                            "value": "135",
+                            "count": 12
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "pattern",
+                    "label": "Pattern",
+                    "count": 3,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Color-Blocked",
+                            "value": "194",
+                            "count": 4
+                        },
+                        {
+                            "label": "Solid",
+                            "value": "196",
+                            "count": 43
+                        },
+                        {
+                            "label": "Striped",
+                            "value": "198",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "climate",
+                    "label": "Climate",
+                    "count": 10,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "All-Weather",
+                            "value": "201",
+                            "count": 38
+                        },
+                        {
+                            "label": "Cold",
+                            "value": "202",
+                            "count": 2
+                        },
+                        {
+                            "label": "Cool",
+                            "value": "203",
+                            "count": 22
+                        },
+                        {
+                            "label": "Indoor",
+                            "value": "204",
+                            "count": 35
+                        },
+                        {
+                            "label": "Mild",
+                            "value": "205",
+                            "count": 4
+                        },
+                        {
+                            "label": "Rainy",
+                            "value": "206",
+                            "count": 5
+                        },
+                        {
+                            "label": "Spring",
+                            "value": "207",
+                            "count": 21
+                        },
+                        {
+                            "label": "Warm",
+                            "value": "208",
+                            "count": 25
+                        },
+                        {
+                            "label": "Windy",
+                            "value": "209",
+                            "count": 18
+                        },
+                        {
+                            "label": "Wintry",
+                            "value": "210",
+                            "count": 3
+                        }
+                    ]
+                }
+            ],
+            "items": [
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NzE4",
+                    "sku": "MT10",
+                    "name": "Tiberius Gym Tank",
+                    "url_key": "tiberius-gym-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt10-yellow_main_11.jpg",
+                        "label": "Tiberius Gym Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NzI0",
+                    "sku": "MT11",
+                    "name": "Atlas Fitness Tank",
+                    "url_key": "atlas-fitness-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt11-blue_main_11.jpg",
+                        "label": "Atlas Fitness Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NzMw",
+                    "sku": "MT12",
+                    "name": "Cassius Sparring Tank",
+                    "url_key": "cassius-sparring-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt12-blue_main_11.jpg",
+                        "label": "Cassius Sparring Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NzAw",
+                    "sku": "MT07",
+                    "name": "Argus All-Weather Tank",
+                    "url_key": "argus-all-weather-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 22,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 22,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 22,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 22,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt07-gray_main_11.jpg",
+                        "label": "Argus All-Weather Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NDY4",
+                    "sku": "MS05",
+                    "name": "Helios EverCool&trade; Tee",
+                    "url_key": "helios-evercool-trade-tee",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms05-blue_main_11.jpg",
+                        "label": "Helios EverCool&trade; Tee"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NTY0",
+                    "sku": "MS01",
+                    "name": "Aero Daily Fitness Tee",
+                    "url_key": "aero-daily-fitness-tee",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms01-blue_main_11.jpg",
+                        "label": "Aero Daily Fitness Tee"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NTk2",
+                    "sku": "MS10",
+                    "name": "Logan  HeatTec&reg; Tee",
+                    "url_key": "logan-heattec-reg-tee",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms10-blue_main_11.jpg",
+                        "label": "Logan  HeatTec&reg; Tee"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Njg4",
+                    "sku": "MT05",
+                    "name": "Rocco Gym Tank",
+                    "url_key": "rocco-gym-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt05-blue_main_11.jpg",
+                        "label": "Rocco Gym Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NTAw",
+                    "sku": "MS11",
+                    "name": "Atomic Endurance Running Tee (V-neck)",
+                    "url_key": "atomic-endurance-running-tee-v-neck",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms11-green_main_11.jpg",
+                        "label": "Atomic Endurance Running Tee (V-neck)"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NTgw",
+                    "sku": "MS02",
+                    "name": "Ryker LumaTech&trade; Tee (V-neck)",
+                    "url_key": "ryker-lumatech-trade-tee-v-neck",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms02-gray_main_11.jpg",
+                        "label": "Ryker LumaTech&trade; Tee (V-neck)"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Njk0",
+                    "sku": "MT06",
+                    "name": "Vulcan Weightlifting Tank",
+                    "url_key": "vulcan-weightlifting-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt06-black_main_11.jpg",
+                        "label": "Vulcan Weightlifting Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NDUy",
+                    "sku": "MS04",
+                    "name": "Gobi HeatTec&reg; Tee",
+                    "url_key": "gobi-heattec-reg-tee",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms04-orange_main_11.jpg",
+                        "label": "Gobi HeatTec&reg; Tee"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NTE2",
+                    "sku": "MS12",
+                    "name": "Atomic Endurance Running Tee (Crew-Neck)",
+                    "url_key": "atomic-endurance-running-tee-crew-neck",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms12-red_main_11.jpg",
+                        "label": "Atomic Endurance Running Tee (Crew-Neck)"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NTMy",
+                    "sku": "MS03",
+                    "name": "Balboa Persistence Tee",
+                    "url_key": "balboa-persistence-tee",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms03-black_main_11.jpg",
+                        "label": "Balboa Persistence Tee"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NTQ4",
+                    "sku": "MS06",
+                    "name": "Zoltan Gym Tee",
+                    "url_key": "zoltan-gym-tee",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms06-blue_main_11.jpg",
+                        "label": "Zoltan Gym Tee"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NjQ0",
+                    "sku": "MT01",
+                    "name": "Erikssen CoolTech&trade; Fitness Tank",
+                    "url_key": "erikssen-cooltech-trade-fitness-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt01-red_main_11.jpg",
+                        "label": "Erikssen CoolTech&trade; Fitness Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NjYw",
+                    "sku": "MT02",
+                    "name": "Tristan Endurance Tank",
+                    "url_key": "tristan-endurance-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt02-white_main_22.jpg",
+                        "label": "Tristan Endurance Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Njc2",
+                    "sku": "MT03",
+                    "name": "Primo Endurance Tank",
+                    "url_key": "primo-endurance-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt03-red_main_11.jpg",
+                        "label": "Primo Endurance Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NzA2",
+                    "sku": "MT08",
+                    "name": "Sparta Gym Tank",
+                    "url_key": "sparta-gym-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt08-green_main_11.jpg",
+                        "label": "Sparta Gym Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NzEy",
+                    "sku": "MT09",
+                    "name": "Sinbad Fitness Tank",
+                    "url_key": "sinbad-fitness-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt09-blue_main_11.jpg",
+                        "label": "Sinbad Fitness Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NDg0",
+                    "sku": "MS09",
+                    "name": "Ryker LumaTech&trade; Tee (Crew-neck)",
+                    "url_key": "ryker-lumatech-trade-tee-crew-neck",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms09-blue_main_11.jpg",
+                        "label": "Ryker LumaTech&trade; Tee (Crew-neck)"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Njgy",
+                    "sku": "MT04",
+                    "name": "Helios Endurance Tank",
+                    "url_key": "helios-endurance-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt04-blue_main_11.jpg",
+                        "label": "Helios Endurance Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NjEy",
+                    "sku": "MS07",
+                    "name": "Deion Long-Sleeve EverCool&trade; Tee",
+                    "url_key": "deion-long-sleeve-evercool-trade-tee",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms07-green_main_11.jpg",
+                        "label": "Deion Long-Sleeve EverCool&trade; Tee"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NjI4",
+                    "sku": "MS08",
+                    "name": "Strike Endurance Tee",
+                    "url_key": "strike-endurance-tee",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms08-black_main_11.jpg",
+                        "label": "Strike Endurance Tee"
+                    }
+                }
+            ]
+        }
+    }
+}

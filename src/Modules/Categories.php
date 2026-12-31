@@ -21,7 +21,14 @@ use Laragento\Search\ElasticListing;
  */
 class Categories extends Module
 {
-    private const PAGE = ['items', 'total', 'page', 'pages', 'filters', 'price'];
+    private const PAGE = ['items', 'total', 'page', 'pages', 'filters', 'price', ...self::ON_REQUEST];
+
+    /**
+     * Only for who names them in $fields: "steps" is the whole number of a price => how many products cost so much, for ranges of prices;
+     * "categories" is the ID of a category => how many of the products are in it; "narrowed" is as "filters", but a chosen filter counts only
+     * what is left of the list, without the products that its other options would add
+     */
+    private const ON_REQUEST = ['steps', 'categories', 'narrowed'];
 
     private ?ElasticListing $index = null;
 
@@ -201,7 +208,7 @@ class Categories extends Module
     ): array {
         $this->checkSize($perPage);
         $storeId = $this->storeId($store);
-        $found = $this->indexed($this->inIndex($categoryId), [["position_category_{$categoryId}" => ['order' => 'asc', 'missing' => '_last', 'unmapped_type' => 'long']]],
+        $found = $this->indexed($this->inIndex($categoryId), $this->placeIn($categoryId),
             $filters, $sort, $page, $perPage, $group, $storeId, $fields);
         if ($found) {
             Cache::make()->tag("cat_c_p_{$categoryId}");
@@ -209,7 +216,39 @@ class Categories extends Module
             return $found;
         }
 
+        return $this->inTables($categoryId, $filters, $sort, $page, $perPage, $group, $storeId, $fields);
+    }
+
+    private function inTables(int $categoryId, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, string|array|Fields|null $fields): array
+    {
         return Cache::make()->batch(fn () => $this->page($this->inCategory($categoryId, $storeId), $filters, $sort, $page, $perPage, $group, $storeId, 'c.position', $fields));
+    }
+
+    /**
+     * The first products of several categories: productsOfMany([20, 21, 22], perPage: 4). From the search index it is one request for all of them
+     *
+     * @param int[] $categoryIds
+     * @return array<int, array> ID of the category => the same as products() gives
+     */
+    public function productsOfMany(
+        array $categoryIds, array $filters = [], string $sort = 'position', int $page = 1, int $perPage = 12,
+        int $group = 0, int|string|null $store = null, string|array|Fields|null $fields = null
+    ): array {
+        $this->checkSize($perPage);
+        $storeId = $this->storeId($store);
+        $categoryIds = array_values(array_unique($categoryIds));
+
+        return Cache::make()->batch(function () use ($categoryIds, $filters, $sort, $page, $perPage, $group, $storeId, $fields) {
+            $lists = array_combine($categoryIds, array_map(fn (int $id) => [$this->inIndex($id), $this->placeIn($id)], $categoryIds));
+            $found = $this->indexedMany($lists, $filters, $sort, $page, $perPage, $group, $storeId, $fields);
+            foreach ($found as $id => $one) {
+                Cache::make()->tag("cat_c_p_{$id}");
+                // the index is not asked again
+                $found[$id] = $one ?? $this->inTables($id, $filters, $sort, $page, $perPage, $group, $storeId, $fields);
+            }
+
+            return $found;
+        });
     }
 
     /** Lists and the counts of their filters come from this index; null: from the tables */
@@ -223,6 +262,12 @@ class Categories extends Module
         return ['bool' => ['filter' => [['term' => ['category_ids' => $categoryId]], ['terms' => ['visibility' => self::VISIBLE_IN_CATALOG]]]]];
     }
 
+    /** The order of the category itself */
+    private function placeIn(int $categoryId): array
+    {
+        return [["position_category_{$categoryId}" => ['order' => 'asc', 'missing' => '_last', 'unmapped_type' => 'long']]];
+    }
+
     /**
      * The same as products(), with the products and the counts from the search engine
      *
@@ -233,24 +278,36 @@ class Categories extends Module
     public function indexed(
         array $query, array $position, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, string|array|Fields|null $fields = null
     ): ?array {
+        return $this->indexedMany([[$query, $position]], $filters, $sort, $page, $perPage, $group, $storeId, $fields)[0];
+    }
+
+    /** @param array<int, array{0: array, 1: array}> $lists the query and the position of each @return array<int, array|null> with the same keys */
+    protected function indexedMany(
+        array $lists, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, string|array|Fields|null $fields
+    ): array {
         // the index does not know what is hidden from this customer
         if (! $this->index || $this->isHeard(CatalogFound::class)) {
-            return null;
+            return array_map(fn () => null, $lists);
         }
         $fields = Fields::of($fields);
         $fields->check(self::PAGE);
         $attributes = $this->filterable();
         $this->checkFilters($filters, $attributes);
-        $found = $this->index->find($query, $position, $attributes, $filters, $sort, max(1, $page), $perPage, $group, $storeId, $fields->needs('filters'));
+        $all = $this->index->findMany($lists, $attributes, $filters, $sort, max(1, $page), $perPage, $group, $storeId, $fields->needs('filters'), $this->onRequest($fields));
 
-        return $found ? Cache::make()->batch(fn () => $fields->pick([
-            'items' => $fields->needs('items') && $found['ids'] ? Products::make()->cards($found['ids'], $group, $storeId, $fields->under('items')) : [],
-            'total' => $found['total'],
-            'page' => $found['page'],
-            'pages' => $found['pages'],
-            'filters' => $fields->needs('filters') ? $this->facets($attributes, $found['counts'], $filters, $storeId) : [],
-            'price' => $found['price'],
-        ])) : null;
+        return Cache::make()->batch(function () use ($all, $fields, $attributes, $filters, $group, $storeId) {
+            $ids = $fields->needs('items') ? array_values(array_unique(array_merge([], ...array_column(array_filter($all), 'ids')))) : [];
+            $cards = $ids ? array_column(Products::make()->cards($ids, $group, $storeId, $fields->under('items')->plus('id')), null, 'id') : [];
+
+            return array_map(fn (?array $found) => $found ? $fields->pick([
+                'items' => array_values(array_intersect_key(array_replace(array_flip($found['ids']), $cards), array_flip($found['ids']), $cards)),
+                'total' => $found['total'],
+                'page' => $found['page'],
+                'pages' => $found['pages'],
+                'filters' => $fields->needs('filters') ? $this->facets($attributes, $found['counts'], $filters, $storeId) : [],
+                'price' => $found['price'],
+            ] + (isset($found['more']['narrowed']) ? ['narrowed' => $this->facets($attributes, $found['more']['narrowed'], $filters, $storeId)] : []) + $found['more']) : null, $all);
+        });
     }
 
     protected function checkFilters(array $filters, array $attributes): void
@@ -262,14 +319,20 @@ class Categories extends Module
 
     protected function inCategory(int $categoryId, int $storeId): Builder
     {
-        $index = "catalog_category_product_index_store{$storeId}";
-        $hasOwn = Cache::make()->remember(Cache::CONFIG, "table.{$index}", fn () => $this->db()->getSchemaBuilder()->hasTable($index), ['stores']);
-        $index = $hasOwn ? $index : 'catalog_category_product_index';
+        $index = $this->indexTable($storeId);
         Cache::make()->tag("cat_c_p_{$categoryId}");
 
         return $this->table("{$index} as c")->join('catalog_product_entity as e', 'e.entity_id', '=', 'c.product_id')
             ->where('c.category_id', $categoryId)->where('c.store_id', $storeId)
             ->whereIn('c.visibility', self::VISIBLE_IN_CATALOG);
+    }
+
+    private function indexTable(int $storeId): string
+    {
+        $index = "catalog_category_product_index_store{$storeId}";
+        $hasOwn = Cache::make()->remember(Cache::CONFIG, "table.{$index}", fn () => $this->db()->getSchemaBuilder()->hasTable($index), ['stores']);
+
+        return $hasOwn ? $index : 'catalog_category_product_index';
     }
 
     /**
@@ -291,17 +354,18 @@ class Categories extends Module
      * The same for products that something else has found, for example a search engine: list([5, 3, 8])
      *
      * @param int[] $ids the order is kept with the sort "position"
+     * @param int[] $visibility which products may be shown: 2 is the catalog, 3 is the search, 4 is both
      */
     public function list(
         array $ids, array $filters = [], string $sort = 'position', int $page = 1, int $perPage = 12,
-        int $group = 0, int|string|null $store = null, string|array|Fields|null $fields = null
+        int $group = 0, int|string|null $store = null, string|array|Fields|null $fields = null, array $visibility = self::VISIBLE_IN_SEARCH
     ): array {
         $this->checkSize($perPage);
         $storeId = $this->storeId($store);
         $ids = array_values(array_unique(array_map('intval', $ids)));
         $visible = \Laragento\Models\CatalogProductEntity::forStore($storeId)->withDocuments()->select('entity_id')
             ->whereIntegerInRaw('entity_id', $ids)
-            ->whereAttribute('status', 1)->whereAttributeIn('visibility', self::VISIBLE_IN_SEARCH)->pluck('entity_id')->all();
+            ->whereAttribute('status', 1)->whereAttributeIn('visibility', $visibility)->pluck('entity_id')->all();
         $places = array_flip($ids);
         $order = 'CASE e.entity_id';
         foreach ($visible as $id) {
@@ -327,6 +391,8 @@ class Categories extends Module
     ): array {
         $fields = Fields::of($fields);
         $fields->check(self::PAGE);
+        [$sort, $ties] = $this->ties($sort);
+        $onRequest = $this->onRequest($fields);
         $attributes = $this->filterable();
         $this->checkFilters($filters, $attributes);
         $websiteId = $this->websiteId($storeId);
@@ -337,7 +403,7 @@ class Categories extends Module
         }
         $rows = $this->sort($query, $sort, $position, $storeId)
             // many products have the same position; without this one could be on two pages and another on none
-            ->orderBy('e.entity_id')->get(['e.entity_id', 'e.type_id', 'p.min_price']);
+            ->orderBy('e.entity_id', $ties)->get(['e.entity_id', 'e.type_id', 'p.min_price']);
         $shown = array_flip(Catalog::make()->shown($rows->pluck('entity_id')->map(fn ($id) => (int) $id)->all(), $storeId));
         $rows = $rows->filter(fn ($row) => isset($shown[$row->entity_id]))->values();
         Cache::make()->know('types', $rows->pluck('type_id', 'entity_id')->all());
@@ -347,7 +413,7 @@ class Categories extends Module
             $sort === 'price' ? asort($prices) : arsort($prices);
         }
         // the options of all products of the category are the slowest part, they are only for the filters
-        $values = $fields->needs('filters') || array_diff_key($filters, ['price' => 1]) ? $this->values($rows, $inside, $attributes, $storeId) : [];
+        $values = $fields->needs('filters') || in_array('narrowed', $onRequest, true) || array_diff_key($filters, ['price' => 1]) ? $this->values($rows, $inside, $attributes, $storeId) : [];
 
         // what every filter alone lets through
         $passed = [];
@@ -367,16 +433,58 @@ class Categories extends Module
         $pages = max(1, (int) ceil(count($found) / max(1, $perPage)));
         $page = max(1, min($page, $pages));
         $range = $without('price');
+        $ids = array_slice(array_keys($found), ($page - 1) * $perPage, $perPage);
 
         return $fields->pick([
-            'items' => $fields->needs('items')
-                ? Products::make()->cards(array_slice(array_keys($found), ($page - 1) * $perPage, $perPage), $group, $storeId, $fields->under('items')) : [],
+            'items' => match (true) {
+                ! $fields->needs('items') => [],
+                // they are from the database right now, there is nothing more to read
+                $fields->under('items')->isOnly('id') => array_map(fn (int $id) => ['id' => $id], $ids),
+                default => Products::make()->cards($ids, $group, $storeId, $fields->under('items')),
+            },
             'total' => count($found),
             'page' => $page,
             'pages' => $pages,
             'filters' => $fields->needs('filters') ? $this->facets($attributes, $this->counts($values, $filters, $found, $without), $filters, $storeId) : [],
             'price' => ['min' => $range ? min($range) : null, 'max' => $range ? max($range) : null],
-        ]);
+        ] + (in_array('narrowed', $onRequest, true) ? ['narrowed' => $this->facets($attributes, $this->counts($values, [], $found, $without), $filters, $storeId)] : [])
+            + $this->more($found, $onRequest, $storeId));
+    }
+
+    /** @return array{0: string, 1: string} the sort, and the direction of the IDs for products that are equal in it: "position,-id" */
+    protected function ties(string $sort): array
+    {
+        [$sort, $ties] = explode(',', "{$sort},id");
+
+        return [$sort, $ties === '-id' ? 'desc' : 'asc'];
+    }
+
+    /** @return string[] */
+    private function onRequest(Fields $fields): array
+    {
+        return $fields->isAll() ? [] : array_values(array_filter(self::ON_REQUEST, fn ($one) => $fields->needs($one)));
+    }
+
+    /** @param array<int, float> $found ID => price */
+    private function more(array $found, array $wanted, int $storeId): array
+    {
+        $more = [];
+        if (in_array('steps', $wanted, true)) {
+            $more['steps'] = array_count_values(array_map(fn ($price) => (int) floor($price), array_filter($found, fn ($price) => $price !== null)));
+            ksort($more['steps']);
+        }
+        if (in_array('categories', $wanted, true)) {
+            $more['categories'] = [];
+            foreach (array_chunk(array_keys($found), 5000) as $ids) {
+                $counts = $this->table($this->indexTable($storeId))->where('store_id', $storeId)->whereIntegerInRaw('product_id', $ids)
+                    ->groupBy('category_id')->selectRaw('category_id, count(*) as products')->pluck('products', 'category_id');
+                foreach ($counts as $id => $products) {
+                    $more['categories'][(int) $id] = ($more['categories'][(int) $id] ?? 0) + (int) $products;
+                }
+            }
+        }
+
+        return $more;
     }
 
     /** @return array code => ['id', 'table' => int, varchar or text, 'is_yes_no'], attributes with "Use in Layered Navigation" */
@@ -611,7 +719,8 @@ class Categories extends Module
                 }
             }
             if ($list) {
-                usort($list, fn ($a, $b) => [$order[$a['id']] ?? 0, $a['id']] <=> [$order[$b['id']] ?? 0, $b['id']]);
+                // options with the same place are sorted by their names, as in Magento
+                usort($list, fn ($a, $b) => [$order[$a['id']] ?? 0, $a['label'], $a['id']] <=> [$order[$b['id']] ?? 0, $b['label'], $b['id']]);
                 $facets[] = ['code' => $code, 'label' => $labels[$id] ?? $code, 'options' => $list];
             }
         }

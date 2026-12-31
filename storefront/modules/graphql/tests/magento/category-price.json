@@ -1,0 +1,835 @@
+{
+    "data": {
+        "products": {
+            "total_count": 10,
+            "page_info": {
+                "current_page": 1,
+                "page_size": 12,
+                "total_pages": 1
+            },
+            "aggregations": [
+                {
+                    "attribute_code": "price",
+                    "label": "Price",
+                    "count": 2,
+                    "position": null,
+                    "options": [
+                        {
+                            "label": "30-40",
+                            "value": "30_40",
+                            "count": 4
+                        },
+                        {
+                            "label": "40-50",
+                            "value": "40_50",
+                            "count": 6
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "category_uid",
+                    "label": "Category",
+                    "count": 6,
+                    "position": null,
+                    "options": [
+                        {
+                            "label": "Tops",
+                            "value": "MTI=",
+                            "count": 10
+                        },
+                        {
+                            "label": "Jackets",
+                            "value": "MTQ=",
+                            "count": 4
+                        },
+                        {
+                            "label": "Tees",
+                            "value": "MTY=",
+                            "count": 3
+                        },
+                        {
+                            "label": "Hoodies & Sweatshirts",
+                            "value": "MTU=",
+                            "count": 2
+                        },
+                        {
+                            "label": "Tanks",
+                            "value": "MTc=",
+                            "count": 1
+                        },
+                        {
+                            "label": "Eco Friendly",
+                            "value": "MzY=",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "color",
+                    "label": "Color",
+                    "count": 9,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Black",
+                            "value": "49",
+                            "count": 7
+                        },
+                        {
+                            "label": "Blue",
+                            "value": "50",
+                            "count": 6
+                        },
+                        {
+                            "label": "Brown",
+                            "value": "51",
+                            "count": 1
+                        },
+                        {
+                            "label": "Green",
+                            "value": "53",
+                            "count": 2
+                        },
+                        {
+                            "label": "Orange",
+                            "value": "56",
+                            "count": 2
+                        },
+                        {
+                            "label": "Purple",
+                            "value": "57",
+                            "count": 3
+                        },
+                        {
+                            "label": "Red",
+                            "value": "58",
+                            "count": 5
+                        },
+                        {
+                            "label": "White",
+                            "value": "59",
+                            "count": 1
+                        },
+                        {
+                            "label": "Yellow",
+                            "value": "60",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "material",
+                    "label": "Material",
+                    "count": 9,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Cocona&reg; performance fabric",
+                            "value": "142",
+                            "count": 2
+                        },
+                        {
+                            "label": "Cotton",
+                            "value": "33",
+                            "count": 1
+                        },
+                        {
+                            "label": "Fleece",
+                            "value": "144",
+                            "count": 3
+                        },
+                        {
+                            "label": "LumaTech&trade;",
+                            "value": "147",
+                            "count": 2
+                        },
+                        {
+                            "label": "Nylon",
+                            "value": "37",
+                            "count": 4
+                        },
+                        {
+                            "label": "Polyester",
+                            "value": "38",
+                            "count": 8
+                        },
+                        {
+                            "label": "EverCool&trade;",
+                            "value": "152",
+                            "count": 1
+                        },
+                        {
+                            "label": "Organic Cotton",
+                            "value": "153",
+                            "count": 4
+                        },
+                        {
+                            "label": "Wool",
+                            "value": "158",
+                            "count": 2
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "size",
+                    "label": "Size",
+                    "count": 5,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "XS",
+                            "value": "166",
+                            "count": 10
+                        },
+                        {
+                            "label": "S",
+                            "value": "167",
+                            "count": 10
+                        },
+                        {
+                            "label": "M",
+                            "value": "168",
+                            "count": 10
+                        },
+                        {
+                            "label": "L",
+                            "value": "169",
+                            "count": 10
+                        },
+                        {
+                            "label": "XL",
+                            "value": "170",
+                            "count": 10
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "eco_collection",
+                    "label": "Eco Collection",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 9
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "performance_fabric",
+                    "label": "Performance Fabric",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 8
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 2
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "erin_recommends",
+                    "label": "Erin Recommends",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 7
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 3
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "new",
+                    "label": "New",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 7
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 3
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "sale",
+                    "label": "Sale",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 9
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "style_general",
+                    "label": "Style",
+                    "count": 13,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Insulated",
+                            "value": "116",
+                            "count": 2
+                        },
+                        {
+                            "label": "Lightweight",
+                            "value": "119",
+                            "count": 2
+                        },
+                        {
+                            "label": "Hooded",
+                            "value": "120",
+                            "count": 2
+                        },
+                        {
+                            "label": "Heavy Duty",
+                            "value": "121",
+                            "count": 1
+                        },
+                        {
+                            "label": "Rain Coat",
+                            "value": "122",
+                            "count": 1
+                        },
+                        {
+                            "label": "Hard Shell",
+                            "value": "123",
+                            "count": 2
+                        },
+                        {
+                            "label": "Soft Shell",
+                            "value": "124",
+                            "count": 2
+                        },
+                        {
+                            "label": "Windbreaker",
+                            "value": "125",
+                            "count": 2
+                        },
+                        {
+                            "label": "&frac14; zip",
+                            "value": "127",
+                            "count": 3
+                        },
+                        {
+                            "label": "Full Zip",
+                            "value": "128",
+                            "count": 1
+                        },
+                        {
+                            "label": "Reversible",
+                            "value": "129",
+                            "count": 1
+                        },
+                        {
+                            "label": "Tank",
+                            "value": "134",
+                            "count": 1
+                        },
+                        {
+                            "label": "Tee",
+                            "value": "135",
+                            "count": 3
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "pattern",
+                    "label": "Pattern",
+                    "count": 1,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Solid",
+                            "value": "196",
+                            "count": 10
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "climate",
+                    "label": "Climate",
+                    "count": 10,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "All-Weather",
+                            "value": "201",
+                            "count": 6
+                        },
+                        {
+                            "label": "Cold",
+                            "value": "202",
+                            "count": 1
+                        },
+                        {
+                            "label": "Cool",
+                            "value": "203",
+                            "count": 8
+                        },
+                        {
+                            "label": "Indoor",
+                            "value": "204",
+                            "count": 6
+                        },
+                        {
+                            "label": "Mild",
+                            "value": "205",
+                            "count": 1
+                        },
+                        {
+                            "label": "Rainy",
+                            "value": "206",
+                            "count": 1
+                        },
+                        {
+                            "label": "Spring",
+                            "value": "207",
+                            "count": 5
+                        },
+                        {
+                            "label": "Warm",
+                            "value": "208",
+                            "count": 4
+                        },
+                        {
+                            "label": "Windy",
+                            "value": "209",
+                            "count": 4
+                        },
+                        {
+                            "label": "Wintry",
+                            "value": "210",
+                            "count": 1
+                        }
+                    ]
+                }
+            ],
+            "items": [
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Mjc2",
+                    "sku": "MJ01",
+                    "name": "Beaumont Summit Kit",
+                    "url_key": "beaumont-summit-kit",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 42,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 42,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 42,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 42,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/j/mj01-yellow_main_11.jpg",
+                        "label": "Beaumont Summit Kit"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NjEy",
+                    "sku": "MS07",
+                    "name": "Deion Long-Sleeve EverCool&trade; Tee",
+                    "url_key": "deion-long-sleeve-evercool-trade-tee",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms07-green_main_11.jpg",
+                        "label": "Deion Long-Sleeve EverCool&trade; Tee"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Njgy",
+                    "sku": "MT04",
+                    "name": "Helios Endurance Tank",
+                    "url_key": "helios-endurance-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt04-blue_main_11.jpg",
+                        "label": "Helios Endurance Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MzA4",
+                    "sku": "MJ04",
+                    "name": "Kenobi Trail Jacket",
+                    "url_key": "kenobi-trail-jacket",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 47,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 47,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 47,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 47,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/j/mj04-black_main_11.jpg",
+                        "label": "Kenobi Trail Jacket"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NDIw",
+                    "sku": "MJ03",
+                    "name": "Montana Wind Jacket",
+                    "url_key": "montana-wind-jacket",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 49,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 49,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 49,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 49,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/j/mj03-black_main_11.jpg",
+                        "label": "Montana Wind Jacket"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTgw",
+                    "sku": "MH08",
+                    "name": "Oslo Trek Hoodie",
+                    "url_key": "oslo-trek-hoodie",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 42,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 42,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 42,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 42,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/h/mh08-brown_main_11.jpg",
+                        "label": "Oslo Trek Hoodie"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NDM2",
+                    "sku": "MJ12",
+                    "name": "Proteus Fitness Jackshirt",
+                    "url_key": "proteus-fitness-jackshirt",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/j/mj12-orange_main_11.jpg",
+                        "label": "Proteus Fitness Jackshirt"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NDg0",
+                    "sku": "MS09",
+                    "name": "Ryker LumaTech&trade; Tee (Crew-neck)",
+                    "url_key": "ryker-lumatech-trade-tee-crew-neck",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms09-blue_main_11.jpg",
+                        "label": "Ryker LumaTech&trade; Tee (Crew-neck)"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTQ4",
+                    "sku": "MH06",
+                    "name": "Stark Fundamental Hoodie",
+                    "url_key": "stark-fundamental-hoodie",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 42,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 42,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 42,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 42,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/h/mh06-blue_main_25.jpg",
+                        "label": "Stark Fundamental Hoodie"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NjI4",
+                    "sku": "MS08",
+                    "name": "Strike Endurance Tee",
+                    "url_key": "strike-endurance-tee",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/s/ms08-black_main_11.jpg",
+                        "label": "Strike Endurance Tee"
+                    }
+                }
+            ]
+        }
+    }
+}

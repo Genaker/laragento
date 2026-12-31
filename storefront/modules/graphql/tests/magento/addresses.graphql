@@ -1,0 +1,7 @@
+{
+  product: route(url: "joust-duffle-bag.html") { __typename relative_url redirect_code type ... on SimpleProduct { sku name } }
+  category: route(url: "gear/bags.html") { __typename relative_url redirect_code type ... on CategoryTree { uid name } }
+  page: route(url: "about-us") { __typename relative_url redirect_code type ... on CmsPage { identifier title } }
+  nothing: route(url: "nope.html") { __typename }
+  old: urlResolver(url: "gear/bags.html") { id entity_uid canonical_url relative_url redirectCode type }
+}

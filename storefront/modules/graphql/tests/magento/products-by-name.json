@@ -1,0 +1,170 @@
+{
+    "data": {
+        "products": {
+            "total_count": 4,
+            "page_info": {
+                "current_page": 1,
+                "page_size": 12,
+                "total_pages": 1
+            },
+            "items": [
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MQ==",
+                    "sku": "24-MB01",
+                    "name": "Joust Duffle Bag",
+                    "url_key": "joust-duffle-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb01-blue-0.jpg",
+                        "label": "Joust Duffle Bag"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MTQ=",
+                    "sku": "24-WB04",
+                    "name": "Push It Messenger Bag",
+                    "url_key": "push-it-messenger-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb04-blue-0.jpg",
+                        "label": "Push It Messenger Bag"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "OA==",
+                    "sku": "24-WB01",
+                    "name": "Voyage Yoga Bag",
+                    "url_key": "voyage-yoga-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb01-black-0.jpg",
+                        "label": "Voyage Yoga Bag"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "NA==",
+                    "sku": "24-MB05",
+                    "name": "Wayfarer Messenger Bag",
+                    "url_key": "wayfarer-messenger-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb05-black-0.jpg",
+                        "label": "Wayfarer Messenger Bag"
+                    }
+                }
+            ]
+        }
+    }
+}

@@ -1,0 +1,795 @@
+{
+    "data": {
+        "products": {
+            "items": [
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTA1MA==",
+                    "sku": "WH01",
+                    "name": "Mona Pullover Hoodlie",
+                    "url_key": "mona-pullover-hoodlie",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 57,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 30,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 27,
+                                "percent_off": 47.37
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 57,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 57,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/h/wh01-green_main_11.jpg",
+                        "label": "Mona Pullover Hoodlie"
+                    },
+                    "configurable_options": [
+                        {
+                            "attribute_code": "size",
+                            "values": [
+                                {
+                                    "value_index": 166,
+                                    "label": "XS"
+                                },
+                                {
+                                    "value_index": 167,
+                                    "label": "S"
+                                },
+                                {
+                                    "value_index": 168,
+                                    "label": "M"
+                                },
+                                {
+                                    "value_index": 169,
+                                    "label": "L"
+                                },
+                                {
+                                    "value_index": 170,
+                                    "label": "XL"
+                                }
+                            ]
+                        },
+                        {
+                            "attribute_code": "color",
+                            "values": [
+                                {
+                                    "value_index": 53,
+                                    "label": "Green"
+                                },
+                                {
+                                    "value_index": 56,
+                                    "label": "Orange"
+                                },
+                                {
+                                    "value_index": 57,
+                                    "label": "Purple"
+                                }
+                            ]
+                        }
+                    ],
+                    "variants": [
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "XS",
+                                    "value_index": 166
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Green",
+                                    "value_index": 53
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTAzNQ==",
+                                "sku": "WH01-XS-Green",
+                                "name": "Mona Pullover Hoodlie-XS-Green",
+                                "url_key": "mona-pullover-hoodlie-xs-green",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 30,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 27,
+                                            "percent_off": 47.37
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 30,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-green_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-XS-Green"
+                                },
+                                "special_price": 30
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "XS",
+                                    "value_index": 166
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTAzNg==",
+                                "sku": "WH01-XS-Orange",
+                                "name": "Mona Pullover Hoodlie-XS-Orange",
+                                "url_key": "mona-pullover-hoodlie-xs-orange",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-orange_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-XS-Orange"
+                                },
+                                "special_price": null
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "XS",
+                                    "value_index": 166
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Purple",
+                                    "value_index": 57
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTAzNw==",
+                                "sku": "WH01-XS-Purple",
+                                "name": "Mona Pullover Hoodlie-XS-Purple",
+                                "url_key": "mona-pullover-hoodlie-xs-purple",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-purple_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-XS-Purple"
+                                },
+                                "special_price": null
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "S",
+                                    "value_index": 167
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTAzOQ==",
+                                "sku": "WH01-S-Orange",
+                                "name": "Mona Pullover Hoodlie-S-Orange",
+                                "url_key": "mona-pullover-hoodlie-s-orange",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-orange_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-S-Orange"
+                                },
+                                "special_price": null
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "S",
+                                    "value_index": 167
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Purple",
+                                    "value_index": 57
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTA0MA==",
+                                "sku": "WH01-S-Purple",
+                                "name": "Mona Pullover Hoodlie-S-Purple",
+                                "url_key": "mona-pullover-hoodlie-s-purple",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-purple_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-S-Purple"
+                                },
+                                "special_price": null
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "M",
+                                    "value_index": 168
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTA0Mg==",
+                                "sku": "WH01-M-Orange",
+                                "name": "Mona Pullover Hoodlie-M-Orange",
+                                "url_key": "mona-pullover-hoodlie-m-orange",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-orange_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-M-Orange"
+                                },
+                                "special_price": null
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "M",
+                                    "value_index": 168
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Purple",
+                                    "value_index": 57
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTA0Mw==",
+                                "sku": "WH01-M-Purple",
+                                "name": "Mona Pullover Hoodlie-M-Purple",
+                                "url_key": "mona-pullover-hoodlie-m-purple",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-purple_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-M-Purple"
+                                },
+                                "special_price": null
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "L",
+                                    "value_index": 169
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Green",
+                                    "value_index": 53
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTA0NA==",
+                                "sku": "WH01-L-Green",
+                                "name": "Mona Pullover Hoodlie-L-Green",
+                                "url_key": "mona-pullover-hoodlie-l-green",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-green_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-L-Green"
+                                },
+                                "special_price": null
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "L",
+                                    "value_index": 169
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTA0NQ==",
+                                "sku": "WH01-L-Orange",
+                                "name": "Mona Pullover Hoodlie-L-Orange",
+                                "url_key": "mona-pullover-hoodlie-l-orange",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-orange_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-L-Orange"
+                                },
+                                "special_price": null
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "L",
+                                    "value_index": 169
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Purple",
+                                    "value_index": 57
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTA0Ng==",
+                                "sku": "WH01-L-Purple",
+                                "name": "Mona Pullover Hoodlie-L-Purple",
+                                "url_key": "mona-pullover-hoodlie-l-purple",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-purple_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-L-Purple"
+                                },
+                                "special_price": null
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "XL",
+                                    "value_index": 170
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Green",
+                                    "value_index": 53
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTA0Nw==",
+                                "sku": "WH01-XL-Green",
+                                "name": "Mona Pullover Hoodlie-XL-Green",
+                                "url_key": "mona-pullover-hoodlie-xl-green",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-green_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-XL-Green"
+                                },
+                                "special_price": null
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "XL",
+                                    "value_index": 170
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTA0OA==",
+                                "sku": "WH01-XL-Orange",
+                                "name": "Mona Pullover Hoodlie-XL-Orange",
+                                "url_key": "mona-pullover-hoodlie-xl-orange",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-orange_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-XL-Orange"
+                                },
+                                "special_price": null
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "code": "size",
+                                    "label": "XL",
+                                    "value_index": 170
+                                },
+                                {
+                                    "code": "color",
+                                    "label": "Purple",
+                                    "value_index": 57
+                                }
+                            ],
+                            "product": {
+                                "__typename": "SimpleProduct",
+                                "uid": "MTA0OQ==",
+                                "sku": "WH01-XL-Purple",
+                                "name": "Mona Pullover Hoodlie-XL-Purple",
+                                "url_key": "mona-pullover-hoodlie-xl-purple",
+                                "stock_status": "IN_STOCK",
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 57,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                },
+                                "price_tiers": [],
+                                "small_image": {
+                                    "url": "/media/catalog/product/w/h/wh01-purple_main_11.jpg",
+                                    "label": "Mona Pullover Hoodlie-XL-Purple"
+                                },
+                                "special_price": null
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

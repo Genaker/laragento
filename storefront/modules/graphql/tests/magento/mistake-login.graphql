@@ -1,0 +1,1 @@
+mutation { generateCustomerToken(email: "a@b.c", password: "nope") { token } }

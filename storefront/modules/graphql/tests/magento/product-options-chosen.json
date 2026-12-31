@@ -1,0 +1,91 @@
+{
+    "data": {
+        "products": {
+            "items": [
+                {
+                    "configurable_product_options_selection": {
+                        "options_available_for_selection": [
+                            {
+                                "attribute_code": "size",
+                                "option_value_uids": [
+                                    "Y29uZmlndXJhYmxlLzE0NC8xNjY=",
+                                    "Y29uZmlndXJhYmxlLzE0NC8xNjc=",
+                                    "Y29uZmlndXJhYmxlLzE0NC8xNjg=",
+                                    "Y29uZmlndXJhYmxlLzE0NC8xNjk=",
+                                    "Y29uZmlndXJhYmxlLzE0NC8xNzA="
+                                ]
+                            },
+                            {
+                                "attribute_code": "color",
+                                "option_value_uids": [
+                                    "Y29uZmlndXJhYmxlLzkzLzQ5"
+                                ]
+                            }
+                        ],
+                        "configurable_options": [
+                            {
+                                "uid": "Mg==",
+                                "attribute_code": "size",
+                                "label": "Size",
+                                "values": [
+                                    {
+                                        "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjY=",
+                                        "is_available": true,
+                                        "is_use_default": false,
+                                        "label": "XS",
+                                        "swatch": {
+                                            "value": "XS"
+                                        }
+                                    },
+                                    {
+                                        "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjc=",
+                                        "is_available": true,
+                                        "is_use_default": false,
+                                        "label": "S",
+                                        "swatch": {
+                                            "value": "S"
+                                        }
+                                    },
+                                    {
+                                        "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjg=",
+                                        "is_available": true,
+                                        "is_use_default": false,
+                                        "label": "M",
+                                        "swatch": {
+                                            "value": "M"
+                                        }
+                                    },
+                                    {
+                                        "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjk=",
+                                        "is_available": true,
+                                        "is_use_default": false,
+                                        "label": "L",
+                                        "swatch": {
+                                            "value": "L"
+                                        }
+                                    },
+                                    {
+                                        "uid": "Y29uZmlndXJhYmxlLzE0NC8xNzA=",
+                                        "is_available": true,
+                                        "is_use_default": false,
+                                        "label": "XL",
+                                        "swatch": {
+                                            "value": "XL"
+                                        }
+                                    }
+                                ]
+                            }
+                        ],
+                        "media_gallery": [
+                            {
+                                "url": "/media/catalog/product/m/h/mh01-black_main_25.jpg",
+                                "label": ""
+                            }
+                        ],
+                        "variant": null
+                    }
+                }
+            ]
+        }
+    }
+}

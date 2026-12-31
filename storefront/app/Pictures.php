@@ -2,6 +2,7 @@
 
 namespace App;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\Format;
@@ -127,7 +128,12 @@ class Pictures
         if (! preg_match('#^https?://#', (string) $base)) {
             return null;
         }
-        $answer = Http::timeout(10)->get(rtrim($base, '/').'/'.$path);
+        try {
+            $answer = Http::timeout(10)->get(rtrim($base, '/').'/'.$path);
+        } catch (ConnectionException) {
+            // Magento is away: there is no picture now, the page works
+            return null;
+        }
 
         return $answer->successful() ? $answer->body() : null;
     }

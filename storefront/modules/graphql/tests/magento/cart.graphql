@@ -1,0 +1,13 @@
+query ($cart: String!) {
+  cart(cart_id: $cart) {
+    total_quantity is_virtual email
+    applied_coupons { code }
+    items {
+      __typename quantity
+      product { sku name url_key thumbnail { url label } }
+      prices { price { value currency } row_total { value } total_item_discount { value } }
+      ... on ConfigurableCartItem { configurable_options { option_label value_label } configured_variant { sku } }
+    }
+    prices { grand_total { value currency } subtotal_excluding_tax { value } subtotal_including_tax { value } discounts { label amount { value } } }
+  }
+}

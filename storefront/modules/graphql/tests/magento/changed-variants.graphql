@@ -1,0 +1,23 @@
+{
+  products(filter: {sku: {eq: "WH01"}}) {
+    items {
+      ...Card
+      ... on ConfigurableProduct {
+        configurable_options { attribute_code values { value_index label } }
+        variants { attributes { code label value_index } product { ...Card special_price } }
+      }
+    }
+  }
+}
+
+fragment Card on ProductInterface {
+  __typename uid sku name url_key stock_status
+  price_range { ...Prices }
+  price_tiers { quantity final_price { value currency } discount { amount_off percent_off } }
+  small_image { url label }
+}
+
+fragment Prices on PriceRange {
+  minimum_price { regular_price { value currency } final_price { value currency } discount { amount_off percent_off } }
+  maximum_price { regular_price { value currency } final_price { value currency } }
+}

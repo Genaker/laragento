@@ -1,0 +1,12 @@
+{
+    "name": "genaker/laragento-graphql",
+    "type": "library",
+    "description": "The GraphQL API of Magento for the Laragento Storefront: the same queries, types and answers for what a storefront shows",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "webonyx/graphql-php": "^15.20"
+    },
+    "autoload": { "psr-4": { "Laragento\\GraphQl\\": "src/" } },
+    "extra": { "laravel": { "providers": ["Laragento\\GraphQl\\GraphQlProvider"] } }
+}

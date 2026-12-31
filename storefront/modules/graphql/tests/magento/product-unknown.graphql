@@ -1,0 +1,1 @@
+{ products(filter: {sku: {eq: "NOPE"}}) { total_count items { sku } } }

@@ -48,6 +48,7 @@ class StoreProvider extends ServiceProvider
         // next to the tables of Magento, so the name says whose it is
         config(['database.migrations' => ['table' => 'laragento_migrations', 'update_date_on_publish' => false]]);
         $this->useInventory($root);
+        $this->useUtc();
         $this->keepConnection();
         // the cache, and the sessions and the queue when they are in Redis too: not in the databases of Magento
         config(['database.redis.cache.database' => config('store.redis.cache'), 'database.redis.default.database' => config('store.redis.default')]);
@@ -96,6 +97,15 @@ class StoreProvider extends ServiceProvider
         $config = $root ? "{$root}/app/etc/config.php" : '';
 
         return is_file($config) ? (bool) (DB::getMageConfig($config)['modules'][$name] ?? false) : null;
+    }
+
+    /** As Magento does it: MySQL changes the times of its columns "timestamp" to the time zone of the connection, which is the one of the server otherwise */
+    protected function useUtc(): void
+    {
+        $connection = 'database.connections.'.config('database.default');
+        if (in_array(config("{$connection}.driver"), ['mysql', 'mariadb'], true) && ! config("{$connection}.timezone")) {
+            config(["{$connection}.timezone" => '+00:00']);
+        }
     }
 
     protected function keepConnection(): void

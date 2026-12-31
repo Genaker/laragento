@@ -1,0 +1,14 @@
+{
+  products(filter: {sku: {eq: "MH01"}}) {
+    items {
+      ... on ConfigurableProduct {
+        configurable_product_options_selection(configurableOptionValueUids: ["Y29uZmlndXJhYmxlLzkzLzQ5"]) {
+          options_available_for_selection { attribute_code option_value_uids }
+          configurable_options { uid attribute_code label values { uid is_available is_use_default label swatch { value } } }
+          media_gallery { url label }
+          variant { sku }
+        }
+      }
+    }
+  }
+}

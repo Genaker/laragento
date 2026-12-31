@@ -1,0 +1,11 @@
+{
+  categoryList(filters: {ids: {eq: "2"}}) {
+    ...Category
+    children { ...Category children { ...Category children { uid name url_path position product_count include_in_menu } } }
+  }
+}
+
+fragment Category on CategoryInterface {
+  uid name level path position url_key url_path url_suffix product_count children_count include_in_menu is_anchor display_mode
+  meta_title meta_keywords meta_description description image default_sort_by available_sort_by
+}

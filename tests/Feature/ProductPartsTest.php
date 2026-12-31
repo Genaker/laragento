@@ -161,4 +161,32 @@ class ProductPartsTest extends TestCase
         $this->expectException(\LogicException::class);
         CatalogProductEntity::has('prices')->first();
     }
+
+    public function test_the_ids_of_what_is_linked_for_many_products_at_once(): void
+    {
+        $id = fn (string $sku) => (int) \Illuminate\Support\Facades\DB::table('catalog_product_entity')->where('sku', $sku)->value('entity_id');
+        $ids = [$id('24-MB01'), $id('24-UG06')];
+        foreach (['related', 'upsell', 'crosssell'] as $type) {
+            $linked = Products::make()->linkedTo($ids, $type, null);
+            foreach ($ids as $one) {
+                $this->assertEqualsCanonicalizing(array_column(Products::make()->$type($one), 'id'), $linked[$one] ?? []);
+            }
+        }
+    }
+
+    public function test_the_reviews_of_many_products_are_the_same_as_of_each(): void
+    {
+        $reviews = \Laragento\Modules\Reviews::make();
+        $ids = \Illuminate\Support\Facades\DB::table('review_entity_summary')->where('store_id', 1)->orderByDesc('reviews_count')->orderBy('entity_pk_value')->limit(5)
+            ->pluck('entity_pk_value')->map(fn ($id) => (int) $id)->all();
+        // and one without reviews
+        $ids[] = (int) \Illuminate\Support\Facades\DB::table('catalog_product_entity')->where('sku', '24-UG06')->value('entity_id');
+        foreach ([1, 2, 99] as $page) {
+            $all = $reviews->lists($ids, $page, 2, 1);
+            foreach ($ids as $id) {
+                $this->assertSame($reviews->list($id, $page, 2, 1), $all[$id]);
+            }
+        }
+        $this->assertNotEmpty($reviews->lists($ids, store: 1)[$ids[0]]['items']);
+    }
 }

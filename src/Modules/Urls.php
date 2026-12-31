@@ -57,8 +57,9 @@ class Urls extends Module
     /** Address of a picture: Urls::make()->media('catalog/product/m/b/mb01.jpg') */
     public function media(string $path, int|string|null $store = null): string
     {
-        $settings = Settings::make()->many(['web/secure/base_media_url', 'web/secure/base_url'], $store);
-        $base = $settings['web/secure/base_url'];
+        $settings = Settings::make()->many(['web/secure/base_media_url', 'web/secure/base_url', 'web/unsecure/base_url'], $store);
+        // a shop that has not set the secure address has one for everything
+        $base = str_replace('{{unsecure_base_url}}', (string) $settings['web/unsecure/base_url'], $settings['web/secure/base_url'] ?: '{{unsecure_base_url}}') ?: null;
         // {{base_url}} is "the address that the visitor has opened"
         $base = $base === null || str_contains($base, '{{') ? '/' : rtrim($base, '/').'/';
         $media = str_replace('{{secure_base_url}}', $base, $settings['web/secure/base_media_url'] ?: '{{secure_base_url}}media/');

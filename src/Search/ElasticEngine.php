@@ -72,7 +72,7 @@ class ElasticEngine extends Engine
             'size' => self::LIMIT,
             '_source' => false,
             'query' => $this->words($text, $operator),
-            'sort' => ['_score', ['_id' => 'asc']],
+            'sort' => ['_score', ElasticListing::byId('asc')],
         ]);
 
         return isset($answer['hits']['hits']) ? array_map(fn (array $hit) => (int) $hit['_id'], $answer['hits']['hits']) : null;

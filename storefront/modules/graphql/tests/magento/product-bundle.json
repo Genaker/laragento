@@ -1,0 +1,271 @@
+{
+    "data": {
+        "products": {
+            "items": [
+                {
+                    "__typename": "BundleProduct",
+                    "uid": "NDU=",
+                    "sku": "24-WG080",
+                    "name": "Sprite Yoga Companion Kit",
+                    "url_key": "sprite-yoga-companion-kit",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 61,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 61,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 77,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 77,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/l/u/luma-yoga-kit-2.jpg",
+                        "label": "Sprite Yoga Companion Kit"
+                    },
+                    "url_suffix": ".html",
+                    "special_price": null,
+                    "special_to_date": null,
+                    "new_to_date": null,
+                    "meta_title": null,
+                    "meta_keyword": null,
+                    "meta_description": null,
+                    "canonical_url": null,
+                    "rating_summary": 0,
+                    "review_count": 0,
+                    "description": {
+                        "html": "<p>A well-rounded yoga workout takes more than a mat. The Sprite Yoga Companion Kit helps stock your studio with the basics you need for a full-range workout. The kit is composed of four best-selling Luma Sprite accessories in one easy bundle: statis ball, foam block, yoga strap, and foam roller. Choose sizes and colors and leave the rest to us. The kit includes:</p>\n<ul>\n<li> Sprite Statis Ball\n<li> Sprite Foam Yoga Brick\n<li> Sprite Yoga Strap\n<li> Sprite Foam Roller\n</ul>"
+                    },
+                    "short_description": {
+                        "html": ""
+                    },
+                    "image": {
+                        "url": "/media/catalog/product/l/u/luma-yoga-kit-2.jpg",
+                        "label": "Sprite Yoga Companion Kit"
+                    },
+                    "media_gallery": [
+                        {
+                            "__typename": "ProductImage",
+                            "url": "/media/catalog/product/l/u/luma-yoga-kit-2.jpg",
+                            "label": "Image",
+                            "position": 1,
+                            "disabled": false
+                        }
+                    ],
+                    "categories": [
+                        {
+                            "uid": "Mw==",
+                            "name": "Gear",
+                            "url_path": "gear",
+                            "level": 2,
+                            "position": 4,
+                            "breadcrumbs": null
+                        },
+                        {
+                            "uid": "NQ==",
+                            "name": "Fitness Equipment",
+                            "url_path": "gear/fitness-equipment",
+                            "level": 3,
+                            "position": 2,
+                            "breadcrumbs": [
+                                {
+                                    "category_uid": "Mw==",
+                                    "category_name": "Gear",
+                                    "category_level": 2,
+                                    "category_url_path": "gear"
+                                }
+                            ]
+                        }
+                    ],
+                    "related_products": [],
+                    "upsell_products": [],
+                    "crosssell_products": [],
+                    "reviews": {
+                        "items": [],
+                        "page_info": {
+                            "current_page": 1,
+                            "page_size": 5,
+                            "total_pages": 0
+                        }
+                    },
+                    "dynamic_sku": true,
+                    "dynamic_price": true,
+                    "dynamic_weight": true,
+                    "price_view": "PRICE_RANGE",
+                    "ship_bundle_items": "TOGETHER",
+                    "items": [
+                        {
+                            "uid": "YnVuZGxlLzE=",
+                            "title": "Sprite Stasis Ball",
+                            "required": true,
+                            "type": "radio",
+                            "position": 1,
+                            "sku": "24-WG080",
+                            "options": [
+                                {
+                                    "uid": "YnVuZGxlLzEvMS8x",
+                                    "quantity": 1,
+                                    "position": 1,
+                                    "is_default": true,
+                                    "price": 0,
+                                    "price_type": "FIXED",
+                                    "can_change_quantity": true,
+                                    "label": "Sprite Stasis Ball 55 cm",
+                                    "product": {
+                                        "sku": "24-WG081-blue",
+                                        "name": "Sprite Stasis Ball 55 cm"
+                                    }
+                                },
+                                {
+                                    "uid": "YnVuZGxlLzEvMi8x",
+                                    "quantity": 1,
+                                    "position": 2,
+                                    "is_default": false,
+                                    "price": 0,
+                                    "price_type": "FIXED",
+                                    "can_change_quantity": true,
+                                    "label": "Sprite Stasis Ball 65 cm",
+                                    "product": {
+                                        "sku": "24-WG082-blue",
+                                        "name": "Sprite Stasis Ball 65 cm"
+                                    }
+                                },
+                                {
+                                    "uid": "YnVuZGxlLzEvMy8x",
+                                    "quantity": 1,
+                                    "position": 3,
+                                    "is_default": false,
+                                    "price": 0,
+                                    "price_type": "FIXED",
+                                    "can_change_quantity": true,
+                                    "label": "Sprite Stasis Ball 75 cm",
+                                    "product": {
+                                        "sku": "24-WG083-blue",
+                                        "name": "Sprite Stasis Ball 75 cm"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "uid": "YnVuZGxlLzI=",
+                            "title": "Sprite Foam Yoga Brick",
+                            "required": true,
+                            "type": "radio",
+                            "position": 2,
+                            "sku": "24-WG080",
+                            "options": [
+                                {
+                                    "uid": "YnVuZGxlLzIvNC8x",
+                                    "quantity": 1,
+                                    "position": 1,
+                                    "is_default": true,
+                                    "price": 0,
+                                    "price_type": "FIXED",
+                                    "can_change_quantity": true,
+                                    "label": "Sprite Foam Yoga Brick",
+                                    "product": {
+                                        "sku": "24-WG084",
+                                        "name": "Sprite Foam Yoga Brick"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "uid": "YnVuZGxlLzM=",
+                            "title": "Sprite Yoga Strap",
+                            "required": true,
+                            "type": "radio",
+                            "position": 3,
+                            "sku": "24-WG080",
+                            "options": [
+                                {
+                                    "uid": "YnVuZGxlLzMvNS8x",
+                                    "quantity": 1,
+                                    "position": 1,
+                                    "is_default": true,
+                                    "price": 0,
+                                    "price_type": "FIXED",
+                                    "can_change_quantity": true,
+                                    "label": "Sprite Yoga Strap 6 foot",
+                                    "product": {
+                                        "sku": "24-WG085",
+                                        "name": "Sprite Yoga Strap 6 foot"
+                                    }
+                                },
+                                {
+                                    "uid": "YnVuZGxlLzMvNi8x",
+                                    "quantity": 1,
+                                    "position": 2,
+                                    "is_default": false,
+                                    "price": 0,
+                                    "price_type": "FIXED",
+                                    "can_change_quantity": true,
+                                    "label": "Sprite Yoga Strap 8 foot",
+                                    "product": {
+                                        "sku": "24-WG086",
+                                        "name": "Sprite Yoga Strap 8 foot"
+                                    }
+                                },
+                                {
+                                    "uid": "YnVuZGxlLzMvNy8x",
+                                    "quantity": 1,
+                                    "position": 3,
+                                    "is_default": false,
+                                    "price": 0,
+                                    "price_type": "FIXED",
+                                    "can_change_quantity": true,
+                                    "label": "Sprite Yoga Strap 10 foot",
+                                    "product": {
+                                        "sku": "24-WG087",
+                                        "name": "Sprite Yoga Strap 10 foot"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "uid": "YnVuZGxlLzQ=",
+                            "title": "Sprite Foam Roller",
+                            "required": true,
+                            "type": "radio",
+                            "position": 4,
+                            "sku": "24-WG080",
+                            "options": [
+                                {
+                                    "uid": "YnVuZGxlLzQvOC8x",
+                                    "quantity": 1,
+                                    "position": 1,
+                                    "is_default": true,
+                                    "price": 0,
+                                    "price_type": "FIXED",
+                                    "can_change_quantity": true,
+                                    "label": "Sprite Foam Roller",
+                                    "product": {
+                                        "sku": "24-WG088",
+                                        "name": "Sprite Foam Roller"
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

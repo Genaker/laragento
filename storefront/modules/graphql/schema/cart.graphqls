@@ -1,0 +1,192 @@
+type AppliedCoupon {
+    code: String!
+}
+
+type BundleCartItem implements CartItemInterface {
+    bundle_options: [SelectedBundleOption]!
+    customizable_options: [SelectedCustomizableOption]!
+}
+
+type Cart {
+    applied_coupon: AppliedCoupon
+    applied_coupons: [AppliedCoupon]
+    email: String
+    id: ID!
+    is_virtual: Boolean!
+    items: [CartItemInterface] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Cart\\Items")
+    itemsV2(pageSize: Int = 20, currentPage: Int = 1, sort: QuoteItemsSortInput): CartItems @resolver(class: "Laragento\\GraphQl\\Resolvers\\Cart\\ItemsPage")
+    prices: CartPrices @resolver(class: "Laragento\\GraphQl\\Resolvers\\Cart\\Prices")
+    total_quantity: Float!
+}
+
+type CartItemError {
+    code: CartItemErrorType!
+    message: String!
+}
+
+enum CartItemErrorType {
+  UNDEFINED
+  ITEM_QTY
+  ITEM_INCREMENTS
+}
+
+interface CartItemInterface {
+    errors: [CartItemError]
+    id: String!
+    is_available: Boolean!
+    not_available_message: String
+    prices: CartItemPrices
+    product: ProductInterface!
+    quantity: Float!
+    uid: ID!
+}
+
+type CartItemPrices {
+    catalog_discount: ProductDiscount
+    discounts: [Discount]
+    original_item_price: Money!
+    original_row_total: Money!
+    price: Money!
+    price_including_tax: Money!
+    row_catalog_discount: ProductDiscount
+    row_total: Money!
+    row_total_including_tax: Money!
+    total_item_discount: Money
+}
+
+type CartItemSelectedOptionValuePrice {
+    type: PriceTypeEnum!
+    units: String!
+    value: Float!
+}
+
+type CartItems {
+    items: [CartItemInterface]!
+    page_info: SearchResultPageInfo
+    total_count: Int!
+}
+
+type CartPrices {
+    applied_taxes: [CartTaxItem]
+    discounts: [Discount]
+    grand_total: Money
+    grand_total_excluding_tax: Money
+    subtotal_excluding_tax: Money
+    subtotal_including_tax: Money
+    subtotal_with_discount_excluding_tax: Money
+}
+
+type CartTaxItem {
+    amount: Money!
+    label: String!
+}
+
+type ConfigurableCartItem implements CartItemInterface {
+    configurable_options: [SelectedConfigurableOption]!
+    configured_variant: ProductInterface!
+    customizable_options: [SelectedCustomizableOption]!
+}
+
+type Discount {
+    amount: Money!
+    label: String!
+}
+
+type DownloadableCartItem implements CartItemInterface {
+    links: [DownloadableProductLinks]
+    customizable_options: [SelectedCustomizableOption]!
+}
+
+input QuoteItemsSortInput {
+    field: SortQuoteItemsEnum!
+    order: SortEnum!
+}
+
+type SelectedConfigurableOption {
+    configurable_product_option_uid: ID!
+    configurable_product_option_value_uid: ID!
+    id: Int!
+    option_label: String!
+    value_id: Int!
+    value_label: String!
+}
+
+type SelectedCustomizableOption {
+    customizable_option_uid: ID!
+    id: Int!
+    is_required: Boolean!
+    label: String!
+    sort_order: Int!
+    type: String!
+    values: [SelectedCustomizableOptionValue]!
+}
+
+type SelectedCustomizableOptionValue {
+    customizable_option_value_uid: ID!
+    id: Int!
+    label: String!
+    price: CartItemSelectedOptionValuePrice!
+    value: String!
+}
+
+type SimpleCartItem implements CartItemInterface {
+    customizable_options: [SelectedCustomizableOption]!
+}
+
+enum SortQuoteItemsEnum {
+  ITEM_ID
+  CREATED_AT
+  UPDATED_AT
+  PRODUCT_ID
+  SKU
+  NAME
+  DESCRIPTION
+  WEIGHT
+  QTY
+  PRICE
+  BASE_PRICE
+  CUSTOM_PRICE
+  DISCOUNT_PERCENT
+  DISCOUNT_AMOUNT
+  BASE_DISCOUNT_AMOUNT
+  TAX_PERCENT
+  TAX_AMOUNT
+  BASE_TAX_AMOUNT
+  ROW_TOTAL
+  BASE_ROW_TOTAL
+  ROW_TOTAL_WITH_DISCOUNT
+  ROW_WEIGHT
+  PRODUCT_TYPE
+  BASE_TAX_BEFORE_DISCOUNT
+  TAX_BEFORE_DISCOUNT
+  ORIGINAL_CUSTOM_PRICE
+  PRICE_INC_TAX
+  BASE_PRICE_INC_TAX
+  ROW_TOTAL_INC_TAX
+  BASE_ROW_TOTAL_INC_TAX
+  DISCOUNT_TAX_COMPENSATION_AMOUNT
+  BASE_DISCOUNT_TAX_COMPENSATION_AMOUNT
+  FREE_SHIPPING
+}
+
+type VirtualCartItem implements CartItemInterface {
+    customizable_options: [SelectedCustomizableOption]!
+}
+
+type SelectedBundleOption {
+    id: Int!
+    label: String!
+    type: String!
+    uid: ID!
+    values: [SelectedBundleOptionValue]!
+}
+
+type SelectedBundleOptionValue {
+    id: Int!
+    label: String!
+    original_price: Money!
+    price: Float!
+    priceV2: Money!
+    quantity: Float!
+    uid: ID!
+}

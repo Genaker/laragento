@@ -1,0 +1,17 @@
+{
+  products(filter: {sku: {in: ["24-MB01", "24-MB02", "24-MB05", "24-MB06", "24-WB03", "24-WB05"]}}, sort: {name: ASC}) {
+    items { ...Card special_price special_to_date }
+  }
+}
+
+fragment Card on ProductInterface {
+  __typename uid sku name url_key stock_status
+  price_range { ...Prices }
+  price_tiers { quantity final_price { value currency } discount { amount_off percent_off } }
+  small_image { url label }
+}
+
+fragment Prices on PriceRange {
+  minimum_price { regular_price { value currency } final_price { value currency } discount { amount_off percent_off } }
+  maximum_price { regular_price { value currency } final_price { value currency } }
+}

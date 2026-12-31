@@ -6,3 +6,4 @@ composer.lock
 /public/img
 /public/storage
 /storage/framework/testing
+/storage/framework/cache/graphql

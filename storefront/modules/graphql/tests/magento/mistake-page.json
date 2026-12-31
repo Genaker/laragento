@@ -1,0 +1,10 @@
+{
+    "errors": [
+        {
+            "message": "currentPage value must be greater than 0."
+        }
+    ],
+    "data": {
+        "products": null
+    }
+}

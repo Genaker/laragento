@@ -1,0 +1,4 @@
+{
+  cmsPage(identifier: "about-us") { identifier url_key title content content_heading page_layout meta_title meta_description }
+  cmsBlocks(identifiers: ["contact-us-info"]) { items { identifier title content } }
+}

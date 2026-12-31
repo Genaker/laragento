@@ -1,0 +1,10 @@
+{
+    "errors": [
+        {
+            "message": "Could not find a cart with ID \"nope\""
+        }
+    ],
+    "data": {
+        "cart": null
+    }
+}

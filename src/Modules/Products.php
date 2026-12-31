@@ -559,6 +559,26 @@ class Products extends Module
         return $this->linked($product, 'crosssell', $group, $store);
     }
 
+    /**
+     * Only the IDs of the linked products that can be shown and bought, for many products at once
+     *
+     * @param int[] $ids
+     * @param string $type related, upsell or crosssell
+     * @return array<int, int[]> ID => IDs in their order
+     */
+    public function linkedTo(array $ids, string $type, int|string|null $store = null): array
+    {
+        $storeId = $this->storeId($store);
+
+        return Cache::make()->batch(function () use ($ids, $type, $storeId) {
+            $links = array_map(fn ($of) => $of[self::LINKS[$type]] ?? [], $this->linkedIds($ids));
+            $all = array_values(array_unique(array_merge([], ...array_values($links))));
+            $shown = $all ? array_flip(Stock::make()->sellable($this->visible($all, [2, 3, 4], $storeId)->pluck('entity_id')->map(fn ($id) => (int) $id)->all(), $storeId)) : [];
+
+            return array_replace(array_fill_keys($ids, []), array_map(fn ($of) => array_values(array_filter($of, fn ($id) => isset($shown[$id]))), $links));
+        });
+    }
+
     /** Customizable options: an engraving, the date of a ticket. See Options::of() */
     public function options(int|string|CatalogProductEntity $product, int $group = 0, int|string|null $store = null): array
     {

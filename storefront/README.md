@@ -263,8 +263,9 @@ the price index of Magento. An order that is made in Magento itself sends nothin
 ### Modules
 
 A larger feature is a package of Composer in the folder `modules/`, with its own classes, routes, config, migrations, templates, translations and
-tests. The store comes with four: `modules/b2b`, `modules/balances` (gift cards, store credit, points), `modules/shopping-lists` and
-`modules/one-click` (an order by a phone number, the shop calls back), `modules/nova-poshta` (delivery to a branch of Nova Poshta, cash on delivery), `modules/blog` (a blog with a visual editor).
+tests. The store comes with `modules/b2b`, `modules/balances` (gift cards, store credit, points), `modules/shopping-lists` and
+`modules/one-click` (an order by a phone number, the shop calls back), `modules/nova-poshta` (delivery to a branch of Nova Poshta, cash on delivery), `modules/blog` (a blog with a visual editor),
+[`modules/graphql`](modules/graphql/README.md) (the questions of Magento's GraphQL).
 The store has a "path" repository for `modules/*` in `composer.json`, so a module is installed and removed as
 any other package, and its provider is found by Laravel itself:
 
@@ -304,6 +305,7 @@ Every module keeps its settings in its own folder, and the store has none of the
 | One-click order | `modules/one-click/config/one-click.php` | `config('one_click.contact')` |
 | Nova Poshta, cash on delivery | `modules/nova-poshta/config/nova-poshta.php` | `config('nova_poshta.price')` |
 | Blog | `modules/blog/config/blog.php` | `config('blog.per_page')` |
+| GraphQL | `modules/graphql/config/graphql.php` | `config('graphql.depth')` |
 
 The provider of the module joins its file to the config of the application with `mergeConfigFrom()` of Laravel, in `register()`:
 
@@ -778,6 +780,7 @@ The migrations make the tables `laragento_*` in the database of Magento, next to
 | `nova-poshta` | The delivery "Nova Poshta, to a branch or a parcel locker": the customer chooses a city and a branch in the checkout from the list of the API of Nova Poshta; the branch is in the order. See [modules/nova-poshta](modules/nova-poshta/README.md) |
 | `cash-on-delivery` | The way to pay "Cash On Delivery" of Magento (`cashondelivery`), for all deliveries or only for some (`STORE_COD_DELIVERIES`) |
 | `blog` | A blog: posts with categories, tags and products, search, RSS, the sitemap; an admin writes the posts in the admin panel of the store with a visual editor and uploads pictures. The pages are in the cache of whole pages. See [modules/blog](modules/blog/README.md) |
+| `graphql` | The questions of Magento's GraphQL that a storefront asks, at `/graphql`: products, categories, addresses, CMS, the cart, the login; with resolvers as in Magento, see [its page](modules/graphql/README.md) |
 | `customer-prices` | Own prices on all pages, in the cart, in the order and in the API | Companies with their customers, baskets of products; prices on the pages of a customer, a company and a product, all together in "Customer prices" |
 | `customer-catalog` | Products and categories that only some see | On the pages of a customer and a company, all together in "Customer catalog" |
 | `quick-order` | "Quick Order": a SKU and a quantity in every line, copied from Excel or in a CSV file, go to the cart at once. Wrong lines stay in the field with the reason | |
