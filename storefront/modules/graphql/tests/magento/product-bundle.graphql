@@ -1,0 +1,44 @@
+{
+  products(filter: {sku: {eq: "24-WG080"}}) {
+    items {
+      ...Page
+      ... on BundleProduct {
+        dynamic_sku dynamic_price dynamic_weight price_view ship_bundle_items
+        items {
+          uid title required type position sku
+          options { uid quantity position is_default price price_type can_change_quantity label product { sku name } }
+        }
+      }
+    }
+  }
+}
+
+fragment Page on ProductInterface {
+  ...Card
+  url_suffix special_price special_to_date new_to_date meta_title meta_keyword meta_description canonical_url
+  rating_summary review_count
+  description { html }
+  short_description { html }
+  image { url label }
+  media_gallery { __typename url label position disabled }
+  categories { uid name url_path level position breadcrumbs { category_uid category_name category_level category_url_path } }
+  related_products { sku }
+  upsell_products { sku }
+  crosssell_products { sku }
+  reviews(pageSize: 5) {
+    items { average_rating summary text nickname ratings_breakdown { name value } }
+    page_info { current_page page_size total_pages }
+  }
+}
+
+fragment Card on ProductInterface {
+  __typename uid sku name url_key stock_status
+  price_range { ...Prices }
+  price_tiers { quantity final_price { value currency } discount { amount_off percent_off } }
+  small_image { url label }
+}
+
+fragment Prices on PriceRange {
+  minimum_price { regular_price { value currency } final_price { value currency } discount { amount_off percent_off } }
+  maximum_price { regular_price { value currency } final_price { value currency } }
+}

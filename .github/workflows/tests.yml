@@ -253,6 +253,15 @@ jobs:
             $magento->get(Magento\Framework\App\State::class)->setAreaCode("crontab");
             $magento->create(Magento\CatalogSearch\Model\Indexer\Fulltext::class, ["data" => ["indexer_id" => "catalogsearch_fulltext"]])->executeFull();'
           php vendor/genaker/laragento/tests/search-in-magento.php
+      - name: GraphQL and the API of Laragento have the values of Magento, which is asked now
+        if: matrix.magento == 'PostGento'
+        env: { DB_CONNECTION: pgsql, DB_HOST: 127.0.0.1, DB_PORT: "5432", DB_DATABASE: magento, DB_USERNAME: magento, DB_PASSWORD: magento, MAGENTO_ROOT: "", MAGENTO_URL: "http://127.0.0.1:8082" }
+        run: |
+          (cd shop && PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8082 -t pub/ phpserver/router.php > /tmp/magento.log 2>&1 &)
+          cd laragento/storefront
+          composer install --no-interaction --no-progress
+          vendor/bin/phpunit --filter SameAsMagento --fail-on-skipped
+          git diff --stat
       - name: The same in a compiled shop
         working-directory: shop
         run: |

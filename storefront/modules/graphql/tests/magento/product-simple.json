@@ -1,0 +1,174 @@
+{
+    "data": {
+        "products": {
+            "items": [
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MQ==",
+                    "sku": "24-MB01",
+                    "name": "Joust Duffle Bag",
+                    "url_key": "joust-duffle-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb01-blue-0.jpg",
+                        "label": "Joust Duffle Bag"
+                    },
+                    "url_suffix": ".html",
+                    "special_price": null,
+                    "special_to_date": null,
+                    "new_to_date": null,
+                    "meta_title": null,
+                    "meta_keyword": null,
+                    "meta_description": null,
+                    "canonical_url": null,
+                    "rating_summary": 50,
+                    "review_count": 2,
+                    "description": {
+                        "html": "<p>The sporty Joust Duffle Bag can't be beat - not in the gym, not on the luggage carousel, not anywhere. Big enough to haul a basketball or soccer ball and some sneakers with plenty of room to spare, it's ideal for athletes with places to go.<p>\n<ul>\n<li>Dual top handles.</li>\n<li>Adjustable shoulder strap.</li>\n<li>Full-length zipper.</li>\n<li>L 29\" x W 13\" x H 11\".</li>\n</ul>"
+                    },
+                    "short_description": {
+                        "html": ""
+                    },
+                    "image": {
+                        "url": "/media/catalog/product/m/b/mb01-blue-0.jpg",
+                        "label": "Joust Duffle Bag"
+                    },
+                    "media_gallery": [
+                        {
+                            "__typename": "ProductImage",
+                            "url": "/media/catalog/product/m/b/mb01-blue-0.jpg",
+                            "label": "Image",
+                            "position": 1,
+                            "disabled": false
+                        }
+                    ],
+                    "categories": [
+                        {
+                            "uid": "Mw==",
+                            "name": "Gear",
+                            "url_path": "gear",
+                            "level": 2,
+                            "position": 4,
+                            "breadcrumbs": null
+                        },
+                        {
+                            "uid": "NA==",
+                            "name": "Bags",
+                            "url_path": "gear/bags",
+                            "level": 3,
+                            "position": 1,
+                            "breadcrumbs": [
+                                {
+                                    "category_uid": "Mw==",
+                                    "category_name": "Gear",
+                                    "category_level": 2,
+                                    "category_url_path": "gear"
+                                }
+                            ]
+                        }
+                    ],
+                    "related_products": [],
+                    "upsell_products": [
+                        {
+                            "sku": "24-MB02"
+                        },
+                        {
+                            "sku": "24-MB03"
+                        },
+                        {
+                            "sku": "24-MB05"
+                        },
+                        {
+                            "sku": "24-MB06"
+                        },
+                        {
+                            "sku": "24-UB02"
+                        },
+                        {
+                            "sku": "24-WB03"
+                        },
+                        {
+                            "sku": "24-WB04"
+                        },
+                        {
+                            "sku": "24-WB07"
+                        }
+                    ],
+                    "crosssell_products": [
+                        {
+                            "sku": "24-UG01"
+                        },
+                        {
+                            "sku": "24-WG085_Group"
+                        }
+                    ],
+                    "reviews": {
+                        "items": [
+                            {
+                                "average_rating": 60,
+                                "summary": "I use it a lot ",
+                                "text": "It's a good size and I use it a lot. My only issue with it was I wanted the handles to be longer so I can wear it on my back.",
+                                "nickname": "Filiberto",
+                                "ratings_breakdown": [
+                                    {
+                                        "name": "Rating",
+                                        "value": "3"
+                                    }
+                                ]
+                            },
+                            {
+                                "average_rating": 40,
+                                "summary": "I prefer more compartments",
+                                "text": "I prefer more compartments. If you don't mind putting everything in one space, it's fine. Good for the gym.",
+                                "nickname": "Chi",
+                                "ratings_breakdown": [
+                                    {
+                                        "name": "Rating",
+                                        "value": "2"
+                                    }
+                                ]
+                            }
+                        ],
+                        "page_info": {
+                            "current_page": 1,
+                            "page_size": 5,
+                            "total_pages": 1
+                        }
+                    },
+                    "weight": null,
+                    "material": null,
+                    "activity": null,
+                    "strap_bags": null,
+                    "features_bags": null
+                }
+            ]
+        }
+    }
+}

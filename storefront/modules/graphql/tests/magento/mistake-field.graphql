@@ -1,0 +1,1 @@
+{ products(search: "bag") { nope } }

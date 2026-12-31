@@ -1,0 +1,1 @@
+{ products(filter: {category_id: {eq: "4"}}, currentPage: 0) { total_count } }

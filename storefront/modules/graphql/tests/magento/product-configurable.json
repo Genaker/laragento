@@ -1,0 +1,1024 @@
+{
+    "data": {
+        "products": {
+            "items": [
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Njg=",
+                    "sku": "MH01",
+                    "name": "Chaz Kangeroo Hoodie",
+                    "url_key": "chaz-kangeroo-hoodie",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 52,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 52,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 52,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 52,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/h/mh01-gray_main_25.jpg",
+                        "label": "Chaz Kangeroo Hoodie"
+                    },
+                    "url_suffix": ".html",
+                    "special_price": null,
+                    "special_to_date": null,
+                    "new_to_date": null,
+                    "meta_title": null,
+                    "meta_keyword": null,
+                    "meta_description": null,
+                    "canonical_url": null,
+                    "rating_summary": 0,
+                    "review_count": 0,
+                    "description": {
+                        "html": "<p>Ideal for cold-weather training or work outdoors, the Chaz Hoodie promises superior warmth with every wear. Thick material blocks out the wind as ribbed cuffs and bottom band seal in body heat.</p>\n<p>&bull; Two-tone gray heather hoodie.<br />&bull; Drawstring-adjustable hood. <br />&bull; Machine wash/dry.</p>"
+                    },
+                    "short_description": {
+                        "html": ""
+                    },
+                    "image": {
+                        "url": "/media/catalog/product/m/h/mh01-gray_main_25.jpg",
+                        "label": "Chaz Kangeroo Hoodie"
+                    },
+                    "media_gallery": [
+                        {
+                            "__typename": "ProductImage",
+                            "url": "/media/catalog/product/m/h/mh01-gray_main_25.jpg",
+                            "label": "",
+                            "position": 1,
+                            "disabled": false
+                        },
+                        {
+                            "__typename": "ProductImage",
+                            "url": "/media/catalog/product/m/h/mh01-gray_alt1_25.jpg",
+                            "label": "",
+                            "position": 2,
+                            "disabled": false
+                        },
+                        {
+                            "__typename": "ProductImage",
+                            "url": "/media/catalog/product/m/h/mh01-gray_back_25.jpg",
+                            "label": "",
+                            "position": 3,
+                            "disabled": false
+                        }
+                    ],
+                    "categories": [
+                        {
+                            "uid": "MTI=",
+                            "name": "Tops",
+                            "url_path": "men/tops-men",
+                            "level": 3,
+                            "position": 1,
+                            "breadcrumbs": [
+                                {
+                                    "category_uid": "MTE=",
+                                    "category_name": "Men",
+                                    "category_level": 2,
+                                    "category_url_path": "men"
+                                }
+                            ]
+                        },
+                        {
+                            "uid": "MTU=",
+                            "name": "Hoodies & Sweatshirts",
+                            "url_path": "men/tops-men/hoodies-and-sweatshirts-men",
+                            "level": 4,
+                            "position": 2,
+                            "breadcrumbs": [
+                                {
+                                    "category_uid": "MTE=",
+                                    "category_name": "Men",
+                                    "category_level": 2,
+                                    "category_url_path": "men"
+                                },
+                                {
+                                    "category_uid": "MTI=",
+                                    "category_name": "Tops",
+                                    "category_level": 3,
+                                    "category_url_path": "men/tops-men"
+                                }
+                            ]
+                        },
+                        {
+                            "uid": "MzY=",
+                            "name": "Eco Friendly",
+                            "url_path": "collections/eco-friendly",
+                            "level": 3,
+                            "position": 4,
+                            "breadcrumbs": null
+                        }
+                    ],
+                    "related_products": [
+                        {
+                            "sku": "MP06"
+                        },
+                        {
+                            "sku": "MP11"
+                        },
+                        {
+                            "sku": "MS06"
+                        },
+                        {
+                            "sku": "MS12"
+                        }
+                    ],
+                    "upsell_products": [],
+                    "crosssell_products": [
+                        {
+                            "sku": "24-WG085_Group"
+                        },
+                        {
+                            "sku": "24-WG080"
+                        },
+                        {
+                            "sku": "24-UG06"
+                        }
+                    ],
+                    "reviews": {
+                        "items": [],
+                        "page_info": {
+                            "current_page": 1,
+                            "page_size": 5,
+                            "total_pages": 0
+                        }
+                    },
+                    "configurable_options": [
+                        {
+                            "uid": "Y29uZmlndXJhYmxlLzY4Lzkz",
+                            "attribute_uid": "OTM=",
+                            "attribute_code": "color",
+                            "label": "Color",
+                            "position": 1,
+                            "use_default": false,
+                            "values": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
+                                    "value_index": 49,
+                                    "label": "Black",
+                                    "store_label": "Black",
+                                    "swatch_data": {
+                                        "__typename": "ColorSwatchData",
+                                        "value": "#000000"
+                                    }
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
+                                    "value_index": 52,
+                                    "label": "Gray",
+                                    "store_label": "Gray",
+                                    "swatch_data": {
+                                        "__typename": "ColorSwatchData",
+                                        "value": "#8f8f8f"
+                                    }
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
+                                    "value_index": 56,
+                                    "label": "Orange",
+                                    "store_label": "Orange",
+                                    "swatch_data": {
+                                        "__typename": "ColorSwatchData",
+                                        "value": "#eb6703"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "uid": "Y29uZmlndXJhYmxlLzY4LzE0NA==",
+                            "attribute_uid": "MTQ0",
+                            "attribute_code": "size",
+                            "label": "Size",
+                            "position": 0,
+                            "use_default": false,
+                            "values": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjY=",
+                                    "value_index": 166,
+                                    "label": "XS",
+                                    "store_label": "XS",
+                                    "swatch_data": {
+                                        "__typename": "TextSwatchData",
+                                        "value": "XS"
+                                    }
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjc=",
+                                    "value_index": 167,
+                                    "label": "S",
+                                    "store_label": "S",
+                                    "swatch_data": {
+                                        "__typename": "TextSwatchData",
+                                        "value": "S"
+                                    }
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjg=",
+                                    "value_index": 168,
+                                    "label": "M",
+                                    "store_label": "M",
+                                    "swatch_data": {
+                                        "__typename": "TextSwatchData",
+                                        "value": "M"
+                                    }
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjk=",
+                                    "value_index": 169,
+                                    "label": "L",
+                                    "store_label": "L",
+                                    "swatch_data": {
+                                        "__typename": "TextSwatchData",
+                                        "value": "L"
+                                    }
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNzA=",
+                                    "value_index": 170,
+                                    "label": "XL",
+                                    "store_label": "XL",
+                                    "swatch_data": {
+                                        "__typename": "TextSwatchData",
+                                        "value": "XL"
+                                    }
+                                }
+                            ]
+                        }
+                    ],
+                    "variants": [
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
+                                    "code": "color",
+                                    "label": "Black",
+                                    "value_index": 49
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjY=",
+                                    "code": "size",
+                                    "label": "XS",
+                                    "value_index": 166
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-XS-Black",
+                                "name": "Chaz Kangeroo Hoodie-XS-Black",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 49,
+                                "size": 166,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
+                                    "code": "color",
+                                    "label": "Gray",
+                                    "value_index": 52
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjY=",
+                                    "code": "size",
+                                    "label": "XS",
+                                    "value_index": 166
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-XS-Gray",
+                                "name": "Chaz Kangeroo Hoodie-XS-Gray",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 52,
+                                "size": 166,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjY=",
+                                    "code": "size",
+                                    "label": "XS",
+                                    "value_index": 166
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-XS-Orange",
+                                "name": "Chaz Kangeroo Hoodie-XS-Orange",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 56,
+                                "size": 166,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
+                                    "code": "color",
+                                    "label": "Black",
+                                    "value_index": 49
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjc=",
+                                    "code": "size",
+                                    "label": "S",
+                                    "value_index": 167
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-S-Black",
+                                "name": "Chaz Kangeroo Hoodie-S-Black",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 49,
+                                "size": 167,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
+                                    "code": "color",
+                                    "label": "Gray",
+                                    "value_index": 52
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjc=",
+                                    "code": "size",
+                                    "label": "S",
+                                    "value_index": 167
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-S-Gray",
+                                "name": "Chaz Kangeroo Hoodie-S-Gray",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 52,
+                                "size": 167,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjc=",
+                                    "code": "size",
+                                    "label": "S",
+                                    "value_index": 167
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-S-Orange",
+                                "name": "Chaz Kangeroo Hoodie-S-Orange",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 56,
+                                "size": 167,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
+                                    "code": "color",
+                                    "label": "Black",
+                                    "value_index": 49
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjg=",
+                                    "code": "size",
+                                    "label": "M",
+                                    "value_index": 168
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-M-Black",
+                                "name": "Chaz Kangeroo Hoodie-M-Black",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 49,
+                                "size": 168,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
+                                    "code": "color",
+                                    "label": "Gray",
+                                    "value_index": 52
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjg=",
+                                    "code": "size",
+                                    "label": "M",
+                                    "value_index": 168
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-M-Gray",
+                                "name": "Chaz Kangeroo Hoodie-M-Gray",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 52,
+                                "size": 168,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjg=",
+                                    "code": "size",
+                                    "label": "M",
+                                    "value_index": 168
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-M-Orange",
+                                "name": "Chaz Kangeroo Hoodie-M-Orange",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 56,
+                                "size": 168,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
+                                    "code": "color",
+                                    "label": "Black",
+                                    "value_index": 49
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjk=",
+                                    "code": "size",
+                                    "label": "L",
+                                    "value_index": 169
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-L-Black",
+                                "name": "Chaz Kangeroo Hoodie-L-Black",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 49,
+                                "size": 169,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
+                                    "code": "color",
+                                    "label": "Gray",
+                                    "value_index": 52
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjk=",
+                                    "code": "size",
+                                    "label": "L",
+                                    "value_index": 169
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-L-Gray",
+                                "name": "Chaz Kangeroo Hoodie-L-Gray",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 52,
+                                "size": 169,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjk=",
+                                    "code": "size",
+                                    "label": "L",
+                                    "value_index": 169
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-L-Orange",
+                                "name": "Chaz Kangeroo Hoodie-L-Orange",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 56,
+                                "size": 169,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
+                                    "code": "color",
+                                    "label": "Black",
+                                    "value_index": 49
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNzA=",
+                                    "code": "size",
+                                    "label": "XL",
+                                    "value_index": 170
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-XL-Black",
+                                "name": "Chaz Kangeroo Hoodie-XL-Black",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 49,
+                                "size": 170,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
+                                    "code": "color",
+                                    "label": "Gray",
+                                    "value_index": 52
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNzA=",
+                                    "code": "size",
+                                    "label": "XL",
+                                    "value_index": 170
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-XL-Gray",
+                                "name": "Chaz Kangeroo Hoodie-XL-Gray",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 52,
+                                "size": 170,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "attributes": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzE0NC8xNzA=",
+                                    "code": "size",
+                                    "label": "XL",
+                                    "value_index": 170
+                                }
+                            ],
+                            "product": {
+                                "sku": "MH01-XL-Orange",
+                                "name": "Chaz Kangeroo Hoodie-XL-Orange",
+                                "stock_status": "IN_STOCK",
+                                "weight": 1,
+                                "color": 56,
+                                "size": 170,
+                                "price_range": {
+                                    "minimum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "discount": {
+                                            "amount_off": 0,
+                                            "percent_off": 0
+                                        }
+                                    },
+                                    "maximum_price": {
+                                        "regular_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        },
+                                        "final_price": {
+                                            "value": 52,
+                                            "currency": "USD"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

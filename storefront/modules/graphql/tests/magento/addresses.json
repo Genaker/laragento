@@ -1,0 +1,37 @@
+{
+    "data": {
+        "product": {
+            "__typename": "SimpleProduct",
+            "relative_url": "joust-duffle-bag.html",
+            "redirect_code": 0,
+            "type": "PRODUCT",
+            "sku": "24-MB01",
+            "name": "Joust Duffle Bag"
+        },
+        "category": {
+            "__typename": "CategoryTree",
+            "relative_url": "gear/bags.html",
+            "redirect_code": 0,
+            "type": "CATEGORY",
+            "uid": "NA==",
+            "name": "Bags"
+        },
+        "page": {
+            "__typename": "CmsPage",
+            "relative_url": "about-us",
+            "redirect_code": 0,
+            "type": "CMS_PAGE",
+            "identifier": "about-us",
+            "title": "About us"
+        },
+        "nothing": null,
+        "old": {
+            "id": 4,
+            "entity_uid": "NA==",
+            "canonical_url": "gear/bags.html",
+            "relative_url": "gear/bags.html",
+            "redirectCode": 0,
+            "type": "CATEGORY"
+        }
+    }
+}

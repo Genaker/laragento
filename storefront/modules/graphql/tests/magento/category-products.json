@@ -1,0 +1,859 @@
+{
+    "data": {
+        "products": {
+            "total_count": 14,
+            "page_info": {
+                "current_page": 1,
+                "page_size": 12,
+                "total_pages": 2
+            },
+            "aggregations": [
+                {
+                    "attribute_code": "price",
+                    "label": "Price",
+                    "count": 5,
+                    "position": null,
+                    "options": [
+                        {
+                            "label": "20-30",
+                            "value": "20_30",
+                            "count": 1
+                        },
+                        {
+                            "label": "30-40",
+                            "value": "30_40",
+                            "count": 7
+                        },
+                        {
+                            "label": "40-50",
+                            "value": "40_50",
+                            "count": 4
+                        },
+                        {
+                            "label": "50-60",
+                            "value": "50_60",
+                            "count": 1
+                        },
+                        {
+                            "label": "70-80",
+                            "value": "70_80",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "category_uid",
+                    "label": "Category",
+                    "count": 3,
+                    "position": null,
+                    "options": [
+                        {
+                            "label": "Gear",
+                            "value": "Mw==",
+                            "count": 14
+                        },
+                        {
+                            "label": "Bags",
+                            "value": "NA==",
+                            "count": 14
+                        },
+                        {
+                            "label": "New Luma Yoga Collection",
+                            "value": "OA==",
+                            "count": 3
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "activity",
+                    "label": "Activity",
+                    "count": 8,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Yoga",
+                            "value": "8",
+                            "count": 6
+                        },
+                        {
+                            "label": "Gym",
+                            "value": "11",
+                            "count": 9
+                        },
+                        {
+                            "label": "Hiking",
+                            "value": "18",
+                            "count": 4
+                        },
+                        {
+                            "label": "Overnight",
+                            "value": "19",
+                            "count": 4
+                        },
+                        {
+                            "label": "School",
+                            "value": "20",
+                            "count": 6
+                        },
+                        {
+                            "label": "Trail",
+                            "value": "21",
+                            "count": 2
+                        },
+                        {
+                            "label": "Travel",
+                            "value": "22",
+                            "count": 5
+                        },
+                        {
+                            "label": "Urban",
+                            "value": "23",
+                            "count": 5
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "style_bags",
+                    "label": "Style",
+                    "count": 7,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Backpack",
+                            "value": "24",
+                            "count": 4
+                        },
+                        {
+                            "label": "Luggage",
+                            "value": "25",
+                            "count": 1
+                        },
+                        {
+                            "label": "Duffel",
+                            "value": "26",
+                            "count": 2
+                        },
+                        {
+                            "label": "Messenger",
+                            "value": "27",
+                            "count": 4
+                        },
+                        {
+                            "label": "Laptop",
+                            "value": "28",
+                            "count": 6
+                        },
+                        {
+                            "label": "Exercise",
+                            "value": "29",
+                            "count": 6
+                        },
+                        {
+                            "label": "Tote",
+                            "value": "30",
+                            "count": 4
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "material",
+                    "label": "Material",
+                    "count": 9,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Burlap",
+                            "value": "31",
+                            "count": 1
+                        },
+                        {
+                            "label": "Canvas",
+                            "value": "32",
+                            "count": 1
+                        },
+                        {
+                            "label": "Cotton",
+                            "value": "33",
+                            "count": 1
+                        },
+                        {
+                            "label": "Leather",
+                            "value": "35",
+                            "count": 2
+                        },
+                        {
+                            "label": "Mesh",
+                            "value": "36",
+                            "count": 3
+                        },
+                        {
+                            "label": "Nylon",
+                            "value": "37",
+                            "count": 11
+                        },
+                        {
+                            "label": "Polyester",
+                            "value": "38",
+                            "count": 11
+                        },
+                        {
+                            "label": "Rayon",
+                            "value": "39",
+                            "count": 1
+                        },
+                        {
+                            "label": "Suede",
+                            "value": "41",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "strap_bags",
+                    "label": "Strap/Handle",
+                    "count": 8,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Adjustable",
+                            "value": "61",
+                            "count": 11
+                        },
+                        {
+                            "label": "Cross Body",
+                            "value": "62",
+                            "count": 4
+                        },
+                        {
+                            "label": "Detachable",
+                            "value": "63",
+                            "count": 2
+                        },
+                        {
+                            "label": "Double",
+                            "value": "64",
+                            "count": 9
+                        },
+                        {
+                            "label": "Padded",
+                            "value": "65",
+                            "count": 7
+                        },
+                        {
+                            "label": "Shoulder",
+                            "value": "66",
+                            "count": 7
+                        },
+                        {
+                            "label": "Single",
+                            "value": "67",
+                            "count": 4
+                        },
+                        {
+                            "label": "Telescoping",
+                            "value": "68",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "features_bags",
+                    "label": "Features",
+                    "count": 10,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Wheeled",
+                            "value": "70",
+                            "count": 1
+                        },
+                        {
+                            "label": "Hydration Pocket",
+                            "value": "71",
+                            "count": 2
+                        },
+                        {
+                            "label": "Audio Pocket",
+                            "value": "72",
+                            "count": 6
+                        },
+                        {
+                            "label": "Flapover",
+                            "value": "73",
+                            "count": 1
+                        },
+                        {
+                            "label": "Waterproof",
+                            "value": "74",
+                            "count": 8
+                        },
+                        {
+                            "label": "Lightweight",
+                            "value": "75",
+                            "count": 10
+                        },
+                        {
+                            "label": "TSA Approved",
+                            "value": "76",
+                            "count": 1
+                        },
+                        {
+                            "label": "Reflective",
+                            "value": "77",
+                            "count": 5
+                        },
+                        {
+                            "label": "Laptop Sleeve",
+                            "value": "78",
+                            "count": 7
+                        },
+                        {
+                            "label": "Lockable",
+                            "value": "79",
+                            "count": 6
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "performance_fabric",
+                    "label": "Performance Fabric",
+                    "count": 1,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "erin_recommends",
+                    "label": "Erin Recommends",
+                    "count": 1,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 3
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "new",
+                    "label": "New",
+                    "count": 1,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 3
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "sale",
+                    "label": "Sale",
+                    "count": 1,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 3
+                        }
+                    ]
+                }
+            ],
+            "sort_fields": {
+                "default": "position",
+                "options": [
+                    {
+                        "label": "Position",
+                        "value": "position"
+                    },
+                    {
+                        "label": "Product Name",
+                        "value": "name"
+                    },
+                    {
+                        "label": "Price",
+                        "value": "price"
+                    }
+                ]
+            },
+            "items": [
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MTQ=",
+                    "sku": "24-WB04",
+                    "name": "Push It Messenger Bag",
+                    "url_key": "push-it-messenger-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb04-blue-0.jpg",
+                        "label": "Push It Messenger Bag"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MTM=",
+                    "sku": "24-WB07",
+                    "name": "Overnight Duffle",
+                    "url_key": "overnight-duffle",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb07-brown-0.jpg",
+                        "label": "Overnight Duffle"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MTI=",
+                    "sku": "24-WB03",
+                    "name": "Driven Backpack",
+                    "url_key": "driven-backpack",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 36,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 36,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 36,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 36,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb03-purple-0.jpg",
+                        "label": "Driven Backpack"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MTE=",
+                    "sku": "24-WB06",
+                    "name": "Endeavor Daytrip Backpack",
+                    "url_key": "endeavor-daytrip-backpack",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 33,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 33,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 33,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 33,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb06-red-0.jpg",
+                        "label": "Endeavor Daytrip Backpack"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MTA=",
+                    "sku": "24-WB05",
+                    "name": "Savvy Shoulder Tote",
+                    "url_key": "savvy-shoulder-tote",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 8,
+                                "percent_off": 25
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb05-red-0.jpg",
+                        "label": "Savvy Shoulder Tote"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "OQ==",
+                    "sku": "24-WB02",
+                    "name": "Compete Track Tote",
+                    "url_key": "compete-track-tote",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb02-green-0.jpg",
+                        "label": "Compete Track Tote"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "OA==",
+                    "sku": "24-WB01",
+                    "name": "Voyage Yoga Bag",
+                    "url_key": "voyage-yoga-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb01-black-0.jpg",
+                        "label": "Voyage Yoga Bag"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "Nw==",
+                    "sku": "24-UB02",
+                    "name": "Impulse Duffle",
+                    "url_key": "impulse-duffle",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 74,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 74,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 74,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 74,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/u/b/ub02-black-0.jpg",
+                        "label": "Impulse Duffle"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "Ng==",
+                    "sku": "24-MB02",
+                    "name": "Fusion Backpack",
+                    "url_key": "fusion-backpack",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 59,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 59,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 59,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 59,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb02-gray-0.jpg",
+                        "label": "Fusion Backpack"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "NQ==",
+                    "sku": "24-MB06",
+                    "name": "Rival Field Messenger",
+                    "url_key": "rival-field-messenger",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb06-gray-0.jpg",
+                        "label": "Rival Field Messenger"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "NA==",
+                    "sku": "24-MB05",
+                    "name": "Wayfarer Messenger Bag",
+                    "url_key": "wayfarer-messenger-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb05-black-0.jpg",
+                        "label": "Wayfarer Messenger Bag"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "Mw==",
+                    "sku": "24-MB03",
+                    "name": "Crown Summit Backpack",
+                    "url_key": "crown-summit-backpack",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 38,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 38,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 38,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 38,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb03-black-0.jpg",
+                        "label": "Crown Summit Backpack"
+                    }
+                }
+            ]
+        }
+    }
+}

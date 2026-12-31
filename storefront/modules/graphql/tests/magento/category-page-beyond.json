@@ -1,0 +1,10 @@
+{
+    "errors": [
+        {
+            "message": "currentPage value 9 specified is greater than the 2 page(s) available."
+        }
+    ],
+    "data": {
+        "products": null
+    }
+}

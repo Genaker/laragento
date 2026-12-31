@@ -1,0 +1,83 @@
+{
+    "data": {
+        "categories": {
+            "total_count": 6,
+            "page_info": {
+                "current_page": 1,
+                "page_size": 3,
+                "total_pages": 2
+            },
+            "items": [
+                {
+                    "uid": "Mzg=",
+                    "name": "What's New",
+                    "level": 2,
+                    "path": "1/2/38",
+                    "position": 1,
+                    "url_key": "what-is-new",
+                    "url_path": "what-is-new",
+                    "url_suffix": ".html",
+                    "product_count": 0,
+                    "children_count": "0",
+                    "include_in_menu": 1,
+                    "is_anchor": 0,
+                    "display_mode": "PAGE",
+                    "meta_title": null,
+                    "meta_keywords": null,
+                    "meta_description": null,
+                    "description": null,
+                    "image": null,
+                    "default_sort_by": null,
+                    "available_sort_by": null,
+                    "breadcrumbs": null
+                },
+                {
+                    "uid": "MjA=",
+                    "name": "Women",
+                    "level": 2,
+                    "path": "1/2/20",
+                    "position": 2,
+                    "url_key": "women",
+                    "url_path": "women",
+                    "url_suffix": ".html",
+                    "product_count": 0,
+                    "children_count": "2",
+                    "include_in_menu": 1,
+                    "is_anchor": 0,
+                    "display_mode": "PAGE",
+                    "meta_title": null,
+                    "meta_keywords": null,
+                    "meta_description": null,
+                    "description": null,
+                    "image": null,
+                    "default_sort_by": null,
+                    "available_sort_by": null,
+                    "breadcrumbs": null
+                },
+                {
+                    "uid": "MTE=",
+                    "name": "Men",
+                    "level": 2,
+                    "path": "1/2/11",
+                    "position": 3,
+                    "url_key": "men",
+                    "url_path": "men",
+                    "url_suffix": ".html",
+                    "product_count": 0,
+                    "children_count": "2",
+                    "include_in_menu": 1,
+                    "is_anchor": 0,
+                    "display_mode": "PAGE",
+                    "meta_title": null,
+                    "meta_keywords": null,
+                    "meta_description": null,
+                    "description": null,
+                    "image": null,
+                    "default_sort_by": null,
+                    "available_sort_by": null,
+                    "breadcrumbs": null
+                }
+            ]
+        }
+    }
+}

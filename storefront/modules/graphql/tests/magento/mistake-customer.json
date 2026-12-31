@@ -1,0 +1,10 @@
+{
+    "errors": [
+        {
+            "message": "The current customer isn't authorized."
+        }
+    ],
+    "data": {
+        "customer": null
+    }
+}

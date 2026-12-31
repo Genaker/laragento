@@ -1,0 +1,20 @@
+{
+  products(filter: {category_id: {eq: "12"}, color: {eq: "49"}}, pageSize: 12, sort: {name: ASC}) {
+    total_count
+    page_info { current_page page_size total_pages }
+    aggregations { attribute_code label count position options { label value count } }
+    items { ...Card }
+  }
+}
+
+fragment Card on ProductInterface {
+  __typename uid sku name url_key stock_status
+  price_range { ...Prices }
+  price_tiers { quantity final_price { value currency } discount { amount_off percent_off } }
+  small_image { url label }
+}
+
+fragment Prices on PriceRange {
+  minimum_price { regular_price { value currency } final_price { value currency } discount { amount_off percent_off } }
+  maximum_price { regular_price { value currency } final_price { value currency } }
+}

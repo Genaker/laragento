@@ -1,0 +1,1342 @@
+{
+    "data": {
+        "products": {
+            "total_count": 23,
+            "page_info": {
+                "current_page": 1,
+                "page_size": 50,
+                "total_pages": 1
+            },
+            "aggregations": [
+                {
+                    "attribute_code": "price",
+                    "label": "Price",
+                    "count": 4,
+                    "position": null,
+                    "options": [
+                        {
+                            "label": "10-20",
+                            "value": "10_20",
+                            "count": 3
+                        },
+                        {
+                            "label": "20-30",
+                            "value": "20_30",
+                            "count": 11
+                        },
+                        {
+                            "label": "30-40",
+                            "value": "30_40",
+                            "count": 8
+                        },
+                        {
+                            "label": "60-70",
+                            "value": "60_70",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "category_uid",
+                    "label": "Category",
+                    "count": 10,
+                    "position": null,
+                    "options": [
+                        {
+                            "label": "Tops",
+                            "value": "MTI=",
+                            "count": 13
+                        },
+                        {
+                            "label": "Tanks",
+                            "value": "MTc=",
+                            "count": 12
+                        },
+                        {
+                            "label": "Tops",
+                            "value": "MjE=",
+                            "count": 10
+                        },
+                        {
+                            "label": "Bras & Tanks",
+                            "value": "MjY=",
+                            "count": 10
+                        },
+                        {
+                            "label": "Eco Friendly",
+                            "value": "MzY=",
+                            "count": 4
+                        },
+                        {
+                            "label": "Women Sale",
+                            "value": "MzA=",
+                            "count": 3
+                        },
+                        {
+                            "label": "Erin Recommends",
+                            "value": "MzQ=",
+                            "count": 3
+                        },
+                        {
+                            "label": "Performance Fabrics",
+                            "value": "MzU=",
+                            "count": 3
+                        },
+                        {
+                            "label": "New Luma Yoga Collection",
+                            "value": "OA==",
+                            "count": 1
+                        },
+                        {
+                            "label": "Jackets",
+                            "value": "MTQ=",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "color",
+                    "label": "Color",
+                    "count": 9,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Black",
+                            "value": "49",
+                            "count": 5
+                        },
+                        {
+                            "label": "Blue",
+                            "value": "50",
+                            "count": 9
+                        },
+                        {
+                            "label": "Gray",
+                            "value": "52",
+                            "count": 4
+                        },
+                        {
+                            "label": "Green",
+                            "value": "53",
+                            "count": 4
+                        },
+                        {
+                            "label": "Orange",
+                            "value": "56",
+                            "count": 5
+                        },
+                        {
+                            "label": "Purple",
+                            "value": "57",
+                            "count": 6
+                        },
+                        {
+                            "label": "Red",
+                            "value": "58",
+                            "count": 7
+                        },
+                        {
+                            "label": "White",
+                            "value": "59",
+                            "count": 4
+                        },
+                        {
+                            "label": "Yellow",
+                            "value": "60",
+                            "count": 7
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "material",
+                    "label": "Material",
+                    "count": 11,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Cocona&reg; performance fabric",
+                            "value": "142",
+                            "count": 8
+                        },
+                        {
+                            "label": "Cotton",
+                            "value": "33",
+                            "count": 5
+                        },
+                        {
+                            "label": "LumaTech&trade;",
+                            "value": "147",
+                            "count": 2
+                        },
+                        {
+                            "label": "Mesh",
+                            "value": "36",
+                            "count": 1
+                        },
+                        {
+                            "label": "Lycra&reg;",
+                            "value": "148",
+                            "count": 2
+                        },
+                        {
+                            "label": "Nylon",
+                            "value": "37",
+                            "count": 3
+                        },
+                        {
+                            "label": "Polyester",
+                            "value": "38",
+                            "count": 15
+                        },
+                        {
+                            "label": "Spandex",
+                            "value": "150",
+                            "count": 1
+                        },
+                        {
+                            "label": "HeatTec&reg;",
+                            "value": "151",
+                            "count": 2
+                        },
+                        {
+                            "label": "EverCool&trade;",
+                            "value": "152",
+                            "count": 3
+                        },
+                        {
+                            "label": "Organic Cotton",
+                            "value": "153",
+                            "count": 10
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "size",
+                    "label": "Size",
+                    "count": 5,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "XS",
+                            "value": "166",
+                            "count": 23
+                        },
+                        {
+                            "label": "S",
+                            "value": "167",
+                            "count": 23
+                        },
+                        {
+                            "label": "M",
+                            "value": "168",
+                            "count": 23
+                        },
+                        {
+                            "label": "L",
+                            "value": "169",
+                            "count": 23
+                        },
+                        {
+                            "label": "XL",
+                            "value": "170",
+                            "count": 23
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "eco_collection",
+                    "label": "Eco Collection",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 18
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 5
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "performance_fabric",
+                    "label": "Performance Fabric",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 15
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 8
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "erin_recommends",
+                    "label": "Erin Recommends",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 18
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 5
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "new",
+                    "label": "New",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 19
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 4
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "sale",
+                    "label": "Sale",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "No",
+                            "value": "0",
+                            "count": 16
+                        },
+                        {
+                            "label": "Yes",
+                            "value": "1",
+                            "count": 7
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "style_general",
+                    "label": "Style",
+                    "count": 8,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Insulated",
+                            "value": "116",
+                            "count": 1
+                        },
+                        {
+                            "label": "Heavy Duty",
+                            "value": "121",
+                            "count": 1
+                        },
+                        {
+                            "label": "Hard Shell",
+                            "value": "123",
+                            "count": 1
+                        },
+                        {
+                            "label": "Windbreaker",
+                            "value": "125",
+                            "count": 1
+                        },
+                        {
+                            "label": "Full Zip",
+                            "value": "128",
+                            "count": 1
+                        },
+                        {
+                            "label": "Bra",
+                            "value": "130",
+                            "count": 1
+                        },
+                        {
+                            "label": "Tank",
+                            "value": "134",
+                            "count": 21
+                        },
+                        {
+                            "label": "Camisole",
+                            "value": "141",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "pattern",
+                    "label": "Pattern",
+                    "count": 2,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "Solid",
+                            "value": "196",
+                            "count": 22
+                        },
+                        {
+                            "label": "Striped",
+                            "value": "198",
+                            "count": 1
+                        }
+                    ]
+                },
+                {
+                    "attribute_code": "climate",
+                    "label": "Climate",
+                    "count": 6,
+                    "position": 0,
+                    "options": [
+                        {
+                            "label": "All-Weather",
+                            "value": "201",
+                            "count": 13
+                        },
+                        {
+                            "label": "Indoor",
+                            "value": "204",
+                            "count": 22
+                        },
+                        {
+                            "label": "Spring",
+                            "value": "207",
+                            "count": 1
+                        },
+                        {
+                            "label": "Warm",
+                            "value": "208",
+                            "count": 22
+                        },
+                        {
+                            "label": "Windy",
+                            "value": "209",
+                            "count": 1
+                        },
+                        {
+                            "label": "Wintry",
+                            "value": "210",
+                            "count": 1
+                        }
+                    ]
+                }
+            ],
+            "items": [
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTgwMg==",
+                    "sku": "WT08",
+                    "name": "Antonia Racer Tank",
+                    "url_key": "antonia-racer-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/t/wt08-black_main_11.jpg",
+                        "label": "Antonia Racer Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NzAw",
+                    "sku": "MT07",
+                    "name": "Argus All-Weather Tank",
+                    "url_key": "argus-all-weather-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 22,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 22,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 22,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 22,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt07-gray_main_11.jpg",
+                        "label": "Argus All-Weather Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NzI0",
+                    "sku": "MT11",
+                    "name": "Atlas Fitness Tank",
+                    "url_key": "atlas-fitness-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt11-blue_main_11.jpg",
+                        "label": "Atlas Fitness Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTY5MA==",
+                    "sku": "WT01",
+                    "name": "Bella Tank",
+                    "url_key": "bella-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/t/wt01-blue_main_11.jpg",
+                        "label": "Bella Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTgxOA==",
+                    "sku": "WT09",
+                    "name": "Breathe-Easy Tank",
+                    "url_key": "breathe-easy-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/t/wt09-white_main_11.jpg",
+                        "label": "Breathe-Easy Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NzMw",
+                    "sku": "MT12",
+                    "name": "Cassius Sparring Tank",
+                    "url_key": "cassius-sparring-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt12-blue_main_11.jpg",
+                        "label": "Cassius Sparring Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTc3MA==",
+                    "sku": "WT06",
+                    "name": "Chloe Compete Tank",
+                    "url_key": "chloe-compete-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/t/wt06-blue_main_11.jpg",
+                        "label": "Chloe Compete Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTYxMA==",
+                    "sku": "WB01",
+                    "name": "Electra Bra Top",
+                    "url_key": "electra-bra-top",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb01-gray_main_11.jpg",
+                        "label": "Electra Bra Top"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NjQ0",
+                    "sku": "MT01",
+                    "name": "Erikssen CoolTech&trade; Fitness Tank",
+                    "url_key": "erikssen-cooltech-trade-fitness-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt01-red_main_11.jpg",
+                        "label": "Erikssen CoolTech&trade; Fitness Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Njgy",
+                    "sku": "MT04",
+                    "name": "Helios Endurance Tank",
+                    "url_key": "helios-endurance-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 32,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt04-blue_main_11.jpg",
+                        "label": "Helios Endurance Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTc1NA==",
+                    "sku": "WT05",
+                    "name": "Leah Yoga Top",
+                    "url_key": "leah-yoga-top",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/t/wt05-purple_main_22.jpg",
+                        "label": "Leah Yoga Top"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTc4Ng==",
+                    "sku": "WT07",
+                    "name": "Maya Tunic",
+                    "url_key": "maya-tunic",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/t/wt07-green_main_11.jpg",
+                        "label": "Maya Tunic"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTczOA==",
+                    "sku": "WT04",
+                    "name": "Nona Fitness Tank",
+                    "url_key": "nona-fitness-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/t/wt04-blue_main_11.jpg",
+                        "label": "Nona Fitness Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTcyMg==",
+                    "sku": "WT03",
+                    "name": "Nora Practice Tank",
+                    "url_key": "nora-practice-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 39,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/t/wt03-red_main_11.jpg",
+                        "label": "Nora Practice Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Njc2",
+                    "sku": "MT03",
+                    "name": "Primo Endurance Tank",
+                    "url_key": "primo-endurance-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt03-red_main_11.jpg",
+                        "label": "Primo Endurance Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Njg4",
+                    "sku": "MT05",
+                    "name": "Rocco Gym Tank",
+                    "url_key": "rocco-gym-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 24,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt05-blue_main_11.jpg",
+                        "label": "Rocco Gym Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NzEy",
+                    "sku": "MT09",
+                    "name": "Sinbad Fitness Tank",
+                    "url_key": "sinbad-fitness-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt09-blue_main_11.jpg",
+                        "label": "Sinbad Fitness Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NzA2",
+                    "sku": "MT08",
+                    "name": "Sparta Gym Tank",
+                    "url_key": "sparta-gym-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt08-green_main_11.jpg",
+                        "label": "Sparta Gym Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NzE4",
+                    "sku": "MT10",
+                    "name": "Tiberius Gym Tank",
+                    "url_key": "tiberius-gym-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 18,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt10-yellow_main_11.jpg",
+                        "label": "Tiberius Gym Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "NjYw",
+                    "sku": "MT02",
+                    "name": "Tristan Endurance Tank",
+                    "url_key": "tristan-endurance-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt02-white_main_22.jpg",
+                        "label": "Tristan Endurance Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Mzg4",
+                    "sku": "MJ11",
+                    "name": "Typhon Performance Fleece-lined Jacket",
+                    "url_key": "typhon-performance-fleece-lined-jacket",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 60,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 60,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 60,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 60,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/j/mj11-black_main_11.jpg",
+                        "label": "Typhon Performance Fleece-lined Jacket"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Njk0",
+                    "sku": "MT06",
+                    "name": "Vulcan Weightlifting Tank",
+                    "url_key": "vulcan-weightlifting-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 28,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/t/mt06-black_main_11.jpg",
+                        "label": "Vulcan Weightlifting Tank"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTcwNg==",
+                    "sku": "WT02",
+                    "name": "Zoe Tank",
+                    "url_key": "zoe-tank",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 29,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/t/wt02-orange_main_11.jpg",
+                        "label": "Zoe Tank"
+                    }
+                }
+            ]
+        }
+    }
+}

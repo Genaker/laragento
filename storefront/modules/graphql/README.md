@@ -101,3 +101,15 @@ A question that was checked by the rules of GraphQL and was right is remembered,
 ## Tests
 
 `vendor/bin/phpunit --testsuite GraphQl` in the folder of the store, on the sample products of Magento.
+
+`SameAsMagentoTest` compares Laragento with a real Magento. Every question is a file in [tests/magento](tests/magento), and what Magento has
+answered is next to it. The values must be the same; the order of the keys, `45` or `45.00` and the address of the shop do not matter. The
+products, lists, filters and the menu of `/api` are compared with the same answers.
+
+To ask a Magento now, on the same database, and write its answers again:
+
+```
+MAGENTO_URL=http://localhost:8080 vendor/bin/phpunit --filter SameAsMagento
+```
+
+It makes one guest cart in that Magento. A new question is a new `.graphql` file and one run with `MAGENTO_URL`.

@@ -1,0 +1,53 @@
+{
+    "data": {
+        "products": {
+            "total_count": 1,
+            "page_info": {
+                "current_page": 1,
+                "page_size": 20,
+                "total_pages": 1
+            },
+            "items": [
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MQ==",
+                    "sku": "24-MB01",
+                    "name": "Joust Duffle Bag",
+                    "url_key": "joust-duffle-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb01-blue-0.jpg",
+                        "label": "Joust Duffle Bag"
+                    }
+                }
+            ]
+        }
+    }
+}

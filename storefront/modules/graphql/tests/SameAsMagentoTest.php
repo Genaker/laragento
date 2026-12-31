@@ -1,0 +1,225 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Http;
+use Laragento\Modules\Tokens;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Enterprise;
+use Tests\TestCase;
+
+/**
+ * The same question to a real Magento and to Laragento must give the same values.
+ *
+ * The questions are magento/*.graphql, the answer of Magento is next to each of them. With MAGENTO_URL, the address of a Magento
+ * on the same database, Magento is asked now and its answers are written again.
+ */
+class SameAsMagentoTest extends TestCase
+{
+    use Enterprise;
+
+    private const FOLDER = __DIR__.'/magento/';
+
+    /** Magento does not promise an order here: reviews of one second, options with the same position */
+    private const ANY_ORDER = ['reviews.items', 'aggregations.*.options', 'configurable_options', 'variants', 'variants.*.attributes'];
+
+    private const LOGIN = 'mutation { generateCustomerToken(email: "roni_cost@example.com", password: "roni_cost3@example.com") { token } }';
+
+    protected function features(): string
+    {
+        return 'graphql';
+    }
+
+    /** The shop stays as Magento sees it */
+    protected function prepareShop(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        Tokens::make()->useKey(str_repeat('k', 32));
+    }
+
+    public static function questions(): iterable
+    {
+        foreach (glob(self::FOLDER.'*.graphql') as $file) {
+            $name = basename($file, '.graphql');
+            in_array($name, ['cart', 'customer']) || yield $name => [$name];
+        }
+    }
+
+    #[DataProvider('questions')]
+    public function test_a_question_has_the_answer_of_magento(string $name): void
+    {
+        $this->assertSameValues($this->magento($name), $this->laragento($name));
+    }
+
+    public function test_a_customer_has_the_answer_of_magento(): void
+    {
+        $magento = $this->magento('customer', fn () => [[], $this->token($this->askMagento(self::LOGIN))]);
+        $token = $this->token($this->postJson('/graphql', ['query' => self::LOGIN])->json());
+
+        $this->assertSameValues($magento, $this->laragento('customer', [], $token));
+    }
+
+    public function test_a_cart_has_the_answer_of_magento(): void
+    {
+        $magento = $this->magento('cart', function () {
+            $cart = $this->askMagento('mutation { createEmptyCart }')['data']['createEmptyCart'];
+            $this->askMagento('mutation ($cart: String!) { addProductsToCart(cartId: $cart, cartItems: [
+                {sku: "24-MB01", quantity: 2}, {sku: "MH01", quantity: 1, selected_options: ["Y29uZmlndXJhYmxlLzkzLzQ5", "Y29uZmlndXJhYmxlLzE0NC8xNjg="]}, {sku: "24-UG06", quantity: 3}
+            ]) { user_errors { message } } }', ['cart' => $cart]);
+
+            return [['cart' => $cart], []];
+        });
+        $cart = $this->postJson('/api/carts')->json('id');
+        foreach ([['24-MB01', 2, []], ['MH01', 1, ['size' => 'M', 'color' => 'Black']], ['24-UG06', 3, []]] as [$sku, $qty, $options]) {
+            $this->postJson("/api/carts/{$cart}/items", ['sku' => $sku, 'qty' => $qty, 'options' => $options])->assertOk();
+        }
+
+        $this->assertSameValues($magento, $this->laragento('cart', ['cart' => $cart]));
+    }
+
+    /** /api has a shorter form of its own, so its values are put next to the ones of Magento */
+    #[TestWith(['product-simple', '24-MB01'])]
+    #[TestWith(['product-configurable', 'MH01'])]
+    #[TestWith(['product-grouped', '24-WG085_Group'])]
+    #[TestWith(['product-bundle', '24-WG080'])]
+    #[TestWith(['product-downloadable', '240-LV05'])]
+    public function test_a_product_of_the_api_has_the_values_of_magento(string $name, string $sku): void
+    {
+        $magento = $this->magento($name)['data']['products']['items'][0];
+        $product = $this->getJson("/api/products/sku/{$sku}")->assertOk()->json();
+
+        $this->assertSameValues([$this->card($magento)], [$this->apiCard($product)]);
+        $this->assertSame($magento['description']['html'], $product['description']);
+    }
+
+    #[TestWith(['category-second-page', '/api/categories/4/products?sort=-name&per_page=5&page=2'])]
+    #[TestWith(['category-color', '/api/categories/12/products?color=49&sort=name'])]
+    #[TestWith(['search', '/api/search?q=tank&sort=name&per_page=50'])]
+    public function test_a_list_of_the_api_has_the_products_of_magento(string $name, string $address): void
+    {
+        $magento = $this->magento($name)['data']['products'];
+        $list = $this->getJson($address)->assertOk()->json();
+
+        $this->assertSame($magento['total_count'], $list['total']);
+        $this->assertSameValues(array_map($this->card(...), $magento['items']), array_map($this->apiCard(...), $list['items']));
+    }
+
+    public function test_filters_of_the_api_count_as_magento(): void
+    {
+        $magento = $api = [];
+        foreach ($this->magento('category-by-price')['data']['products']['aggregations'] as $filter) {
+            // the steps of the price and the categories have places of their own in the API
+            if (! in_array($filter['attribute_code'], ['price', 'category_uid'])) {
+                $magento[$filter['attribute_code']] = array_column($filter['options'], 'count', 'value');
+            }
+        }
+        foreach ($this->getJson('/api/categories/12/filters')->assertOk()->json('filters') as $filter) {
+            $api[$filter['code']] = array_column($filter['options'], 'count', 'id');
+        }
+
+        $this->assertSameValues($magento, array_intersect_key($api, $magento));
+    }
+
+    public function test_the_menu_of_the_api_is_the_one_of_magento(): void
+    {
+        $magento = $this->menu($this->magento('menu')['data']['categoryList'][0]['children']);
+
+        $this->assertSameValues($magento, $this->getJson('/api/categories')->assertOk()->json());
+    }
+
+    private function menu(array $categories): array
+    {
+        return array_map(fn ($one) => [
+            'id' => (int) base64_decode($one['uid']), 'name' => $one['name'], 'url' => $one['url_path'].'.html', 'children' => $this->menu($one['children'] ?? []),
+        ], array_values(array_filter($categories, fn ($one) => $one['include_in_menu'])));
+    }
+
+    private function card(array $product): array
+    {
+        return [
+            'type' => strtolower(str_replace('Product', '', $product['__typename'])), 'id' => (int) base64_decode($product['uid']), 'sku' => $product['sku'],
+            'name' => $product['name'], 'url' => $product['url_key'].'.html', 'in_stock' => $product['stock_status'] === 'IN_STOCK',
+            'price' => $product['price_range']['minimum_price']['final_price']['value'], 'image' => $product['small_image']['url'],
+        ];
+    }
+
+    private function apiCard(array $product): array
+    {
+        return $this->withoutAddresses(array_intersect_key($product, array_flip(['type', 'id', 'sku', 'name', 'url', 'in_stock', 'price', 'image'])));
+    }
+
+    /** What Magento answers to a question of the folder; $prepare gives the variables and the headers when Magento is asked now */
+    private function magento(string $name, ?callable $prepare = null): array
+    {
+        $file = self::FOLDER.$name.'.json';
+        if (getenv('MAGENTO_URL')) {
+            [$variables, $headers] = $prepare ? $prepare() : [[], []];
+            $answer = $this->withoutAddresses($this->askMagento($this->question($name), $variables, $headers));
+            file_put_contents($file, json_encode($answer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
+        }
+
+        return json_decode(file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    private function askMagento(string $query, array $variables = [], array $headers = []): array
+    {
+        return Http::withHeaders($headers)->post(rtrim(getenv('MAGENTO_URL'), '/').'/graphql', ['query' => $query, 'variables' => (object) $variables])->json();
+    }
+
+    private function laragento(string $name, array $variables = [], array $headers = []): array
+    {
+        return $this->withoutAddresses($this->postJson('/graphql', ['query' => $this->question($name), 'variables' => $variables], $headers)->json());
+    }
+
+    private function question(string $name): string
+    {
+        return file_get_contents(self::FOLDER.$name.'.graphql');
+    }
+
+    private function token(array $answer): array
+    {
+        return ['Authorization' => 'Bearer '.$answer['data']['generateCustomerToken']['token']];
+    }
+
+    /** The host of the shop, the folder of resized pictures, and where in Magento's code a mistake was found, say nothing about the values */
+    private function withoutAddresses(array $answer): array
+    {
+        array_walk_recursive($answer, function (&$value) {
+            $value = is_string($value) ? preg_replace(['~https?://(localhost|127\.0\.0\.1)(:\d+)?/~', '~/cache/[0-9a-f]{32}/~', '~(href="[^"?]*)/"~'], ['/', '/', '$1"'], $value) : $value;
+        });
+        foreach ($answer['errors'] ?? [] as $i => $error) {
+            $answer['errors'][$i] = ['message' => $error['message']];
+        }
+
+        return $answer;
+    }
+
+    private function assertSameValues(array $magento, array $laragento): void
+    {
+        $this->assertSame($this->values($magento), $this->values($laragento));
+    }
+
+    /** One line for every value: "data.products.items.0.sku" => "MH01". 45, 45.0 and "45.0000" are the same value */
+    private function values(mixed $answer, string $path = ''): array
+    {
+        if (! is_array($answer)) {
+            return [$path => is_numeric($answer) ? (string) round((float) $answer, 4) : json_encode($answer, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)];
+        }
+        if ($answer === []) {
+            return [$path => '[]'];
+        }
+        if (! array_is_list($answer)) {
+            ksort($answer);
+        } elseif (array_filter(self::ANY_ORDER, fn ($end) => preg_match('~\.'.strtr($end, ['.' => '\.', '*' => '\d+']).'$~', $path))) {
+            usort($answer, fn ($a, $b) => json_encode($this->values($a, "{$path}.0")) <=> json_encode($this->values($b, "{$path}.0")));
+        }
+        $values = [];
+        foreach ($answer as $key => $value) {
+            $values += $this->values($value, ltrim("{$path}.{$key}", '.'));
+        }
+
+        return $values;
+    }
+}

@@ -1,0 +1,56 @@
+{
+    "data": {
+        "categoryList": [
+            {
+                "uid": "NA==",
+                "name": "Bags",
+                "level": 3,
+                "path": "1/2/3/4",
+                "position": 1,
+                "url_key": "bags",
+                "url_path": "gear/bags",
+                "url_suffix": ".html",
+                "product_count": 14,
+                "children_count": "0",
+                "include_in_menu": 1,
+                "is_anchor": 1,
+                "display_mode": null,
+                "meta_title": null,
+                "meta_keywords": null,
+                "meta_description": null,
+                "description": null,
+                "image": null,
+                "default_sort_by": null,
+                "available_sort_by": null,
+                "breadcrumbs": [
+                    {
+                        "category_uid": "Mw==",
+                        "category_name": "Gear",
+                        "category_url_path": "gear",
+                        "category_level": 2
+                    }
+                ],
+                "cms_block": null,
+                "products": {
+                    "total_count": 14,
+                    "items": [
+                        {
+                            "sku": "24-WB02"
+                        },
+                        {
+                            "sku": "24-MB03"
+                        },
+                        {
+                            "sku": "24-WB03"
+                        }
+                    ],
+                    "page_info": {
+                        "current_page": 1,
+                        "page_size": 3,
+                        "total_pages": 5
+                    }
+                }
+            }
+        ]
+    }
+}

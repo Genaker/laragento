@@ -1,0 +1,209 @@
+{
+    "data": {
+        "products": {
+            "total_count": 14,
+            "page_info": {
+                "current_page": 2,
+                "page_size": 5,
+                "total_pages": 3
+            },
+            "items": [
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MTQ=",
+                    "sku": "24-WB04",
+                    "name": "Push It Messenger Bag",
+                    "url_key": "push-it-messenger-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb04-blue-0.jpg",
+                        "label": "Push It Messenger Bag"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MTM=",
+                    "sku": "24-WB07",
+                    "name": "Overnight Duffle",
+                    "url_key": "overnight-duffle",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb07-brown-0.jpg",
+                        "label": "Overnight Duffle"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MQ==",
+                    "sku": "24-MB01",
+                    "name": "Joust Duffle Bag",
+                    "url_key": "joust-duffle-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb01-blue-0.jpg",
+                        "label": "Joust Duffle Bag"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "Nw==",
+                    "sku": "24-UB02",
+                    "name": "Impulse Duffle",
+                    "url_key": "impulse-duffle",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 74,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 74,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 74,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 74,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/u/b/ub02-black-0.jpg",
+                        "label": "Impulse Duffle"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "Ng==",
+                    "sku": "24-MB02",
+                    "name": "Fusion Backpack",
+                    "url_key": "fusion-backpack",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 59,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 59,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 59,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 59,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb02-gray-0.jpg",
+                        "label": "Fusion Backpack"
+                    }
+                }
+            ]
+        }
+    }
+}

@@ -1,0 +1,131 @@
+{
+    "data": {
+        "products": {
+            "total_count": 3,
+            "page_info": {
+                "current_page": 1,
+                "page_size": 20,
+                "total_pages": 1
+            },
+            "items": [
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "Njg=",
+                    "sku": "MH01",
+                    "name": "Chaz Kangeroo Hoodie",
+                    "url_key": "chaz-kangeroo-hoodie",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 52,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 52,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 52,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 52,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/h/mh01-gray_main_25.jpg",
+                        "label": "Chaz Kangeroo Hoodie"
+                    }
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MQ==",
+                    "sku": "24-MB01",
+                    "name": "Joust Duffle Bag",
+                    "url_key": "joust-duffle-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb01-blue-0.jpg",
+                        "label": "Joust Duffle Bag"
+                    }
+                },
+                {
+                    "__typename": "ConfigurableProduct",
+                    "uid": "MTU2Mg==",
+                    "sku": "WS12",
+                    "name": "Radiant Tee",
+                    "url_key": "radiant-tee",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 22,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 22,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 22,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 22,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/s/ws12-orange_main_22.jpg",
+                        "label": "Radiant Tee"
+                    }
+                }
+            ]
+        }
+    }
+}

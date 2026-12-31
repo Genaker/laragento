@@ -1,0 +1,139 @@
+{
+    "data": {
+        "products": {
+            "items": [
+                {
+                    "__typename": "DownloadableProduct",
+                    "uid": "NDc=",
+                    "sku": "240-LV05",
+                    "name": "LifeLong Fitness IV",
+                    "url_key": "lifelong-fitness-iv",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 14,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 14,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 14,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 14,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/l/t/lt02.jpg",
+                        "label": "LifeLong Fitness IV"
+                    },
+                    "url_suffix": ".html",
+                    "special_price": null,
+                    "special_to_date": null,
+                    "new_to_date": null,
+                    "meta_title": null,
+                    "meta_keyword": null,
+                    "meta_description": null,
+                    "canonical_url": null,
+                    "rating_summary": 0,
+                    "review_count": 0,
+                    "description": {
+                        "html": "<p>Luma LifeLong Fitness Series is a world recognized, evidence based exercise program designed specifically for individuals focused on staying active their whole lives. If followed regularly, participants will see improved heart rate and blood pressure, increased mobility, reduced joint pain and overall improvement in functional fitness and health.</>\n<ul>\n<li>10 minute warm up.</li>\n<li>30 minutes of mild aerobics.</li>\n<li>20 minutes of strength, stretch and balance.</li>\n<li>Extensive modifications for varying fitness levels.</li>\n</ul>"
+                    },
+                    "short_description": {
+                        "html": "<p>\nThe instructors and routines featured in LifeLong Fitness IV provide safe options to serve all types of physical conditions and abilities. Range of motion, body awareness and breathing practices are essential tools of yogic self-care, essential for maintaining alertness, health, and dignity over a lifetime. The LifeLong Fitness series acknowledges that as we age, the safety and sustainability of our exercise become as important as pushing our limits.\n</p>"
+                    },
+                    "image": {
+                        "url": "/media/catalog/product/l/t/lt02.jpg",
+                        "label": "LifeLong Fitness IV"
+                    },
+                    "media_gallery": [
+                        {
+                            "__typename": "ProductImage",
+                            "url": "/media/catalog/product/l/t/lt02.jpg",
+                            "label": "Image",
+                            "position": 1,
+                            "disabled": false
+                        }
+                    ],
+                    "categories": [
+                        {
+                            "uid": "OQ==",
+                            "name": "Training",
+                            "url_path": "training",
+                            "level": 2,
+                            "position": 5,
+                            "breadcrumbs": null
+                        },
+                        {
+                            "uid": "MTA=",
+                            "name": "Video Download",
+                            "url_path": "training/training-video",
+                            "level": 3,
+                            "position": 1,
+                            "breadcrumbs": [
+                                {
+                                    "category_uid": "OQ==",
+                                    "category_name": "Training",
+                                    "category_level": 2,
+                                    "category_url_path": "training"
+                                }
+                            ]
+                        }
+                    ],
+                    "related_products": [],
+                    "upsell_products": [],
+                    "crosssell_products": [],
+                    "reviews": {
+                        "items": [],
+                        "page_info": {
+                            "current_page": 1,
+                            "page_size": 5,
+                            "total_pages": 0
+                        }
+                    },
+                    "links_title": "Downloads",
+                    "links_purchased_separately": 0,
+                    "downloadable_product_links": [
+                        {
+                            "uid": "ZG93bmxvYWRhYmxlLzI=",
+                            "title": "LifeLong Fitness IV",
+                            "sort_order": 1,
+                            "price": 14
+                        }
+                    ],
+                    "downloadable_product_samples": [
+                        {
+                            "title": "Trailer #1",
+                            "sort_order": 1,
+                            "sample_url": "/downloadable/download/sample/sample_id/4/"
+                        },
+                        {
+                            "title": "Trailer #2",
+                            "sort_order": 1,
+                            "sample_url": "/downloadable/download/sample/sample_id/5/"
+                        },
+                        {
+                            "title": "Trailer #3",
+                            "sort_order": 1,
+                            "sample_url": "/downloadable/download/sample/sample_id/6/"
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

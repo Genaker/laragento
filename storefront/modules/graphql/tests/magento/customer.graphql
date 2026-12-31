@@ -1,0 +1,9 @@
+{
+  customer { firstname lastname middlename prefix suffix email gender date_of_birth is_subscribed }
+  products(filter: {sku: {in: ["24-MB01", "MH01"]}}, sort: {name: ASC}) { items { sku price_range { ...Prices } } }
+}
+
+fragment Prices on PriceRange {
+  minimum_price { regular_price { value currency } final_price { value currency } discount { amount_off percent_off } }
+  maximum_price { regular_price { value currency } final_price { value currency } }
+}

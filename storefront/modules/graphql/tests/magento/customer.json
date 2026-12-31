@@ -1,0 +1,77 @@
+{
+    "data": {
+        "customer": {
+            "firstname": "Veronica",
+            "lastname": "Costello",
+            "middlename": null,
+            "prefix": null,
+            "suffix": null,
+            "email": "roni_cost@example.com",
+            "gender": 2,
+            "date_of_birth": "1973-12-15",
+            "is_subscribed": false
+        },
+        "products": {
+            "items": [
+                {
+                    "sku": "MH01",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 52,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 52,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 52,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 52,
+                                "currency": "USD"
+                            }
+                        }
+                    }
+                },
+                {
+                    "sku": "24-MB01",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            }
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}

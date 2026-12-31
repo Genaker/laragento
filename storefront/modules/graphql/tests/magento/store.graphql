@@ -1,0 +1,13 @@
+{
+  storeConfig {
+    store_code store_name is_default_store store_group_code store_group_name website_code website_name locale timezone weight_unit
+    base_currency_code default_display_currency_code base_url base_link_url base_media_url secure_base_url
+    product_url_suffix category_url_suffix title_separator list_mode grid_per_page_values list_per_page_values grid_per_page
+    list_per_page catalog_default_sort_by root_category_uid use_store_in_url cms_home_page no_route
+    is_guest_checkout_enabled is_one_page_checkout_enabled product_reviews_enabled allow_guests_to_write_product_reviews
+    minimum_password_length required_character_classes_number magento_wishlist_general_is_enabled
+  }
+  availableStores { store_code store_name is_default_store locale base_url }
+  currency { base_currency_code base_currency_symbol default_display_currency_code available_currency_codes exchange_rates { currency_to rate } }
+  country(id: "US") { id full_name_locale full_name_english available_regions { id code name } }
+}
