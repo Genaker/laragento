@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminLoginController;
 use App\Http\Controllers\AdminOrderController;
 use App\Http\Middleware\AdminOnly;
 use Illuminate\Support\Facades\Route;
+use Laragento\Api;
 
 // the panel with the lists of orders, invoices, customers and products, see config/admin.php
 Route::prefix(config('admin.path'))->group(function () {
@@ -13,7 +14,7 @@ Route::prefix(config('admin.path'))->group(function () {
         Route::post('login', 'login')->middleware('throttle:10,1,admin-login');
         Route::post('logout', 'logout')->name('admin.logout');
     });
-    Route::controller(AdminOrderController::class)->middleware(AdminOnly::class)->prefix('orders/{id}')->whereNumber('id')->group(function () {
+    Route::controller(AdminOrderController::class)->middleware(AdminOnly::class)->prefix('orders/{id}')->where(['id' => Api::ID])->group(function () {
         foreach (['comment', 'hold', 'release', 'cancel', 'paid'] as $action) {
             Route::post($action, $action)->name("admin.orders.{$action}");
         }
@@ -22,6 +23,6 @@ Route::prefix(config('admin.path'))->group(function () {
         Route::get('/', 'home')->name('admin');
         Route::get('{name}', 'grid')->where('name', '[a-z-]+')->name('admin.grid');
         Route::get('{name}/data', 'data')->where('name', '[a-z-]+')->name('admin.data');
-        Route::get('{name}/{id}', 'show')->where('name', '[a-z-]+')->whereNumber('id')->name('admin.show');
+        Route::get('{name}/{id}', 'show')->where('name', '[a-z-]+')->where('id', Api::ID)->name('admin.show');
     });
 });

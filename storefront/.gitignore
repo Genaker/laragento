@@ -7,3 +7,4 @@ composer.lock
 /public/storage
 /storage/framework/testing
 /storage/framework/cache/graphql
+/storage/framework/store-pages.json

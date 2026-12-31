@@ -13,11 +13,12 @@ class Urls extends Module
      * What is at this address
      *
      * @return array{type: string, id: int, category: ?int, redirect: ?string, code: int}|null type is product, category,
-     *   cms-page or custom. When redirect is not null, send the visitor there with this code (301 or 302).
+     *                                                                                         cms-page or custom. When redirect is not null, send the visitor there with this code (301 or 302).
      */
     public function find(string $path, int|string|null $store = null): ?array
     {
-        $path = trim((string) parse_url('/'.ltrim($path, '/'), PHP_URL_PATH), '/');
+        // not parse_url(): on some systems it spoils letters that are not Latin
+        $path = trim(preg_replace('/[?#].*/s', '', $path), '/');
         // Magento finds the address with and without the last slash, and the exact one is better
         $row = $this->table('url_rewrite')->where('store_id', $this->storeId($store))
             ->whereIn('request_path', [$path, $path.'/'])
@@ -70,8 +71,8 @@ class Urls extends Module
     /**
      * Many addresses with one query
      *
-     * @param string $type product, category or cms-page
-     * @param int[] $ids
+     * @param  string  $type  product, category or cms-page
+     * @param  int[]  $ids
      * @return array<int, string> ID => address
      */
     public function many(string $type, array $ids, int|string|null $store = null): array

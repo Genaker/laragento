@@ -3,6 +3,7 @@
 use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\SignedIn;
 use Illuminate\Support\Facades\Route;
+use Laragento\Api;
 use Laragento\Balances\Http\AdminBalanceController;
 use Laragento\Balances\Http\CreditController;
 
@@ -17,8 +18,8 @@ if (config('admin.path') !== '') {
     Route::prefix(config('admin.path'))->group(function () {
         Route::controller(AdminBalanceController::class)->middleware(AdminOnly::class)->group(function () {
             Route::post('gift-cards', 'create')->name('admin.gift-cards.create');
-            Route::post('balances/{id}', 'change')->whereNumber('id')->name('admin.balances.change');
-            Route::post('customers/{customer}/{kind}', 'customer')->whereNumber('customer')->whereIn('kind', ['store-credit', 'points'])->name('admin.balances.customer');
+            Route::post('balances/{id}', 'change')->where('id', Api::ID)->name('admin.balances.change');
+            Route::post('customers/{customer}/{kind}', 'customer')->where('customer', Api::ID)->whereIn('kind', ['store-credit', 'points'])->name('admin.balances.customer');
         });
     });
 }

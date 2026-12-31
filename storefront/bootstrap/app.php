@@ -6,6 +6,7 @@ use App\Http\Middleware\ClearCache;
 use App\Http\Middleware\Compress;
 use App\Http\Middleware\KeepPage;
 use App\Http\Middleware\PageCache;
+use App\Http\Middleware\ReadableInput;
 use App\Http\Middleware\UseStoreView;
 use App\Http\Middleware\VisitorSession;
 use App\Shop;
@@ -17,12 +18,14 @@ use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Laragento\Modules\Content;
 use Laragento\Modules\ModuleException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(web: __DIR__.'/../routes/web.php', api: __DIR__.'/../routes/api.php', commands: __DIR__.'/../routes/console.php')
     ->withMiddleware(fn (Middleware $middleware) => $middleware
         ->prepend([Compress::class, KeepPage::class, ClearCache::class])
+        ->append(ReadableInput::class)
         ->web(append: [UseStoreView::class, AskPage::class, PageCache::class], replace: [StartSession::class => VisitorSession::class])
         ->encryptCookies(except: [VisitorSession::COOKIE, VisitorSession::VARY])
         ->alias(['captcha' => CheckCaptcha::class]))
@@ -33,6 +36,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // "There are not enough 24-MB01": the visitor sees the reason, and nothing is broken
         $exceptions->dontReport(ModuleException::class);
         $exceptions->dontFlash(['details']);
+        // $request->string('q') of "?q[]=bag": the request is wrong, not the store
+        $exceptions->map(fn (ErrorException $e) => $e->getMessage() === 'Array to string conversion' && str_ends_with($e->getFile(), 'Support/Stringable.php')
+            ? new BadRequestHttpException('A text is expected, not a list', $e) : $e);
         // the page "404 Not Found" of the admin panel
         $exceptions->render(function (NotFoundHttpException $e, Request $request) use ($isJson) {
             if (! $request->routeIs('page') || $isJson($request)) {

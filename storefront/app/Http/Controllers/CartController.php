@@ -18,12 +18,15 @@ class CartController
     public function show(): View
     {
         $cart = $this->shop->cart();
+        $totals = $problem = null;
+        try {
+            $totals = $cart && $cart->items_count ? $this->checkout->totals($cart) : null;
+        } catch (ModuleException $e) {
+            // a product is deleted: the visitor sees which one and takes it out
+            $problem = __($e->getMessage());
+        }
 
-        return view('cart', [
-            'cart' => $cart,
-            'items' => $cart ? $this->carts->items($cart) : [],
-            'totals' => $cart && $cart->items_count ? $this->checkout->totals($cart) : null,
-        ]);
+        return view('cart', ['cart' => $cart, 'items' => $cart ? $this->carts->items($cart) : [], 'totals' => $totals, 'problem' => $problem]);
     }
 
     /** product, qty, options[color]=49, custom[ID]=text for customizable options */

@@ -188,6 +188,17 @@ class PagesTest extends TestCase
         $this->assertFalse($page->headers->has('Content-Encoding'));
     }
 
+    public function test_pictures_from_another_address(): void
+    {
+        $this->setting('web/secure/base_url', 'https://magento.example.com/');
+        config(['store.media' => 'https://cdn.example.com/media/']);
+        foreach (['/media/a/b.jpg', 'https://magento.example.com/media/a/b.jpg'] as $url) {
+            $this->assertSame('https://cdn.example.com/media/a/b.jpg', app(Pictures::class)->url($url));
+            $this->assertStringContainsString('src="https://cdn.example.com/media/a/b.jpg"', app(Pictures::class)->html("<img src=\"{$url}\">"));
+        }
+        $this->assertSame('https://other.example.com/media/a/b.jpg', app(Pictures::class)->url('https://other.example.com/media/a/b.jpg'));
+    }
+
     public function test_only_pictures_are_given_from_the_folder_of_magento(): void
     {
         config(['store.root' => sys_get_temp_dir().'/laragento-store-'.getmypid()]);

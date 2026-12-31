@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Laragento\Modules\Customers;
 use Tests\TestCase;
 
 class CheckoutTest extends TestCase
@@ -35,18 +36,33 @@ class CheckoutTest extends TestCase
 
     public function test_a_coupon(): void
     {
-        $rule = DB::table('salesrule')->insertGetId([
-            'name' => 'Ten', 'is_active' => 1, 'simple_action' => 'by_percent', 'discount_amount' => 10, 'coupon_type' => 2, 'stop_rules_processing' => 0,
-        ], 'rule_id');
-        DB::table('salesrule_website')->insert(['rule_id' => $rule, 'website_id' => 1]);
-        DB::table('salesrule_customer_group')->insert(['rule_id' => $rule, 'customer_group_id' => 0]);
-        DB::table('salesrule_coupon')->insert(['rule_id' => $rule, 'code' => 'TEN', 'is_primary' => 1, 'type' => 0]);
+        $this->coupon();
         $this->add('24-MB01');
         $this->putJson('/checkout/coupon', ['code' => 'WRONG'])->assertStatus(422);
         $this->put('/checkout/coupon', ['code' => 'TEN'])->assertSessionHas('message');
         $this->get('/checkout/cart')->assertSee('-$3.40');
         $this->put('/checkout/coupon', ['remove' => 1]);
         $this->get('/checkout/cart')->assertDontSee('-$3.40');
+    }
+
+    public function test_a_coupon_stays_after_the_login(): void
+    {
+        $this->coupon();
+        Customers::make()->register('store-tests@example.com', 'Strong-pass-1', 'Anna', 'Bond');
+        $this->add('24-MB01');
+        $this->put('/checkout/coupon', ['code' => 'TEN'])->assertSessionHas('message');
+        $this->post('/customer/login', ['email' => 'store-tests@example.com', 'password' => 'Strong-pass-1'])->assertRedirect('/customer/account');
+        $this->get('/checkout/cart')->assertSee('-$3.40');
+    }
+
+    private function coupon(): void
+    {
+        $rule = DB::table('salesrule')->insertGetId([
+            'name' => 'Ten', 'is_active' => 1, 'simple_action' => 'by_percent', 'discount_amount' => 10, 'coupon_type' => 2, 'stop_rules_processing' => 0,
+        ], 'rule_id');
+        DB::table('salesrule_website')->insert(['rule_id' => $rule, 'website_id' => 1]);
+        DB::table('salesrule_customer_group')->insert([['rule_id' => $rule, 'customer_group_id' => 0], ['rule_id' => $rule, 'customer_group_id' => 1]]);
+        DB::table('salesrule_coupon')->insert(['rule_id' => $rule, 'code' => 'TEN', 'is_primary' => 1, 'type' => 0]);
     }
 
     public function test_an_order_of_a_guest(): void
@@ -116,5 +132,16 @@ class CheckoutTest extends TestCase
         ])->assertRedirect('/checkout/success');
         $order = DB::table('sales_order')->where('customer_email', self::EMAIL)->value('entity_id');
         $this->assertEquals(['billing' => 'Detroit', 'shipping' => 'Calder'], DB::table('sales_order_address')->where('parent_id', $order)->pluck('city', 'address_type')->all());
+    }
+
+    public function test_a_deleted_product_can_be_taken_out_of_the_cart(): void
+    {
+        $this->add('24-MB01');
+        $this->add('24-MB04');
+        DB::table('catalog_product_entity')->where('sku', '24-MB01')->delete();
+        $this->get('/checkout/cart')->assertOk()->assertSee('24-MB01 has no price')->assertDontSee('Apply Discount Code');
+        $line = DB::table('quote_item')->where('sku', '24-MB01')->orderByDesc('item_id')->value('item_id');
+        $this->putJson('/checkout/cart', ['lines' => [$line => 0]])->assertOk();
+        $this->get('/checkout/cart')->assertOk()->assertSee('Apply Discount Code')->assertDontSee('has no price');
     }
 }

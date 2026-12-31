@@ -65,7 +65,7 @@ class Listing
         $filters = [];
         foreach ($this->request->except(['q', 'sort', 'p', 'price']) as $code => $value) {
             if (preg_match('/^[a-z][a-z0-9_]*$/', $code)) {
-                $filters[$code] = is_array($value) ? $value : explode(',', (string) $value);
+                $filters[$code] = is_array($value) ? array_filter($value, is_scalar(...)) : explode(',', (string) $value);
             }
         }
         $price = $this->price($this->request->input('price'));

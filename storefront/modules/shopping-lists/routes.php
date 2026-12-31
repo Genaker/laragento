@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\SignedIn;
 use Illuminate\Support\Facades\Route;
+use Laragento\Api;
 use Laragento\ShoppingLists\ShoppingListController;
 
 Route::middleware(['web', SignedIn::class])->controller(ShoppingListController::class)->prefix('customer/lists')->group(function () {
@@ -11,8 +12,8 @@ Route::middleware(['web', SignedIn::class])->controller(ShoppingListController::
     Route::post('add', 'add')->name('lists.add');
     Route::get('choose', 'choose')->name('lists.choose');
     Route::post('choose', 'chosen');
-    Route::get('{list}', 'show')->whereNumber('list')->name('lists.show');
-    Route::put('{list}', 'update')->whereNumber('list')->name('lists.update');
-    Route::delete('{list}', 'remove')->whereNumber('list')->name('lists.remove');
-    Route::post('{list}/cart', 'toCart')->whereNumber('list')->name('lists.buy');
+    Route::get('{list}', 'show')->where('list', Api::ID)->name('lists.show');
+    Route::put('{list}', 'update')->where('list', Api::ID)->name('lists.update');
+    Route::delete('{list}', 'remove')->where('list', Api::ID)->name('lists.remove');
+    Route::post('{list}/cart', 'toCart')->where('list', Api::ID)->name('lists.buy');
 });

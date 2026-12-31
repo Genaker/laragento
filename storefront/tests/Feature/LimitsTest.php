@@ -61,6 +61,24 @@ class LimitsTest extends TestCase
     {
         $this->add('24-MB01')->assertOk();
         $this->setting('tax/calculation/algorithm', 'UNIT_BASE_CALCULATION');
-        $this->from('/checkout/cart')->get('/checkout/cart')->assertStatus(422)->assertSee('Home');
+        $this->from('/checkout')->get('/checkout')->assertStatus(422)->assertSee('Home');
+        // in the cart the visitor can still take the products out
+        $this->get('/checkout/cart')->assertOk()->assertSee('counted only by Magento')->assertSee('Update Shopping Cart');
+    }
+
+    /** Robots ask such things every day: the answer is that the question is wrong, not that the store is broken */
+    public function test_a_wrong_question_is_not_a_broken_store(): void
+    {
+        foreach (['/catalogsearch/result?q[]=bag', '/search/suggest?q[]=bag', '/swatches?ids[]=1', '/catalogsearch/result?q=%FF'] as $url) {
+            $this->get($url)->assertStatus(400);
+        }
+        foreach (['/stock/99999999999999999999', '/api/products/99999999999999999999', '/api/products/9999999999'] as $url) {
+            $this->get($url)->assertNotFound();
+        }
+        $this->post('/customer/login', ['email' => ['a'], 'password' => 'b'])->assertStatus(400);
+        $this->put('/checkout/coupon', ['code' => "\xFF"])->assertStatus(400);
+        $this->get('/women/tops-women.html?color[a][b]=1')->assertOk();
+        // the letters of an address are not spoiled on the way
+        $this->get('/'.rawurlencode('сумка-€'))->assertNotFound();
     }
 }

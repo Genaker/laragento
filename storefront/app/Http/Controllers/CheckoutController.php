@@ -157,6 +157,6 @@ class CheckoutController
             return collect($this->addresses->forOrder($this->shop->customer()))->first(fn ($one) => (string) $one['id'] === $id) ?? throw new ModuleException(__('There is no such address'));
         }
 
-        return array_intersect_key((array) $request->input($name), array_flip(self::FIELDS));
+        return array_filter(array_intersect_key((array) $request->input($name), array_flip(self::FIELDS)), is_scalar(...));
     }
 }

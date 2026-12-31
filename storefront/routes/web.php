@@ -22,6 +22,7 @@ use App\Http\Controllers\StoreViewController;
 use App\Http\Controllers\WishlistController;
 use App\Http\Middleware\SignedIn;
 use Illuminate\Support\Facades\Route;
+use Laragento\Api;
 
 // the addresses are the ones of Magento
 Route::get('/', [PageController::class, 'home'])->name('home');
@@ -30,26 +31,26 @@ Route::get('search/suggest', [SearchController::class, 'suggest'])->middleware('
 Route::post('change', StoreViewController::class)->name('change');
 Route::get('parts', PartsController::class)->name('parts');
 Route::get('swatches', [ProductController::class, 'swatches'])->name('swatches');
-Route::get('stock/{id}', [ProductController::class, 'stock'])->whereNumber('id')->middleware('throttle:120,1,stock')->name('stock');
-Route::post('review/{id}', [ProductController::class, 'review'])->whereNumber('id')->middleware(['throttle:10,1,review', 'captcha:review'])->name('review');
+Route::get('stock/{id}', [ProductController::class, 'stock'])->where('id', Api::ID)->middleware('throttle:120,1,stock')->name('stock');
+Route::post('review/{id}', [ProductController::class, 'review'])->where('id', Api::ID)->middleware(['throttle:10,1,review', 'captcha:review'])->name('review');
 Route::get('media/{path}', [PictureController::class, 'original'])->where('path', '.*')->name('media');
-Route::get('img/{width}/{path}', [PictureController::class, 'resized'])->whereNumber('width')->where('path', '.*')->name('picture');
+Route::get('img/{width}/{path}', [PictureController::class, 'resized'])->where('width', Api::ID)->where('path', '.*')->name('picture');
 
 Route::controller(WishlistController::class)->group(function () {
     Route::get('wishlist', 'show')->middleware(SignedIn::class)->name('wishlist');
     Route::get('wishlist/shared/index/code/{code}', 'shared')->name('wishlist.shared');
     Route::post('wishlist/share', 'share')->middleware(SignedIn::class)->name('wishlist.share');
     Route::delete('wishlist/share', 'unshare')->middleware(SignedIn::class)->name('wishlist.unshare');
-    Route::post('wishlist/{product}', 'add')->whereNumber('product')->name('wishlist.add');
-    Route::delete('wishlist/{item}', 'remove')->whereNumber('item')->name('wishlist.remove');
+    Route::post('wishlist/{product}', 'add')->where('product', Api::ID)->name('wishlist.add');
+    Route::delete('wishlist/{item}', 'remove')->where('item', Api::ID)->name('wishlist.remove');
 });
 Route::controller(CompareController::class)->group(function () {
     Route::get('catalog/product_compare', 'show')->name('compare');
-    Route::post('compare/{product}', 'add')->whereNumber('product')->name('compare.add');
-    Route::delete('compare/{product}', 'remove')->whereNumber('product')->name('compare.remove');
+    Route::post('compare/{product}', 'add')->where('product', Api::ID)->name('compare.add');
+    Route::delete('compare/{product}', 'remove')->where('product', Api::ID)->name('compare.remove');
     Route::delete('compare', 'clear')->name('compare.clear');
 });
-Route::post('alerts/{type}/{product}', [AlertController::class, 'add'])->whereIn('type', ['stock', 'price'])->whereNumber('product')->name('alerts.add');
+Route::post('alerts/{type}/{product}', [AlertController::class, 'add'])->whereIn('type', ['stock', 'price'])->where('product', Api::ID)->name('alerts.add');
 Route::controller(ContactController::class)->group(function () {
     Route::get('contact', 'show')->name('contact');
     Route::post('contact', 'send')->middleware(['throttle:5,1,contact', 'captcha:contact']);
@@ -83,14 +84,14 @@ Route::prefix('customer')->group(function () {
         Route::post('login', 'login')->middleware(['throttle:20,1,login', 'captcha:login']);
         Route::get('create', 'create')->name('create');
         Route::post('create', 'register')->middleware(['throttle:20,1,create', 'captcha:register']);
-        Route::get('confirm/{id}/{key}', 'confirm')->whereNumber('id')->middleware('signed')->name('confirm');
+        Route::get('confirm/{id}/{key}', 'confirm')->where('id', Api::ID)->middleware('signed')->name('confirm');
         Route::post('logout', 'logout')->name('logout');
     });
     Route::controller(ForgottenPasswordController::class)->group(function () {
         Route::get('forgot', 'show')->name('forgot');
         Route::post('forgot', 'send')->middleware(['throttle:5,1,forgot', 'captcha:forgot']);
-        Route::get('reset/{id}/{mark}', 'edit')->whereNumber('id')->middleware('signed:relative')->name('reset');
-        Route::post('reset/{id}/{mark}', 'update')->whereNumber('id')->middleware(['signed:relative', 'throttle:10,1,reset']);
+        Route::get('reset/{id}/{mark}', 'edit')->where('id', Api::ID)->middleware('signed:relative')->name('reset');
+        Route::post('reset/{id}/{mark}', 'update')->where('id', Api::ID)->middleware(['signed:relative', 'throttle:10,1,reset']);
     });
     Route::middleware(SignedIn::class)->group(function () {
         Route::controller(AccountController::class)->group(function () {
@@ -103,12 +104,12 @@ Route::prefix('customer')->group(function () {
         });
         Route::controller(AlertController::class)->group(function () {
             Route::get('alerts', 'show')->name('alerts');
-            Route::delete('alerts/{type}/{product}', 'remove')->whereIn('type', ['stock', 'price'])->whereNumber('product')->name('alerts.remove');
+            Route::delete('alerts/{type}/{product}', 'remove')->whereIn('type', ['stock', 'price'])->where('product', Api::ID)->name('alerts.remove');
         });
         Route::controller(AddressController::class)->group(function () {
-            Route::get('addresses/{id?}', 'show')->whereNumber('id')->name('addresses');
-            Route::post('addresses/{id?}', 'save')->whereNumber('id')->name('addresses.save');
-            Route::delete('addresses/{id}', 'delete')->whereNumber('id')->name('addresses.delete');
+            Route::get('addresses/{id?}', 'show')->where('id', Api::ID)->name('addresses');
+            Route::post('addresses/{id?}', 'save')->where('id', Api::ID)->name('addresses.save');
+            Route::delete('addresses/{id}', 'delete')->where('id', Api::ID)->name('addresses.delete');
         });
     });
 });

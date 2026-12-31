@@ -49,6 +49,9 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  */
 class Api
 {
+    /** An ID in an address: ->where('id', Api::ID). What is longer is not in the database, and PostgreSQL does not even take it */
+    public const ID = '\d{1,9}';
+
     /** @param string[] $payments ways to pay that are allowed although they are off in the admin panel, see Checkout::payments() */
     public static function routes(array $payments = []): void
     {
@@ -65,17 +68,17 @@ class Api
         Route::get('currencies', fn (Request $request) => self::show($request, Currencies::make()->allowed(self::store($request))));
         Route::get('categories', fn (Request $request) => self::show($request, Categories::make()->tree(self::store($request))));
         // ?include=products adds "products", with the same filters as categories/{id}/products
-        Route::get('categories/{id}', fn (Request $request, int $id) => self::json(self::category($request, $id)))->whereNumber('id');
+        Route::get('categories/{id}', fn (Request $request, int $id) => self::json(self::category($request, $id)))->where('id', self::ID);
         // ?filter[color]=49,50&filter[price]=20-50&sort=-price&page=2&per_page=24
         Route::get('categories/{id}/products', fn (Request $request, int $id) => self::json(
             Categories::make()->get($id, self::store($request)) ? self::safely(fn () => Categories::make()->products($id, ...self::alone($request))) : null
-        ))->whereNumber('id');
+        ))->where('id', self::ID);
         // the filters without the products; ?filter[color]=49 is what the visitor has chosen already
         Route::get('categories/{id}/filters', function (Request $request, int $id) {
             ['filters' => $filters, 'group' => $group, 'store' => $store] = self::safely(fn () => self::alone($request));
 
             return self::show($request, Categories::make()->get($id, $store) ? self::safely(fn () => Categories::make()->filters($id, $filters, $group, $store)) : null);
-        })->whereNumber('id');
+        })->where('id', self::ID);
         // the same with ?q=black jacket
         Route::get('search', fn (Request $request) => self::json(
             self::safely(fn () => Search::make()->products(self::text($request, 'q'), ...self::alone($request)))
@@ -105,31 +108,31 @@ class Api
             Products::make()->idsOf(array_slice(array_filter(explode(',', self::text($request, 'skus'))), 0, Comparisons::LIMIT)), self::group($request), self::store($request)
         ))));
         // ?include=gallery,related or ?include=all adds other parts
-        Route::get('products/{id}', fn (Request $request, int $id) => self::json(self::product($request, $id)))->whereNumber('id');
+        Route::get('products/{id}', fn (Request $request, int $id) => self::json(self::product($request, $id)))->where('id', self::ID);
         Route::get('products/sku/{sku}', fn (Request $request, string $sku) => self::json(self::product($request, $sku)))->where('sku', '.+');
         foreach (['configurations', 'related', 'upsell', 'crosssell', 'grouped'] as $part) {
-            Route::get("products/{id}/{$part}", fn (Request $request, int $id) => self::show($request, 
+            Route::get("products/{id}/{$part}", fn (Request $request, int $id) => self::show($request,
                 self::isShown($request, $id) ? Products::make()->$part($id, self::group($request), self::store($request)) : null
-            ))->whereNumber('id');
+            ))->where('id', self::ID);
         }
         foreach (['swatches', 'gallery', 'attributes'] as $part) {
-            Route::get("products/{id}/{$part}", fn (Request $request, int $id) => self::show($request, 
+            Route::get("products/{id}/{$part}", fn (Request $request, int $id) => self::show($request,
                 self::isShown($request, $id) ? Products::make()->$part($id, self::store($request)) : null
             ))
-                ->whereNumber('id');
+                ->where('id', self::ID);
         }
         Route::get('products/{id}/options', fn (Request $request, int $id) => self::show($request,
             self::isShown($request, $id) ? Options::make()->of($id, self::store($request)) : null
-        ))->whereNumber('id');
+        ))->where('id', self::ID);
         Route::get('ratings', fn (Request $request) => self::show($request, Reviews::make()->ratings(self::store($request))));
-        Route::get('products/{id}/reviews', fn (Request $request, int $id) => self::show($request, 
+        Route::get('products/{id}/reviews', fn (Request $request, int $id) => self::show($request,
             self::isShown($request, $id) ? Reviews::make()->list($id, $request->integer('page', 1), store: self::store($request)) : null
-        ))->whereNumber('id');
+        ))->where('id', self::ID);
         // title, text, nickname, stars[Rating]=5; it is seen after an approval in the admin panel
         Route::post('products/{id}/reviews', fn (Request $request, int $id) => self::json(['id' => self::safely(fn () => Reviews::make()->add(
             $id, self::text($request, 'title'), self::text($request, 'text'), self::text($request, 'nickname'),
             (array) $request->input('stars', []), self::visitor($request), self::store($request)
-        ))], 201))->whereNumber('id')->middleware('throttle:10,1,api-review');
+        ))], 201))->where('id', self::ID)->middleware('throttle:10,1,api-review');
     }
 
     private static function carts(): void
@@ -150,10 +153,10 @@ class Api
         // by the 'id' of a line: two lines can have the same SKU and different options
         Route::put('carts/{cart}/lines/{line}', fn (Request $request, string $cart, int $line) => self::json(self::cart(
             self::safely(fn () => Carts::make()->update(self::find($request, $cart), $line, (float) $request->input('qty', 1)))
-        )))->whereNumber('line');
+        )))->where('line', self::ID);
         Route::delete('carts/{cart}/lines/{line}', fn (Request $request, string $cart, int $line) => self::json(self::cart(
             self::safely(fn () => Carts::make()->remove(self::find($request, $cart), $line))
-        )))->whereNumber('line');
+        )))->where('line', self::ID);
         Route::put('carts/{cart}/items/{sku}', fn (Request $request, string $cart, string $sku) => self::json(self::cart(
             self::safely(fn () => Carts::make()->update(self::find($request, $cart), $sku, (float) $request->input('qty', 1)))
         )))->where('sku', '.*');
@@ -389,7 +392,7 @@ class Api
             Wishlists::make()->remove(self::customerOf($request), $item);
 
             return response()->noContent();
-        })->whereNumber('item');
+        })->where('item', self::ID);
         // "tell me when": type is stock or price
         Route::get('customer/alerts', fn (Request $request) => self::show($request, Alerts::make()->list(self::customerOf($request), self::store($request))));
         Route::post('customer/alerts', function (Request $request) {
@@ -402,7 +405,7 @@ class Api
             Alerts::make()->remove(self::customerOf($request), $type, $product);
 
             return response()->noContent();
-        })->whereIn('type', ['stock', 'price'])->whereNumber('product');
+        })->whereIn('type', ['stock', 'price'])->where('product', self::ID);
         // the form "Contact us"
         Route::post('contact', function (Request $request) {
             self::safely(fn () => Emails::make()->sendContact(...array_map(fn ($field) => self::text($request, $field), ['name', 'email', 'text', 'phone']), store: self::store($request)));
@@ -432,16 +435,16 @@ class Api
             self::safely(fn () => Addresses::make()->save($customer, $request->all(), $id, $request->boolean('is_default')));
 
             return self::json(Addresses::make()->list($customer), $id === null ? 201 : 200);
-        })->whereNumber('id');
+        })->where('id', self::ID);
         Route::delete('customer/addresses/{id}', function (Request $request, int $id) {
             Addresses::make()->delete(self::customerOf($request), $id);
 
             return response()->noContent();
-        })->whereNumber('id');
-        Route::get('customer/orders', fn (Request $request) => self::show($request, 
+        })->where('id', self::ID);
+        Route::get('customer/orders', fn (Request $request) => self::show($request,
             Orders::make()->ofCustomer(self::customerOf($request), $request->integer('page', 1))
         ));
-        Route::get('customer/orders/{number}', fn (Request $request, string $number) => self::show($request, 
+        Route::get('customer/orders/{number}', fn (Request $request, string $number) => self::show($request,
             Orders::make()->get(self::customerOf($request), $number, array_keys(Orders::DOCUMENTS))
         ));
     }

@@ -2,9 +2,11 @@
 
 namespace Laragento\Modules;
 
+use Illuminate\Support\Collection;
 use Laragento\Events\CartUpdated;
 use Laragento\Events\ProductAdded;
 use Laragento\Events\ProductAdding;
+use Laragento\Models\CatalogProductEntity;
 use Laragento\Models\CustomerEntity;
 use Laragento\Models\Quote;
 
@@ -95,8 +97,15 @@ class Carts extends Module
 
     public function ofCustomer(CustomerEntity $customer, int|string|null $store = null): ?Quote
     {
-        return Quote::where('customer_id', $customer->entity_id)->where('store_id', $this->storeId($store))
+        $cart = Quote::where('customer_id', $customer->entity_id)->where('store_id', $this->storeId($store))
             ->where('is_active', 1)->orderByDesc('updated_at')->orderByDesc('entity_id')->first();
+        if ($cart && (int) $cart->customer_group_id !== (int) $customer->group_id) {
+            // the customer is in another group now, and it has its own prices
+            $cart->customer_group_id = (int) $customer->group_id;
+            $this->change($cart, fn () => $this->table('quote')->where('entity_id', $cart->entity_id)->update(['customer_group_id' => $cart->customer_group_id]));
+        }
+
+        return $cart;
     }
 
     /** By the ID that maskedId() gave */
@@ -136,6 +145,11 @@ class Carts extends Module
                 return $own->refresh();
             }
             $this->move($cart, $own);
+            try {
+                $cart->coupon_code && Checkout::make()->coupon($own->refresh(), $cart->coupon_code);
+            } catch (ModuleException) {
+                // a coupon only for visitors without an account
+            }
             $this->table('quote')->where('entity_id', $cart->entity_id)->update(['is_active' => 0]);
 
             return $own->refresh();
@@ -175,7 +189,7 @@ class Carts extends Module
 
         return $this->change($cart->refresh(), function () use ($cart, $storeId) {
             $items = $this->table('quote_item')->where('quote_id', $cart->entity_id)->get(['item_id', 'product_id']);
-            $names = \Laragento\Models\CatalogProductEntity::forStore($storeId)->select('entity_id')->selectAttributes(['name'])
+            $names = CatalogProductEntity::forStore($storeId)->select('entity_id')->selectAttributes(['name'])
                 ->whereIntegerInRaw('entity_id', $items->pluck('product_id')->all())->pluck('name', 'entity_id');
             foreach ($items as $item) {
                 $this->table('quote_item')->where('item_id', $item->item_id)->update(['store_id' => $storeId, 'name' => $names[$item->product_id]]);
@@ -184,8 +198,8 @@ class Carts extends Module
     }
 
     /**
-     * @param array $choice for a configurable product, ['color' => 'Black', 'size' => 'M']
-     * @param array $options customizable options by their titles or IDs, ['Engraving' => 'Anna'], see Options
+     * @param  array  $choice  for a configurable product, ['color' => 'Black', 'size' => 'M']
+     * @param  array  $options  customizable options by their titles or IDs, ['Engraving' => 'Anna'], see Options
      */
     public function add(Quote $cart, int|string $product, float $qty = 1, array $choice = [], array $options = []): Quote
     {
@@ -249,8 +263,8 @@ class Carts extends Module
     /**
      * Changes the quantity, 0 removes the product
      *
-     * @param int|string $line a text is the SKU, for a configurable product the one that is chosen; a number is the 'id' from items().
-     *   Two lines can have the same SKU and another engraving: for them only the ID is exact
+     * @param  int|string  $line  a text is the SKU, for a configurable product the one that is chosen; a number is the 'id' from items().
+     *                            Two lines can have the same SKU and another engraving: for them only the ID is exact
      */
     public function update(Quote $cart, int|string $line, float $qty): Quote
     {
@@ -344,7 +358,7 @@ class Carts extends Module
 
     protected function product(int $id, int $storeId): object
     {
-        $product = \Laragento\Models\CatalogProductEntity::forStore($storeId)
+        $product = CatalogProductEntity::forStore($storeId)
             ->select(['entity_id', 'type_id', 'sku'])
             ->selectAttributes(['name', 'status', 'weight'])->findOrFail($id);
         $isHere = $this->table('catalog_product_website')->where('product_id', $id)
@@ -386,15 +400,19 @@ class Carts extends Module
     /**
      * What one piece costs now in every line, with its options
      *
-     * @param \Illuminate\Support\Collection $items rows of quote_item, the ones inside others too
+     * @param  Collection  $items  rows of quote_item, the ones inside others too
      * @return array<int, float> ID of the line => price
      */
-    public function prices(\Illuminate\Support\Collection $items, int $group, int $storeId): array
+    public function prices(Collection $items, int $group, int $storeId): array
     {
-        return Cache::make()->batch(fn () => $this->pricesOf($items, $group, $storeId));
+        $prices = Cache::make()->batch(fn () => $this->pricesOf($items, $group, $storeId));
+        $lost = $items->whereNull('parent_item_id')->first(fn ($item) => ! isset($prices[(int) $item->item_id]));
+
+        return $lost ? throw new ModuleException("The product {$lost->sku} has no price") : $prices;
     }
 
-    protected function pricesOf(\Illuminate\Support\Collection $items, int $group, int $storeId): array
+    /** @return array<int, float> without the lines of products that have no price any more */
+    protected function pricesOf(Collection $items, int $group, int $storeId): array
     {
         $inside = $items->whereNotNull('parent_item_id')->pluck('product_id', 'parent_item_id');
         $options = Options::make()->inCart($items->pluck('item_id')->all());
@@ -410,8 +428,9 @@ class Carts extends Module
         foreach ($rounds as $lines) {
             $prices = Prices::make()->many(array_keys($lines), $group, array_map(fn ($item) => (float) $item->qty, $lines), $storeId);
             foreach ($lines as $product => $item) {
-                $price = $prices[$product] ?? throw new ModuleException("The product {$item->sku} has no price");
-                $result[(int) $item->item_id] = Options::make()->price((int) $item->product_id, $price, $options[$item->item_id] ?? [], $storeId);
+                if (isset($prices[$product])) {
+                    $result[(int) $item->item_id] = Options::make()->price((int) $item->product_id, $prices[$product], $options[$item->item_id] ?? [], $storeId);
+                }
             }
         }
 
@@ -446,11 +465,12 @@ class Carts extends Module
     {
         $items = $this->table('quote_item')->where('quote_id', $cart->entity_id)->get();
         $visible = $items->whereNull('parent_item_id');
-        $prices = $this->prices($items, (int) $cart->customer_group_id, $storeId);
+        $prices = Cache::make()->batch(fn () => $this->pricesOf($items, (int) $cart->customer_group_id, $storeId));
         $rate = Currencies::make()->rate($cart->fresh()->quote_currency_code, $storeId);
         $subtotal = $own = 0.0;
         foreach ($visible as $item) {
-            $price = $prices[$item->item_id];
+            // a deleted product keeps its last price until it is taken out: Checkout does not order it
+            $price = $prices[$item->item_id] ?? (float) $item->base_price;
             $total = $this->cents($this->cents($price) * $item->qty);
             $ownTotal = $this->cents($this->cents($price * $rate) * $item->qty);
             $subtotal += $total;

@@ -74,6 +74,16 @@ class GroupPriceTest extends TestCase
             ->orderBy('item_id')->pluck('base_price')->map(fn ($price) => (float) $price)->all());
     }
 
+    public function test_an_open_cart_after_a_change_of_the_group(): void
+    {
+        $this->login('usual');
+        $this->add('24-MB01', 2)->assertOk();
+        $this->assertCart($this->price('24-MB01') * 2);
+        DB::table('customer_entity')->where('email', 'usual@example.com')->update(['group_id' => $this->group]);
+        $this->get('/checkout/cart');
+        $this->assertCart(self::BAG * 2);
+    }
+
     public function test_api(): void
     {
         $usual = $this->price('24-MB01');

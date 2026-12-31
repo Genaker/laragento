@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AdminOnly;
 use Illuminate\Support\Facades\Route;
+use Laragento\Api;
 use Laragento\Blog\Http\AdminBlogController;
 use Laragento\Blog\Http\BlogController;
 
@@ -23,10 +24,10 @@ if (config('admin.path') !== '') {
     Route::controller(AdminBlogController::class)->prefix(config('admin.path'))->middleware(AdminOnly::class)->group(function () {
         Route::post('blog-posts', 'createPost')->name('admin.blog-posts.create');
         Route::post('blog-posts/images', 'upload')->name('admin.blog-posts.upload');
-        Route::put('blog-posts/{id}', 'savePost')->whereNumber('id')->name('admin.blog-posts.save');
-        Route::delete('blog-posts/{id}', 'removePost')->whereNumber('id')->name('admin.blog-posts.remove');
+        Route::put('blog-posts/{id}', 'savePost')->where('id', Api::ID)->name('admin.blog-posts.save');
+        Route::delete('blog-posts/{id}', 'removePost')->where('id', Api::ID)->name('admin.blog-posts.remove');
         Route::post('blog-categories', 'createCategory')->name('admin.blog-categories.create');
-        Route::put('blog-categories/{id}', 'saveCategory')->whereNumber('id')->name('admin.blog-categories.save');
-        Route::delete('blog-categories/{id}', 'removeCategory')->whereNumber('id')->name('admin.blog-categories.remove');
+        Route::put('blog-categories/{id}', 'saveCategory')->where('id', Api::ID)->name('admin.blog-categories.save');
+        Route::delete('blog-categories/{id}', 'removeCategory')->where('id', Api::ID)->name('admin.blog-categories.remove');
     });
 }

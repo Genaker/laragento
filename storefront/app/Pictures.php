@@ -32,7 +32,13 @@ class Pictures
         }
         $media = config('store.media');
 
-        return $url !== null && $media && str_starts_with($url, '/media/') ? rtrim($media, '/').substr($url, 6) : $url;
+        return $url !== null && $media ? preg_replace('~^'.$this->ofMagento().'~', rtrim($media, '/').'/', $url) : $url;
+    }
+
+    /** For a regular expression: how the addresses of the pictures begin in the database */
+    protected function ofMagento(): string
+    {
+        return '(?:'.preg_quote(Urls::make()->media(''), '~').'|/media/)';
     }
 
     /**
@@ -41,7 +47,7 @@ class Pictures
      */
     public function html(string $html, bool $first = false): string
     {
-        $html = preg_replace_callback('~(?<=["\'(])/media/[^"\')]+~', fn ($found) => $this->url($found[0]), $html);
+        $html = preg_replace_callback('~(?<=["\'(])'.$this->ofMagento().'[^"\')]+~', fn ($found) => $this->url($found[0]), $html);
         $sized = config('store.pictures') && ! str_contains($html, '<picture');
 
         return preg_replace_callback('~<img\b[^>]*>~i', function ($found) use (&$first, $sized) {
