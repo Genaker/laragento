@@ -119,8 +119,13 @@ class Addresses extends Module
         if ($settings['general/country/allow']) {
             $codes = array_intersect($codes, explode(',', $settings['general/country/allow']));
         }
+        // a country that is not there any more has no name, as in Magento: "AN" would be a second Curaçao
+        $names = class_exists(\ResourceBundle::class) ? \ResourceBundle::create($locale, 'ICUDATA-region')?->get('Countries') : null;
         $countries = [];
         foreach ($codes as $code) {
+            if ($names && $names->get($code) === null) {
+                continue;
+            }
             $countries[$code] = [
                 'name' => class_exists(\Locale::class) ? \Locale::getDisplayRegion("-{$code}", $locale) : $code,
                 'regions' => ($regions[$code] ?? collect())->mapWithKeys(fn ($region) => [$region->region_id => $region->name ?: $region->default_name])->all(),

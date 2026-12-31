@@ -11,6 +11,17 @@ use Tests\TestCase;
 /** DB_PERSISTENT: the connection to the database stays open for the next request */
 class ConnectionTest extends TestCase
 {
+    public function test_times_are_in_utc_as_magento_writes_them(): void
+    {
+        if (DB::getDriverName() === 'pgsql') {
+            // the columns have no time zone there
+            $this->assertStringContainsString('without time zone', collect(DB::getSchemaBuilder()->getColumns('sales_order'))->firstWhere('name', 'created_at')['type']);
+
+            return;
+        }
+        $this->assertSame('+00:00', DB::scalar('select @@session.time_zone'));
+    }
+
     public function test_it_is_on_for_postgres_and_off_for_mysql_until_somebody_decides()
     {
         foreach ([null, ''] as $nothing) {

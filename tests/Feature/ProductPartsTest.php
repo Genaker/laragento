@@ -161,4 +161,16 @@ class ProductPartsTest extends TestCase
         $this->expectException(\LogicException::class);
         CatalogProductEntity::has('prices')->first();
     }
+
+    public function test_the_ids_of_what_is_linked_for_many_products_at_once(): void
+    {
+        $id = fn (string $sku) => (int) \Illuminate\Support\Facades\DB::table('catalog_product_entity')->where('sku', $sku)->value('entity_id');
+        $ids = [$id('24-MB01'), $id('24-UG06')];
+        foreach (['related', 'upsell', 'crosssell'] as $type) {
+            $linked = Products::make()->linkedTo($ids, $type, null);
+            foreach ($ids as $one) {
+                $this->assertEqualsCanonicalizing(array_column(Products::make()->$type($one), 'id'), $linked[$one] ?? []);
+            }
+        }
+    }
 }

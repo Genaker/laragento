@@ -1,0 +1,641 @@
+type Aggregation {
+    attribute_code: String!
+    count: Int
+    label: String
+    options: [AggregationOption]
+    position: Int
+}
+
+type AggregationOption implements AggregationOptionInterface
+
+interface AggregationOptionInterface {
+    count: Int
+    label: String
+    value: String!
+}
+
+input AggregationsCategoryFilterInput {
+    includeDirectChildrenOnly: Boolean
+}
+
+input AggregationsFilterInput {
+    category: AggregationsCategoryFilterInput
+}
+
+input AttributeFilterInput {
+    is_comparable: Boolean
+    is_filterable: Boolean
+    is_filterable_in_search: Boolean
+    is_html_allowed_on_front: Boolean
+    is_searchable: Boolean
+    is_used_for_price_rules: Boolean
+    is_used_for_promo_rules: Boolean
+    is_visible_in_advanced_search: Boolean
+    is_visible_on_front: Boolean
+    is_wysiwyg_enabled: Boolean
+    used_in_product_listing: Boolean
+}
+
+type Breadcrumb {
+    category_id: Int
+    category_level: Int
+    category_name: String
+    category_uid: ID!
+    category_url_key: String
+    category_url_path: String
+}
+
+type BundleProduct implements ProductInterface & RoutableInterface & PhysicalProductInterface & CustomizableProductInterface {
+    dynamic_price: Boolean
+    dynamic_sku: Boolean
+    dynamic_weight: Boolean
+    items: [BundleItem] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\BundleItems")
+    price_view: PriceViewEnum
+    ship_bundle_items: ShipBundleItemsEnum
+}
+
+input CategoryFilterInput {
+    category_uid: FilterEqualTypeInput
+    ids: FilterEqualTypeInput
+    name: FilterMatchTypeInput
+    parent_category_uid: FilterEqualTypeInput
+    parent_id: FilterEqualTypeInput
+    url_key: FilterEqualTypeInput
+    url_path: FilterEqualTypeInput
+}
+
+interface CategoryInterface {
+    available_sort_by: [String]
+    breadcrumbs: [Breadcrumb] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Category\\Breadcrumbs")
+    canonical_url: String
+    children_count: String
+    cms_block: CmsBlock @resolver(class: "Laragento\\GraphQl\\Resolvers\\Category\\CmsBlock")
+    created_at: String
+    default_sort_by: String
+    description: String @resolver(class: "Laragento\\GraphQl\\Resolvers\\Category\\Description")
+    display_mode: String
+    id: Int
+    image: String
+    include_in_menu: Int
+    is_anchor: Int
+    landing_page: Int
+    level: Int
+    meta_description: String
+    meta_keywords: String
+    meta_title: String
+    name: String
+    path: String
+    path_in_store: String
+    position: Int
+    product_count: Int @resolver(class: "Laragento\\GraphQl\\Resolvers\\Category\\ProductCount")
+    products(pageSize: Int = 20, currentPage: Int = 1, sort: ProductAttributeSortInput): CategoryProducts @resolver(class: "Laragento\\GraphQl\\Resolvers\\Category\\Products")
+    uid: ID!
+    updated_at: String
+    url_key: String
+    url_path: String
+    url_suffix: String
+}
+
+type CategoryProducts {
+    items: [ProductInterface]
+    page_info: SearchResultPageInfo
+    total_count: Int
+}
+
+type CategoryResult {
+    items: [CategoryTree]
+    page_info: SearchResultPageInfo
+    total_count: Int
+}
+
+type CategoryTree implements CategoryInterface & RoutableInterface {
+    children: [CategoryTree] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Category\\Children")
+}
+
+type ColorSwatchData implements SwatchDataInterface
+
+type ComplexTextValue {
+    html: String!
+}
+
+type ConfigurableAttributeOption {
+    code: String
+    label: String
+    uid: ID!
+    value_index: Int
+}
+
+type ConfigurableOptionAvailableForSelection {
+    attribute_code: String!
+    option_value_uids: [ID]!
+}
+
+type ConfigurableProduct implements ProductInterface & RoutableInterface & PhysicalProductInterface & CustomizableProductInterface {
+    configurable_options: [ConfigurableProductOptions] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\ConfigurableOptions")
+    configurable_product_options_selection(configurableOptionValueUids: [ID!]): ConfigurableProductOptionsSelection @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\OptionsSelection")
+    variants: [ConfigurableVariant] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\Variants")
+}
+
+type ConfigurableProductOption {
+    attribute_code: String!
+    label: String!
+    uid: ID!
+    values: [ConfigurableProductOptionValue]
+}
+
+type ConfigurableProductOptionValue {
+    is_available: Boolean!
+    is_use_default: Boolean!
+    label: String!
+    swatch: SwatchDataInterface
+    uid: ID!
+}
+
+type ConfigurableProductOptions {
+    product_id: Int
+    attribute_code: String
+    attribute_id: String
+    attribute_id_v2: Int
+    attribute_uid: ID!
+    id: Int
+    label: String
+    position: Int
+    uid: ID!
+    use_default: Boolean
+    values: [ConfigurableProductOptionsValues]
+}
+
+type ConfigurableProductOptionsSelection {
+    configurable_options: [ConfigurableProductOption]
+    media_gallery: [MediaGalleryInterface]
+    options_available_for_selection: [ConfigurableOptionAvailableForSelection]
+    variant: SimpleProduct
+}
+
+type ConfigurableProductOptionsValues {
+    default_label: String
+    label: String
+    store_label: String
+    swatch_data: SwatchDataInterface
+    uid: ID
+    use_default_value: Boolean
+    value_index: Int
+}
+
+type ConfigurableVariant {
+    attributes: [ConfigurableAttributeOption]
+    product: SimpleProduct
+}
+
+type CustomizableAreaOption implements CustomizableOptionInterface {
+    product_sku: String
+    value: CustomizableAreaValue
+}
+
+type CustomizableAreaValue {
+    max_characters: Int
+    price: Float
+    price_type: PriceTypeEnum
+    sku: String
+    uid: ID!
+}
+
+type CustomizableCheckboxOption implements CustomizableOptionInterface {
+    value: [CustomizableCheckboxValue]
+}
+
+type CustomizableCheckboxValue {
+    option_type_id: Int
+    price: Float
+    price_type: PriceTypeEnum
+    sku: String
+    sort_order: Int
+    title: String
+    uid: ID!
+}
+
+type CustomizableDateOption implements CustomizableOptionInterface {
+    product_sku: String
+    value: CustomizableDateValue
+}
+
+enum CustomizableDateTypeEnum {
+  DATE
+  DATE_TIME
+  TIME
+}
+
+type CustomizableDateValue {
+    price: Float
+    price_type: PriceTypeEnum
+    sku: String
+    type: CustomizableDateTypeEnum
+    uid: ID!
+}
+
+type CustomizableDropDownOption implements CustomizableOptionInterface {
+    value: [CustomizableDropDownValue]
+}
+
+type CustomizableDropDownValue {
+    option_type_id: Int
+    price: Float
+    price_type: PriceTypeEnum
+    sku: String
+    sort_order: Int
+    title: String
+    uid: ID!
+}
+
+type CustomizableFieldOption implements CustomizableOptionInterface {
+    product_sku: String
+    value: CustomizableFieldValue
+}
+
+type CustomizableFieldValue {
+    max_characters: Int
+    price: Float
+    price_type: PriceTypeEnum
+    sku: String
+    uid: ID!
+}
+
+type CustomizableFileOption implements CustomizableOptionInterface {
+    product_sku: String
+    value: CustomizableFileValue
+}
+
+type CustomizableFileValue {
+    file_extension: String
+    image_size_x: Int
+    image_size_y: Int
+    price: Float
+    price_type: PriceTypeEnum
+    sku: String
+    uid: ID!
+}
+
+type CustomizableMultipleOption implements CustomizableOptionInterface {
+    value: [CustomizableMultipleValue]
+}
+
+type CustomizableMultipleValue {
+    option_type_id: Int
+    price: Float
+    price_type: PriceTypeEnum
+    sku: String
+    sort_order: Int
+    title: String
+    uid: ID!
+}
+
+interface CustomizableOptionInterface {
+    option_id: Int
+    required: Boolean
+    sort_order: Int
+    title: String
+    uid: ID!
+}
+
+interface CustomizableProductInterface {
+    options: [CustomizableOptionInterface] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\CustomizableOptions")
+}
+
+type CustomizableRadioOption implements CustomizableOptionInterface {
+    value: [CustomizableRadioValue]
+}
+
+type CustomizableRadioValue {
+    option_type_id: Int
+    price: Float
+    price_type: PriceTypeEnum
+    sku: String
+    sort_order: Int
+    title: String
+    uid: ID!
+}
+
+type DownloadableProduct implements ProductInterface & RoutableInterface & CustomizableProductInterface {
+    downloadable_product_links: [DownloadableProductLinks]
+    downloadable_product_samples: [DownloadableProductSamples]
+    links_purchased_separately: Int
+    links_title: String
+}
+
+input FilterEqualTypeInput {
+    eq: String
+    in: [String]
+}
+
+enum FilterMatchTypeEnum {
+  FULL
+  PARTIAL
+}
+
+input FilterMatchTypeInput {
+    match: String
+    match_type: FilterMatchTypeEnum
+}
+
+type FixedProductTax {
+    amount: Money
+    label: String
+}
+
+type GroupedProduct implements ProductInterface & RoutableInterface & PhysicalProductInterface {
+    items: [GroupedProductItem] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\GroupedItems")
+}
+
+type GroupedProductItem {
+    position: Int
+    product: ProductInterface
+    qty: Float
+}
+
+type ImageSwatchData implements SwatchDataInterface {
+    thumbnail: String
+}
+
+type MediaGalleryEntry {
+    disabled: Boolean
+    file: String
+    id: Int
+    label: String
+    media_type: String
+    position: Int
+    types: [String]
+    uid: ID!
+    video_content: ProductMediaGalleryEntriesVideoContent
+}
+
+interface MediaGalleryInterface {
+    disabled: Boolean
+    label: String
+    position: Int
+    types: [String]
+    url: String
+}
+
+type Money {
+    currency: CurrencyEnum
+    value: Float
+}
+
+interface PhysicalProductInterface {
+    weight: Float
+}
+
+type PriceRange {
+    maximum_price: ProductPrice
+    minimum_price: ProductPrice!
+}
+
+enum PriceTypeEnum {
+  FIXED
+  PERCENT
+  DYNAMIC
+}
+
+input ProductAttributeFilterInput {
+    category_id: FilterEqualTypeInput
+    category_uid: FilterEqualTypeInput
+    category_url_path: FilterEqualTypeInput
+    url_key: FilterEqualTypeInput
+}
+
+input ProductAttributeSortInput {
+    position: SortEnum
+    relevance: SortEnum
+}
+
+type ProductCustomAttributes {
+    errors: [AttributeMetadataError]!
+    items: [AttributeValueInterface]!
+}
+
+type ProductDiscount {
+    amount_off: Float
+    percent_off: Float
+}
+
+type ProductImage implements MediaGalleryInterface
+
+interface ProductInterface {
+    swatch_image: String
+    gift_message_available: Boolean!
+    options_container: String
+    url_rewrites: [UrlRewrite]
+    attribute_set_id: Int
+    canonical_url: String
+    categories: [CategoryInterface] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\Categories")
+    country_of_manufacture: String
+    created_at: String
+    crosssell_products: [ProductInterface] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\Linked")
+    custom_attributesV2(filters: AttributeFilterInput): ProductCustomAttributes @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\CustomAttributes")
+    description: ComplexTextValue @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\HtmlText")
+    id: Int
+    image: ProductImage @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\Image")
+    media_gallery: [MediaGalleryInterface] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\MediaGallery")
+    media_gallery_entries: [MediaGalleryEntry] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\MediaGalleryEntries")
+    meta_description: String
+    meta_keyword: String
+    meta_title: String
+    name: String
+    new_from_date: String
+    new_to_date: String
+    only_x_left_in_stock: Float
+    price_range: PriceRange! @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\PriceRange")
+    price_tiers: [TierPrice] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\PriceTiers")
+    rating_summary: Float!
+    related_products: [ProductInterface] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\Linked")
+    review_count: Int!
+    reviews(pageSize: Int = 20, currentPage: Int = 1): ProductReviews! @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\Reviews")
+    short_description: ComplexTextValue @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\HtmlText")
+    sku: String
+    small_image: ProductImage @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\Image")
+    special_from_date: String
+    special_price: Float
+    special_to_date: String
+    stock_status: ProductStockStatus
+    thumbnail: ProductImage @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\Image")
+    type_id: String
+    uid: ID!
+    updated_at: String
+    upsell_products: [ProductInterface] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\Linked")
+    url_key: String
+    url_path: String
+    url_suffix: String
+}
+
+type ProductMediaGalleryEntriesVideoContent {
+    media_type: String
+    video_description: String
+    video_metadata: String
+    video_provider: String
+    video_title: String
+    video_url: String
+}
+
+type ProductPrice {
+    discount: ProductDiscount
+    final_price: Money!
+    fixed_product_taxes: [FixedProductTax]
+    regular_price: Money!
+}
+
+enum ProductStockStatus {
+  IN_STOCK
+  OUT_OF_STOCK
+}
+
+type ProductVideo implements MediaGalleryInterface {
+    video_content: ProductMediaGalleryEntriesVideoContent
+}
+
+type Products {
+    aggregations(filter: AggregationsFilterInput): [Aggregation] @resolver(class: "Laragento\\GraphQl\\Resolvers\\Aggregations")
+    items: [ProductInterface]
+    page_info: SearchResultPageInfo
+    sort_fields: SortFields @resolver(class: "Laragento\\GraphQl\\Resolvers\\SortFields")
+    suggestions: [SearchSuggestion]
+    total_count: Int
+}
+
+interface RoutableInterface {
+    redirect_code: Int!
+    relative_url: String
+    type: UrlRewriteEntityTypeEnum
+}
+
+type SearchResultPageInfo {
+    current_page: Int
+    page_size: Int
+    total_pages: Int
+}
+
+type SearchSuggestion {
+    search: String!
+}
+
+type SimpleProduct implements ProductInterface & RoutableInterface & PhysicalProductInterface & CustomizableProductInterface
+
+enum SortEnum {
+  ASC
+  DESC
+}
+
+type SortField {
+    label: String
+    value: String
+}
+
+type SortFields {
+    default: String
+    options: [SortField]
+}
+
+interface SwatchDataInterface {
+    value: String
+}
+
+enum SwatchInputTypeEnum {
+  BOOLEAN
+  DATE
+  DATETIME
+  DROPDOWN
+  FILE
+  GALLERY
+  HIDDEN
+  IMAGE
+  MEDIA_IMAGE
+  MULTILINE
+  MULTISELECT
+  PRICE
+  SELECT
+  TEXT
+  TEXTAREA
+  UNDEFINED
+  VISUAL
+  WEIGHT
+}
+
+type TextSwatchData implements SwatchDataInterface
+
+type TierPrice {
+    discount: ProductDiscount
+    final_price: Money
+    quantity: Float
+}
+
+enum UseInLayeredNavigationOptions {
+  NO
+  FILTERABLE_WITH_RESULTS
+  FILTERABLE_NO_RESULT
+}
+
+type VirtualProduct implements ProductInterface & RoutableInterface & CustomizableProductInterface
+
+input FilterRangeTypeInput {
+    from: String
+    to: String
+}
+
+type UrlRewrite {
+    parameters: [HttpQueryParameter]
+    url: String
+}
+
+type HttpQueryParameter {
+    name: String
+    value: String
+}
+
+enum PriceViewEnum {
+    PRICE_RANGE
+    AS_LOW_AS
+}
+
+enum ShipBundleItemsEnum {
+    TOGETHER
+    SEPARATELY
+}
+
+type BundleItem {
+    option_id: Int
+    options: [BundleItemOption]
+    position: Int
+    price_range: PriceRange! @resolver(class: "Laragento\\GraphQl\\Resolvers\\Product\\BundlePriceRange")
+    required: Boolean
+    sku: String
+    title: String
+    type: String
+    uid: ID
+}
+
+type BundleItemOption {
+    can_change_quantity: Boolean
+    id: Int
+    is_default: Boolean
+    label: String
+    position: Int
+    price: Float
+    price_type: PriceTypeEnum
+    product: ProductInterface
+    qty: Float
+    quantity: Float
+    uid: ID!
+}
+
+type DownloadableProductLinks {
+    price: Float
+    sample_url: String
+    sort_order: Int
+    title: String
+    uid: ID!
+}
+
+type DownloadableProductSamples {
+    sample_url: String
+    sort_order: Int
+    title: String
+}

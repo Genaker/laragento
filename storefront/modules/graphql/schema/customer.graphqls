@@ -1,0 +1,37 @@
+type Query {
+    customer: Customer @resolver(class: "Laragento\\GraphQl\\Resolvers\\Customer")
+}
+
+type Mutation {
+    generateCustomerToken(email: String!, password: String!): CustomerToken @resolver(class: "Laragento\\GraphQl\\Resolvers\\GenerateCustomerToken")
+    revokeCustomerToken: RevokeCustomerTokenOutput @resolver(class: "Laragento\\GraphQl\\Resolvers\\RevokeCustomerToken")
+}
+
+type Customer {
+    created_at: String
+    date_of_birth: String
+    email: String
+    firstname: String
+    gender: Int
+    group: CustomerGroupStorefront
+    group_id: Int
+    id: ID!
+    is_subscribed: Boolean
+    lastname: String
+    middlename: String
+    prefix: String
+    suffix: String
+    taxvat: String
+}
+
+type CustomerGroupStorefront {
+    uid: ID!
+}
+
+type CustomerToken {
+    token: String
+}
+
+type RevokeCustomerTokenOutput {
+    result: Boolean!
+}

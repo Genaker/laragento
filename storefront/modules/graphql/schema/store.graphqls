@@ -1,0 +1,384 @@
+type CmsBlock {
+    content: String
+    identifier: String
+    title: String
+}
+
+type CmsBlocks {
+    items: [CmsBlock]
+}
+
+type CmsPage implements RoutableInterface {
+    content: String
+    content_heading: String
+    identifier: String
+    meta_description: String
+    meta_keywords: String
+    meta_title: String
+    page_layout: String
+    title: String
+    url_key: String
+}
+
+type Country {
+    available_regions: [Region]
+    full_name_english: String
+    full_name_locale: String
+    id: String
+    three_letter_abbreviation: String
+    two_letter_abbreviation: String
+}
+
+type Currency {
+    available_currency_codes: [String]
+    base_currency_code: String
+    base_currency_symbol: String
+    default_display_currecy_code: String
+    default_display_currecy_symbol: String
+    default_display_currency_code: String
+    default_display_currency_symbol: String
+    exchange_rates: [ExchangeRate]
+}
+
+enum CurrencyEnum {
+  AFN
+  ALL
+  AZN
+  DZD
+  AOA
+  ARS
+  AMD
+  AWG
+  AUD
+  BSD
+  BHD
+  BDT
+  BBD
+  BYN
+  BZD
+  BMD
+  BTN
+  BOB
+  BAM
+  BWP
+  BRL
+  GBP
+  BND
+  BGN
+  BUK
+  BIF
+  KHR
+  CAD
+  CVE
+  CZK
+  KYD
+  GQE
+  CLP
+  CNY
+  COP
+  KMF
+  CDF
+  CRC
+  HRK
+  CUP
+  DKK
+  DJF
+  DOP
+  XCD
+  EGP
+  SVC
+  ERN
+  EEK
+  ETB
+  EUR
+  FKP
+  FJD
+  GMD
+  GEK
+  GEL
+  GHS
+  GIP
+  GTQ
+  GNF
+  GYD
+  HTG
+  HNL
+  HKD
+  HUF
+  ISK
+  INR
+  IDR
+  IRR
+  IQD
+  ILS
+  JMD
+  JPY
+  JOD
+  KZT
+  KES
+  KWD
+  KGS
+  LAK
+  LVL
+  LBP
+  LSL
+  LRD
+  LYD
+  LTL
+  MOP
+  MKD
+  MGA
+  MWK
+  MYR
+  MVR
+  LSM
+  MRO
+  MUR
+  MXN
+  MDL
+  MNT
+  MAD
+  MZN
+  MMK
+  NAD
+  NPR
+  ANG
+  YTL
+  NZD
+  NIC
+  NGN
+  KPW
+  NOK
+  OMR
+  PKR
+  PAB
+  PGK
+  PYG
+  PEN
+  PHP
+  PLN
+  QAR
+  RHD
+  RON
+  RUB
+  RWF
+  SHP
+  STD
+  SAR
+  RSD
+  SCR
+  SLL
+  SGD
+  SKK
+  SBD
+  SOS
+  ZAR
+  KRW
+  LKR
+  SDG
+  SRD
+  SZL
+  SEK
+  CHF
+  SYP
+  TWD
+  TJS
+  TZS
+  THB
+  TOP
+  TTD
+  TND
+  TMM
+  USD
+  UGX
+  UAH
+  AED
+  UYU
+  UZS
+  VUV
+  VEB
+  VEF
+  VND
+  CHE
+  CHW
+  XOF
+  WST
+  YER
+  ZMK
+  ZWD
+  TRY
+  AZM
+  ROL
+  TRL
+  XPF
+}
+
+type EntityUrl {
+    canonical_url: String
+    entity_uid: ID
+    id: Int
+    redirectCode: Int
+    relative_url: String
+    type: UrlRewriteEntityTypeEnum
+}
+
+type ExchangeRate {
+    currency_to: String
+    rate: Float
+}
+
+enum ProductImageThumbnail {
+  ITSELF
+  PARENT
+}
+
+type Region {
+    code: String
+    id: Int
+    iso_code: String
+    name: String
+}
+
+type StoreConfig {
+    base_static_url: String
+    secure_base_static_url: String
+    absolute_footer: String
+    allow_guests_to_write_product_reviews: String
+    allow_items: String
+    allow_order: String
+    autocomplete_on_storefront: Boolean
+    base_currency_code: String
+    base_link_url: String
+    base_media_url: String
+    base_url: String
+    cart_expires_in_days: Int
+    cart_merge_preference: String!
+    cart_summary_display_quantity: Int
+    catalog_default_sort_by: String
+    category_url_suffix: String
+    check_money_order_enable_for_specific_countries: Boolean
+    check_money_order_enabled: Boolean
+    check_money_order_make_check_payable_to: String
+    check_money_order_max_order_total: String
+    check_money_order_min_order_total: String
+    check_money_order_new_order_status: String
+    check_money_order_payment_from_specific_countries: String
+    check_money_order_send_check_to: String
+    check_money_order_sort_order: Int
+    check_money_order_title: String
+    cms_home_page: String
+    cms_no_cookies: String
+    cms_no_route: String
+    code: String
+    configurable_product_image: ProductImageThumbnail!
+    configurable_thumbnail_source: String
+    contact_enabled: Boolean!
+    copyright: String
+    countries_with_required_region: String
+    create_account_confirmation: Boolean
+    customer_access_token_lifetime: Float
+    default_country: String
+    default_description: String
+    default_display_currency_code: String
+    default_keywords: String
+    default_title: String
+    demonotice: Int
+    display_product_prices_in_catalog: Int!
+    display_shipping_prices: Int!
+    display_state_if_optional: Boolean
+    fixed_product_taxes_apply_tax_to_fpt: Boolean!
+    fixed_product_taxes_display_prices_in_emails: Int!
+    fixed_product_taxes_display_prices_in_product_lists: Int!
+    fixed_product_taxes_display_prices_in_sales_modules: Int!
+    fixed_product_taxes_display_prices_on_product_view_page: Int!
+    fixed_product_taxes_enable: Boolean!
+    fixed_product_taxes_include_fpt_in_subtotal: Boolean!
+    front: String
+    graphql_share_customer_group: Boolean
+    grid_per_page: Int
+    grid_per_page_values: String
+    grouped_product_image: ProductImageThumbnail!
+    head_includes: String
+    head_shortcut_icon: String
+    header_logo_src: String
+    id: Int
+    is_checkout_agreements_enabled: Boolean!
+    is_default_store: Boolean
+    is_default_store_group: Boolean
+    is_guest_checkout_enabled: Boolean
+    is_one_page_checkout_enabled: Boolean
+    list_mode: String
+    list_per_page: Int
+    list_per_page_values: String
+    locale: String
+    logo_alt: String
+    logo_height: Int
+    logo_width: Int
+    magento_wishlist_general_is_enabled: String
+    max_items_in_order_summary: Int
+    minicart_display: Boolean
+    minicart_max_items: Int
+    minimum_password_length: String
+    newsletter_enabled: Boolean!
+    no_route: String
+    optional_zip_countries: String
+    order_cancellation_enabled: Boolean!
+    orders_invoices_credit_memos_display_full_summary: Boolean!
+    orders_invoices_credit_memos_display_grandtotal: Boolean!
+    orders_invoices_credit_memos_display_price: Int!
+    orders_invoices_credit_memos_display_shipping_amount: Int!
+    orders_invoices_credit_memos_display_subtotal: Int!
+    orders_invoices_credit_memos_display_zero_tax: Boolean!
+    payment_payflowpro_cc_vault_active: String
+    product_reviews_enabled: String
+    product_url_suffix: String
+    required_character_classes_number: String
+    root_category_id: Int
+    root_category_uid: ID
+    secure_base_link_url: String
+    secure_base_media_url: String
+    secure_base_url: String
+    share_applied_cart_rule: Boolean
+    shopping_cart_display_full_summary: Boolean
+    shopping_cart_display_grand_total: Boolean
+    shopping_cart_display_price: Int
+    shopping_cart_display_shipping: Int
+    shopping_cart_display_subtotal: Int
+    shopping_cart_display_tax_gift_wrapping: TaxWrappingEnum
+    shopping_cart_display_zero_tax: Boolean
+    show_cms_breadcrumbs: Int
+    store_code: ID
+    store_group_code: ID
+    store_group_name: String
+    store_name: String
+    store_sort_order: Int
+    timezone: String
+    title_prefix: String
+    title_separator: String
+    title_suffix: String
+    use_store_in_url: Boolean
+    website_code: ID
+    website_id: Int
+    website_name: String
+    weight_unit: String
+    welcome: String
+    zero_subtotal_enable_for_specific_countries: Boolean
+    zero_subtotal_enabled: Boolean
+    zero_subtotal_new_order_status: String
+    zero_subtotal_payment_action: String
+    zero_subtotal_payment_from_specific_countries: String
+    zero_subtotal_sort_order: Int
+    zero_subtotal_title: String
+}
+
+enum TaxWrappingEnum {
+  DISPLAY_EXCLUDING_TAX
+  DISPLAY_INCLUDING_TAX
+  DISPLAY_TYPE_BOTH
+}
+
+enum UrlRewriteEntityTypeEnum {
+  CMS_PAGE
+  PRODUCT
+  CATEGORY
+}

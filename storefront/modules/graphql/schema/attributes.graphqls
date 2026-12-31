@@ -1,0 +1,142 @@
+type Attribute {
+    attribute_code: String
+    attribute_options: [AttributeOption]
+    attribute_type: String
+    entity_type: String
+    input_type: String
+    storefront_properties: StorefrontProperties
+}
+
+enum AttributeEntityTypeEnum {
+  CATALOG_PRODUCT
+  CATALOG_CATEGORY
+  CUSTOMER
+  CUSTOMER_ADDRESS
+}
+
+enum AttributeFrontendInputEnum {
+  BOOLEAN
+  DATE
+  DATETIME
+  FILE
+  GALLERY
+  HIDDEN
+  IMAGE
+  MEDIA_IMAGE
+  MULTILINE
+  MULTISELECT
+  PRICE
+  SELECT
+  TEXT
+  TEXTAREA
+  WEIGHT
+  UNDEFINED
+}
+
+input AttributeInput {
+    attribute_code: String
+    entity_type: String
+}
+
+type AttributeMetadata implements CustomAttributeMetadataInterface
+
+type AttributeMetadataError {
+    message: String!
+    type: AttributeMetadataErrorType!
+}
+
+enum AttributeMetadataErrorType {
+  ENTITY_NOT_FOUND
+  ATTRIBUTE_NOT_FOUND
+  FILTER_NOT_FOUND
+  UNDEFINED
+}
+
+type AttributeOption {
+    label: String
+    value: String
+}
+
+type AttributeOptionMetadata implements CustomAttributeOptionInterface
+
+type AttributeSelectedOption implements AttributeSelectedOptionInterface
+
+interface AttributeSelectedOptionInterface {
+    label: String!
+    value: String!
+}
+
+type AttributeSelectedOptions implements AttributeValueInterface {
+    selected_options: [AttributeSelectedOptionInterface]!
+}
+
+type AttributeValue implements AttributeValueInterface {
+    value: String!
+}
+
+interface AttributeValueInterface {
+    code: ID!
+}
+
+type AttributesMetadataOutput {
+    errors: [AttributeMetadataError]!
+    items: [CustomAttributeMetadataInterface]!
+}
+
+enum CatalogAttributeApplyToEnum {
+  SIMPLE
+  VIRTUAL
+  BUNDLE
+  DOWNLOADABLE
+  CONFIGURABLE
+  GROUPED
+  CATEGORY
+}
+
+type CatalogAttributeMetadata implements CustomAttributeMetadataInterface {
+    apply_to: [CatalogAttributeApplyToEnum]
+    is_comparable: Boolean
+    is_filterable: Boolean
+    is_filterable_in_search: Boolean
+    is_html_allowed_on_front: Boolean
+    is_searchable: Boolean
+    is_used_for_price_rules: Boolean
+    is_used_for_promo_rules: Boolean
+    is_visible_in_advanced_search: Boolean
+    is_visible_on_front: Boolean
+    is_wysiwyg_enabled: Boolean
+    swatch_input_type: SwatchInputTypeEnum
+    update_product_preview_image: Boolean
+    use_product_image_for_swatch: Boolean
+    used_in_product_listing: Boolean
+}
+
+type CustomAttributeMetadata {
+    items: [Attribute]
+}
+
+interface CustomAttributeMetadataInterface {
+    code: ID!
+    default_value: String
+    entity_type: AttributeEntityTypeEnum!
+    frontend_class: String
+    frontend_input: AttributeFrontendInputEnum
+    is_required: Boolean!
+    is_unique: Boolean!
+    label: String
+    options: [CustomAttributeOptionInterface]!
+}
+
+interface CustomAttributeOptionInterface {
+    is_default: Boolean!
+    label: String!
+    value: String!
+}
+
+type StorefrontProperties {
+    position: Int
+    use_in_layered_navigation: UseInLayeredNavigationOptions
+    use_in_product_listing: Boolean
+    use_in_search_results_layered_navigation: Boolean
+    visible_on_catalog_pages: Boolean
+}

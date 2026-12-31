@@ -1,0 +1,34 @@
+type ProductReview {
+    average_rating: Float!
+    created_at: String!
+    nickname: String!
+    product: ProductInterface!
+    ratings_breakdown: [ProductReviewRating]!
+    summary: String!
+    text: String!
+}
+
+type ProductReviewRating {
+    name: String!
+    value: String!
+}
+
+type ProductReviewRatingMetadata {
+    id: String!
+    name: String!
+    values: [ProductReviewRatingValueMetadata]!
+}
+
+type ProductReviewRatingValueMetadata {
+    value: String!
+    value_id: String!
+}
+
+type ProductReviewRatingsMetadata {
+    items: [ProductReviewRatingMetadata]!
+}
+
+type ProductReviews {
+    items: [ProductReview]!
+    page_info: SearchResultPageInfo!
+}

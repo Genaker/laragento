@@ -153,6 +153,10 @@ class DB
         if ($params['driver'] === 'pgsql' && $params['charset'] === 'utf8mb4') {
             $params['charset'] = 'utf8';
         }
+        if (in_array($params['driver'], ['mysql', 'mariadb'], true)) {
+            // Magento does the same: MySQL changes the times of its columns "timestamp" to the time zone of the connection
+            $params += ['timezone' => '+00:00'];
+        }
         $capsule->addConnection($params);
 
         return static::boot($capsule, $params);

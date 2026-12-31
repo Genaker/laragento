@@ -12,6 +12,7 @@
         "genaker/laragento-b2b": "@dev",
         "genaker/laragento-balances": "@dev",
         "genaker/laragento-blog": "@dev",
+        "genaker/laragento-graphql": "@dev",
         "genaker/laragento-nova-poshta": "@dev",
         "genaker/laragento-one-click": "@dev",
         "genaker/laragento-shopping-lists": "@dev",
