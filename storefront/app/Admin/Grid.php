@@ -72,7 +72,7 @@ abstract class Grid
         $total = $this->count($query);
         $this->sort($query, $text('sortField'), $text('sortOrder'));
         $size = min(max(self::SIZES), max(1, (int) $text('pageSize') ?: self::SIZES[0]));
-        $rows = $query->forPage(max(1, (int) $text('page')), $size)->get();
+        $rows = $query->forPage(min(max(1, (int) $text('page')), 1_000_000), $size)->get();
 
         return [
             'data' => $rows->map(fn ($row) => $this->cells((array) $row))->all(),

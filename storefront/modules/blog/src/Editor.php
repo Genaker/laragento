@@ -52,6 +52,16 @@ class Editor
         $this->clean();
     }
 
+    /** For the scheduler: the time of a post has come, so the pages in the cache are made anew. @return int how many posts there are */
+    public function appear(int $minutes): int
+    {
+        $since = gmdate('Y-m-d H:i:s', time() - 60 * $minutes);
+        $count = DB::table('laragento_blog_post')->where('is_active', true)->where('published_at', '>', $since)->where('published_at', '<=', gmdate('Y-m-d H:i:s'))->count();
+        $count && $this->clean();
+
+        return $count;
+    }
+
     /** @param  array  $fields  name, url_key, position, is_active, meta_title, meta_description */
     public function saveCategory(?int $id, array $fields): int
     {

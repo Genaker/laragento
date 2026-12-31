@@ -201,15 +201,9 @@ class Payments extends Module
         }
 
         $gateway = $this->gateway($order->method);
-        $result = $gateway->check($payment, $this->isWaiting($order));
-        // money that came to a page opened before
-        foreach ($order->about['gateway_old'] ?? [] as $old) {
-            if ($result->state !== Result::PAID && ($before = $gateway->check($old, false))->state === Result::PAID) {
-                $result = $before;
-            }
-        }
+        [$result, $payment] = $this->look($order, $gateway, $this->isWaiting($order));
 
-        return $this->settle($order, $result, $gateway);
+        return $this->settle($order, $result, $gateway, $payment);
     }
 
     /** @return string as sync(), but only what is known here, without a question to the provider */
@@ -345,9 +339,9 @@ class Payments extends Module
             } catch (GatewayException) {
                 // it is paid or closed already, the answer to the next question says which
             }
-            $result = $gateway->check($payment, false);
+            [$result, $payment] = $this->look($order, $gateway, false);
             if (in_array($result->state, [Result::PAID, Result::PROCESSING], true)) {
-                return $this->settle($order, $result, $gateway);
+                return $this->settle($order, $result, $gateway, $payment);
             }
         }
 
@@ -379,18 +373,33 @@ class Payments extends Module
 
     // inside
 
-    protected function settle(object $order, Result $result, Gateway $gateway): string
+    /** @return array{Result, string} what the provider says, and about which payment: the money could have come to a page opened before */
+    protected function look(object $order, Gateway $gateway, bool $isWanted): array
+    {
+        $payment = $order->about['gateway_payment'];
+        $result = $gateway->check($payment, $isWanted);
+        foreach ($result->state === Result::PAID ? [] : $order->about['gateway_old'] ?? [] as $old) {
+            $before = $gateway->check($old, false);
+            if ($before->state === Result::PAID && ! $before->isReturned) {
+                return [$before, $old];
+            }
+        }
+
+        return [$result, $payment];
+    }
+
+    protected function settle(object $order, Result $result, Gateway $gateway, ?string $payment = null): string
     {
         return match ($result->state) {
             // the provider has given the money back already: an order that waits is not paid by it
-            Result::PAID => $result->isReturned && $this->isWaiting($order) ? $this->fail($order, 'The payment went back to the customer') : $this->take($order, $result, $gateway),
+            Result::PAID => $result->isReturned && $this->isWaiting($order) ? $this->fail($order, 'The payment went back to the customer') : $this->take($order, $result, $gateway, $payment),
             Result::FAILED => $this->isWaiting($order) ? $this->fail($order, $result->reason ?: 'The payment was declined') : $this->stateOf($order),
             default => $this->isWaiting($order) ? $result->state : $this->stateOf($order),
         };
     }
 
     /** The money is there */
-    protected function take(object $order, Result $result, ?Gateway $gateway = null): string
+    protected function take(object $order, Result $result, ?Gateway $gateway = null, ?string $payment = null): string
     {
         [$state, $isPaid, $isLate] = $this->db()->transaction(function () use ($order, $result, $gateway) {
             $row = $this->table('sales_order')->where('entity_id', $order->entity_id)->lockForUpdate()->first();
@@ -413,7 +422,7 @@ class Payments extends Module
 
                 return [$this->stateOf($row), false, true];
             }
-            if ($result->currency !== $row->order_currency_code || abs($result->amount - $row->grand_total) > 0.005) {
+            if ($result->currency !== $row->order_currency_code || abs($result->amount - ($gateway?->asked((float) $row->grand_total, $result->currency) ?? $row->grand_total)) > 0.005) {
                 Orders::make()->setState((int) $row->entity_id, 'payment_review', 'fraud');
                 Orders::make()->comment((int) $row->entity_id, "Order is suspended as its capture amount {$money} is suspected to be fraudulent. Transaction ID: \"{$result->transaction}\"");
 
@@ -431,18 +440,18 @@ class Payments extends Module
             $this->tell(new OrderPaid($order->increment_id, (int) $order->store_id, $order->method));
         }
         if ($isLate && $gateway) {
-            $this->giveBack($order, $result, $gateway);
+            $this->giveBack($order, $result, $gateway, $payment ?? $order->about['gateway_payment']);
         }
 
         return $state;
     }
 
     /** The order was canceled while the customer was paying: there is nothing to sell for this money */
-    protected function giveBack(object $order, Result $result, Gateway $gateway): void
+    protected function giveBack(object $order, Result $result, Gateway $gateway, string $payment): void
     {
         $money = Currencies::make()->format($result->amount, $result->currency, 'en_US');
         try {
-            $refund = $gateway->refund($result->transaction, $result->amount, $result->currency, $order->about['gateway_payment']);
+            $refund = $gateway->refund($result->transaction, $result->amount, $result->currency, $payment);
         } catch (GatewayException $e) {
             Orders::make()->comment((int) $order->entity_id, "Give {$money} back by hand, it did not work here: {$e->getMessage()}");
 

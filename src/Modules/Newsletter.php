@@ -16,7 +16,7 @@ class Newsletter extends Module
     {
         $storeId = $this->storeId($store);
         $email = $who instanceof CustomerEntity ? $who->email : trim($who);
-        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
             throw new ModuleException('The e-mail is wrong');
         }
         if (! Settings::make()->isOn('newsletter/general/active', $storeId)) {

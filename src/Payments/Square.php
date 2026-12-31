@@ -30,6 +30,8 @@ use Square\Utils\WebhooksHelper;
  */
 class Square extends Gateway
 {
+    protected const WHOLE = ['JPY'];
+
     private ?SquareClient $client = null;
 
     public function code(): string
@@ -152,7 +154,7 @@ class Square extends Gateway
 
     private function coins(string $currency): int
     {
-        return $currency === 'JPY' ? 1 : 100;
+        return in_array($currency, self::WHOLE, true) ? 1 : 100;
     }
 
     private function ask(\Closure $question): mixed

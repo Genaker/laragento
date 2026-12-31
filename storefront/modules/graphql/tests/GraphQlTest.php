@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Laragento\GraphQl\Context;
 use Laragento\GraphQl\Resolver;
 use Laragento\Models\CustomerEntity;
+use Laragento\Modules\Carts;
 use Laragento\Modules\Tokens;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Enterprise;
@@ -356,6 +357,15 @@ class GraphQlTest extends TestCase
         $this->assertStringStartsWith('Max query complexity', $this->message('{categoryList{children{children{id}}}}'));
         // a wrong one stays wrong
         $this->assertSame($this->message('{nope}'), $this->message('{nope}'));
+    }
+
+    public function test_the_price_of_half_a_meter(): void
+    {
+        $cart = Carts::make()->create();
+        Carts::make()->add($cart, '24-MB01');
+        DB::table('quote_item')->where('quote_id', $cart->entity_id)->update(['qty' => 0.5, 'row_total' => 17]);
+        $found = $this->data('query($id:String!){cart(cart_id:$id){items{prices{price{value}}}}}', ['id' => Carts::make()->maskedId($cart)]);
+        $this->assertEquals(34, $found['cart']['items'][0]['prices']['price']['value']);
     }
 }
 

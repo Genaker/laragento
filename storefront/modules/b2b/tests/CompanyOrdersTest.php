@@ -253,4 +253,19 @@ class CompanyOrdersTest extends TestCase
         $this->app->forgetScopedInstances();
         $this->post('/customer/login', ['email' => $customer->email, 'password' => 'Strong-pass-1'])->assertSessionHasNoErrors();
     }
+
+    public function test_wrong_names_in_the_admin_panel(): void
+    {
+        $this->admin();
+        $address = ['street' => '7 Dock Rd', 'city' => 'Austin', 'region' => 'TX', 'postcode' => '78701', 'country_id' => 'US', 'telephone' => '555'];
+        $this->post("/manage/companies/{$this->company}/addresses", ['address' => ['firstname' => ['a'], 'lastname' => str_repeat('b', 300)] + $address])->assertRedirect()->assertSessionHasNoErrors();
+        $saved = DB::table('laragento_company_address')->where('company_id', $this->company)->first();
+        $this->assertSame([null, str_repeat('b', 255)], [$saved->firstname, $saved->lastname]);
+        // an e-mail with capitals is the same one
+        app(Companies::class)->assign($this->buyer->entity_id, null);
+        $this->post("/manage/companies/{$this->company}/customers", ['email' => 'BUYER@example.com'])->assertSessionHasNoErrors();
+        $this->assertSame($this->company, (int) app(Companies::class)->ofCustomer($this->buyer->entity_id)?->id);
+        $this->post('/manage/customer-prices', ['owner' => 'customer', 'owner_id' => 99999999999, 'scope' => 'all', 'kind' => 'percent', 'value' => 5])->assertSessionHasErrors('owner_id');
+        $this->getJson('/manage/companies/data?page=99999999999999999999')->assertOk();
+    }
 }

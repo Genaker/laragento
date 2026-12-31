@@ -169,6 +169,45 @@ class PaymentsTest extends TestCase
         $this->assertSame('processing', $this->row($number)->state);
     }
 
+    public function test_money_on_an_old_page_of_a_canceled_order(): void
+    {
+        [$number, $first] = $this->openedTwice();
+        // the customer has paid there and presses "cancel": the order is paid
+        TestPay::$saysOf = [$first => Result::paid('T-old', 39, 'USD')];
+        $this->assertSame('paid', Payments::make()->cancel($number));
+
+        // the money comes after it is canceled: the payment that was paid goes back, not the last one
+        [$number, $first] = $this->openedTwice();
+        $this->assertSame('canceled', Payments::make()->cancel($number));
+        TestPay::$saysOf = [$first => Result::paid('T-late', 39, 'USD')];
+        $this->assertSame('canceled', Payments::make()->sync($number));
+        $this->assertSame($first, TestPay::$refunded);
+    }
+
+    public function test_a_currency_without_cents(): void
+    {
+        $number = $this->order();
+        DB::table('sales_order')->where('increment_id', $number)->update(['grand_total' => 38.5, 'order_currency_code' => 'JPY']);
+        Payments::make()->start($number, self::BACK);
+        // the provider has rounded the sum, that is not a fraud
+        TestPay::$says = Result::paid('T-yen', 39, 'JPY');
+        $this->assertSame('paid', Payments::make()->sync($number));
+    }
+
+    /** @return array{string, string} the number, and the payment of its first page, whose time is over */
+    private function openedTwice(): array
+    {
+        TestPay::reset();
+        $number = $this->order();
+        Payments::make()->start($number, self::BACK);
+        $row = DB::table('sales_order_payment')->where('parent_id', $this->row($number)->entity_id);
+        $about = json_decode($row->value('additional_information'), true);
+        $row->update(['additional_information' => json_encode(['gateway_until' => time() + 30] + $about)]);
+        Payments::make()->start($number, self::BACK);
+
+        return [$number, $about['gateway_payment']];
+    }
+
     public function test_an_order_with_nothing_to_pay(): void
     {
         $id = DB::table('salesrule')->insertGetId(['name' => 'Laragento test', 'is_active' => 1, 'simple_action' => 'by_percent', 'discount_amount' => 100,

@@ -6,6 +6,7 @@ use App\Shop;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Laragento\Modules\ModuleException;
 
 /** "My Shopping Lists" in the account; every list is looked for among the own ones */
@@ -73,8 +74,13 @@ class ShoppingListController
         if (! $cart?->items_count) {
             throw new ModuleException(__('You have no items in your shopping cart.'));
         }
-        $list = $this->lists->create($this->customer(), $name);
-        $this->lists->addCart($list, $cart);
+        // without an empty list when a product of the cart is not sold any more
+        $list = DB::transaction(function () use ($name, $cart) {
+            $list = $this->lists->create($this->customer(), $name);
+            $this->lists->addCart($list, $cart);
+
+            return $list;
+        });
 
         return redirect()->route('lists.show', $list);
     }
@@ -90,7 +96,7 @@ class ShoppingListController
             return redirect()->route('lists.choose');
         }
 
-        return $this->put($lists->first()->id ?? $this->lists->create($this->customer(), __('My list')), $product);
+        return DB::transaction(fn () => $this->put($lists->first()->id ?? $this->lists->create($this->customer(), __('My list')), $product));
     }
 
     public function choose(Request $request): View|RedirectResponse
@@ -102,10 +108,9 @@ class ShoppingListController
     {
         $product = $request->session()->get(self::WAITING) ?? abort(404);
         $fields = $request->validate(['list' => 'nullable|integer', 'name' => 'required_without:list|nullable|string|max:255']);
-        $list = isset($fields['list']) ? $this->find((int) $fields['list'])->id : $this->lists->create($this->customer(), $fields['name']);
         $request->session()->forget(self::WAITING);
 
-        return $this->put($list, $product);
+        return DB::transaction(fn () => $this->put(isset($fields['list']) ? $this->find((int) $fields['list'])->id : $this->lists->create($this->customer(), $fields['name']), $product));
     }
 
     protected function put(int $list, array $product): RedirectResponse

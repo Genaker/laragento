@@ -217,7 +217,8 @@ class Reviews extends Module
         $ratings = array_column($this->ratings($storeId), 'id', 'code');
         $votes = [];
         foreach ($stars as $code => $value) {
-            $votes[] = $this->table('rating_option')->where('rating_id', $ratings[$code] ?? 0)->where('value', (int) $value)
+            $number = is_scalar($value) && $value >= 1 && $value <= 5 ? (int) $value : 0;
+            $votes[] = $this->table('rating_option')->where('rating_id', $ratings[$code] ?? 0)->where('value', $number)
                 ->first(['option_id', 'rating_id', 'value'])
                 ?? throw new ModuleException("The rating \"{$code}\" is from 1 to 5 stars, the shop has: ".implode(', ', array_keys($ratings)));
         }

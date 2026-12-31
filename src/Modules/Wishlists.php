@@ -8,6 +8,9 @@ use Laragento\Models\CustomerEntity;
 /** The wish list of a customer, the same one that Magento shows */
 class Wishlists extends Module
 {
+    /** More does not fit into the table */
+    private const MOST = 99999999;
+
     /** @return array of ['item' => ID, 'qty', 'added_at'] with everything of Products::make()->cards(); the last added is first */
     public function items(CustomerEntity $customer, int|string|null $store = null): array
     {
@@ -41,6 +44,9 @@ class Wishlists extends Module
         if ($qty <= 0) {
             throw new ModuleException('The quantity must be more than zero');
         }
+        if ($qty > self::MOST) {
+            throw new ModuleException('The quantity is too large');
+        }
         if (! Products::make()->cards([$productId], (int) $customer->group_id, $store)) {
             throw new ModuleException('There is no such product in the shop');
         }
@@ -53,7 +59,7 @@ class Wishlists extends Module
                 ->whereNotExists(fn ($other) => $other->from('wishlist_item_option as o')->whereColumn('o.wishlist_item_id', 'i.wishlist_item_id')
                     ->where('o.code', '<>', 'info_buyRequest'))->first(['i.wishlist_item_id', 'i.qty']);
             if ($same) {
-                $this->table('wishlist_item')->where('wishlist_item_id', $same->wishlist_item_id)->update(['qty' => $same->qty + $qty]);
+                $this->table('wishlist_item')->where('wishlist_item_id', $same->wishlist_item_id)->update(['qty' => min(self::MOST, $same->qty + $qty)]);
 
                 return (int) $same->wishlist_item_id;
             }

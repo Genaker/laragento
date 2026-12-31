@@ -7,6 +7,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Checkout;
 use Laragento\Modules\ModuleException;
@@ -39,9 +40,12 @@ class CartController
             throw new ModuleException(__('Choose the quantity'));
         }
         $cart = $this->shop->openCart();
-        foreach ($quantities as $id => $qty) {
-            $this->carts->add($cart, (int) $id, (float) $qty, array_filter((array) $request->input('options')), (array) $request->input('custom'));
-        }
+        // all of them or nothing
+        DB::transaction(function () use ($quantities, $cart, $request) {
+            foreach ($quantities as $id => $qty) {
+                $this->carts->add($cart, (int) $id, (float) $qty, array_filter((array) $request->input('options')), (array) $request->input('custom'));
+            }
+        });
 
         return $this->answer($request, __('You added it to your shopping cart.'));
     }

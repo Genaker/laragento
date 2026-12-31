@@ -2,6 +2,7 @@
 
 namespace Laragento\Modules;
 
+use Illuminate\Database\UniqueConstraintViolationException;
 use Carbon\CarbonImmutable;
 use Laragento\Events\CustomerChanged;
 use Laragento\Events\CustomerLoggedIn;
@@ -159,15 +160,13 @@ class Customers extends Module
         if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new ModuleException('The e-mail is wrong');
         }
-        if (trim($firstName) === '' || trim($lastName) === '') {
-            throw new ModuleException('A customer needs a first name and a last name');
-        }
+        $this->checkName($firstName, $lastName);
         $this->checkStrength($password, $email);
         if ($this->find($email, $storeId)) {
             throw new ModuleException('There is an account with this e-mail already');
         }
         $this->tell(new CustomerRegistering($email, $firstName, $lastName, $storeId));
-        $id = $this->table('customer_entity')->insertGetId([
+        $row = [
             'website_id' => $this->websiteId($storeId),
             'store_id' => $storeId,
             'group_id' => (int) Settings::make()->get('customer/create_account/default_group', 1, $storeId),
@@ -182,7 +181,13 @@ class Customers extends Module
             'created_in' => $this->table('store')->where('store_id', $storeId)->value('name'),
             'created_at' => gmdate('Y-m-d H:i:s'),
             'updated_at' => gmdate('Y-m-d H:i:s'),
-        ], 'entity_id');
+        ];
+        try {
+            $id = $this->db()->transaction(fn () => $this->table('customer_entity')->insertGetId($row, 'entity_id'));
+        } catch (UniqueConstraintViolationException) {
+            // two clicks on the button: the first one has just made the account
+            throw new ModuleException('There is an account with this e-mail already');
+        }
 
         $this->tell(new CustomerRegistered($customer = CustomerEntity::findOrFail($id)));
 
@@ -193,9 +198,7 @@ class Customers extends Module
     public function change(CustomerEntity $customer, string $firstName, string $lastName, ?string $email = null): void
     {
         [$firstName, $lastName, $email] = [trim($firstName), trim($lastName), trim($email ?? $customer->email)];
-        if ($firstName === '' || $lastName === '') {
-            throw new ModuleException('A customer needs a first name and a last name');
-        }
+        $this->checkName($firstName, $lastName);
         if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new ModuleException('The e-mail is wrong');
         }
@@ -223,6 +226,16 @@ class Customers extends Module
         ]);
         // a token that somebody else has got does not work after a new password; the login that follows in the same second does
         Tokens::make()->revoke($customer, time() - 1);
+    }
+
+    protected function checkName(string $firstName, string $lastName): void
+    {
+        if (trim($firstName) === '' || trim($lastName) === '') {
+            throw new ModuleException('A customer needs a first name and a last name');
+        }
+        if (max(mb_strlen($firstName), mb_strlen($lastName)) > 255) {
+            throw new ModuleException('The name is too long');
+        }
     }
 
     /** The rules of the shop: the length and how many kinds of characters */

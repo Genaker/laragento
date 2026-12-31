@@ -29,7 +29,7 @@ use PaypalServerSdkLib\PaypalServerSdkClientBuilder;
  */
 class PayPal extends Gateway
 {
-    private const WHOLE = ['JPY', 'HUF', 'TWD'];
+    protected const WHOLE = ['JPY', 'HUF', 'TWD'];
 
     private const CURRENCIES = ['AUD', 'BRL', 'CAD', 'CHF', 'CNY', 'CZK', 'DKK', 'EUR', 'GBP', 'HKD', 'HUF', 'ILS', 'JPY', 'MXN', 'MYR', 'NOK', 'NZD',
         'PHP', 'PLN', 'SEK', 'SGD', 'THB', 'TWD', 'USD'];

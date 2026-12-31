@@ -18,6 +18,9 @@ use Laragento\Modules\ModuleException;
  */
 abstract class Gateway extends Method
 {
+    /** Currencies that the provider takes without cents */
+    protected const WHOLE = [];
+
     /** @return array{id: string, url: string} the payment at the provider, and where the customer pays */
     abstract public function start(Payment $payment): array;
 
@@ -29,6 +32,12 @@ abstract class Gateway extends Method
 
     /** @return string the transaction of the refund */
     abstract public function refund(string $transaction, float $amount, string $currency, string $id): string;
+
+    /** What the customer pays for this sum: 1234.50 HUF is 1235 HUF where cents are not taken */
+    public function asked(float $amount, string $currency): float
+    {
+        return round($amount, in_array(strtoupper($currency), static::WHOLE, true) ? 0 : 2);
+    }
 
     /** The customer has left: nobody may pay any more, when the provider can do this */
     public function close(string $id): void {}

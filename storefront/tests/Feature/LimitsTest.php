@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Pictures;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Laragento\Modules\Customers;
+use Laragento\Modules\Tokens;
 use Tests\TestCase;
 
 /** Limits of requests, and what a visitor must not be able to ask for without an end */
@@ -80,5 +83,43 @@ class LimitsTest extends TestCase
         $this->get('/women/tops-women.html?color[a][b]=1')->assertOk();
         // the letters of an address are not spoiled on the way
         $this->get('/'.rawurlencode('сумка-€'))->assertNotFound();
+    }
+
+    /** More than the columns of Magento take: a word for the customer, and nothing is broken */
+    public function test_what_does_not_fit_into_the_tables(): void
+    {
+        $customer = Customers::make()->register('limits@example.com', 'Strong-pass-1', 'Anna', 'Bond');
+        $this->withToken(Tokens::make()->issue($customer));
+        $long = str_repeat('Довге ім’я ', 30);
+        $email = str_repeat('a', 60).'@'.str_repeat(str_repeat('b', 50).'.', 3).'com';
+        $order = ['email' => $email, 'address' => self::ADDRESS, 'method' => 'flatrate_flatrate', 'payment' => 'checkmo'];
+        foreach ([
+            ['PUT', '/api/customer', ['first_name' => $long]],
+            ['POST', '/api/customer', ['email' => 'new@example.com', 'password' => 'Strong-pass-1', 'first_name' => $long, 'last_name' => 'Bond']],
+            ['POST', '/api/customer/wishlist', ['sku' => '24-MB01', 'qty' => 1e20]],
+            ['POST', '/api/carts/mine/items', ['sku' => '24-MB01', 'qty' => 1e20]],
+            ['POST', '/api/carts/mine/items', ['sku' => 'MH01', 'options' => ['color' => ['Black'], 'size' => 'M']]],
+            ['POST', '/api/customer/addresses', ['region_id' => '99999999999999999999'] + self::ADDRESS],
+            ['POST', '/api/products/'.$this->id('24-MB01').'/reviews', ['title' => 'Good', 'text' => 'Good', 'nickname' => 'Anna', 'stars' => ['Rating' => 99999999999]]],
+        ] as [$method, $url, $fields]) {
+            $this->assertSame(422, $this->json($method, $url, $fields)->status(), "{$method} {$url}");
+        }
+        // a customer is subscribed with the own e-mail, a visitor writes one
+        $this->flushHeaders()->postJson('/api/newsletter', ['email' => $email])->assertStatus(422);
+        $cart = $this->postJson('/api/carts')->json('id');
+        $this->postJson("/api/carts/{$cart}/items", ['sku' => '24-MB01'])->assertOk();
+        $this->postJson("/api/carts/{$cart}/order", $order)->assertStatus(422);
+    }
+
+    /** Names, and a postcode that is not in English letters */
+    public function test_long_and_foreign_words_are_in_an_order(): void
+    {
+        $name = str_repeat('Їжак', 50);
+        $customer = Customers::make()->register('limits@example.com', 'Strong-pass-1', $name, $name);
+        $this->withToken(Tokens::make()->issue($customer));
+        $this->postJson('/api/carts/mine/items', ['sku' => '24-MB01'])->assertOk();
+        $address = ['firstname' => $name, 'lastname' => $name, 'postcode' => 'індекс'] + self::ADDRESS;
+        $this->postJson('/api/carts/mine/order', ['email' => 'limits@example.com', 'address' => $address, 'method' => 'flatrate_flatrate', 'payment' => 'checkmo'])->assertSuccessful();
+        $this->assertSame(mb_substr($name, 0, 128), DB::table('sales_order')->where('customer_id', $customer->entity_id)->value('customer_firstname'));
     }
 }

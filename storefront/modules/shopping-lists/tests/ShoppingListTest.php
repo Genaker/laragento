@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
 use Laragento\Models\CustomerEntity;
+use Laragento\Modules\Cache;
 use Laragento\Modules\Customers;
 use Tests\Enterprise;
 use Tests\TestCase;
@@ -116,6 +117,29 @@ class ShoppingListTest extends TestCase
             $this->from('/')->post('/customer/lists/add', $wrong)->assertRedirect()->assertSessionHasErrors();
         }
         $this->assertSame(0, DB::table('laragento_shopping_list_item')->count());
+    }
+
+    public function test_nothing_is_left_of_what_did_not_work(): void
+    {
+        $this->enter('lists@example.com');
+        // not the first list, and not one from the cart
+        $this->from('/')->post('/customer/lists/add', ['product' => $this->id('24-MB01'), 'qty' => 1e20])->assertSessionHasErrors();
+        $this->add('24-MB01')->assertOk();
+        $status = DB::table('eav_attribute')->where(['attribute_code' => 'status', 'entity_type_id' => 4])->value('attribute_id');
+        DB::table('catalog_product_entity_int')->where(['entity_id' => $this->id('24-MB01'), 'attribute_id' => $status])->update(['value' => 2]);
+        Cache::make()->clear();
+        $this->app->forgetScopedInstances();
+        $this->from('/')->post('/customer/lists/cart', ['name' => 'Every month'])->assertSessionHasErrors();
+        $this->assertSame(0, DB::table('laragento_shopping_list')->count());
+    }
+
+    public function test_the_largest_quantity(): void
+    {
+        $this->enter('lists@example.com');
+        foreach ([1, 2] as $time) {
+            $this->from('/')->post('/customer/lists/add', ['product' => $this->id('24-MB01'), 'qty' => 99999999])->assertRedirect()->assertSessionHasNoErrors();
+        }
+        $this->assertEquals(99999999, DB::table('laragento_shopping_list_item')->value('qty'));
     }
 
     /** @return array<string, float> */

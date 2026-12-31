@@ -145,8 +145,8 @@ class Taxes extends Module
         // 90001-1234 is in the range of 90001
         $short = ($address['country_id'] ?? '') === 'US' && preg_match('/^(\d+)-\d{4}$/', $postcode, $parts) ? $parts[1] : $postcode;
         $templates = ['*', '', $short, $postcode, $short.'*'];
-        for ($length = strlen($short) - 1; $length > 0; $length--) {
-            $templates[] = substr($short, 0, $length).'*';
+        for ($length = mb_strlen($short) - 1; $length > 0; $length--) {
+            $templates[] = mb_substr($short, 0, $length).'*';
         }
         $rows = $this->table('tax_calculation as c')
             ->join('tax_calculation_rule as l', 'l.tax_calculation_rule_id', '=', 'c.tax_calculation_rule_id')
@@ -158,7 +158,7 @@ class Taxes extends Module
             ->where(fn ($zip) => $zip
                 ->where(fn ($one) => $one->whereNull('r.zip_is_range')
                     ->where(fn ($code) => $code->whereNull('r.tax_postcode')->orWhereIn('r.tax_postcode', $templates)))
-                ->when(is_numeric($short) && strlen($short) < 10, fn ($all) => $all->orWhere(fn ($range) => $range->whereNotNull('r.zip_is_range')
+                ->when(preg_match('/^\d{1,9}$/', $short), fn ($all) => $all->orWhere(fn ($range) => $range->whereNotNull('r.zip_is_range')
                     ->where('r.zip_from', '<=', (int) $short)->where('r.zip_to', '>=', (int) $short))))
             ->orderBy('l.priority')->orderBy('l.tax_calculation_rule_id')
             ->orderByDesc('r.tax_region_id')

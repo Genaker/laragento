@@ -19,6 +19,8 @@ use Laragento\B2B\Role;
 /** Companies and who is in them */
 class AdminCompanyController
 {
+    use FindsOwners;
+
     public function __construct(protected Panel $panel, protected Companies $companies, protected CompanyAddresses $addresses) {}
 
     public function create(Request $request): RedirectResponse
@@ -51,9 +53,7 @@ class AdminCompanyController
     public function join(Request $request, int $id): RedirectResponse
     {
         $this->allow($id);
-        $found = DB::table('customer_entity')->where('email', trim($request->validate(['email' => 'required|string'])['email']))->limit(2)->pluck('entity_id');
-        count($found) === 1 || throw ValidationException::withMessages(['email' => __('There is no such customer or company')]);
-        $this->companies->assign((int) $found[0], $id);
+        $this->companies->assign($this->find('customer_entity', 'entity_id', 'email', $request->validate(['email' => 'required|string'])['email'], 'email'), $id);
 
         return back()->with('message', __('Saved'));
     }

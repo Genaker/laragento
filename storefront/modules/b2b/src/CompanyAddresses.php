@@ -25,9 +25,9 @@ class CompanyAddresses
     public function add(int $company, array $address): void
     {
         // the name is not needed here, so the check gets another one
-        $names = array_map(fn ($name) => trim((string) ($address[$name] ?? '')), ['firstname' => 'firstname', 'lastname' => 'lastname']);
-        $fields = $this->addresses->check(array_map(fn ($name) => $name ?: '-', $names) + $address);
-        DB::table('laragento_company_address')->insert(array_map(fn ($name) => $name ?: null, $names) + $fields + ['company_id' => $company]);
+        $empty = array_filter(['firstname', 'lastname'], fn ($name) => ! is_scalar($address[$name] ?? null) || trim((string) $address[$name]) === '');
+        $fields = $this->addresses->check(array_fill_keys($empty, '-') + $address);
+        DB::table('laragento_company_address')->insert(array_fill_keys($empty, null) + $fields + ['company_id' => $company]);
     }
 
     public function remove(int $company, int $id): void

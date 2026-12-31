@@ -12,6 +12,7 @@ use Laragento\Models\Quote;
 use Laragento\Modules\Carts;
 use Laragento\Modules\Emails;
 use Laragento\Modules\ModuleException;
+use Laragento\Modules\Prices;
 
 /**
  * A customer asks for a price for what is in the cart. An admin answers with a price for each product and the last day. What is offered is a
@@ -52,7 +53,9 @@ class QuoteRequests
             ->orderBy('i.item_id')->get(['i.item_id', 'i.name', 'i.sku', 'i.qty', 'i.base_price', DB::raw('coalesce(v.product_id, i.product_id) as product_id')]);
         $rows->isEmpty() && throw new ModuleException(__('You have no items in your shopping cart.'));
         $options = DB::table('quote_item_option')->whereIn('item_id', $rows->pluck('item_id'))->where('code', 'like', 'option%')->get(['item_id', 'code', 'value'])->groupBy('item_id');
-        $id = DB::transaction(function () use ($customer, $cart, $message, $rows, $options) {
+        // without what the customizable options cost: the offer is a price of the product, and they are added to it in the cart
+        $usual = Prices::make()->many($rows->pluck('product_id')->all(), (int) $cart->customer_group_id, $rows->pluck('qty', 'product_id')->map(fn ($qty) => (float) $qty)->all(), (int) $cart->store_id);
+        $id = DB::transaction(function () use ($customer, $cart, $message, $rows, $options, $usual) {
             $id = (int) DB::table('laragento_quote_request')->insertGetId(['customer_id' => $customer, 'store_id' => $cart->store_id, 'message' => $message, 'created_at' => gmdate('Y-m-d H:i:s')]);
             foreach ($rows as $row) {
                 $all = ($options[$row->item_id] ?? collect())->pluck('value', 'code');
@@ -61,7 +64,7 @@ class QuoteRequests
                     $custom[(int) $option] = $all["option_{$option}"] ?? '';
                 }
                 DB::table('laragento_quote_request_item')->insert(['request_id' => $id, 'product_id' => $row->product_id, 'name' => $row->name, 'sku' => $row->sku, 'qty' => $row->qty,
-                    'custom' => json_encode($custom, JSON_THROW_ON_ERROR), 'usual' => $row->base_price]);
+                    'custom' => json_encode($custom, JSON_THROW_ON_ERROR), 'usual' => $custom ? $usual[$row->product_id] ?? $row->base_price : $row->base_price]);
             }
 
             return $id;

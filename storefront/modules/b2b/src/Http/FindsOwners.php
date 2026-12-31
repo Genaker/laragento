@@ -23,7 +23,12 @@ trait FindsOwners
     /** The same email can be in two websites; then only the page of the customer helps */
     protected function find(string $table, string $key, string $column, mixed $value, string $field): int
     {
-        $found = DB::table($table)->where($column, is_string($value) ? trim($value) : $value)->limit(2)->pluck($key);
+        $value = is_string($value) ? trim($value) : $value;
+        $found = DB::table($table)->where($column, $value)->limit(2)->pluck($key);
+        if ($column === 'email' && ! count($found)) {
+            // for PostgreSQL capitals are other letters
+            $found = DB::table($table)->whereRaw('lower(email) = ?', [mb_strtolower($value)])->limit(2)->pluck($key);
+        }
 
         return count($found) === 1 ? (int) $found[0] : throw ValidationException::withMessages([$field => $field === 'what' ? __('There is no such product or basket') : __('There is no such customer or company')]);
     }

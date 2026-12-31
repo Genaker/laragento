@@ -5,6 +5,7 @@ namespace Laragento\Blog;
 use App\Events\SitemapAsked;
 use App\Features;
 use App\Slots;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
@@ -45,6 +46,8 @@ class BlogProvider extends ServiceProvider
             $asked->part === null ? $asked->parts[] = 'blog' : null;
             $asked->part === 'blog' ? $asked->urls = $this->app->make(Blog::class)->sitemap() : null;
         });
+        // a post with a day in the future; a minute more than the pause, so none is missed
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->call(fn () => $this->app->make(Editor::class)->appear(6))->name('laragento:blog:appear')->everyFiveMinutes());
         // after the routes of the store
         $this->app->booted(function () {
             if (! $this->app->routesAreCached()) {

@@ -28,8 +28,9 @@ class OrderWriter extends Module
             ->join('store_website as w', 'w.website_id', '=', 's.website_id')->where('s.store_id', $storeId)
             ->first(['s.name as store', 'g.name as group', 'w.name as website', 'w.website_id']);
         $storeName = "{$store->website}\n{$store->group}\n{$store->store}";
-        $first = $cart->customer_firstname ?? $billing['firstname'];
-        $last = $cart->customer_lastname ?? $billing['lastname'];
+        // the names in an order are shorter than the ones of an account
+        $first = mb_substr($cart->customer_firstname ?? $billing['firstname'], 0, 128);
+        $last = mb_substr($cart->customer_lastname ?? $billing['lastname'], 0, 128);
         // the money comes later, see Payments; a free order has nothing to wait for
         $isWaiting = Payments::make()->isOnline($payment) && $count['own']['total'] > 0;
         [$state, $status] = $isWaiting ? ['pending_payment', Orders::make()->statusOf('pending_payment')]
@@ -207,7 +208,8 @@ class OrderWriter extends Module
             'base_currency_code', 'order_currency_code', 'created_at', 'updated_at', 'customer_email'] as $field) {
             $row[$field] = $order->$field;
         }
-        $this->table('sales_order_grid')->insert($row);
+        // two names or a whole address in one short column
+        $this->table('sales_order_grid')->insert(array_map(fn ($value) => is_string($value) ? mb_substr($value, 0, 255) : $value, $row));
     }
 
     protected function useRules(Quote $cart, array $rules): void

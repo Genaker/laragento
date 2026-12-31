@@ -144,4 +144,11 @@ class CheckoutTest extends TestCase
         $this->putJson('/checkout/cart', ['lines' => [$line => 0]])->assertOk();
         $this->get('/checkout/cart')->assertOk()->assertSee('Apply Discount Code')->assertDontSee('has no price');
     }
+
+    public function test_products_of_a_group_come_together_or_not_at_all(): void
+    {
+        DB::table('cataloginventory_stock_item')->where('product_id', $this->id('24-MB04'))->update(['qty' => 0, 'is_in_stock' => 0]);
+        $this->postJson('/checkout/cart', ['products' => [$this->id('24-MB01') => 1, $this->id('24-MB04') => 1]])->assertStatus(422);
+        $this->get('/checkout/cart')->assertOk()->assertDontSee('Joust Duffle Bag');
+    }
 }

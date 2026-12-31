@@ -93,7 +93,7 @@ class Addresses extends Module
         }
         $wanted = $fields['region_id'] ?? $fields['region'];
         $region = $wanted === null ? null : $this->table('directory_country_region')->where('country_id', $country)
-            ->where(fn ($one) => $one->when(ctype_digit($wanted), fn ($id) => $id->where('region_id', $wanted),
+            ->where(fn ($one) => $one->when(preg_match('/^\d{1,9}$/', $wanted), fn ($id) => $id->where('region_id', $wanted),
                 fn ($text) => $text->where('code', strtoupper($wanted))->orWhere('default_name', $wanted)))->first(['region_id', 'default_name']);
         if ($region === null && in_array($country, explode(',', (string) Settings::make()->get('general/region/state_required', null, $store)), true)
             && $this->table('directory_country_region')->where('country_id', $country)->exists()

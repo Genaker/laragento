@@ -13,16 +13,24 @@ class TestPay extends Gateway
 {
     public static ?Result $says = null;
 
+    /** @var array<string, Result> ID of a payment => another answer about it */
+    public static array $saysOf = [];
+
+    protected const WHOLE = ['JPY'];
+
     public static bool $isBroken = false;
 
     public static ?Payment $started = null;
+
+    /** the payment whose money went back */
+    public static ?string $refunded = null;
 
     /** @var string[] what was asked, in the order */
     public static array $asked = [];
 
     public static function reset(): void
     {
-        [self::$says, self::$isBroken, self::$started, self::$asked] = [null, false, null, []];
+        [self::$says, self::$saysOf, self::$isBroken, self::$started, self::$refunded, self::$asked] = [null, [], false, null, null, []];
     }
 
     public function code(): string
@@ -45,7 +53,7 @@ class TestPay extends Gateway
     {
         self::$asked[] = $isWanted ? 'check' : 'last check';
 
-        return self::$isBroken ? throw $this->broken('no answer') : self::$says ?? Result::open();
+        return self::$isBroken ? throw $this->broken('no answer') : self::$saysOf[$id] ?? self::$says ?? Result::open();
     }
 
     public function close(string $id): void
@@ -61,6 +69,7 @@ class TestPay extends Gateway
     public function refund(string $transaction, float $amount, string $currency, string $id): string
     {
         self::$asked[] = "refund {$amount} {$currency}";
+        self::$refunded = $id;
 
         return self::$isBroken ? throw $this->broken('no answer') : "refund-{$transaction}";
     }

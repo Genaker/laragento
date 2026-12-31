@@ -96,11 +96,12 @@ class CheckoutController
             $request->string('payment')->toString(), $billing, is_numeric($request->input('total')) ? (float) $request->input('total') : null,
             config('store.payments'), $key, (array) $request->input('details', [])
         );
-        if ($customer && $request->boolean('save_address')) {
-            $this->addresses->save($customer, $address);
-        }
         $this->shop->closeCart();
         $request->session()->put(['order' => $number, 'order_key' => $key]);
+        if ($customer && $request->boolean('save_address')) {
+            // the order is there already, whatever happens to the address book
+            rescue(fn () => $this->addresses->save($customer, $address));
+        }
         if ($this->payments->isOnline($request->string('payment')->toString())) {
             $this->payment->wait($number);
         }

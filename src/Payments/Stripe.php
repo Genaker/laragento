@@ -20,7 +20,7 @@ use Stripe\Webhook;
 class Stripe extends Gateway
 {
     /** without cents; ISK and UGX are written as if they had them */
-    private const WHOLE = ['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'];
+    protected const WHOLE = ['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'];
 
     private const THOUSANDTHS = ['BHD', 'JOD', 'KWD', 'OMR', 'TND'];
 

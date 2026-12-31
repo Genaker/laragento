@@ -106,7 +106,7 @@ class Catalog extends Module
     {
         $variants = $this->variants($productId, $storeId);
         $codes = array_keys($variants[0]['choice'] ?? []);
-        if (! $codes || array_diff($codes, array_keys($choice)) || array_diff(array_keys($choice), $codes)) {
+        if (! $codes || array_diff($codes, array_keys($choice)) || array_diff(array_keys($choice), $codes) || $choice !== array_filter($choice, 'is_scalar')) {
             throw new ModuleException('Choose the options of the product: '.implode(', ', $codes));
         }
         // the ID of an option first, in all variants: a size with the label "32" must not be taken for the option 32

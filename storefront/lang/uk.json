@@ -235,6 +235,8 @@
     "The comparison is full, remove a product first": "Порівняння заповнене, спершу приберіть якийсь товар",
     "The coupon is taken off.": "Купон скасовано.",
     "The e-mail is wrong": "Неправильна електронна пошта",
+    "The name is too long": "Ім’я задовге",
+    "The quantity is too large": "Кількість завелика",
     "The link is copied.": "Посилання скопійовано.",
     "The order is in Magento now: Sales > Orders.": "Замовлення вже в Magento: Sales > Orders.",
     "The order is pending until the money comes.": "Замовлення очікує, доки не надійдуть гроші.",

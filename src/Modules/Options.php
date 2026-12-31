@@ -219,6 +219,10 @@ class Options extends Module
         if ($option['max'] && mb_strlen($value) > $option['max']) {
             throw new ModuleException("\"{$option['title']}\" has a place for {$option['max']} letters");
         }
+        // an order keeps it four times in one text of 64 KB
+        if (strlen(json_encode($value)) > 14000) {
+            throw new ModuleException("The text in \"{$option['title']}\" is too long");
+        }
 
         return $value;
     }

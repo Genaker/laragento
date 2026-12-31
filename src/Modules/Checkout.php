@@ -92,7 +92,8 @@ class Checkout extends Module
         Quote $cart, string $email, array $address, ?string $method, string $payment,
         ?array $billing = null, ?float $expected = null, array $payments = [], ?string $key = null, #[\SensitiveParameter] array $details = []
     ): string {
-        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        // the place in the table of orders
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 128) {
             throw new ModuleException('The e-mail is wrong');
         }
         $storeId = (int) $cart->store_id;
@@ -226,6 +227,8 @@ class Checkout extends Module
         Taxes::make()->checkSettings($storeId);
         $rate = Currencies::make()->rate($cart->quote_currency_code, $storeId);
         $address += ['country_id' => Settings::make()->get('general/country/default', null, $storeId), 'region_id' => null, 'region' => null, 'postcode' => null];
+        // no region has such a number, and PostgreSQL does not take it
+        $address['region_id'] = abs((int) $address['region_id']) > 999999999 ? null : $address['region_id'];
         $lines = $this->lines($cart, $storeId);
         if (! $lines) {
             throw new ModuleException('The cart is empty');

@@ -3,7 +3,12 @@
 namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Laragento\Events\CustomerRegistering;
+use Laragento\Models\CustomerEntity;
+use Laragento\Modules\Addresses;
 use Laragento\Modules\Customers;
+use Laragento\Modules\ModuleException;
 use Tests\TestCase;
 
 class AccountTest extends TestCase
@@ -236,5 +241,37 @@ class AccountTest extends TestCase
     private function login(): void
     {
         $this->post('/customer/login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertRedirect();
+    }
+
+    public function test_two_clicks_on_the_registration(): void
+    {
+        // the other request makes the account after this one has looked for it
+        $isFirst = true;
+        Event::listen(CustomerRegistering::class, function () use (&$isFirst) {
+            if ($isFirst) {
+                $isFirst = false;
+                Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+            }
+        });
+        $form = ['email' => self::EMAIL, 'firstname' => 'Anna', 'lastname' => 'Bond', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD];
+        $this->post('/customer/create', $form)->assertRedirect()->assertSessionHasErrors();
+        $this->assertSame(1, DB::table('customer_entity')->where('email', self::EMAIL)->count());
+    }
+
+    public function test_an_order_is_there_when_its_address_cannot_be_saved(): void
+    {
+        $customer = Customers::make()->register(self::EMAIL, self::PASSWORD, 'Anna', 'Bond');
+        $this->post('/customer/login', ['email' => self::EMAIL, 'password' => self::PASSWORD]);
+        $this->add('24-MB01')->assertOk();
+        $this->app->instance(Addresses::class, new class extends Addresses
+        {
+            public function save(CustomerEntity $customer, array $address, ?int $id = null, bool $isDefault = false): int
+            {
+                throw new ModuleException('Not now');
+            }
+        });
+        $this->postJson('/checkout', ['address' => self::ADDRESS, 'method' => 'flatrate_flatrate', 'payment' => 'checkmo', 'save_address' => 1])
+            ->assertOk()->assertJsonPath('url', route('checkout.success'));
+        $this->assertSame(1, DB::table('sales_order')->where('customer_id', $customer->entity_id)->count());
     }
 }

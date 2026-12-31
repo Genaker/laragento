@@ -145,4 +145,16 @@ class BlogTest extends TestCase
         $this->get('/blog/iak-obrati-sumku')->assertNotFound();
         $this->assertSame(0, DB::table('laragento_blog_post_tag')->where('post_id', $post->id)->count());
     }
+
+    public function test_a_post_appears_at_its_time(): void
+    {
+        app(Editor::class)->savePost(null, ['title' => 'Tomorrow', 'is_active' => true, 'published_at' => gmdate('Y-m-d H:i:s', time() + 86400)]);
+        $this->get('/blog')->assertOk()->assertDontSee('Tomorrow');
+        $this->assertSame(0, app(Editor::class)->appear(6));
+        $this->travel(1441)->minutes();
+        DB::table('laragento_blog_post')->update(['published_at' => gmdate('Y-m-d H:i:s', time() - 60)]);
+        $this->assertSame(1, app(Editor::class)->appear(6));
+        $this->app->forgetScopedInstances();
+        $this->get('/blog')->assertOk()->assertSee('Tomorrow');
+    }
 }

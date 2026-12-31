@@ -24,6 +24,9 @@ class ShoppingLists
 
     public const MOST_ITEMS = 500;
 
+    /** More pieces do not fit into the table */
+    public const MOST_QTY = 99999999;
+
     public function __construct(protected Shop $shop, protected Carts $carts, protected Catalog $catalog, protected Products $products, protected Options $options) {}
 
     /** @return Collection<int, object> id, name, items; the one that was changed last is first */
@@ -100,6 +103,9 @@ class ShoppingLists
         if ($qty <= 0) {
             throw new ModuleException('The quantity must be more than zero');
         }
+        if ($qty > self::MOST_QTY) {
+            throw new ModuleException('The quantity is too large');
+        }
         if (! in_array($card['type'], ['simple', 'virtual', 'configurable'], true)) {
             throw new ModuleException(__('This product cannot be in a list.'));
         }
@@ -117,7 +123,10 @@ class ShoppingLists
         DB::transaction(function () use ($row, $qty, $chosen, $list) {
             // one after another, so two clicks are not lost
             DB::table('laragento_shopping_list')->where('id', $list)->lockForUpdate()->update(['updated_at' => gmdate('Y-m-d H:i:s')]);
-            if (DB::table('laragento_shopping_list_item')->where($row)->increment('qty', $qty)) {
+            $same = DB::table('laragento_shopping_list_item')->where($row)->first(['id', 'qty']);
+            if ($same) {
+                DB::table('laragento_shopping_list_item')->where('id', $same->id)->update(['qty' => min(self::MOST_QTY, $same->qty + $qty)]);
+
                 return;
             }
             if (DB::table('laragento_shopping_list_item')->where('list_id', $list)->count() >= self::MOST_ITEMS) {

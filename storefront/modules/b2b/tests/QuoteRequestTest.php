@@ -8,13 +8,14 @@ use Laragento\B2B\CustomerPrices;
 use Laragento\Models\CustomerEntity;
 use Laragento\Modules\Customers;
 use Laragento\Modules\Prices;
+use Tests\CustomOptions;
 use Tests\Enterprise;
 use Tests\TestCase;
 
 /** A customer asks for a price, an admin offers one, and it is the price of the customer until some day */
 class QuoteRequestTest extends TestCase
 {
-    use Enterprise;
+    use CustomOptions, Enterprise;
 
     private CustomerEntity $buyer;
 
@@ -107,5 +108,15 @@ class QuoteRequestTest extends TestCase
         $this->admin();
         $this->get("/manage/customers/{$this->buyer->entity_id}")->assertOk()->assertSee($day(3))->assertSee('Always');
         $this->post('/manage/customer-prices', ['owner' => 'customer', 'owner_id' => $this->buyer->entity_id, 'scope' => 'all', 'kind' => 'percent', 'value' => 5, 'from' => $day(5), 'to' => $day(3)])->assertSessionHasErrors('to');
+    }
+
+    /** The engraving costs the same as before and is not paid twice */
+    public function test_an_offer_for_a_product_with_an_option(): void
+    {
+        $option = $this->customOption('24-MB01', 'Engraving', price: 5);
+        $this->postJson('/checkout/cart', ['product' => $this->id('24-MB01'), 'qty' => 2, 'custom' => [$option => 'Anna']])->assertOk();
+        $this->post('/customer/quotes', [])->assertSessionHasNoErrors();
+        $item = DB::table('laragento_quote_request_item')->orderByDesc('id')->first();
+        $this->assertEquals(34, $item->usual, 'the price of the product, without the option');
     }
 }

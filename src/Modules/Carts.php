@@ -23,6 +23,9 @@ use Laragento\Models\Quote;
  */
 class Carts extends Module
 {
+    /** More pieces do not fit into the tables of Magento */
+    private const MOST = 99999999;
+
     /** The cart of an order that was canceled at once: the customer goes on with it. A newer cart with products is not touched */
     public function restore(int $id): ?Quote
     {
@@ -376,6 +379,9 @@ class Carts extends Module
         $rows = $this->table('quote_item')->where('quote_id', $cart->entity_id)->get(['item_id', 'parent_item_id', 'product_id', 'product_type', 'qty'])->keyBy('item_id');
         $inCart = $rows->filter(fn ($row) => (int) $row->product_id === (int) $product->entity_id && $row->product_type !== 'configurable')
             ->sum(fn ($row) => (float) ($rows[$row->parent_item_id] ?? $row)->qty);
+        if ($inCart + $more > self::MOST) {
+            throw new ModuleException('The quantity is too large');
+        }
         $reason = Stock::make()->check($product->entity_id, (float) $inCart + $more, (int) $cart->customer_group_id, (int) $cart->store_id);
         if ($reason) {
             throw new ModuleException(match ($reason) {

@@ -16,7 +16,7 @@ use Braintree\TransactionSearch;
  */
 class Braintree extends FormGateway
 {
-    private const WHOLE = ['CLP', 'JPY', 'KRW', 'PYG', 'VND', 'XAF', 'XOF', 'XPF'];
+    protected const WHOLE = ['CLP', 'JPY', 'KRW', 'PYG', 'VND', 'XAF', 'XOF', 'XPF'];
 
     private const PAID = [Transaction::SUBMITTED_FOR_SETTLEMENT, Transaction::SETTLING, Transaction::SETTLED, Transaction::SETTLEMENT_CONFIRMED];
 

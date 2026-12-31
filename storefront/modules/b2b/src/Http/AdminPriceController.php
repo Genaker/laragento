@@ -24,8 +24,8 @@ class AdminPriceController
     {
         $this->allow();
         $fields = $request->validate([
-            'owner' => 'required_without:for|in:customer,company', 'owner_id' => 'required_with:owner|integer', 'for' => 'nullable|string',
-            'scope' => 'required|in:product,basket,all', 'target' => 'nullable|integer', 'what' => 'nullable|string',
+            'owner' => 'required_without:for|in:customer,company', 'owner_id' => 'required_with:owner|integer|max:999999999', 'for' => 'nullable|string',
+            'scope' => 'required|in:product,basket,all', 'target' => 'nullable|integer|max:999999999', 'what' => 'nullable|string',
             'qty' => 'nullable|numeric|gt:0|max:99999999', 'kind' => 'required|in:price,percent', 'value' => 'required|numeric|min:0|max:999999999999',
             'from' => 'nullable|date_format:Y-m-d', 'to' => ['nullable', 'date_format:Y-m-d', ...$request->filled('from') ? ['after_or_equal:from'] : []],
         ]);

@@ -60,7 +60,7 @@ class Items implements Resolver
     private function prices(object $line, string $currency): array
     {
         $money = fn (float $sum) => ['value' => round($sum, 2), 'currency' => $currency];
-        $price = (float) $line->row_total / max(1, (float) $line->qty);
+        $price = (float) $line->qty > 0 ? (float) $line->row_total / (float) $line->qty : 0.0;
         $rowWithTax = (float) ($line->row_total_incl_tax ?: $line->row_total);
         $none = Discount::between(0, 0);
 

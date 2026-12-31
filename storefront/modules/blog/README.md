@@ -52,6 +52,8 @@ The admin panel of the store (`STORE_ADMIN`) has "Blog posts" and "Blog categori
   taken, SVG is not. The files are on a disk of Laravel: `public` (`storage/app/public/blog/2026/12/...`) or the one of `STORE_BLOG_DISK`,
   for example S3. The main picture can also be an address or a path in the media folder of Magento.
 - Categories are checkboxes, tags are words with commas (a new word is a new tag), the products of a post are their SKU with commas.
+- A post with a day in the future appears at that time, up to five minutes later. This needs the scheduler of Laravel in cron
+  (`* * * * * php artisan schedule:run`); without it the post waits until the cache of the pages is over.
 - The address of a post is made from its title ("Як обрати сумку" is `iak-obrati-sumku`) and can be changed.
 - The text is HTML of an admin and is shown as it is, like a CMS page of Magento.
 
