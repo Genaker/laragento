@@ -7,11 +7,11 @@ use GraphQL\Error\DebugFlag;
 use GraphQL\Error\Error;
 use GraphQL\Error\FormattedError;
 use GraphQL\Error\SyntaxError;
+use GraphQL\Executor\Executor;
 use GraphQL\GraphQL;
 use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\Parser;
-use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Schema;
 use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\DisableIntrospection;
@@ -24,9 +24,6 @@ use Laragento\Modules\ModuleException;
 /** Answers a question. app(Server::class)->answer('{storeConfig{store_name}}', context: $context) */
 class Server
 {
-    /** @var array<string, Resolver> */
-    private array $resolvers = [];
-
     public function __construct(private readonly SchemaBuilder $builder) {}
 
     /** @param bool $isReading a request that must not change anything */
@@ -46,11 +43,10 @@ class Server
         if ($errors = $this->check($schema, $document, $query)) {
             return ['errors' => array_map($this->error(...), $errors)];
         }
-        $classes = $this->builder->resolvers();
+        Executor::setImplementationFactory([QuickExecutor::class, 'create']);
         $result = GraphQL::executeQuery(
             $schema, $document, null, $context, $variables, $operation,
-            fn (mixed $value, array $args, Context $context, ResolveInfo $info) => ($class = $classes["{$info->parentType->name}.{$info->fieldName}"] ?? null)
-                ? $this->resolver($class)->resolve($value, $args, $context, $info) : $this->value($value, $info->fieldName),
+            new FieldReader($this->builder->resolvers()),
             // the rest is checked already. This one depends on the variables
             [new QueryComplexity(config('graphql.complexity'))],
         );
@@ -78,17 +74,6 @@ class Server
         $errors || Cache::make()->put(Cache::DATA, $key, true, [], microtime(true));
 
         return $errors;
-    }
-
-    private function resolver(string $class): Resolver
-    {
-        return $this->resolvers[$class] ??= app($class);
-    }
-
-    /** A field without a class of its own: a key of the array, or the field of a product or a category */
-    private function value(mixed $value, string $field): mixed
-    {
-        return $value instanceof Data\Node ? $value->field($field) : (is_array($value) ? $value[$field] ?? null : null);
     }
 
     private function error(\Throwable $e): array
