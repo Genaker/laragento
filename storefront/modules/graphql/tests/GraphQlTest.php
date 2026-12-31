@@ -8,13 +8,15 @@ use Laragento\GraphQl\Context;
 use Laragento\GraphQl\Resolver;
 use Laragento\Models\CustomerEntity;
 use Laragento\Modules\Tokens;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Enterprise;
+use Tests\RepeatedQueries;
 use Tests\TestCase;
 
 /** The answers are the ones that Magento 2.4 gives to the same questions with the sample products */
 class GraphQlTest extends TestCase
 {
-    use Enterprise;
+    use Enterprise, RepeatedQueries;
 
     protected function features(): string
     {
@@ -266,34 +268,14 @@ class GraphQlTest extends TestCase
         }
     }
 
-    public function test_more_products_do_not_make_more_queries(): void
+    #[TestWith(['{products(filter:{category_id:{eq:"3"}},pageSize:20){items{name stock_status price_range{minimum_price{final_price{value}}} image{url} media_gallery{url}
+        price_tiers{quantity} categories{name product_count breadcrumbs{category_name}} related_products{name} reviews{items{summary}}}}}'])]
+    #[TestWith(['{products(filter:{category_id:{eq:"21"}},pageSize:20){aggregations{label} items{categories{url_path} ...on ConfigurableProduct{configurable_options{values{label swatch_data{value}}}
+        configurable_product_options_selection{media_gallery{url}} variants{attributes{label} product{sku stock_status price_range{minimum_price{final_price{value}}}}}}}}}'])]
+    #[TestWith(['{categoryList{children{name image product_count cms_block{title} breadcrumbs{category_name} children{name url_path children{name}}}}}'])]
+    public function test_a_list_does_not_ask_for_each_of_its_products(string $query): void
     {
-        $price = 'price_range{minimum_price{final_price{value}}}';
-        $list = "{products(filter:{category_id:{eq:\"4\"}},pageSize:%d){items{name stock_status {$price} image{url} media_gallery{url} price_tiers{quantity}
-            categories{name product_count breadcrumbs{category_name}} related_products{name} reviews{items{summary}} ...on CustomizableProductInterface{options{title}}}}}";
-        $options = "{products(filter:{category_id:{eq:\"12\"}},pageSize:%d){items{sku ...on ConfigurableProduct{configurable_options{label values{label swatch_data{value}}}
-            configurable_product_options_selection{media_gallery{url}} variants{product{sku stock_status {$price}} attributes{label}}}}}}";
-        foreach ([$list, $options] as $query) {
-            $this->assertLessThanOrEqual($this->queries(sprintf($query, 3)) + 3, $this->queries(sprintf($query, 20)));
-        }
-    }
-
-    public function test_more_categories_do_not_make_more_queries(): void
-    {
-        // the counts of products are not in the tables, so only the list of a category itself is a query of its own
-        $of = fn (string $ids) => $this->queries("{categories(filters:{ids:{in:[{$ids}]}}){items{name breadcrumbs{category_name} children{name} cms_block{title} products(pageSize:2){items{sku image{url}}}}}}");
-        $this->assertLessThanOrEqual($of('"12","14"') + 4 * 3, $of('"12","14","15","16","21","23"'));
-    }
-
-    private function queries(string $query): int
-    {
-        // the settings and the options are kept after the first time
-        $this->data($query);
-        DB::enableQueryLog();
-        DB::flushQueryLog();
-        $this->data($query);
-
-        return count(DB::getQueryLog());
+        $this->assertNoRepeatedQueries(fn () => $this->data($query));
     }
 
     public function test_the_products_inside_a_list_of_categories(): void
