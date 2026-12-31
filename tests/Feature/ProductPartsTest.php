@@ -173,4 +173,20 @@ class ProductPartsTest extends TestCase
             }
         }
     }
+
+    public function test_the_reviews_of_many_products_are_the_same_as_of_each(): void
+    {
+        $reviews = \Laragento\Modules\Reviews::make();
+        $ids = \Illuminate\Support\Facades\DB::table('review_entity_summary')->where('store_id', 1)->orderByDesc('reviews_count')->orderBy('entity_pk_value')->limit(5)
+            ->pluck('entity_pk_value')->map(fn ($id) => (int) $id)->all();
+        // and one without reviews
+        $ids[] = (int) \Illuminate\Support\Facades\DB::table('catalog_product_entity')->where('sku', '24-UG06')->value('entity_id');
+        foreach ([1, 2, 99] as $page) {
+            $all = $reviews->lists($ids, $page, 2, 1);
+            foreach ($ids as $id) {
+                $this->assertSame($reviews->list($id, $page, 2, 1), $all[$id]);
+            }
+        }
+        $this->assertNotEmpty($reviews->lists($ids, store: 1)[$ids[0]]['items']);
+    }
 }

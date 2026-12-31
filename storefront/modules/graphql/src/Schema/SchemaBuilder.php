@@ -26,6 +26,8 @@ class SchemaBuilder
 
     private array $resolvers = [];
 
+    private string $version = '';
+
     public function schema(): Schema
     {
         if (! $this->schema) {
@@ -48,6 +50,12 @@ class SchemaBuilder
         return $this->resolvers;
     }
 
+    /** Another one when a file or an attribute has changed */
+    public function version(): string
+    {
+        return $this->version;
+    }
+
     /** @return string[] */
     private function files(): array
     {
@@ -58,7 +66,7 @@ class SchemaBuilder
     {
         $attributes = Attributes::make()->fields();
         $own = config('graphql.resolvers');
-        $key = hash('xxh128', serialize([self::FORMAT, $attributes, $own, array_map(fn ($file) => [$file, filemtime($file)], $this->files())]));
+        $this->version = $key = hash('xxh128', serialize([self::FORMAT, $attributes, $own, array_map(fn ($file) => [$file, filemtime($file)], $this->files())]));
         $folder = storage_path('framework/cache/graphql');
         $file = "{$folder}/{$key}.php";
         if (is_file($file)) {
@@ -70,9 +78,18 @@ class SchemaBuilder
         $draft = "{$file}.".bin2hex(random_bytes(6));
         if (@file_put_contents($draft, '<?php return '.var_export($compiled, true).';') !== false) {
             @rename($draft, $file);
+            $this->sweep($folder, $file);
         }
 
         return $compiled;
+    }
+
+    /** A schema that nobody has made again for a day is of an old version. Another store of the same folder makes its own again, once */
+    private function sweep(string $folder, string $current): void
+    {
+        foreach (glob("{$folder}/*.php*") ?: [] as $old) {
+            $old !== $current && @filemtime($old) < time() - 86400 && @unlink($old);
+        }
     }
 
     private function compile(array $attributes, array $own): array

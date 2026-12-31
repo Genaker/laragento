@@ -4,7 +4,6 @@ namespace Laragento\GraphQl\Resolvers\Product;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
-use Laragento\GraphQl\Data\Finder;
 use Laragento\GraphQl\Data\Product;
 use Laragento\GraphQl\Resolver;
 use Laragento\GraphQl\Uid;
@@ -14,7 +13,7 @@ class ConfigurableOptions implements Resolver
 {
     public function resolve(mixed $value, array $args, Context $context, ResolveInfo $info): mixed
     {
-        $supers = $value->part('super', fn (array $ids) => Finder::make()->superAttributes($ids)) ?? [];
+        $supers = $value->superAttributes();
         $labels = Products::make()->attributeLabels(array_column($supers, 'attribute'), $context->store());
 
         return array_map(fn ($one) => [

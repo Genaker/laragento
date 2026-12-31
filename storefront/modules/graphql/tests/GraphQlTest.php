@@ -268,17 +268,61 @@ class GraphQlTest extends TestCase
 
     public function test_more_products_do_not_make_more_queries(): void
     {
-        $count = function (int $size): int {
-            $query = "{products(filter:{category_id:{eq:\"12\"}},pageSize:{$size}){items{name price_range{minimum_price{final_price{value}}} image{url} categories{name} related_products{name}
-                ...on ConfigurableProduct{variants{product{sku} attributes{label}}}}}}";
-            $this->data($query);
-            DB::enableQueryLog();
-            DB::flushQueryLog();
-            $this->data($query);
+        $price = 'price_range{minimum_price{final_price{value}}}';
+        $list = "{products(filter:{category_id:{eq:\"4\"}},pageSize:%d){items{name stock_status {$price} image{url} media_gallery{url} price_tiers{quantity}
+            categories{name product_count breadcrumbs{category_name}} related_products{name} reviews{items{summary}} ...on CustomizableProductInterface{options{title}}}}}";
+        $options = "{products(filter:{category_id:{eq:\"12\"}},pageSize:%d){items{sku ...on ConfigurableProduct{configurable_options{label values{label swatch_data{value}}}
+            configurable_product_options_selection{media_gallery{url}} variants{product{sku stock_status {$price}} attributes{label}}}}}}";
+        foreach ([$list, $options] as $query) {
+            $this->assertLessThanOrEqual($this->queries(sprintf($query, 3)) + 3, $this->queries(sprintf($query, 20)));
+        }
+    }
 
-            return count(DB::getQueryLog());
-        };
-        $this->assertLessThanOrEqual($count(3) + 3, $count(20));
+    public function test_more_categories_do_not_make_more_queries(): void
+    {
+        // the counts of products are not in the tables, so only the list of a category itself is a query of its own
+        $of = fn (string $ids) => $this->queries("{categories(filters:{ids:{in:[{$ids}]}}){items{name breadcrumbs{category_name} children{name} cms_block{title} products(pageSize:2){items{sku image{url}}}}}}");
+        $this->assertLessThanOrEqual($of('"12","14"') + 4 * 3, $of('"12","14","15","16","21","23"'));
+    }
+
+    private function queries(string $query): int
+    {
+        // the settings and the options are kept after the first time
+        $this->data($query);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $this->data($query);
+
+        return count(DB::getQueryLog());
+    }
+
+    public function test_the_products_inside_a_list_of_categories(): void
+    {
+        $inside = $this->data('{categories(filters:{ids:{in:["12","21"]}}){items{id products(pageSize:3,sort:{name:DESC}){total_count page_info{total_pages} items{sku}}}}}')['categories']['items'];
+        foreach ($inside as $category) {
+            $alone = $this->data('query($id:String){products(filter:{category_id:{eq:$id}},pageSize:3,sort:{name:DESC}){total_count page_info{total_pages} items{sku}}}', ['id' => (string) $category['id']]);
+            $this->assertSame($alone['products'], $category['products']);
+        }
+        $this->assertStringContainsString('is greater than', $this->message('{categories(filters:{ids:{in:["12"]}}){items{products(currentPage:999){items{sku}}}}}'));
+    }
+
+    public function test_a_question_that_was_right_is_not_checked_again(): void
+    {
+        $query = '{storeConfig{store_code}}';
+        $this->data($query);
+        $this->data($query);
+        // the settings are a part of what was checked
+        config(['graphql.depth' => 1]);
+        $this->assertStringStartsWith('Max query depth', $this->message('{categoryList{children{children{id}}}}'));
+        config(['graphql.depth' => 20]);
+        $this->data('{categoryList{children{children{id}}}}');
+        config(['graphql.depth' => 1]);
+        $this->assertStringStartsWith('Max query depth', $this->message('{categoryList{children{children{id}}}}'));
+        config(['graphql.depth' => 20, 'graphql.complexity' => 2]);
+        // the variables change it, so it is counted always
+        $this->assertStringStartsWith('Max query complexity', $this->message('{categoryList{children{children{id}}}}'));
+        // a wrong one stays wrong
+        $this->assertSame($this->message('{nope}'), $this->message('{nope}'));
     }
 }
 

@@ -4,6 +4,7 @@ namespace Laragento\GraphQl\Resolvers;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
+use Laragento\GraphQl\Data\Category;
 use Laragento\GraphQl\Data\Finder;
 use Laragento\GraphQl\GraphQlException;
 use Laragento\GraphQl\Resolver;
@@ -24,20 +25,50 @@ class Products implements Resolver
         if ($search === '' && empty($args['filter'])) {
             throw new GraphQlException("'search' or 'filter' input argument is required.");
         }
-        ['pageSize' => $size, 'currentPage' => $page] = $args;
-        foreach (['currentPage' => $page, 'pageSize' => $size] as $name => $number) {
-            if ($number < 1) {
+        $this->checkPage($args);
+        $asked = $info->getFieldSelection(1);
+        [$filters, $categories, $ids] = $this->split($args['filter'] ?? [], $context->store());
+        $found = $this->read($search, $filters, $categories, $ids, $this->sort($args['sort'] ?? []), $args['currentPage'], $args['pageSize'], $context, [
+            'items.id', 'total', 'page', 'pages', ...(isset($asked['aggregations']) ? ['narrowed', 'steps', 'categories'] : []),
+        ]);
+
+        return $this->answer($found, $args, $context, $info) + [
+            // for Aggregations
+            'counts' => $found, 'in_categories' => $categories, 'suggestions' => [],
+        ];
+    }
+
+    /** The products of a category that is in a list of categories: all of them are read together */
+    public function ofCategory(Category $category, array $args, Context $context, ResolveInfo $info): array
+    {
+        $this->checkPage($args);
+        $name = 'products '.json_encode([$args['sort'] ?? null, $args['currentPage'], $args['pageSize']]);
+        $found = $category->part($name, fn (array $ids) => Categories::make()->productsOfMany(
+            $ids, [], $this->sort($args['sort'] ?? []), $args['currentPage'], $args['pageSize'], $context->group(), $context->store(), ['items.id', 'total', 'page', 'pages']
+        ));
+        foreach ($category->set->loaded($name) as $others) {
+            $context->products([...$info->path, 'items'], [])->add(array_column($others['items'], 'id'));
+        }
+
+        return $this->answer($found, $args, $context, $info);
+    }
+
+    private function checkPage(array $args): void
+    {
+        foreach (['currentPage', 'pageSize'] as $name) {
+            if ($args[$name] < 1) {
                 throw new GraphQlException("{$name} value must be greater than 0.");
             }
         }
-        if ($size > self::MOST) {
+        if ($args['pageSize'] > self::MOST) {
             throw new GraphQlException('Maximum pageSize is '.self::MOST);
         }
+    }
+
+    private function answer(array $found, array $args, Context $context, ResolveInfo $info): array
+    {
+        ['pageSize' => $size, 'currentPage' => $page] = $args;
         $asked = $info->getFieldSelection(1);
-        [$filters, $categories, $ids] = $this->split($args['filter'] ?? [], $context->store());
-        $found = $this->read($search, $filters, $categories, $ids, $this->sort($args['sort'] ?? []), $page, $size, $context, [
-            'items.id', 'total', 'page', 'pages', ...(isset($asked['aggregations']) ? ['narrowed', 'steps', 'categories'] : []),
-        ]);
         $pages = $found['total'] ? $found['pages'] : 0;
         if ($page > $pages && $found['total']) {
             throw new GraphQlException("currentPage value {$page} specified is greater than the {$pages} page(s) available.");
@@ -47,8 +78,6 @@ class Products implements Resolver
         return [
             'items' => $found['total'] ? $context->products([...$info->path, 'items'], $fields)->add(array_column($found['items'], 'id')) : [],
             'total_count' => $found['total'], 'page_info' => ['current_page' => $page, 'page_size' => $size, 'total_pages' => $pages],
-            // for Aggregations
-            'counts' => $found, 'in_categories' => $categories, 'suggestions' => [],
         ];
     }
 

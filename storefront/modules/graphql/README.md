@@ -95,6 +95,9 @@ products of the answer and gives an array by ID, so twenty products are one quer
 
 The schema is put together once and kept in `storage/framework/cache/graphql`; it is made again when a file or an attribute changes.
 
+A question that was checked by the rules of GraphQL and was right is remembered, also by its settings, and the next time it is not checked again
+(`STORE_CACHE` has to have `data`). Only its complexity is counted always, because the variables change it. The answers themselves are not kept.
+
 ## Tests
 
 `vendor/bin/phpunit --testsuite GraphQl` in the folder of the store, on the sample products of Magento.

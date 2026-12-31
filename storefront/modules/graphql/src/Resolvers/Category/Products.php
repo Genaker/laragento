@@ -13,6 +13,6 @@ class Products implements Resolver
 
     public function resolve(mixed $value, array $args, Context $context, ResolveInfo $info): mixed
     {
-        return $this->products->find(['filter' => ['category_id' => ['eq' => (string) $value->id]]] + $args, $context, $info);
+        return $this->products->ofCategory($value, $args, $context, $info);
     }
 }

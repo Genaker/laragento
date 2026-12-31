@@ -32,6 +32,10 @@ class Items implements Resolver
         $variants->add(array_filter(array_map(fn ($line) => $line->variant, $lines)));
         $stock = Stock::make()->many(array_map(fn ($line) => $line->variant ?? (int) $line->product_id, $lines), $context->store());
         $options = $this->customOptions($lines, $context->store());
+        // the names of all lines at once, choice() asks for the ones of a line
+        $choices = array_map(fn ($line) => $line->choice, $lines);
+        Products::make()->attributeLabels(array_merge([], ...array_map('array_keys', $choices)), $context->store());
+        Products::make()->optionLabels(array_map('intval', array_merge([], ...array_map('array_values', $choices))), $context->store());
         $bundles = array_column(array_filter($lines, fn ($line) => $line->parts), 'product_id');
         $bundled = $bundles ? Finder::make()->bundled(array_map('intval', $bundles), $context->store()) : [];
 

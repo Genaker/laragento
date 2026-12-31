@@ -44,6 +44,12 @@ final class Fields
         return $this->tree === null || array_intersect($keys, array_map('strval', array_keys($this->tree)));
     }
 
+    /** Is this field wanted and nothing else? */
+    public function isOnly(string $key): bool
+    {
+        return $this->tree !== null && array_map('strval', array_keys($this->tree)) === [$key];
+    }
+
     /** With these fields too, whole */
     public function plus(string ...$keys): self
     {

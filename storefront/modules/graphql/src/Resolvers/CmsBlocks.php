@@ -14,15 +14,16 @@ class CmsBlocks implements Resolver
     {
         $identifiers = $args['identifiers'] ?? [] ?: throw new GraphQlException('"identifiers" of CMS blocks should be specified');
 
-        return ['items' => array_map(fn ($id) => $this->block(is_numeric($id) ? (int) $id : (string) $id, $context)
+        $names = array_map(fn ($id) => is_numeric($id) ? (int) $id : (string) $id, $identifiers);
+        $blocks = Finder::make()->blocks($names, $context->store());
+
+        return ['items' => array_map(fn ($name) => $this->block($blocks[$name] ?? null, $context)
             // one that is not there does not take the others away
-            ?? new GraphQlException("The CMS block with the \"{$id}\" ID doesn't exist.", GraphQlException::NOT_FOUND), $identifiers)];
+            ?? new GraphQlException("The CMS block with the \"{$name}\" ID doesn't exist.", GraphQlException::NOT_FOUND), $names)];
     }
 
-    public function block(int|string $id, Context $context): ?array
+    public function block(?object $block, Context $context): ?array
     {
-        $block = Finder::make()->cms('block', $id, $context->store());
-
         return $block === null ? null : ['identifier' => $block->identifier, 'title' => $block->title, 'content' => $context->html($block->content)];
     }
 }

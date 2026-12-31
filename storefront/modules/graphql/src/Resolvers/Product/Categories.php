@@ -20,6 +20,10 @@ class Categories implements Resolver
             return array_map(fn ($list) => array_values(array_filter($list, fn ($id) => isset($shown[$id]))), $of);
         }) ?? [];
 
-        return $context->categories($info->path, array_keys($info->getFieldSelection()))->add($all);
+        $set = $context->categories($info->path, array_keys($info->getFieldSelection()));
+        // the categories of all the products of the list are read at once
+        $set->add(array_merge([], ...$value->set->loaded('categories')));
+
+        return $set->add($all);
     }
 }

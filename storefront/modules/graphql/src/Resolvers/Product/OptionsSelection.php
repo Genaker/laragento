@@ -4,12 +4,10 @@ namespace Laragento\GraphQl\Resolvers\Product;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
-use Laragento\GraphQl\Data\Finder;
 use Laragento\GraphQl\Data\Product;
 use Laragento\GraphQl\Resolver;
 use Laragento\GraphQl\Uid;
 use Laragento\Modules\Products;
-use Laragento\Modules\Stock;
 
 class OptionsSelection implements Resolver
 {
@@ -22,13 +20,12 @@ class OptionsSelection implements Resolver
             $parts = explode('/', Uid::read($uid));
             count($parts) === 3 && $chosen[(int) $parts[1]] = (int) $parts[2];
         }
-        $variants = $value->variants();
-        $forSale = array_flip(Stock::make()->sellable(array_column($variants, 'id'), $context->store()));
-        $variants = array_filter($variants, fn ($one) => isset($forSale[$one['id']]));
+        // before the variants: it brings the names of their options
+        $supers = $value->superAttributes();
+        $variants = $value->variantsForSale();
         $choices = array_map(fn ($one) => array_column($one['choice'], 'value', 'attribute'), $variants);
         // the variants that have everything that is chosen
         $left = array_filter($choices, fn ($choice) => ! array_diff_assoc($chosen, $choice));
-        $supers = $value->part('super', fn (array $ids) => Finder::make()->superAttributes($ids)) ?? [];
         $asked = $info->getFieldSelection(1);
         $isOne = count($left) === 1 && count($chosen) === count($supers);
 
@@ -38,7 +35,7 @@ class OptionsSelection implements Resolver
                 'option_value_uids' => array_values(array_unique(array_map(fn ($choice) => Uid::of('configurable', $super['attribute'], $choice[$super['attribute']]), $left))),
             ], $left ? $supers : []),
             'configurable_options' => $this->notChosen($value, array_filter($supers, fn ($super) => ! isset($chosen[$super['attribute']])), $left, $context->store()),
-            'media_gallery' => isset($asked['media_gallery']) ? $this->pictures($context, $info, array_map(fn ($key) => $variants[$key]['id'], array_keys($left))) : [],
+            'media_gallery' => isset($asked['media_gallery']) ? $this->pictures($value, $context, $info, array_map(fn ($key) => $variants[$key]['id'], array_keys($left))) : [],
             'variant' => $isOne ? $context->products([...$info->path, 'variant'], is_array($asked['variant'] ?? null) ? array_keys($asked['variant']) : [])
                 ->one($variants[array_key_first($left)]['id']) : null,
         ];
@@ -58,10 +55,14 @@ class OptionsSelection implements Resolver
     }
 
     /** The pictures of all variants that are left, each picture once */
-    private function pictures(Context $context, ResolveInfo $info, array $ids): array
+    private function pictures(Product $product, Context $context, ResolveInfo $info, array $ids): array
     {
         $pictures = [];
-        foreach ($context->products([...$info->path, 'media_gallery'], ['media_gallery'])->add($ids) as $variant) {
+        $set = $context->products([...$info->path, 'media_gallery'], ['media_gallery']);
+        foreach ($product->set->loaded('for_sale') as $others) {
+            $set->add(array_column($others, 'id'));
+        }
+        foreach ($set->add($ids) as $variant) {
             foreach ($variant->media() as $one) {
                 $pictures["{$one['file']} {$one['position']}"] ??= $this->gallery->one($one, $variant, null);
             }

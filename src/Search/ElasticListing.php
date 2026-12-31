@@ -32,10 +32,47 @@ class ElasticListing extends Module
     public function find(
         array $query, array $position, array $attributes, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, bool $withCounts = true, array $more = []
     ): ?array {
+        return $this->findMany([[$query, $position]], $attributes, $filters, $sort, $page, $perPage, $group, $storeId, $withCounts, $more)[0];
+    }
+
+    /**
+     * The same for several lists with one request, such as all categories of a home page
+     *
+     * @param array<int|string, array{0: array, 1: array}> $lists the query and the position of each
+     * @return array<int|string, array|null> with the same keys
+     */
+    public function findMany(
+        array $lists, array $attributes, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, bool $withCounts = true, array $more = []
+    ): array {
         $server = ElasticServer::make();
+        $questions = $server->isUsed() ? array_filter(array_map(
+            fn (array $list) => $this->question($list[0], $list[1], $attributes, $filters, $sort, $page, $perPage, $group, $storeId, $withCounts, $more), $lists
+        )) : [];
+        $path = $server->alias($storeId);
+        if (count($questions) > 1) {
+            $lines = implode('', array_map(fn (array $one) => "{}\n".json_encode($one)."\n", $questions));
+            $answers = $server->send('POST', "{$path}/_msearch", $lines)['responses'] ?? [];
+            $answers = count($answers) === count($questions) ? array_combine(array_keys($questions), $answers) : [];
+        } else {
+            $answers = array_map(fn (array $one) => $server->send('POST', "{$path}/_search", $one), $questions);
+        }
+        $found = [];
+        foreach ($lists as $key => $list) {
+            $one = $this->answer($answers[$key] ?? null, $attributes, $filters, $page, $perPage, $withCounts, $more);
+            // there are not so many pages: the last one
+            $found[$key] = $one && $page > $one['pages']
+                ? $this->find($list[0], $list[1], $attributes, $filters, $sort, $one['pages'], $perPage, $group, $storeId, $withCounts, $more) : $one;
+        }
+
+        return $found;
+    }
+
+    private function question(
+        array $query, array $position, array $attributes, array $filters, string $sort, int $page, int $perPage, int $group, int $storeId, bool $withCounts, array $more
+    ): ?array {
         $price = "price_{$group}_{$this->websiteId($storeId)}";
         $order = $this->order($sort, $position, $price);
-        if ($order === null || $page * $perPage > self::DEPTH || ! $server->isUsed()) {
+        if ($order === null || $page * $perPage > self::DEPTH) {
             return null;
         }
         $chosen = [];
@@ -59,12 +96,15 @@ class ElasticListing extends Module
         foreach ($withCounts ? array_intersect_key($attributes, $chosen) : [] as $code => $attribute) {
             $groups["own_{$code}"] = ['filter' => $without($code), 'aggs' => [$code => $count($code)]];
         }
-        $question = [
+        return [
             'size' => $perPage, 'from' => ($page - 1) * $perPage, '_source' => false, 'track_total_hits' => true,
             'query' => $query, 'post_filter' => $without(null), 'sort' => $order,
             'aggs' => array_map(fn ($one) => array_filter($one), $groups) + ['found' => ['filter' => ['match_all' => (object) []]]],
         ];
-        $answer = $server->send('POST', $server->alias($storeId).'/_search', $question);
+    }
+
+    private function answer(?array $answer, array $attributes, array $filters, int $page, int $perPage, bool $withCounts, array $more): ?array
+    {
         $found = $answer['aggregations'] ?? null;
         // nothing at all is also the answer of an index that is not filled
         if (! $found || ! isset($answer['hits']['hits']) || ! $found['found']['doc_count'] || ($found['price']['doc_count'] && ! $found['price']['price']['count'])) {
@@ -72,13 +112,12 @@ class ElasticListing extends Module
         }
         $total = (int) $found['all']['doc_count'];
         $pages = max(1, (int) ceil($total / max(1, $perPage)));
-        if ($page > $pages) {
-            return $this->find($query, $position, $attributes, $filters, $sort, $pages, $perPage, $group, $storeId, $withCounts, $more);
-        }
         $counts = [];
+        $isNarrowed = in_array('narrowed', $more, true);
+        $codes = $isNarrowed ? array_keys($attributes) : [];
         $others = array_values(array_diff($more, ['narrowed']));
         foreach ($withCounts ? array_keys($attributes) : [] as $code) {
-            foreach ($found[isset($chosen[$code]) ? "own_{$code}" : 'all'][$code]['buckets'] as $bucket) {
+            foreach ($found[isset($filters[$code]) ? "own_{$code}" : 'all'][$code]['buckets'] as $bucket) {
                 $counts[$code][(int) $bucket['key']] = (int) $bucket['doc_count'];
             }
         }

@@ -2,6 +2,8 @@
 
 namespace Laragento\Modules;
 
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Laragento\Events\ReviewAdded;
 use Laragento\Models\CatalogProductEntity;
 use Laragento\Models\CustomerEntity;
@@ -33,36 +35,77 @@ class Reviews extends Module
         }
         $id = $this->productId($product);
         $storeId = $this->storeId($store);
-        $query = $this->table('review as r')->join('review_detail as d', 'd.review_id', '=', 'r.review_id')
-            ->join('review_store as s', 's.review_id', '=', 'r.review_id')
-            ->join('review_entity as t', 't.entity_id', '=', 'r.entity_id')
-            ->where('t.entity_code', 'product')->where('r.entity_pk_value', $id)
-            ->where('r.status_id', self::APPROVED)->where('s.store_id', $storeId);
         $summary ??= $this->summary($id, $storeId);
         $total = $summary['count'];
         $pages = max(1, (int) ceil($total / $perPage));
         $page = max(1, min($page, $pages));
-        $rows = $total === 0 ? collect() : $query->orderByDesc('r.created_at')->orderByDesc('r.review_id')->forPage($page, $perPage)
-            ->get(['r.review_id', 'r.created_at', 'd.title', 'd.detail', 'd.nickname']);
+        $rows = $total === 0 ? collect() : $this->newest([$id], $storeId)->forPage($page, $perPage)
+            ->join('review_detail as d', 'd.review_id', '=', 'r.review_id')->get(self::TEXT);
+
+        return ['items' => $this->withStars($rows, $storeId), 'total' => $total, 'page' => $page, 'pages' => $pages, 'summary' => $summary];
+    }
+
+    /**
+     * The same page of the reviews of several products, with as many queries as for one
+     *
+     * @param int[] $ids
+     * @return array<int, array> ID of the product => the same as list() gives
+     */
+    public function lists(array $ids, int $page = 1, int $perPage = 10, int|string|null $store = null): array
+    {
+        if ($perPage < 1 || $perPage > 100) {
+            throw new ModuleException('A page has from 1 to 100 reviews');
+        }
+        $storeId = $this->storeId($store);
+        $summaries = $this->summaries($ids, $storeId);
+        $with = array_keys(array_filter($summaries, fn ($one) => $one['count'] > 0));
+        $found = $wanted = [];
+        $all = $with ? $this->newest($with, $storeId)->get(['r.entity_pk_value', 'r.review_id'])->groupBy('entity_pk_value') : collect();
+        foreach ($summaries as $id => $summary) {
+            $pages = max(1, (int) ceil($summary['count'] / $perPage));
+            $current = max(1, min($page, $pages));
+            $wanted[$id] = $all->get($id, collect())->forPage($current, $perPage)->pluck('review_id')->all();
+            $found[$id] = ['items' => [], 'total' => $summary['count'], 'page' => $current, 'pages' => $pages, 'summary' => $summary];
+        }
+        if ($reviews = array_merge([], ...$wanted)) {
+            $rows = $this->table('review as r')->join('review_detail as d', 'd.review_id', '=', 'r.review_id')->whereIntegerInRaw('r.review_id', $reviews)->get(self::TEXT);
+            $items = array_column($this->withStars($rows, $storeId), null, 'id');
+            foreach ($wanted as $id => $of) {
+                $found[$id]['items'] = array_values(array_intersect_key(array_replace(array_flip($of), $items), array_flip($of), $items));
+            }
+        }
+
+        return $found;
+    }
+
+    private const TEXT = ['r.review_id', 'r.created_at', 'd.title', 'd.detail', 'd.nickname'];
+
+    /** @param int[] $products */
+    private function newest(array $products, int $storeId): Builder
+    {
+        return $this->table('review as r')->join('review_store as s', 's.review_id', '=', 'r.review_id')
+            ->join('review_entity as t', 't.entity_id', '=', 'r.entity_id')
+            ->where('t.entity_code', 'product')->whereIntegerInRaw('r.entity_pk_value', $products)
+            ->where('r.status_id', self::APPROVED)->where('s.store_id', $storeId)
+            ->orderByDesc('r.created_at')->orderByDesc('r.review_id');
+    }
+
+    private function withStars(Collection $rows, int $storeId): array
+    {
         $names = $rows->isEmpty() ? [] : array_column($this->ratings($storeId), 'label', 'id');
         $votes = $rows->isEmpty() ? collect() : $this->table('rating_option_vote')->whereIntegerInRaw('review_id', $rows->pluck('review_id')->all())
             ->orderBy('rating_id')->get(['review_id', 'rating_id', 'value'])->groupBy('review_id');
 
-        return [
-            'items' => $rows->map(fn ($row) => [
+        return $rows->map(fn ($row) => [
                 'id' => (int) $row->review_id,
                 'title' => $row->title,
                 'text' => $row->detail,
                 'nickname' => $row->nickname,
                 'date' => substr($row->created_at, 0, 10),
+                'created_at' => (string) $row->created_at,
                 'ratings' => ($votes[$row->review_id] ?? collect())->filter(fn ($vote) => isset($names[$vote->rating_id]))
                     ->map(fn ($vote) => ['label' => $names[$vote->rating_id], 'stars' => (int) $vote->value])->values()->all(),
-            ])->all(),
-            'total' => $total,
-            'page' => $page,
-            'pages' => $pages,
-            'summary' => $summary,
-        ];
+        ])->all();
     }
 
     /** @return array{count: int, percent: int} percent is 100 for five stars */

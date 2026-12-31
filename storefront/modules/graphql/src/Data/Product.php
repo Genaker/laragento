@@ -93,6 +93,33 @@ class Product extends Node
         return $this->part('variants', fn (array $ids) => Catalog::make()->variantsOf($ids, $this->store())) ?? [];
     }
 
+    /** @return array the variants that can be bought, with the same keys as in variants() */
+    public function variantsForSale(): array
+    {
+        return $this->part('for_sale', function (array $ids) {
+            $variants = array_combine($ids, array_map(fn ($id) => $this->set->one($id)->variants(), $ids));
+            $forSale = array_flip(Stock::make()->sellable(array_column(array_merge([], ...array_values($variants)), 'id'), $this->store()));
+
+            return array_map(fn ($inside) => array_filter($inside, fn ($one) => isset($forSale[$one['id']])), $variants);
+        });
+    }
+
+    /** What a variant is chosen by. @return array of ['id', 'attribute', 'code', 'position', 'use_default'] */
+    public function superAttributes(): array
+    {
+        return $this->part('super', function (array $ids) {
+            $found = Finder::make()->superAttributes($ids);
+            $attributes = array_values(array_unique(array_column(array_merge([], ...array_values($found)), 'attribute')));
+            sort($attributes);
+            // the names and the swatches of the options are not asked for every product again
+            foreach ($attributes ? array_unique([0, $this->store()]) : [] as $store) {
+                Products::make()->keepOptions($attributes, $store);
+            }
+
+            return $found;
+        }) ?? [];
+    }
+
     /** @return array of ['id', 'file', 'label', 'video', 'position'] without the hidden ones */
     public function media(): array
     {
@@ -123,7 +150,8 @@ class Product extends Node
             && (in_array($own, [null, '', 2, '2'], true) ? Settings::make()->isOn('sales/gift_options/allow_items', $this->store()) : (bool) $own);
     }
 
-    private function reviews(): ?object
+    /** @return object|null reviews_count, rating_summary */
+    public function reviews(): ?object
     {
         return Settings::make()->isOn('catalog/review/active', $this->store())
             ? $this->part('reviews', fn (array $ids) => Reviews::make()->rows($ids, $this->store())) : null;

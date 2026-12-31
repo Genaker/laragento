@@ -166,6 +166,29 @@ class ElasticListingTest extends TestCase
         $this->assertSame([self::BLACK => 26, 50 => 11], array_column(array_column($found['narrowed'], null, 'code')['color']['options'], 'count', 'id'));
     }
 
+    public function test_several_categories_are_one_request(): void
+    {
+        $one = $this->answer(26, [], []);
+        $this->server->answer = ['responses' => [$one, ['error' => 'no such index'], array_replace_recursive($one, ['aggregations' => ['all' => ['doc_count' => 5]]])]];
+        $found = Categories::make()->productsOfMany([21, 4, 23, 21], perPage: 2, fields: ['items.id', 'total']);
+        $this->assertCount(1, $this->server->sent);
+        $this->assertStringEndsWith('/_msearch', $this->server->sent[0][0]);
+        $lines = explode("\n", trim($this->server->sent[0][1]));
+        $this->assertSame([[21], [4], [23]], array_map(fn ($line) => [json_decode($line, true)['query']['bool']['filter'][0]['term']['category_ids']], [$lines[1], $lines[3], $lines[5]]));
+        $this->assertSame([21, 4, 23], array_keys($found));
+        $this->assertSame([26, 5], [$found[21]['total'], $found[23]['total']]);
+        $this->assertSame($this->ids, array_column($found[21]['items'], 'id'));
+        // the one without an answer is read from the tables
+        $this->assertSame($this->fromTables(fn () => Categories::make()->products(4, perPage: 2, fields: ['items.id', 'total'])), $found[4]);
+    }
+
+    public function test_only_the_ids_are_the_same_products(): void
+    {
+        $of = fn (string $fields) => array_column($this->fromTables(fn () => Categories::make()->products(4, perPage: 100, fields: $fields))['items'], 'id');
+        $this->assertNotEmpty($of('items.id'));
+        $this->assertSame($of('items'), $of('items.id'));
+    }
+
     public function test_a_list_of_products_with_another_visibility(): void
     {
         $id = $this->ids[0];

@@ -8,14 +8,17 @@ use GraphQL\Error\Error;
 use GraphQL\Error\FormattedError;
 use GraphQL\Error\SyntaxError;
 use GraphQL\GraphQL;
+use GraphQL\Language\AST\DocumentNode;
 use GraphQL\Language\AST\OperationDefinitionNode;
 use GraphQL\Language\Parser;
 use GraphQL\Type\Definition\ResolveInfo;
+use GraphQL\Type\Schema;
 use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\DisableIntrospection;
 use GraphQL\Validator\Rules\QueryComplexity;
 use GraphQL\Validator\Rules\QueryDepth;
 use Laragento\GraphQl\Schema\SchemaBuilder;
+use Laragento\Modules\Cache;
 use Laragento\Modules\ModuleException;
 
 /** Answers a question. app(Server::class)->answer('{storeConfig{store_name}}', context: $context) */
@@ -40,17 +43,41 @@ class Server
                 throw new GraphQlException('Mutation requests allowed only for POST requests');
             }
         }
+        if ($errors = $this->check($schema, $document, $query)) {
+            return ['errors' => array_map($this->error(...), $errors)];
+        }
         $classes = $this->builder->resolvers();
         $result = GraphQL::executeQuery(
             $schema, $document, null, $context, $variables, $operation,
             fn (mixed $value, array $args, Context $context, ResolveInfo $info) => ($class = $classes["{$info->parentType->name}.{$info->fieldName}"] ?? null)
                 ? $this->resolver($class)->resolve($value, $args, $context, $info) : $this->value($value, $info->fieldName),
-            [...DocumentValidator::allRules(), new QueryDepth(config('graphql.depth')), new QueryComplexity(config('graphql.complexity')),
-                new DisableIntrospection(config('graphql.introspection') ? DisableIntrospection::DISABLED : DisableIntrospection::ENABLED)],
+            // the rest is checked already. This one depends on the variables
+            [new QueryComplexity(config('graphql.complexity'))],
         );
         $result->setErrorFormatter(fn (\Throwable $e) => $this->error($e));
 
         return $result->toArray();
+    }
+
+    /**
+     * A frontend asks the same questions all day long, so one that is right is remembered: until the schema or the settings change
+     *
+     * @return Error[]
+     */
+    private function check(Schema $schema, DocumentNode $document, string $query): array
+    {
+        $isOpen = (bool) config('graphql.introspection');
+        $depth = (int) config('graphql.depth');
+        $key = 'graphql.right.'.hash('xxh128', serialize([$this->builder->version(), $depth, $isOpen, $query]));
+        if (Cache::make()->get(Cache::DATA, $key)) {
+            return [];
+        }
+        $errors = DocumentValidator::validate($schema, $document, [
+            ...DocumentValidator::allRules(), new QueryDepth($depth), new DisableIntrospection($isOpen ? DisableIntrospection::DISABLED : DisableIntrospection::ENABLED),
+        ]);
+        $errors || Cache::make()->put(Cache::DATA, $key, true, [], microtime(true));
+
+        return $errors;
     }
 
     private function resolver(string $class): Resolver
