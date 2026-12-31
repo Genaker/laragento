@@ -30,7 +30,9 @@ class SameAsMagentoTest extends TestCase
     private const CHANGED = ['catalog_product_entity_decimal' => 'entity_id', 'catalog_product_entity_datetime' => 'entity_id', 'catalog_product_entity_int' => 'entity_id',
         'catalog_product_entity_tier_price' => 'entity_id', 'catalog_product_index_price' => 'entity_id', 'cataloginventory_stock_item' => 'product_id', 'cataloginventory_stock_status' => 'product_id'];
 
-    private ?array $positions = null;
+    private ?array $filters = null;
+
+    private ?array $options = null;
 
     private const LOGIN = 'mutation { generateCustomerToken(email: "roni_cost@example.com", password: "roni_cost3@example.com") { token } }';
 
@@ -308,13 +310,20 @@ class SameAsMagentoTest extends TestCase
         $this->assertSame($this->values($magento), $this->values($laragento));
     }
 
-    /** Options of a filter with the same position in the admin panel come in any order, all the others in the order of the positions */
-    private function sortedWhereEqual(array $options): array
+    /** Filters and options with the same position in the admin panel, and categories with as many products, come in any order; all the others in the order of these */
+    private function sortedWhereEqual(array $list): array
     {
-        $positions = $this->positions ??= DB::table('eav_attribute_option')->pluck('sort_order', 'option_id')->all();
+        $this->filters ??= DB::table('catalog_eav_attribute as c')->join('eav_attribute as a', 'a.attribute_id', '=', 'c.attribute_id')->pluck('c.position', 'a.attribute_code')->all();
+        $this->options ??= DB::table('eav_attribute_option')->pluck('sort_order', 'option_id')->all();
+        $place = fn (array $one) => match (true) {
+            isset($one['attribute_code']) => $one['attribute_code'] === 'price' ? 'price' : $this->filters[$one['attribute_code']] ?? $one['attribute_code'],
+            // a step of the price, "20_30"
+            str_contains($one['value'], '_') => $one['value'],
+            default => $this->options[$one['value']] ?? "{$one['count']} products",
+        };
 
-        return collect($options)->chunkWhile(fn ($one, $key, $chunk) => ($positions[$one['value']] ?? "of {$key}") === ($positions[$chunk->last()['value']] ?? null))
-            ->flatMap(fn ($equal) => $equal->sortBy('value')->values())->all();
+        return collect($list)->chunkWhile(fn ($one, $key, $chunk) => $place($one) === $place($chunk->last()))
+            ->flatMap(fn ($equal) => $equal->sortBy(fn ($one) => $one['attribute_code'] ?? $one['value'])->values())->all();
     }
 
     /** One line for every value: "data.products.items.0.sku" => "MH01". 45 and 45.0 are the same value, "45" is another one */
@@ -332,7 +341,7 @@ class SameAsMagentoTest extends TestCase
             usort($answer, fn ($a, $b) => json_encode($this->values($a, "{$path}.0")) <=> json_encode($this->values($b, "{$path}.0")));
         }
         $values = [];
-        if (preg_match('~\.aggregations\.\d+\.options$~', $path)) {
+        if (preg_match('~\.aggregations(\.\d+\.options)?$~', $path)) {
             $answer = $this->sortedWhereEqual($answer);
         }
         foreach ($answer as $key => $value) {
