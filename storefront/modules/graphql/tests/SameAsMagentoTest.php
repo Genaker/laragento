@@ -22,8 +22,8 @@ class SameAsMagentoTest extends TestCase
 
     private const FOLDER = __DIR__.'/magento/';
 
-    /** Magento does not promise an order here: reviews of one second, options with the same position */
-    private const ANY_ORDER = ['reviews.items', 'aggregations.*.options', 'configurable_options', 'variants', 'variants.*.attributes'];
+    /** Magento does not promise an order here: reviews of one second, options with the same position; regions are sorted by the database */
+    private const ANY_ORDER = ['reviews.items', 'aggregations.*.options', 'configurable_options', 'variants', 'variants.*.attributes', 'available_regions'];
 
     private const LOGIN = 'mutation { generateCustomerToken(email: "roni_cost@example.com", password: "roni_cost3@example.com") { token } }';
 

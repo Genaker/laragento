@@ -151,7 +151,10 @@ class PagesTest extends TestCase
             foreach (['481/test-pictures/b.jpg.webp', '480/test-pictures/b.jpg.png', '480/test-pictures/b.php.webp', '480/test-pictures/c.jpg.webp', '480/../secret.jpg.webp'] as $path) {
                 $this->get("/img/{$path}")->assertNotFound();
             }
-            config(['store.pictures' => false]);
+            // the picture is on another server, which does not answer
+            config(['store.media' => 'http://127.0.0.1:9/media']);
+            $this->get('/img/480/test-pictures/c.jpg.webp')->assertNotFound();
+            config(['store.pictures' => false, 'store.media' => null]);
             $this->get('/img/480/test-pictures/b.jpg.webp')->assertNotFound();
             $this->assertSame('/media/test-pictures/b.jpg', app(Pictures::class)->url('/media/test-pictures/b.jpg', width: 480));
         } finally {
