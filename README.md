@@ -61,7 +61,7 @@ The same models work with both, you do not change your code. Magento itself runs
 SQL that you write yourself, as in `DB::raw()` or `whereRaw()`, must fit your database. For example, MySQL's `IFNULL()` and
 `GROUP_CONCAT()` do not exist in PostgreSQL; `COALESCE()` works in both.
 
-All tests run with MySQL 8.4 and PostgreSQL 18, and inside of Magento 2.4.6 and 2.4.7 with MySQL 8.0, the version they support.
+All tests run with MySQL 8.4 and PostgreSQL 18, and inside of Magento 2.4.7, 2.4.8, 2.4.9 and PostGento. Magento 2.4.6 and older are not tested any more.
 
 # A Full Laravel App on Top of the Model Library
 
@@ -891,7 +891,7 @@ to 13, and Composer takes the newest one that fits your shop:
 |---|---|---|---|
 | 2.4.4, 2.4.5, 2.4.6 | 8.1 | 10 | none |
 | 2.4.7 | 8.2 | 12 | none |
-| 2.4.8 | 8.3 | 12 | none |
+| 2.4.8, 2.4.9 | 8.3 | 12 | none |
 
 Magento itself does not use Laravel or Carbon. There can be a conflict only when another module of your shop needs an old
 version of them, for example Laravel 9 or older. Then:
@@ -1049,7 +1049,7 @@ https://www.youtube.com/watch?v=uyQH90okBNQ&list=PL8nVHL94VZ18EGJX9iSR01Xx7vgzX6
 composer require genaker/laragento
 ```
 
-It installs next to Magento 2.4.6, 2.4.7, 2.4.8 and PostGento, and no package of Magento is changed;
+It installs next to Magento 2.4.7, 2.4.8, 2.4.9 and PostGento, and no package of Magento is changed;
 [GitHub](https://github.com/Genaker/laragento/actions) checks it on every change, also in a compiled shop. Connect once,
 in your module or script, after Magento has started:
 

@@ -132,18 +132,6 @@
                     "reviews": {
                         "items": [
                             {
-                                "average_rating": 60,
-                                "summary": "I use it a lot ",
-                                "text": "It's a good size and I use it a lot. My only issue with it was I wanted the handles to be longer so I can wear it on my back.",
-                                "nickname": "Filiberto",
-                                "ratings_breakdown": [
-                                    {
-                                        "name": "Rating",
-                                        "value": "3"
-                                    }
-                                ]
-                            },
-                            {
                                 "average_rating": 40,
                                 "summary": "I prefer more compartments",
                                 "text": "I prefer more compartments. If you don't mind putting everything in one space, it's fine. Good for the gym.",
@@ -152,6 +140,18 @@
                                     {
                                         "name": "Rating",
                                         "value": "2"
+                                    }
+                                ]
+                            },
+                            {
+                                "average_rating": 60,
+                                "summary": "I use it a lot ",
+                                "text": "It's a good size and I use it a lot. My only issue with it was I wanted the handles to be longer so I can wear it on my back.",
+                                "nickname": "Filiberto",
+                                "ratings_breakdown": [
+                                    {
+                                        "name": "Rating",
+                                        "value": "3"
                                     }
                                 ]
                             }

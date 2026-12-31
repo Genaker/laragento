@@ -165,46 +165,6 @@
                     },
                     "configurable_options": [
                         {
-                            "uid": "Y29uZmlndXJhYmxlLzY4Lzkz",
-                            "attribute_uid": "OTM=",
-                            "attribute_code": "color",
-                            "label": "Color",
-                            "position": 1,
-                            "use_default": false,
-                            "values": [
-                                {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
-                                    "value_index": 49,
-                                    "label": "Black",
-                                    "store_label": "Black",
-                                    "swatch_data": {
-                                        "__typename": "ColorSwatchData",
-                                        "value": "#000000"
-                                    }
-                                },
-                                {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
-                                    "value_index": 52,
-                                    "label": "Gray",
-                                    "store_label": "Gray",
-                                    "swatch_data": {
-                                        "__typename": "ColorSwatchData",
-                                        "value": "#8f8f8f"
-                                    }
-                                },
-                                {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
-                                    "value_index": 56,
-                                    "label": "Orange",
-                                    "store_label": "Orange",
-                                    "swatch_data": {
-                                        "__typename": "ColorSwatchData",
-                                        "value": "#eb6703"
-                                    }
-                                }
-                            ]
-                        },
-                        {
                             "uid": "Y29uZmlndXJhYmxlLzY4LzE0NA==",
                             "attribute_uid": "MTQ0",
                             "attribute_code": "size",
@@ -263,22 +223,62 @@
                                     }
                                 }
                             ]
+                        },
+                        {
+                            "uid": "Y29uZmlndXJhYmxlLzY4Lzkz",
+                            "attribute_uid": "OTM=",
+                            "attribute_code": "color",
+                            "label": "Color",
+                            "position": 1,
+                            "use_default": false,
+                            "values": [
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
+                                    "value_index": 49,
+                                    "label": "Black",
+                                    "store_label": "Black",
+                                    "swatch_data": {
+                                        "__typename": "ColorSwatchData",
+                                        "value": "#000000"
+                                    }
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
+                                    "value_index": 52,
+                                    "label": "Gray",
+                                    "store_label": "Gray",
+                                    "swatch_data": {
+                                        "__typename": "ColorSwatchData",
+                                        "value": "#8f8f8f"
+                                    }
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
+                                    "value_index": 56,
+                                    "label": "Orange",
+                                    "store_label": "Orange",
+                                    "swatch_data": {
+                                        "__typename": "ColorSwatchData",
+                                        "value": "#eb6703"
+                                    }
+                                }
+                            ]
                         }
                     ],
                     "variants": [
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
-                                    "code": "color",
-                                    "label": "Black",
-                                    "value_index": 49
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjY=",
                                     "code": "size",
                                     "label": "XS",
                                     "value_index": 166
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
+                                    "code": "color",
+                                    "label": "Black",
+                                    "value_index": 49
                                 }
                             ],
                             "product": {
@@ -319,16 +319,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
-                                    "code": "color",
-                                    "label": "Gray",
-                                    "value_index": 52
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjY=",
                                     "code": "size",
                                     "label": "XS",
                                     "value_index": 166
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
+                                    "code": "color",
+                                    "label": "Gray",
+                                    "value_index": 52
                                 }
                             ],
                             "product": {
@@ -369,16 +369,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
-                                    "code": "color",
-                                    "label": "Orange",
-                                    "value_index": 56
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjY=",
                                     "code": "size",
                                     "label": "XS",
                                     "value_index": 166
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
                                 }
                             ],
                             "product": {
@@ -419,16 +419,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
-                                    "code": "color",
-                                    "label": "Black",
-                                    "value_index": 49
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjc=",
                                     "code": "size",
                                     "label": "S",
                                     "value_index": 167
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
+                                    "code": "color",
+                                    "label": "Black",
+                                    "value_index": 49
                                 }
                             ],
                             "product": {
@@ -469,16 +469,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
-                                    "code": "color",
-                                    "label": "Gray",
-                                    "value_index": 52
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjc=",
                                     "code": "size",
                                     "label": "S",
                                     "value_index": 167
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
+                                    "code": "color",
+                                    "label": "Gray",
+                                    "value_index": 52
                                 }
                             ],
                             "product": {
@@ -519,16 +519,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
-                                    "code": "color",
-                                    "label": "Orange",
-                                    "value_index": 56
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjc=",
                                     "code": "size",
                                     "label": "S",
                                     "value_index": 167
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
                                 }
                             ],
                             "product": {
@@ -569,16 +569,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
-                                    "code": "color",
-                                    "label": "Black",
-                                    "value_index": 49
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjg=",
                                     "code": "size",
                                     "label": "M",
                                     "value_index": 168
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
+                                    "code": "color",
+                                    "label": "Black",
+                                    "value_index": 49
                                 }
                             ],
                             "product": {
@@ -619,16 +619,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
-                                    "code": "color",
-                                    "label": "Gray",
-                                    "value_index": 52
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjg=",
                                     "code": "size",
                                     "label": "M",
                                     "value_index": 168
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
+                                    "code": "color",
+                                    "label": "Gray",
+                                    "value_index": 52
                                 }
                             ],
                             "product": {
@@ -669,16 +669,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
-                                    "code": "color",
-                                    "label": "Orange",
-                                    "value_index": 56
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjg=",
                                     "code": "size",
                                     "label": "M",
                                     "value_index": 168
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
                                 }
                             ],
                             "product": {
@@ -719,16 +719,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
-                                    "code": "color",
-                                    "label": "Black",
-                                    "value_index": 49
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjk=",
                                     "code": "size",
                                     "label": "L",
                                     "value_index": 169
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
+                                    "code": "color",
+                                    "label": "Black",
+                                    "value_index": 49
                                 }
                             ],
                             "product": {
@@ -769,16 +769,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
-                                    "code": "color",
-                                    "label": "Gray",
-                                    "value_index": 52
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjk=",
                                     "code": "size",
                                     "label": "L",
                                     "value_index": 169
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
+                                    "code": "color",
+                                    "label": "Gray",
+                                    "value_index": 52
                                 }
                             ],
                             "product": {
@@ -819,16 +819,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
-                                    "code": "color",
-                                    "label": "Orange",
-                                    "value_index": 56
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNjk=",
                                     "code": "size",
                                     "label": "L",
                                     "value_index": 169
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
                                 }
                             ],
                             "product": {
@@ -869,16 +869,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
-                                    "code": "color",
-                                    "label": "Black",
-                                    "value_index": 49
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNzA=",
                                     "code": "size",
                                     "label": "XL",
                                     "value_index": 170
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzQ5",
+                                    "code": "color",
+                                    "label": "Black",
+                                    "value_index": 49
                                 }
                             ],
                             "product": {
@@ -919,16 +919,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
-                                    "code": "color",
-                                    "label": "Gray",
-                                    "value_index": 52
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNzA=",
                                     "code": "size",
                                     "label": "XL",
                                     "value_index": 170
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzUy",
+                                    "code": "color",
+                                    "label": "Gray",
+                                    "value_index": 52
                                 }
                             ],
                             "product": {
@@ -969,16 +969,16 @@
                         {
                             "attributes": [
                                 {
-                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
-                                    "code": "color",
-                                    "label": "Orange",
-                                    "value_index": 56
-                                },
-                                {
                                     "uid": "Y29uZmlndXJhYmxlLzE0NC8xNzA=",
                                     "code": "size",
                                     "label": "XL",
                                     "value_index": 170
+                                },
+                                {
+                                    "uid": "Y29uZmlndXJhYmxlLzkzLzU2",
+                                    "code": "color",
+                                    "label": "Orange",
+                                    "value_index": 56
                                 }
                             ],
                             "product": {

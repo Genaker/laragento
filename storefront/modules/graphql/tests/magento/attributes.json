@@ -1,7 +1,127 @@
 {
-    "errors": [
-        {
-            "message": "Cannot query field \"uid\" on type \"CustomAttributeMetadataInterface\"."
+    "data": {
+        "customAttributeMetadataV2": {
+            "items": [
+                {
+                    "code": "price",
+                    "label": "Price",
+                    "entity_type": "CATALOG_PRODUCT",
+                    "frontend_input": "PRICE",
+                    "frontend_class": null,
+                    "is_required": true,
+                    "is_unique": false,
+                    "default_value": null,
+                    "options": []
+                },
+                {
+                    "code": "color",
+                    "label": "Color",
+                    "entity_type": "CATALOG_PRODUCT",
+                    "frontend_input": "SELECT",
+                    "frontend_class": null,
+                    "is_required": false,
+                    "is_unique": false,
+                    "default_value": "49",
+                    "options": [
+                        {
+                            "label": "Black",
+                            "value": "49",
+                            "is_default": true
+                        },
+                        {
+                            "label": "Blue",
+                            "value": "50",
+                            "is_default": false
+                        },
+                        {
+                            "label": "Brown",
+                            "value": "51",
+                            "is_default": false
+                        },
+                        {
+                            "label": "Gray",
+                            "value": "52",
+                            "is_default": false
+                        },
+                        {
+                            "label": "Green",
+                            "value": "53",
+                            "is_default": false
+                        },
+                        {
+                            "label": "Lavender",
+                            "value": "54",
+                            "is_default": false
+                        },
+                        {
+                            "label": "Multi",
+                            "value": "55",
+                            "is_default": false
+                        },
+                        {
+                            "label": "Orange",
+                            "value": "56",
+                            "is_default": false
+                        },
+                        {
+                            "label": "Purple",
+                            "value": "57",
+                            "is_default": false
+                        },
+                        {
+                            "label": "Red",
+                            "value": "58",
+                            "is_default": false
+                        },
+                        {
+                            "label": "White",
+                            "value": "59",
+                            "is_default": false
+                        },
+                        {
+                            "label": "Yellow",
+                            "value": "60",
+                            "is_default": false
+                        }
+                    ]
+                }
+            ],
+            "errors": [
+                {
+                    "type": "ATTRIBUTE_NOT_FOUND",
+                    "message": "Attribute code \"nope\" could not be found."
+                }
+            ]
+        },
+        "productReviewRatingsMetadata": {
+            "items": [
+                {
+                    "id": "NA==",
+                    "name": "Rating",
+                    "values": [
+                        {
+                            "value_id": "MTY=",
+                            "value": "1"
+                        },
+                        {
+                            "value_id": "MTc=",
+                            "value": "2"
+                        },
+                        {
+                            "value_id": "MTg=",
+                            "value": "3"
+                        },
+                        {
+                            "value_id": "MTk=",
+                            "value": "4"
+                        },
+                        {
+                            "value_id": "MjA=",
+                            "value": "5"
+                        }
+                    ]
+                }
+            ]
         }
-    ]
+    }
 }

@@ -189,14 +189,14 @@
                             "count": 7
                         },
                         {
-                            "label": "Lycra&reg;",
-                            "value": "148",
-                            "count": 3
-                        },
-                        {
                             "label": "Nylon",
                             "value": "37",
                             "count": 10
+                        },
+                        {
+                            "label": "Lycra&reg;",
+                            "value": "148",
+                            "count": 3
                         },
                         {
                             "label": "Polyester",

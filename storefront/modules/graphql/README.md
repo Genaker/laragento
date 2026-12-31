@@ -103,7 +103,9 @@ A question that was checked by the rules of GraphQL and was right is remembered,
 `vendor/bin/phpunit --testsuite GraphQl` in the folder of the store, on the sample products of Magento.
 
 `SameAsMagentoTest` compares Laragento with a real Magento. Every question is a file in [tests/magento](tests/magento), and what Magento has
-answered is next to it. The values must be the same; the order of the keys, `45` or `45.00` and the address of the shop do not matter. The
+answered is next to it. The values, their types and their order must be the same. The order of the keys, `45` or `45.0` and the address of the shop do not matter,
+and neither does the order where Magento itself has none, such as the options of a product. Discounts, prices for a quantity or for a group and sold out
+variants are made for the test, because the sample products have almost none. A mistake as an answer is right only in the files `mistake-*`. The
 products, lists, filters and the menu of `/api` are compared with the same answers.
 
 To ask a Magento now, on the same database, and write its answers again:
@@ -112,4 +114,5 @@ To ask a Magento now, on the same database, and write its answers again:
 MAGENTO_URL=http://localhost:8080 vendor/bin/phpunit --filter SameAsMagento
 ```
 
-It makes one guest cart in that Magento. A new question is a new `.graphql` file and one run with `MAGENTO_URL`.
+Flush the cache of that Magento before. The test makes one guest cart there, and changes the prices and the stock of some products for a moment, so do
+not run it on a real shop. GitHub Actions does it with the newest Magento, 2.4.9, on MySQL and with PostGento on PostgreSQL. A new question is a new `.graphql` file and one run with `MAGENTO_URL`.

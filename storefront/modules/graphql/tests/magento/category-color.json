@@ -154,13 +154,13 @@
                             "count": 4
                         },
                         {
-                            "label": "Cotton",
-                            "value": "33",
+                            "label": "Fleece",
+                            "value": "144",
                             "count": 4
                         },
                         {
-                            "label": "Fleece",
-                            "value": "144",
+                            "label": "Cotton",
+                            "value": "33",
                             "count": 4
                         },
                         {
@@ -174,14 +174,14 @@
                             "count": 3
                         },
                         {
-                            "label": "Nylon",
-                            "value": "37",
-                            "count": 6
-                        },
-                        {
                             "label": "Lycra&reg;",
                             "value": "148",
                             "count": 1
+                        },
+                        {
+                            "label": "Nylon",
+                            "value": "37",
+                            "count": 6
                         },
                         {
                             "label": "Polyester",

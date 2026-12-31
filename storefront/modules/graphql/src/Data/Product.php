@@ -87,21 +87,27 @@ class Product extends Node
         });
     }
 
-    /** @return array of ['id' => ID of the simple product, 'choice' => [code => ['attribute', 'value', 'label']]] */
+    /** Without the sold out ones when the shop does not show them. @return array of ['id' => ID of the simple product, 'choice' => [code => ['attribute', 'value', 'label']]] */
     public function variants(): array
     {
-        return $this->part('variants', fn (array $ids) => Catalog::make()->variantsOf($ids, $this->store())) ?? [];
+        return $this->part('variants', function (array $ids) {
+            $variants = Catalog::make()->variantsOf($ids, $this->store());
+
+            return Settings::make()->isOn('cataloginventory/options/show_out_of_stock', $this->store()) ? $variants : array_map(array_values(...), $this->forSale($variants));
+        }) ?? [];
     }
 
     /** @return array the variants that can be bought, with the same keys as in variants() */
     public function variantsForSale(): array
     {
-        return $this->part('for_sale', function (array $ids) {
-            $variants = array_combine($ids, array_map(fn ($id) => $this->set->one($id)->variants(), $ids));
-            $forSale = array_flip(Stock::make()->sellable(array_column(array_merge([], ...array_values($variants)), 'id'), $this->store()));
+        return $this->part('for_sale', fn (array $ids) => $this->forSale(array_combine($ids, array_map(fn ($id) => $this->set->one($id)->variants(), $ids))));
+    }
 
-            return array_map(fn ($inside) => array_filter($inside, fn ($one) => isset($forSale[$one['id']])), $variants);
-        });
+    private function forSale(array $variants): array
+    {
+        $forSale = array_flip(Stock::make()->sellable(array_column(array_merge([], ...array_values($variants)), 'id'), $this->store()));
+
+        return array_map(fn ($inside) => array_filter($inside, fn ($one) => isset($forSale[$one['id']])), $variants);
     }
 
     /** What a variant is chosen by. @return array of ['id', 'attribute', 'code', 'position', 'use_default'] */

@@ -4,7 +4,7 @@
     {attribute_code: "price", entity_type: "catalog_product"}
     {attribute_code: "nope", entity_type: "catalog_product"}
   ]) {
-    items { uid code label entity_type frontend_input frontend_class is_required is_unique default_value options { label value is_default } }
+    items { code label entity_type frontend_input frontend_class is_required is_unique default_value options { label value is_default } }
     errors { type message }
   }
   productReviewRatingsMetadata { items { id name values { value_id value } } }

@@ -164,24 +164,24 @@
                             "count": 5
                         },
                         {
-                            "label": "LumaTech&trade;",
-                            "value": "147",
-                            "count": 2
-                        },
-                        {
                             "label": "Mesh",
                             "value": "36",
                             "count": 1
                         },
                         {
-                            "label": "Lycra&reg;",
-                            "value": "148",
+                            "label": "LumaTech&trade;",
+                            "value": "147",
                             "count": 2
                         },
                         {
                             "label": "Nylon",
                             "value": "37",
                             "count": 3
+                        },
+                        {
+                            "label": "Lycra&reg;",
+                            "value": "148",
+                            "count": 2
                         },
                         {
                             "label": "Polyester",

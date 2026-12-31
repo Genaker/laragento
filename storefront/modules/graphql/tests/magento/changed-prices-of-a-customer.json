@@ -1,0 +1,237 @@
+{
+    "data": {
+        "products": {
+            "items": [
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MTI=",
+                    "sku": "24-WB03",
+                    "name": "Driven Backpack",
+                    "url_key": "driven-backpack",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 36,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 36,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 36,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 36,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/w/b/wb03-purple-0.jpg",
+                        "label": "Driven Backpack"
+                    },
+                    "special_price": null,
+                    "special_to_date": "2020-01-01 00:00:00"
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "Ng==",
+                    "sku": "24-MB02",
+                    "name": "Fusion Backpack",
+                    "url_key": "fusion-backpack",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 59,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 40,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 19,
+                                "percent_off": 32.2
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 59,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 40,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb02-gray-0.jpg",
+                        "label": "Fusion Backpack"
+                    },
+                    "special_price": 40,
+                    "special_to_date": null
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "MQ==",
+                    "sku": "24-MB01",
+                    "name": "Joust Duffle Bag",
+                    "url_key": "joust-duffle-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 34,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb01-blue-0.jpg",
+                        "label": "Joust Duffle Bag"
+                    },
+                    "special_price": null,
+                    "special_to_date": null
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "NQ==",
+                    "sku": "24-MB06",
+                    "name": "Rival Field Messenger",
+                    "url_key": "rival-field-messenger",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 20,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 25,
+                                "percent_off": 55.56
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 20,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [
+                        {
+                            "quantity": 1,
+                            "final_price": {
+                                "value": 20,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 25,
+                                "percent_off": 55.56
+                            }
+                        }
+                    ],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb06-gray-0.jpg",
+                        "label": "Rival Field Messenger"
+                    },
+                    "special_price": null,
+                    "special_to_date": null
+                },
+                {
+                    "__typename": "SimpleProduct",
+                    "uid": "NA==",
+                    "sku": "24-MB05",
+                    "name": "Wayfarer Messenger Bag",
+                    "url_key": "wayfarer-messenger-bag",
+                    "stock_status": "IN_STOCK",
+                    "price_range": {
+                        "minimum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 0,
+                                "percent_off": 0
+                            }
+                        },
+                        "maximum_price": {
+                            "regular_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            },
+                            "final_price": {
+                                "value": 45,
+                                "currency": "USD"
+                            }
+                        }
+                    },
+                    "price_tiers": [
+                        {
+                            "quantity": 5,
+                            "final_price": {
+                                "value": 30,
+                                "currency": "USD"
+                            },
+                            "discount": {
+                                "amount_off": 15,
+                                "percent_off": 33.33
+                            }
+                        }
+                    ],
+                    "small_image": {
+                        "url": "/media/catalog/product/m/b/mb05-black-0.jpg",
+                        "label": "Wayfarer Messenger Bag"
+                    },
+                    "special_price": null,
+                    "special_to_date": null
+                }
+            ]
+        }
+    }
+}

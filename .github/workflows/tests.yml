@@ -119,9 +119,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { magento: 2.4.6-p13, php: "8.2", mysql: "8.0" }
           - { magento: 2.4.7-p8, php: "8.3", mysql: "8.0" }
           - { magento: 2.4.8-p3, php: "8.4", mysql: "8.4" }
+          # the newest one: only here and in PostGento the answers of Magento and Laragento are compared
+          - { magento: 2.4.9, php: "8.4", mysql: "8.4" }
           - { magento: PostGento, php: "8.4", mysql: "8.4" }
     services:
       postgres:
@@ -253,16 +254,34 @@ jobs:
             $magento->get(Magento\Framework\App\State::class)->setAreaCode("crontab");
             $magento->create(Magento\CatalogSearch\Model\Indexer\Fulltext::class, ["data" => ["indexer_id" => "catalogsearch_fulltext"]])->executeFull();'
           php vendor/genaker/laragento/tests/search-in-magento.php
+      - name: OpenSearch for the newest Magento
+        if: matrix.magento == '2.4.9'
+        working-directory: shop
+        run: |
+          docker run -d --name opensearch -p 9200:9200 -e discovery.type=single-node -e DISABLE_SECURITY_PLUGIN=true -e DISABLE_INSTALL_DEMO_CONFIG=true \
+            -e "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m" opensearchproject/opensearch:2.19.1
+          curl -fsS --retry 60 --retry-delay 2 --retry-all-errors "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow" -o /dev/null 2> /dev/null
+          php -r '
+            $db = new PDO("mysql:host=127.0.0.1;dbname=magento", "magento", "magento");
+            foreach (["engine" => "opensearch", "opensearch_server_hostname" => "127.0.0.1", "opensearch_server_port" => "9200", "opensearch_index_prefix" => "magento2", "opensearch_enable_auth" => "0"] as $name => $value) {
+                $db->prepare("REPLACE INTO core_config_data (scope, scope_id, path, value) VALUES (?, 0, ?, ?)")->execute(["default", "catalog/search/$name", $value]);
+            }'
+          php bin/magento cache:flush > /dev/null
+          php -r '
+            require "app/bootstrap.php";
+            $magento = Magento\Framework\App\Bootstrap::create(BP, $_SERVER)->getObjectManager();
+            $magento->get(Magento\Framework\App\State::class)->setAreaCode("crontab");
+            $magento->create(Magento\CatalogSearch\Model\Indexer\Fulltext::class, ["data" => ["indexer_id" => "catalogsearch_fulltext"]])->executeFull();'
       - name: GraphQL and the API of Laragento have the values of Magento, which is asked now
-        if: matrix.magento == 'PostGento'
-        env: { DB_CONNECTION: pgsql, DB_HOST: 127.0.0.1, DB_PORT: "5432", DB_DATABASE: magento, DB_USERNAME: magento, DB_PASSWORD: magento, MAGENTO_ROOT: "", MAGENTO_URL: "http://127.0.0.1:8082" }
+        if: matrix.magento == 'PostGento' || matrix.magento == '2.4.9'
+        env: { DB_CONNECTION: "${{ matrix.magento == 'PostGento' && 'pgsql' || 'mysql' }}", DB_HOST: 127.0.0.1, DB_PORT: "${{ matrix.magento == 'PostGento' && '5432' || '3306' }}", DB_DATABASE: magento, DB_USERNAME: magento, DB_PASSWORD: magento, MAGENTO_ROOT: "", MAGENTO_URL: "http://127.0.0.1:8082" }
         run: |
           # addresses without index.php, and the pictures: the demo store has only their names, and Magento shows a placeholder without the file
-          docker exec "${{ job.services.postgres.id }}" psql -U magento magento -c "INSERT INTO core_config_data (scope, scope_id, path, value) VALUES ('default', 0, 'web/seo/use_rewrites', '1')
-            ON CONFLICT (scope, scope_id, path) DO UPDATE SET value = '1'"
           php -r '
             imagejpeg(imagecreatetruecolor(1, 1), "/tmp/one.jpg");
-            $db = new PDO("pgsql:host=127.0.0.1;dbname=magento", "magento", "magento");
+            $db = new PDO(getenv("DB_CONNECTION") . ":host=127.0.0.1;dbname=magento", "magento", "magento");
+            $db->exec("DELETE FROM core_config_data WHERE path = " . $db->quote("web/seo/use_rewrites"));
+            $db->prepare("INSERT INTO core_config_data (scope, scope_id, path, value) VALUES (?, 0, ?, ?)")->execute(["default", "web/seo/use_rewrites", "1"]);
             foreach ($db->query("SELECT DISTINCT value FROM catalog_product_entity_media_gallery")->fetchAll(PDO::FETCH_COLUMN) as $file) {
                 is_dir($folder = dirname($file = "shop/pub/media/catalog/product/" . ltrim($file, "/"))) || mkdir($folder, 0777, true);
                 copy("/tmp/one.jpg", $file);
