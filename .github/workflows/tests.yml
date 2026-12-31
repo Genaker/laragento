@@ -257,6 +257,17 @@ jobs:
         if: matrix.magento == 'PostGento'
         env: { DB_CONNECTION: pgsql, DB_HOST: 127.0.0.1, DB_PORT: "5432", DB_DATABASE: magento, DB_USERNAME: magento, DB_PASSWORD: magento, MAGENTO_ROOT: "", MAGENTO_URL: "http://127.0.0.1:8082" }
         run: |
+          # addresses without index.php, and the pictures: the demo store has only their names, and Magento shows a placeholder without the file
+          docker exec "${{ job.services.postgres.id }}" psql -U magento magento -c "INSERT INTO core_config_data (scope, scope_id, path, value) VALUES ('default', 0, 'web/seo/use_rewrites', '1')
+            ON CONFLICT (scope, scope_id, path) DO UPDATE SET value = '1'"
+          php -r '
+            imagejpeg(imagecreatetruecolor(1, 1), "/tmp/one.jpg");
+            $db = new PDO("pgsql:host=127.0.0.1;dbname=magento", "magento", "magento");
+            foreach ($db->query("SELECT DISTINCT value FROM catalog_product_entity_media_gallery")->fetchAll(PDO::FETCH_COLUMN) as $file) {
+                is_dir($folder = dirname($file = "shop/pub/media/catalog/product/" . ltrim($file, "/"))) || mkdir($folder, 0777, true);
+                copy("/tmp/one.jpg", $file);
+            }'
+          php shop/bin/magento cache:flush > /dev/null
           (cd shop && PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8082 -t pub/ phpserver/router.php > /tmp/magento.log 2>&1 &)
           cd laragento/storefront
           composer install --no-interaction --no-progress

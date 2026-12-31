@@ -188,6 +188,15 @@ class GraphQlTest extends TestCase
         $this->assertStringContainsString('ID doesn\'t exist', $this->message('{cmsPage(identifier:"nope"){title}}'));
     }
 
+    public function test_a_shop_without_a_secure_address_has_one_for_everything(): void
+    {
+        DB::table('core_config_data')->where('path', 'like', 'web/%secure/base%url')->delete();
+        $this->setting('web/unsecure/base_url', 'http://shop.example.com/');
+        $store = $this->data('{ storeConfig { secure_base_url secure_base_media_url secure_base_link_url } }')['storeConfig'];
+
+        $this->assertSame(['http://shop.example.com/', 'http://shop.example.com/media/', 'http://shop.example.com/'], array_values($store));
+    }
+
     public function test_a_customer_logs_in_and_out(): void
     {
         $login = 'mutation($email:String!,$password:String!){generateCustomerToken(email:$email,password:$password){token}}';

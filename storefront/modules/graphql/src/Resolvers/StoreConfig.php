@@ -144,8 +144,10 @@ class StoreConfig implements Resolver
         $place = Finder::make()->place($store);
         $settings = Settings::make()->many([...array_column(self::SETTINGS, 0), ...self::OWN], $store);
         $view = Stores::make()->views()[$place->code];
-        $url = fn (string $path) => str_replace(['{{unsecure_base_url}}', '{{secure_base_url}}', '{{base_url}}'],
-            [$settings['web/unsecure/base_url'] ?? '/', $settings['web/secure/base_url'] ?? $settings['web/unsecure/base_url'] ?? '/', '/'], (string) $settings[$path]);
+        // a shop that has not set it has one address for everything
+        $settings['web/secure/base_url'] = ($settings['web/secure/base_url'] ?? '') ?: '{{unsecure_base_url}}';
+        $url = fn (string $path) => str_replace(['{{secure_base_url}}', '{{unsecure_base_url}}', '{{base_url}}'],
+            [$settings['web/secure/base_url'], $settings['web/unsecure/base_url'] ?? '/', '/'], (string) $settings[$path]);
         $answer = [
             'id' => $store, 'code' => $place->code, 'store_code' => $place->code, 'store_name' => $place->name, 'store_sort_order' => $place->sort_order,
             'is_default_store' => (int) $place->default_store_id === $store, 'store_group_code' => $place->group_code, 'store_group_name' => $place->group_name,
