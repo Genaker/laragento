@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use GraphQL\Executor\Executor;
 use GraphQL\Type\Definition\ResolveInfo;
 use Illuminate\Support\Facades\DB;
 use Laragento\GraphQl\Context;
@@ -169,6 +170,8 @@ class GraphQlTest extends TestCase
         $this->assertSame('Bags', $route('gear/bags.html')['name']);
         $this->assertSame('about-us', $route('about-us')['identifier']);
         $this->assertNull($route('nope.html'));
+        // a whole address, as a frontend has it in the browser
+        $this->assertSame('Bags', $route('https://shop.test/gear/bags.html?p=2#top')['name']);
     }
 
     public function test_the_store_its_pages_and_countries(): void
@@ -233,6 +236,45 @@ class GraphQlTest extends TestCase
         $this->assertEqualsCanonicalizing([['option_label' => 'Size', 'value_label' => 'M'], ['option_label' => 'Color', 'value_label' => 'Black']], $found['items'][0]['configurable_options']);
         $this->assertEquals([2, 104, 104], [$found['total_quantity'], $found['items'][0]['prices']['row_total']['value'], $found['prices']['grand_total']['value']]);
         $this->assertSame('Could not find a cart with ID "nope"', $this->message($query, ['id' => 'nope']));
+    }
+
+    public function test_a_page_that_cannot_be_is_refused(): void
+    {
+        $cart = $this->postJson('/api/carts')->assertCreated()->json('id');
+        $this->postJson("/api/carts/{$cart}/items", ['sku' => '24-MB01', 'qty' => 1])->assertOk();
+        $lines = 'query($id:String!,$size:Int,$page:Int){cart(cart_id:$id){itemsV2(pageSize:$size,currentPage:$page){total_count items{quantity} page_info{current_page page_size total_pages}}}}';
+        $this->assertSame(['total_count' => 1, 'items' => [['quantity' => 1]], 'page_info' => ['current_page' => 1, 'page_size' => 5, 'total_pages' => 1]],
+            $this->data($lines, ['id' => $cart, 'size' => 5, 'page' => 1])['cart']['itemsV2']);
+        $this->assertSame('pageSize value must be greater than 0.', $this->message($lines, ['id' => $cart, 'size' => 0, 'page' => 1]));
+        $this->assertSame('currentPage value must be greater than 0.', $this->message($lines, ['id' => $cart, 'size' => 5, 'page' => 0]));
+        $this->assertSame('pageSize value must be greater than 0.', $this->message('{categories(pageSize:-1){total_count}}'));
+        $this->assertSame('Maximum pageSize is 200', $this->message('{products(search:"bag",pageSize:201){total_count}}'));
+        $this->assertSame('currentPage value 9 specified is greater than the 1 page(s) available.', $this->message('{products(search:"bag",currentPage:9){total_count}}'));
+        // Magento takes the page 0 of this old field as the first one
+        $first = '{categoryList(filters:{parent_id:{eq:"2"}},pageSize:2,currentPage:%d){id}}';
+        $this->assertSame($this->data(sprintf($first, 1)), $this->data(sprintf($first, 0)));
+        $this->assertCount(2, $this->data(sprintf($first, 0))['categoryList']);
+    }
+
+    public function test_a_filter_without_values(): void
+    {
+        $count = fn (string $filter) => $this->data("{products(filter:{category_id:{eq:\"2\"}, {$filter}}){total_count}}")['products']['total_count'];
+        $all = $this->data('{products(filter:{category_id:{eq:"2"}}){total_count}}')['products']['total_count'];
+        // nothing is asked of the SKU, and no SKU is asked for
+        $this->assertSame([$all, 0, 0], [$count('sku:{}'), $count('sku:{in:[]}'), $count('url_key:{in:[]}')]);
+        $this->assertSame(1, $count('sku:{eq:"24-MB01"}'));
+        $this->assertGreaterThan(0, $count('name:{match:"bag"}'));
+        // shorter than the shortest search of the shop, as in Magento
+        foreach (['', 'a', ' %% '] as $text) {
+            $this->assertSame('Invalid match filter', $this->message('query($text:String){products(filter:{name:{match:$text}}){total_count}}', ['text' => $text]));
+        }
+    }
+
+    public function test_another_user_of_the_library_keeps_its_executor(): void
+    {
+        $usual = Executor::getImplementationFactory();
+        $this->data('{storeConfig{store_code}}');
+        $this->assertSame($usual, Executor::getImplementationFactory());
     }
 
     public function test_nobody_reads_the_cart_of_a_customer(): void

@@ -7,10 +7,12 @@ use Laragento\GraphQl\Context;
 use Laragento\GraphQl\Data\Category;
 use Laragento\GraphQl\Data\Finder;
 use Laragento\GraphQl\GraphQlException;
+use Laragento\GraphQl\Page;
 use Laragento\GraphQl\Resolver;
 use Laragento\GraphQl\Uid;
 use Laragento\Modules\Categories;
 use Laragento\Modules\Search;
+use Laragento\Modules\Settings;
 
 class Products implements Resolver
 {
@@ -25,14 +27,14 @@ class Products implements Resolver
         if ($search === '' && empty($args['filter'])) {
             throw new GraphQlException("'search' or 'filter' input argument is required.");
         }
-        $this->checkPage($args);
+        $page = Page::of($args, self::MOST);
         $asked = $info->getFieldSelection(1);
         [$filters, $categories, $ids] = $this->split($args['filter'] ?? [], $context->store());
-        $found = $this->read($search, $filters, $categories, $ids, $this->sort($args['sort'] ?? []), $args['currentPage'], $args['pageSize'], $context, [
+        $found = $this->read($search, $filters, $categories, $ids, $this->sort($args['sort'] ?? []), $page, $context, [
             'items.id', 'total', 'page', 'pages', ...(isset($asked['aggregations']) ? ['narrowed', 'steps', 'categories'] : []),
         ]);
 
-        return $this->answer($found, $args, $context, $info) + [
+        return $this->answer($found, $page, $context, $info) + [
             // for Aggregations
             'counts' => $found, 'in_categories' => $categories, 'suggestions' => [],
         ];
@@ -41,52 +43,39 @@ class Products implements Resolver
     /** The products of a category that is in a list of categories: all of them are read together */
     public function ofCategory(Category $category, array $args, Context $context, ResolveInfo $info): array
     {
-        $this->checkPage($args);
-        $name = 'products '.json_encode([$args['sort'] ?? null, $args['currentPage'], $args['pageSize']]);
+        $page = Page::of($args, self::MOST);
+        $name = 'products '.json_encode([$args['sort'] ?? null, $page->number, $page->size]);
         $found = $category->part($name, fn (array $ids) => Categories::make()->productsOfMany(
-            $ids, [], $this->sort($args['sort'] ?? []), $args['currentPage'], $args['pageSize'], $context->group(), $context->store(), ['items.id', 'total', 'page', 'pages']
+            $ids, [], $this->sort($args['sort'] ?? []), $page->number, $page->size, $context->group(), $context->store(), ['items.id', 'total', 'page', 'pages']
         ));
         foreach ($category->set->loaded($name) as $others) {
             $context->products([...$info->path, 'items'], [])->add(array_column($others['items'], 'id'));
         }
 
-        return $this->answer($found, $args, $context, $info);
+        return $this->answer($found, $page, $context, $info);
     }
 
-    private function checkPage(array $args): void
+    private function answer(array $found, Page $page, Context $context, ResolveInfo $info): array
     {
-        foreach (['currentPage', 'pageSize'] as $name) {
-            if ($args[$name] < 1) {
-                throw new GraphQlException("{$name} value must be greater than 0.");
-            }
-        }
-        if ($args['pageSize'] > self::MOST) {
-            throw new GraphQlException('Maximum pageSize is '.self::MOST);
-        }
-    }
-
-    private function answer(array $found, array $args, Context $context, ResolveInfo $info): array
-    {
-        ['pageSize' => $size, 'currentPage' => $page] = $args;
         $asked = $info->getFieldSelection(1);
         $pages = $found['total'] ? $found['pages'] : 0;
-        if ($page > $pages && $found['total']) {
-            throw new GraphQlException("currentPage value {$page} specified is greater than the {$pages} page(s) available.");
+        if ($page->number > $pages && $found['total']) {
+            throw $page->tooFar($pages);
         }
         $fields = is_array($asked['items'] ?? null) ? array_keys($asked['items']) : [];
 
         return [
             'items' => $found['total'] ? $context->products([...$info->path, 'items'], $fields)->add(array_column($found['items'], 'id')) : [],
-            'total_count' => $found['total'], 'page_info' => ['current_page' => $page, 'page_size' => $size, 'total_pages' => $pages],
+            'total_count' => $found['total'], 'page_info' => $page->info($pages),
         ];
     }
 
     private const MOST = 200;
 
     /** @param int[] $categories @param int[]|null $ids */
-    private function read(string $search, array $filters, array $categories, ?array $ids, string $sort, int $page, int $size, Context $context, array $fields): array
+    private function read(string $search, array $filters, array $categories, ?array $ids, string $sort, Page $page, Context $context, array $fields): array
     {
-        $about = [$filters, $sort, $page, $size, $context->group(), $context->store(), $fields];
+        $about = [$filters, $sort, $page->number, $page->size, $context->group(), $context->store(), $fields];
         if ($search !== '' && ! $categories && $ids === null) {
             return Search::make()->products($search, ...$about);
         }
@@ -134,13 +123,28 @@ class Products implements Resolver
             } elseif (isset($known[$code]) && $values) {
                 $filters[$code] = array_map('intval', $values);
             } else {
-                $found = isset($condition['match']) ? Finder::make()->having('product', $code, [$condition['match']], $store, isMatch: true)
+                if (! isset($condition['match']) && ! array_key_exists('in', $condition) && ! array_key_exists('eq', $condition)) {
+                    // nothing is asked of it
+                    continue;
+                }
+                $found = isset($condition['match']) ? Finder::make()->having('product', $code, [$this->words($condition['match'], $store)], $store, isMatch: true)
                     : Finder::make()->having('product', $code, $values, $store);
                 $ids = $ids === null ? $found : array_values(array_intersect($ids, $found));
             }
         }
 
         return [$filters, $categories, $ids];
+    }
+
+    /** As Magento: without "%", and not shorter than the shortest search */
+    private function words(string $text, int $store): string
+    {
+        $text = str_replace('%', '', trim($text));
+        if (strlen($text) < (int) Settings::make()->get('catalog/search/min_query_length', 3, $store)) {
+            throw new GraphQlException('Invalid match filter');
+        }
+
+        return $text;
     }
 
     private function sort(array $sort): string

@@ -4,7 +4,7 @@ namespace Laragento\GraphQl\Resolvers\Product;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
-use Laragento\GraphQl\Data\Finder;
+use Laragento\GraphQl\Data\ProductParts;
 use Laragento\GraphQl\Resolver;
 use Laragento\GraphQl\Uid;
 
@@ -12,7 +12,7 @@ class BundleItems implements Resolver
 {
     public function resolve(mixed $value, array $args, Context $context, ResolveInfo $info): mixed
     {
-        $items = $value->part('bundle', fn (array $ids) => Finder::make()->bundled($ids, $context->store())) ?? [];
+        $items = $value->part('bundle', fn (array $ids) => ProductParts::make()->bundled($ids, $context->store())) ?? [];
         $asked = $info->getFieldSelection(2)['options']['product'] ?? [];
         $set = $context->products([...$info->path, 'options', 'product'], ['name', ...(is_array($asked) ? array_keys($asked) : [])]);
         foreach ($value->set->loaded('bundle') as $others) {

@@ -4,7 +4,7 @@ namespace Laragento\GraphQl\Resolvers;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
-use Laragento\GraphQl\Data\Finder;
+use Laragento\GraphQl\Data\Cms;
 use Laragento\GraphQl\GraphQlException;
 use Laragento\GraphQl\Resolver;
 use Laragento\Modules\Urls;
@@ -20,7 +20,7 @@ class CmsPage implements Resolver
 
     public function page(int|string $id, Context $context): ?array
     {
-        $page = Finder::make()->cms('page', $id, $context->store());
+        $page = Cms::make()->cms('page', $id, $context->store());
 
         return $page === null ? null : [
             '__typename' => 'CmsPage', 'identifier' => $page->identifier, 'url_key' => $page->identifier, 'title' => $page->title, 'content_heading' => $page->content_heading,

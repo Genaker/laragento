@@ -4,6 +4,7 @@ namespace Laragento\GraphQl\Resolvers;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
+use Laragento\GraphQl\Page;
 use Laragento\GraphQl\Resolver;
 
 class CategoryList implements Resolver
@@ -14,6 +15,8 @@ class CategoryList implements Resolver
     {
         $ids = $this->categories->find($args['filters'] ?? null, $context);
 
-        return $context->categories($info->path, array_keys($info->getFieldSelection()))->add(array_slice($ids, ($args['currentPage'] - 1) * $args['pageSize'], $args['pageSize']));
+        return $context->categories($info->path, array_keys($info->getFieldSelection()))
+            // Magento does not refuse a page 0 here: it is the first one
+            ->add(Page::of(['currentPage' => max(1, $args['currentPage']), 'pageSize' => max(1, $args['pageSize'])])->slice($ids));
     }
 }

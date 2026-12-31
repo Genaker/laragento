@@ -4,7 +4,7 @@ namespace Laragento\GraphQl\Resolvers;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
-use Laragento\GraphQl\Data\Finder;
+use Laragento\GraphQl\Data\Directory;
 use Laragento\GraphQl\Resolver;
 use Laragento\Modules\Addresses;
 
@@ -18,8 +18,8 @@ class Countries implements Resolver
     /** @return array<string, array> code => the country with its regions */
     public function all(Context $context): array
     {
-        $iso3 = Finder::make()->countries();
-        $codes = Finder::make()->regionCodes();
+        $iso3 = Directory::make()->countries();
+        $codes = Directory::make()->regionCodes();
         $found = [];
         $countries = Addresses::make()->countries($context->store());
         ksort($countries);

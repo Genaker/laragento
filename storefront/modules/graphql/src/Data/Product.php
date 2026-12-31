@@ -48,7 +48,7 @@ class Product extends Node
             'downloadable_product_links' => $this->downloads('link'),
             'downloadable_product_samples' => $this->downloads('sample'),
             'gift_message_available' => $this->isForGifts(),
-            'url_rewrites' => $this->part('rewrites', fn (array $ids) => Finder::make()->rewrites($ids, $this->store())) ?? [],
+            'url_rewrites' => $this->part('rewrites', fn (array $ids) => Rewrites::make()->rewrites($ids, $this->store())) ?? [],
             default => $this->value($name),
         };
     }
@@ -68,7 +68,7 @@ class Product extends Node
             $final = Prices::make()->many([...$ids, ...$inside], $group, 1, $this->store());
             $regular = Prices::make()->regular([...$ids, ...$inside], $this->store());
             $forSale = array_flip($inside ? Stock::make()->sellable($inside, $this->store()) : []);
-            $dearest = Finder::make()->dearest(array_values(array_filter($ids, fn ($id) => $this->set->value($id, 'type_id') === 'bundle')), $group, $this->store());
+            $dearest = ProductParts::make()->dearest(array_values(array_filter($ids, fn ($id) => $this->set->value($id, 'type_id') === 'bundle')), $group, $this->store());
             $found = [];
             foreach ($ids as $id) {
                 // what is sold out does not make "from" and "to", when there is something else
@@ -114,7 +114,7 @@ class Product extends Node
     public function superAttributes(): array
     {
         return $this->part('super', function (array $ids) {
-            $found = Finder::make()->superAttributes($ids);
+            $found = ProductParts::make()->superAttributes($ids);
             $attributes = array_values(array_unique(array_column(array_merge([], ...array_values($found)), 'attribute')));
             sort($attributes);
             // the names and the swatches of the options are not asked for every product again
@@ -129,12 +129,12 @@ class Product extends Node
     /** @return array of ['id', 'file', 'label', 'video', 'position'] without the hidden ones */
     public function media(): array
     {
-        return $this->part('media', fn (array $ids) => Finder::make()->media($ids, $this->store())) ?? [];
+        return $this->part('media', fn (array $ids) => ProductParts::make()->media($ids, $this->store())) ?? [];
     }
 
     public function picture(?string $file): ?string
     {
-        return Products::make()->image($file, $this->store()) ?? Finder::make()->placeholder($this->store());
+        return Products::make()->image($file, $this->store()) ?? ProductParts::make()->placeholder($this->store());
     }
 
     private function downloads(string $type): array
@@ -144,7 +144,7 @@ class Product extends Node
         return array_map(fn ($one) => [
             'uid' => Uid::of('downloadable', $one['id']), 'price' => $this->set->context->convert($one['price']),
             'sample_url' => $one['has_sample'] ? $this->set->context->address("downloadable/download/{$page}/{$one['id']}/") : null,
-        ] + $one, $this->part($type, fn (array $ids) => Finder::make()->downloads($type, $ids, $this->store())) ?? []);
+        ] + $one, $this->part($type, fn (array $ids) => ProductParts::make()->downloads($type, $ids, $this->store())) ?? []);
     }
 
     private function isForGifts(): bool

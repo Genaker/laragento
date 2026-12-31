@@ -4,7 +4,7 @@ namespace Laragento\GraphQl\Resolvers;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
-use Laragento\GraphQl\Data\Finder;
+use Laragento\GraphQl\Data\Ratings;
 use Laragento\GraphQl\Resolver;
 use Laragento\GraphQl\Uid;
 use Laragento\Modules\Reviews;
@@ -17,7 +17,7 @@ class ReviewRatings implements Resolver
         if (! Settings::make()->isOn('catalog/review/active', $context->store())) {
             return ['items' => []];
         }
-        $stars = Finder::make()->stars();
+        $stars = Ratings::make()->stars();
 
         return ['items' => array_map(fn ($rating) => [
             'id' => Uid::of($rating['id']), 'name' => $rating['code'],

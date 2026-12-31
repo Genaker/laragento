@@ -4,7 +4,7 @@ namespace Laragento\GraphQl\Resolvers;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
-use Laragento\GraphQl\Data\Finder;
+use Laragento\GraphQl\Data\Rewrites;
 use Laragento\GraphQl\GraphQlException;
 use Laragento\GraphQl\Resolver;
 use Laragento\GraphQl\Uid;
@@ -28,12 +28,13 @@ class UrlResolver implements Resolver
         if ($url === '') {
             throw new GraphQlException('"url" argument should be specified and not empty');
         }
-        $path = ltrim((string) parse_url('/'.ltrim($url, '/'), PHP_URL_PATH), '/');
+        // also a whole address, with the domain and what is after "?"
+        $path = ltrim((string) (parse_url($url, PHP_URL_PATH) ?? parse_url('/'.ltrim($url, '/'), PHP_URL_PATH)), '/');
         if ($path === '') {
             // the setting is "home|2" when several pages have this address
             $path = explode('|', (string) Settings::make()->get('web/default/cms_home_page', 'home', $store))[0];
         }
-        $found = Finder::make()->address($path, $store);
+        $found = Rewrites::make()->address($path, $store);
 
         return $found === null ? null : ['type' => strtoupper(str_replace('-', '_', $found['type']))] + $found;
     }

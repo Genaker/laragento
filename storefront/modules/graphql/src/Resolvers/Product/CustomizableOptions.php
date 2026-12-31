@@ -4,7 +4,7 @@ namespace Laragento\GraphQl\Resolvers\Product;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
-use Laragento\GraphQl\Data\Finder;
+use Laragento\GraphQl\Data\ProductParts;
 use Laragento\GraphQl\Resolver;
 use Laragento\GraphQl\Uid;
 use Laragento\Modules\Options;
@@ -17,7 +17,7 @@ class CustomizableOptions implements Resolver
         if ($options === null) {
             return null;
         }
-        $more = $value->part('option_details', fn (array $ids) => array_fill_keys($ids, Finder::make()->optionDetails($ids)));
+        $more = $value->part('option_details', fn (array $ids) => array_fill_keys($ids, ProductParts::make()->optionDetails($ids)));
 
         return array_map(fn ($one) => $this->one($one, $more, $value->value('sku'), $context), $options);
     }

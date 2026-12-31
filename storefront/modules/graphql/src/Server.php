@@ -43,13 +43,19 @@ class Server
         if ($errors = $this->check($schema, $document, $query)) {
             return ['errors' => array_map($this->error(...), $errors)];
         }
+        // the library has one executor for the whole process, so another user of it gets its own back
+        $usual = Executor::getImplementationFactory();
         Executor::setImplementationFactory([QuickExecutor::class, 'create']);
-        $result = GraphQL::executeQuery(
-            $schema, $document, null, $context, $variables, $operation,
-            new FieldReader($this->builder->resolvers()),
-            // the rest is checked already. This one depends on the variables
-            [new QueryComplexity(config('graphql.complexity'))],
-        );
+        try {
+            $result = GraphQL::executeQuery(
+                $schema, $document, null, $context, $variables, $operation,
+                new FieldReader($this->builder->resolvers()),
+                // the rest is checked already. This one depends on the variables
+                [new QueryComplexity(config('graphql.complexity'))],
+            );
+        } finally {
+            Executor::setImplementationFactory($usual);
+        }
         $result->setErrorFormatter(fn (\Throwable $e) => $this->error($e));
 
         return $result->toArray();

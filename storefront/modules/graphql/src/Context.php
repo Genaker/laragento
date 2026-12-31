@@ -6,7 +6,6 @@ use Illuminate\Http\Request;
 use Laragento\GraphQl\Data\CategorySet;
 use Laragento\GraphQl\Data\ProductSet;
 use Laragento\Models\CustomerEntity;
-use Laragento\Modules\Content;
 use Laragento\Modules\Currencies;
 use Laragento\Modules\Settings;
 use Laragento\Modules\Stores;
@@ -21,6 +20,8 @@ class Context
     private ?float $rate = null;
 
     private ?string $base = null;
+
+    private ?Html $html = null;
 
     public function __construct(public readonly array $view, public readonly ?CustomerEntity $customer, public readonly string $currency) {}
 
@@ -65,31 +66,10 @@ class Context
         return ['value' => $price === null ? null : $this->convert($price), 'currency' => $this->currency];
     }
 
-    /** A text of the admin panel. Who asks can be at another address, so the links that begin with "/" get the one of the shop */
+    /** A text of the admin panel, with its widgets and whole addresses */
     public function html(?string $text): string
     {
-        if (! str_contains((string) $text, '{{')) {
-            return $this->withAddresses((string) $text);
-        }
-        $parts = Content::make()->parts($text, $this->store(), $this->group());
-
-        return $this->withAddresses(implode('', array_map(fn ($part) => $part['type'] === 'products' ? $this->list($part) : $part['html'] ?? '', $parts)));
-    }
-
-    private function withAddresses(string $html): string
-    {
-        return preg_replace('~(\s(?:href|src|action)=["\'])/(?!/)~', '${1}'.addcslashes($this->address(''), '\\$'), $html);
-    }
-
-    /** The widget "Catalog Products List" with the classes of Magento */
-    private function list(array $part): string
-    {
-        $items = array_map(fn ($card) => '<li class="product-item"><a class="product-item-link" href="'.e('/'.ltrim((string) $card['url'], '/')).'">'
-            .($card['image'] ? '<img class="product-image-photo" loading="lazy" src="'.e($card['image']).'" alt="'.e($card['name']).'">' : '')
-            .'<strong class="product-item-name">'.e($card['name']).'</strong></a> <span class="price">'.e(Currencies::make()->format($this->convert((float) $card['price']), $this->currency, $this->view['locale'])).'</span></li>', $part['items']);
-
-        return '<div class="block widget block-products-list grid">'.($part['title'] === '' ? '' : '<div class="block-title"><strong>'.e($part['title']).'</strong></div>')
-            .'<ol class="product-items widget-product-grid">'.implode('', $items).'</ol></div>';
+        return ($this->html ??= new Html($this))->of($text);
     }
 
     /** The whole address of a page of the shop */

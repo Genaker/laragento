@@ -92,6 +92,7 @@ class DeliveryDays implements Resolver
 A field of an interface is in every type that has it. `resolvers` also replaces a class of the module. Arguments of the constructor come from the
 container of Laravel. For something that is not an attribute use `$value->part('name', fn (array $ids) => [...])`: the function gets the IDs of all
 products of the answer and gives an array by ID, so twenty products are one query and not twenty.
+A list with pages takes `Page::of($args)`: it refuses a `currentPage` or `pageSize` below 1 with the words of Magento, and gives the part of the list and its `page_info`.
 
 The schema is put together once and kept in `storage/framework/cache/graphql`; it is made again when a file or an attribute changes.
 

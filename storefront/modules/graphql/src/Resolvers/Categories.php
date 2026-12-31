@@ -6,6 +6,7 @@ use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
 use Laragento\GraphQl\Data\Finder;
 use Laragento\GraphQl\GraphQlException;
+use Laragento\GraphQl\Page;
 use Laragento\GraphQl\Resolver;
 use Laragento\GraphQl\Uid;
 use Laragento\Modules\Catalog;
@@ -15,22 +16,18 @@ class Categories implements Resolver
 {
     public function resolve(mixed $value, array $args, Context $context, ResolveInfo $info): mixed
     {
-        foreach (['currentPage', 'pageSize'] as $name) {
-            if ($args[$name] < 1) {
-                throw new GraphQlException("{$name} value must be greater than 0.");
-            }
-        }
+        $page = Page::of($args);
         $ids = $this->find($args['filters'] ?? null, $context);
-        $pages = (int) ceil(count($ids) / $args['pageSize']);
-        if ($args['currentPage'] > max(1, $pages)) {
-            throw new GraphQlException("currentPage value {$args['currentPage']} specified is greater than the {$pages} page(s) available.");
+        $pages = $page->pages(count($ids));
+        if ($page->number > max(1, $pages)) {
+            throw $page->tooFar($pages);
         }
         $asked = $info->getFieldSelection(1)['items'] ?? [];
 
         return [
             'items' => $context->categories([...$info->path, 'items'], is_array($asked) ? array_keys($asked) : [])
-                ->add(array_slice($ids, ($args['currentPage'] - 1) * $args['pageSize'], $args['pageSize'])),
-            'total_count' => count($ids), 'page_info' => ['current_page' => $args['currentPage'], 'page_size' => $args['pageSize'], 'total_pages' => $pages],
+                ->add($page->slice($ids)),
+            'total_count' => count($ids), 'page_info' => $page->info($pages),
         ];
     }
 

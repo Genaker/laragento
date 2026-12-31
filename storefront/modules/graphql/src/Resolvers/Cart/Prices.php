@@ -4,7 +4,7 @@ namespace Laragento\GraphQl\Resolvers\Cart;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
-use Laragento\GraphQl\Data\Finder;
+use Laragento\GraphQl\Data\CartRows;
 use Laragento\GraphQl\Resolver;
 use Laragento\Modules\Checkout;
 
@@ -15,7 +15,7 @@ class Prices implements Resolver
         $cart = $value['quote'];
         $money = fn (float $sum) => ['value' => round($sum, 2), 'currency' => $cart->quote_currency_code];
         // Magento has no sums of an empty cart too. Only Magento counts what is in a bundle, so there its own last sums are right
-        $sums = $cart->items_count ? Finder::make()->bundleSums($cart) ?? Checkout::make()->totals($cart) : null;
+        $sums = $cart->items_count ? CartRows::make()->bundleSums($cart) ?? Checkout::make()->totals($cart) : null;
         $own = $sums['currency'] ?? array_fill_keys(['subtotal', 'subtotal_with_tax', 'discount', 'shipping', 'shipping_with_tax', 'tax', 'total'], 0.0);
         // a cart has no address yet, so the delivery is not in the sum
         $tax = $own['tax'] - ($own['shipping_with_tax'] - $own['shipping']);

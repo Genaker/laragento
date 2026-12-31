@@ -4,7 +4,8 @@ namespace Laragento\GraphQl\Resolvers\Cart;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
-use Laragento\GraphQl\Data\Finder;
+use Laragento\GraphQl\Data\CartRows;
+use Laragento\GraphQl\Data\ProductParts;
 use Laragento\GraphQl\Resolver;
 use Laragento\GraphQl\Resolvers\Product\Discount;
 use Laragento\GraphQl\Uid;
@@ -17,7 +18,7 @@ class Items implements Resolver
 {
     public function resolve(mixed $value, array $args, Context $context, ResolveInfo $info): mixed
     {
-        return $this->of(Finder::make()->cartLines((int) $value['quote']->entity_id), $value['quote'], $context, $info->path, $info->getFieldSelection(1));
+        return $this->of(CartRows::make()->cartLines((int) $value['quote']->entity_id), $value['quote'], $context, $info->path, $info->getFieldSelection(1));
     }
 
     private const TYPES = ['configurable' => 'Configurable', 'virtual' => 'Virtual', 'downloadable' => 'Downloadable', 'bundle' => 'Bundle'];
@@ -37,7 +38,7 @@ class Items implements Resolver
         Products::make()->attributeLabels(array_merge([], ...array_map('array_keys', $choices)), $context->store());
         Products::make()->optionLabels(array_map('intval', array_merge([], ...array_map('array_values', $choices))), $context->store());
         $bundles = array_column(array_filter($lines, fn ($line) => $line->parts), 'product_id');
-        $bundled = $bundles ? Finder::make()->bundled(array_map('intval', $bundles), $context->store()) : [];
+        $bundled = $bundles ? ProductParts::make()->bundled(array_map('intval', $bundles), $context->store()) : [];
 
         return array_map(function ($line) use ($cart, $products, $variants, $stock, $options, $bundled, $context) {
             $of = $stock[$line->variant ?? (int) $line->product_id];
@@ -113,8 +114,8 @@ class Items implements Resolver
         }
         $wanted = array_values(array_unique(array_map('intval', array_intersect_key($products, $chosen))));
         $known = Options::make()->many($wanted, $store);
-        $order = Finder::make()->optionDetails($wanted)['options'];
-        $rows = Finder::make()->cartOptionRows(array_keys($chosen));
+        $order = ProductParts::make()->optionDetails($wanted)['options'];
+        $rows = CartRows::make()->cartOptionRows(array_keys($chosen));
         $found = [];
         foreach ($chosen as $line => $values) {
             foreach ($known[$products[$line]] ?? [] as $option) {

@@ -4,14 +4,14 @@ namespace Laragento\GraphQl\Resolvers\Product;
 
 use GraphQL\Type\Definition\ResolveInfo;
 use Laragento\GraphQl\Context;
-use Laragento\GraphQl\Data\Finder;
+use Laragento\GraphQl\Data\ProductParts;
 use Laragento\GraphQl\Resolver;
 
 class PriceTiers implements Resolver
 {
     public function resolve(mixed $value, array $args, Context $context, ResolveInfo $info): mixed
     {
-        $tiers = $value->part('tiers', fn (array $ids) => Finder::make()->tiers($ids, $context->group(), $context->store())) ?? [];
+        $tiers = $value->part('tiers', fn (array $ids) => ProductParts::make()->tiers($ids, $context->group(), $context->store())) ?? [];
         $regular = (float) $value->prices()['min_regular'];
         $lowest = [];
         foreach ($tiers as $tier) {
