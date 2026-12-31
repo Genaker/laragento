@@ -100,6 +100,8 @@
 .blocks-promo .home-pants { @apply md:row-span-2; }
 .blocks-promo .block-promo::after { content: ''; @apply absolute inset-0 z-[1] bg-gradient-to-t from-black/75 via-black/20 to-transparent; }
 .blocks-promo .block-promo img { @apply absolute inset-0 h-full w-full object-cover transition-transform duration-700; }
+/* the woman of this photo is at the left: on a phone her face is in the middle, wider she is beside the text */
+.blocks-promo .home-main img { @apply object-[20%_50%] md:object-[35%_50%]; }
 .blocks-promo .block-promo:hover img { @apply scale-105; }
 .blocks-promo .content { @apply flex flex-col items-start gap-1.5 p-6 md:p-8; }
 .blocks-promo .content > :not(img) { @apply relative z-[2]; }
